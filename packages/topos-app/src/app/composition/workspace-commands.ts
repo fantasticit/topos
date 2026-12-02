@@ -23,6 +23,8 @@ import { reportTo } from '@/shared/lib/report-error.js';
 import type { buildPayload } from '@/shared/lib/slash.js';
 import type { AppAction } from './app-state.js';
 import { openNewTask } from './new-task.js';
+import { openNewTaskWithModel } from './new-task-with-model.js';
+import type { ModelSelection } from '@topos/ui/features/models/model/model-selection.js';
 interface WorkspaceCommandInput {
   readonly bridge: HostBridge | undefined;
   readonly state: AppState;
@@ -76,6 +78,16 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
       dispatch,
       dispatchLive,
     );
+  const handleNewWithModel = (selection: ModelSelection, draft: string) =>
+    openNewTaskWithModel(
+      selection,
+      draft,
+      bridge,
+      state.workspaceId,
+      workspaces,
+      dispatch,
+      dispatchLive,
+    );
   const handleSend: (payload: ReturnType<typeof buildPayload>) => void = async (payload) => {
     onSend?.(payload);
     await sendLive(bridge, state, workspaces, payload, dispatch, dispatchLive);
@@ -100,6 +112,7 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
     handleCreateWorkspace,
     handleSelectWorkspace,
     handleNew,
+    handleNewWithModel,
     workspaceManagement,
     handleSend,
     handleStop,

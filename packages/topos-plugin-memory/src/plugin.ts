@@ -17,6 +17,7 @@ import { memoryProposalWorkExecutorProvider } from './proposal-work-provider.js'
 import { MEMORY_CONTROL_METHODS, memoryControl } from './node/control.js';
 import { createMemoryProposalOwner } from './proposal-owner.js';
 import { MEMORY_SETTINGS_SURFACE } from './settings-surface.js';
+import { memorySessionContext } from './session-context.js';
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -45,6 +46,7 @@ const plugin: ToposPluginModule = Object.freeze({
       registrar.register('interceptor', interceptor.id, runInterceptorContribution(interceptor));
     }
     registrar.register('run', 'memory-model-context', proposalOwner.run);
+    registrar.register('session-context', 'memory-recall', memorySessionContext);
     registrar.register('background-service', 'memory-proposal-owner', proposalOwner.background);
     registrar.register('consumed-slot', WORK_EXECUTOR_SLOT, memoryProposalWorkExecutorProvider);
     for (const method of MEMORY_CONTROL_METHODS) {

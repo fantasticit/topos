@@ -56,6 +56,8 @@ export interface ApprovalPolicyInput {
   readonly taskPreapproved: boolean;
   /** 边界守卫或工具安全声明已把本次调用标为敏感。 */
   readonly boundaryRequired?: boolean | undefined;
+  /** 只认人工当场的单次放行（`ApprovalSubject.userOnce`）。 */
+  readonly userOnce?: boolean | undefined;
 }
 
 export interface ApprovalPolicyDecision {
@@ -331,6 +333,9 @@ export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPoli
       modeSource: input.modeSource,
     };
   }
+  if (input.userOnce === true) {
+    return userOnceDecision(input);
+  }
   const exactAllowed = matchingRules.find((rule) => rule.effect === 'allow');
   const allowed = exactAllowed ?? commandRules.allowed[0];
   if (allowed !== undefined) {
@@ -355,6 +360,22 @@ export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPoli
     };
   }
   return modeDecision(input);
+}
+
+/**
+ * **只认人工当场的单次放行**：强制保护与拒绝规则已在前面裁决；允许规则、任务预批准、审批模式
+ * 与完全访问一律不代放行。只读执行方申请越界直接拒（来源记模式策略），没人可问判 `no-channel`，
+ * 其余一律询问。
+ */
+function userOnceDecision(input: ApprovalPolicyInput): ApprovalPolicyDecision {
+  const verdict = { mode: input.mode, modeSource: input.modeSource };
+  if (input.sandboxMode === 'read-only') {
+    return { action: 'deny', source: 'mode-policy', ...verdict };
+  }
+  if (input.unattended) {
+    return { action: 'deny', source: 'no-channel', ...verdict };
+  }
+  return { action: 'prompt', source: 'mode-policy', ...verdict };
 }
 
 /** 规则与任务预批准都没裁决时，按审批模式裁决。 */

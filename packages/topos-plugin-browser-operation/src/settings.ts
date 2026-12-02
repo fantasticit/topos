@@ -27,15 +27,18 @@ export function createBrowserSettings(docs: DocStore) {
         if (value.revision !== params.expectedRevision) {
           throw new Error('BROWSER_SETTINGS_CONFLICT');
         }
+        // 空串表示清空、恢复自动查找；非空必须是完整路径。
+        const executable =
+          typeof params.executable === 'string' ? params.executable.trim() : undefined;
         if (
-          typeof params.executable !== 'string' ||
-          params.executable.length > 4096 ||
-          !path.isAbsolute(params.executable)
+          executable === undefined ||
+          executable.length > 4096 ||
+          (executable !== '' && !path.isAbsolute(executable))
         ) {
           throw new Error('BROWSER_EXECUTABLE_INVALID');
         }
         signal?.throwIfAborted();
-        const next = { revision: value.revision + 1, executable: params.executable };
+        const next = { revision: value.revision + 1, executable };
         await docs.write('settings.json', JSON.stringify(next));
         return next;
       });

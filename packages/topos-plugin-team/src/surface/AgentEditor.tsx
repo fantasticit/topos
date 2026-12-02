@@ -3,7 +3,6 @@ import { Alert, Select } from 'antd';
 import { Input } from '@topos/ui/controls.js';
 import { FolderOpen, Terminal } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
-import type { AgentRuntimeOption } from '@topos/ui/surface.js';
 import { effortsFor, type AgentEffort } from '../agent-effort.js';
 import type { AgentAccess, AgentProfile } from '../agent-profile.js';
 import {
@@ -86,7 +85,6 @@ export function AgentEditorView(props: {
   readonly initialProfile?: AgentProfile | undefined;
   readonly workspaceName: string;
   readonly profiles: readonly AgentProfile[];
-  readonly runtimes?: readonly AgentRuntimeOption[] | undefined;
   readonly workspaceId: string;
   readonly service: CollaborationService;
   readonly onPickFolder?: (() => Promise<string | undefined>) | undefined;
@@ -94,11 +92,7 @@ export function AgentEditorView(props: {
   readonly onDone: () => void;
 }) {
   const initial = props.initialProfile;
-  const runtimes = useMemo(() => props.runtimes ?? [], [props.runtimes]);
-  const runtimeChoices = useMemo(
-    () => runtimeChoicesOf(runtimes, props.profiles),
-    [runtimes, props.profiles],
-  );
+  const runtimeChoices = useMemo(() => runtimeChoicesOf(props.profiles), [props.profiles]);
   const [name, setName] = useState(initial?.displayName ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [avatar, setAvatar] = useState(initial?.avatar);
@@ -123,7 +117,7 @@ export function AgentEditorView(props: {
   const [effort, setEffort] = useState<AgentEffort | ''>(initial?.effort ?? '');
   const choice = runtimeChoices.find((one) => one.key === runtimeKey);
   const runtime = choice?.runtime ?? initial?.runtime ?? TOPOS_RUNTIME;
-  const modelValue = model ?? choice?.model ?? '';
+  const modelValue = model ?? '';
   const efforts = effortsFor(runtime);
   const overridable = runtime.kind === 'local-cli';
   const currentEffort = effort !== '' && efforts.includes(effort) ? effort : '';
@@ -222,7 +216,7 @@ export function AgentEditorView(props: {
                 options={runtimeChoices.map((one) => ({ label: one.label, value: one.key }))}
                 onChange={setRuntimeKey}
               />
-              <small>{runtimeHintOf(runtime, runtimes.length)}</small>
+              <small>{runtimeHintOf(runtime)}</small>
             </label>
             <label>
               工作目录

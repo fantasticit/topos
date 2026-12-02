@@ -50,6 +50,7 @@ export {
   type WorkItem,
   type WorkOperation,
   type WorkOrigin,
+  type WorkPerformer,
   type WorkRejectionCode,
   type WorkRejectionDetails,
   type WorkScope,

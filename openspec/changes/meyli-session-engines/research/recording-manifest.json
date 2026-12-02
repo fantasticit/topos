@@ -1,0 +1,185 @@
+{
+  "source": "用户沙箱外首批运行；退出码由用户报告",
+  "files": [
+    {
+      "file": "claude-approval-1796131839825.jsonl",
+      "sha256": "926b92e18c1364438b74d39ce108885bd3025745f8a9bd521ee260d32c654b42",
+      "lines": 121,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "claude-approval-1796131856444.jsonl",
+      "sha256": "ccba10ebd851e9cd34a062f3a5a66a67a01b6f681135f9a811739302e04f5bb5",
+      "lines": 237,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "claude-auto-1796132011160.jsonl",
+      "sha256": "48e3d9174114e5c1000b4bd118eda2ac1917c5464cf30d880453554ef903332a",
+      "lines": 152,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "claude-cancel-1796131874870.jsonl",
+      "sha256": "d0a77be42f394505d08e9b354ddd4426fed97cbd6d82f2935bf59110e08fe1cf",
+      "lines": 81,
+      "reportedExitCode": 1
+    },
+    {
+      "file": "claude-cancel-1796132075615.jsonl",
+      "sha256": "d02c2d41f255ba94067b974ae153d4457419cf114e6c36b06949526968b8e2db",
+      "lines": 4,
+      "reportedExitCode": 1
+    },
+    {
+      "file": "claude-catalog-1796131560323.jsonl",
+      "sha256": "228d3fca8fbef16bc1a5cce1b1a9cc12452decc5bd90448a787755ff67cc2693",
+      "lines": 11,
+      "reportedExitCode": null
+    },
+    {
+      "file": "claude-diff-1796132060332.jsonl",
+      "sha256": "ead2989a72225dda742f320740cb2d09a2530947ae942beed58709c5dc36adf7",
+      "lines": 109,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "claude-extension-1796131911503.jsonl",
+      "sha256": "a6f305dc6a422e29907301b9d016346a4df2b325cb3c8c0679eaf8db173801c0",
+      "lines": 53,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "claude-extension-preallowed-1796131922315.jsonl",
+      "sha256": "c9e7d62c6f3ded70a8d668bf418f74dc301ab44f9b3ccfce650c97af5b531a72",
+      "lines": 49,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "claude-network-1796132045805.jsonl",
+      "sha256": "75110dfebc8bd5575e40484d0ac8d7c05968cc8ce605dcf8c55710a1be017002",
+      "lines": 143,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "claude-preallowed-1796131894132.jsonl",
+      "sha256": "e2964a5d4ffe57b6e113582d6a8dd3a603223189c0be358079c1e1e50cf15d9f",
+      "lines": 189,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "claude-readonly-1796131959646.jsonl",
+      "sha256": "4a66ab69c0e39d6e28aace7df90195fdfc737b25e348ea1d7f011a8b822870cd",
+      "lines": 84,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "claude-resume-1796131689810.jsonl",
+      "sha256": "e1cd6369cd03e3caf1a8868b228579a820ba6d0475afdfd9250c645441dd26af",
+      "lines": 87,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "claude-stream-1796131627084.jsonl",
+      "sha256": "d0b4333da9bd421df3fd6b926a6bc8be07e4f4796b02fad337e7efbaf9e54c15",
+      "lines": 65,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "claude-stream-1796132074853.jsonl",
+      "sha256": "68bd960ccb0ed737fbadef77f49ab975a15d4fe6bd52a077255de94e80f53f38",
+      "lines": 4,
+      "reportedExitCode": 1
+    },
+    {
+      "file": "claude-timeout-1796131883618.jsonl",
+      "sha256": "03a6e26a2331b1f36df0a75730a26776ce1aeb58dc7ee9d5c356eae0b09c0972",
+      "lines": 71,
+      "reportedExitCode": 1
+    },
+    {
+      "file": "codex-approval-1796131732324.jsonl",
+      "sha256": "8fc26fc5699cc7563b1848913ff3bab6cf02563845032e2cc9f2438b15b7911d",
+      "lines": 178,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "codex-approval-1796131752644.jsonl",
+      "sha256": "6c9304d86c524ebf71b93addd563eac44bb2c58c8f2050723f71c7c882fb9be8",
+      "lines": 172,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "codex-approval-1796131772555.jsonl",
+      "sha256": "36d45d23d2e09006fda3a63d50a78870c69ce0b57ca2d6543ce36bea41acb814",
+      "lines": 80,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "codex-auto-1796131969181.jsonl",
+      "sha256": "34fd3f48f41893990040188328c3b559c51dcd9f715be3958c4d5457a9a4fd65",
+      "lines": 219,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "codex-cancel-1796131828401.jsonl",
+      "sha256": "b523d1cfdfd7479b065decfadd1896d1c611d1c91580c5b80ec73fc92491f5b0",
+      "lines": 84,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "codex-catalog-1796131557528.jsonl",
+      "sha256": "4e6abaff0e2b679a2690335ca48aaad6e48471904cfc7b44189722d201349e6f",
+      "lines": 13,
+      "reportedExitCode": null
+    },
+    {
+      "file": "codex-duplicate-1796131796554.jsonl",
+      "sha256": "06f76982ead73e4ccd89f5b4ec9caca848f1d8a613f8bb7dcaf25be923233bd4",
+      "lines": 177,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "codex-multi-1796131666598.jsonl",
+      "sha256": "54258e7555280e0c81656b0adcaf4047e629db6c53f76e67799b5a94660adb04",
+      "lines": 50,
+      "reportedExitCode": 1
+    },
+    {
+      "file": "codex-network-1796132027813.jsonl",
+      "sha256": "f26dd833cd42a0072a1c26df50aeca14768538373e0fb00fdc36805b6015a9fe",
+      "lines": 125,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "codex-permissions-1796131783413.jsonl",
+      "sha256": "7cd4aa30ca8e531857925733fc62eaa2d5119b2a3ebe99b0dfcc0e0a2057f188",
+      "lines": 96,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "codex-readonly-1796131930084.jsonl",
+      "sha256": "10d75523d901b4b49849a8ccea9aaa3f1c27d338d449efa04f3f4dee1b20961f",
+      "lines": 232,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "codex-recovery-1796131667437.jsonl",
+      "sha256": "88004e71a032726dd9cfcfb084a650ff6f6e40d67855e33ff26e558c245ff2fd",
+      "lines": 98,
+      "reportedExitCode": 0
+    },
+    {
+      "file": "codex-stream-1796131578549.jsonl",
+      "sha256": "3cfd3ea6a1ea974b0d6f7565c316e953cd9232bb6e3fedd63af3b27427b82b50",
+      "lines": 56,
+      "reportedExitCode": 1
+    },
+    {
+      "file": "codex-timeout-1796131815889.jsonl",
+      "sha256": "39edb459b24ec1db1cc3c06a1b8120ced4dcab1ddac6d350559c6bb6f0549d7b",
+      "lines": 101,
+      "reportedExitCode": 0
+    }
+  ]
+}

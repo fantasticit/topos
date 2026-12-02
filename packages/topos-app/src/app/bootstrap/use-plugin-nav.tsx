@@ -4,6 +4,7 @@ import { firstPaintSurfaces, useFirstPaintHint } from '@/app/bootstrap/first-pai
 import { activeCatalogSurfaces } from '@/features/capabilities/data/index.js';
 import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import { PluginCatalogIcon } from '@/features/capabilities/index.js';
+import { declaresConnection } from '@/features/capabilities/model/index.js';
 import type { MainRoute } from '@/app/routing/nav.js';
 import type { ColorScheme } from '@/shared/theme/theme.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
@@ -126,7 +127,9 @@ function navigationDetails(catalog: readonly PluginCatalogRow[], id: string, ico
   const owner = catalog.find((row) => row.surfaces.some((surface) => surface.id === id));
   const branded = owner?.capability.icon?.kind === 'brand';
   return {
-    extension: branded || owner?.connection !== undefined,
+    // 只有真正声明了外部连接的才算「扩展」；把宿主补的 `kind: 'none'` 也算进去，
+    // 所有插件页都会被当成扩展、从「更多」里剔掉。
+    extension: branded || declaresConnection(owner),
     icon:
       branded && owner ? (
         <PluginCatalogIcon row={owner} size={16} />

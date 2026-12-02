@@ -1,0 +1,35 @@
+/*
+ * 来源额度（Q01 模型菜单组头）。颜色只用既有主题变量；额度条是静态的，没有过渡动画，
+ * 减少动态效果下无需另配。
+ */
+
+/* Q01：组头右侧，数字在上、条在下；不收缩，窄窗下由左侧来源名先省略。 */
+.meter {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-readable-secondary);
+}
+.meterText {
+  white-space: nowrap;
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  min-width: 96px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: hsl(var(--border));
+}
+.barFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: hsl(var(--brand));
+}

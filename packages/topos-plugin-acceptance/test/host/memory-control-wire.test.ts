@@ -31,6 +31,7 @@ const METHODS = [
   'memory.settings.get',
   'memory.settings.update',
   'memory.instances.bind',
+  'memory.instances.bound',
   'memory.instances.list',
   'memory.instances.create',
   'memory.instances.update',
@@ -323,6 +324,19 @@ describe('Memory 插件控制面装配', () => {
           sessionId: 'wire-a-session',
         }),
       ).rejects.toMatchObject({ code: 'INSTANCE_SCOPE_CONFLICT' });
+      // 只读核对：绑定到自己这个实例答是；别的实例、没绑定的会话答否。
+      expect(await call('memory.instances.bound', { sessionId: 'wire-a-session' })).toEqual({
+        bound: true,
+      });
+      expect(
+        await call('memory.instances.bound', {
+          scope: { ...scope, instanceId: 'wire-b' },
+          sessionId: 'wire-a-session',
+        }),
+      ).toEqual({ bound: false });
+      expect(await call('memory.instances.bound', { sessionId: 'unbound-session' })).toEqual({
+        bound: false,
+      });
       const created = (await call('memory.instances.create', { text: '实例独立约定' })) as {
         id: string;
         revision: number;

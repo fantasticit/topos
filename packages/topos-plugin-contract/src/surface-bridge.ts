@@ -2,7 +2,8 @@ import { parsePageNavigationRequest, type PageNavigationRequest } from './surfac
 import { recordOf, exactKeys, nonEmptyText, smallJsonObjectOf } from './surface-parse-utils.js';
 import { parseProcessGrantRequest } from './surface-process-grants.js';
 import { parseNotificationRequest } from './surface-notifications.js';
-import { parseComposerInputTicket, type ComposerInputTicket } from './composer-input.js';
+import type { ComposerInputTicket } from './composer-input.js';
+import { parseComposerRequest } from './surface-composer-requests.js';
 import { createConversationInputOf, type CreateConversationInput } from './surface-conversation.js';
 import { validReportField, revealOffsetsFitHeight } from './surface-report-offsets.js';
 import type { DesktopAppearanceRequest } from './surface-desktop-appearance.js';
@@ -17,6 +18,8 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'composer.captureInput',
   'composer.applyInput',
   'composer.annotate',
+  'composer.openModelMenu',
+  'composer.holdSend',
   'catalog.read',
   'preference.read',
   'preference.write',
@@ -146,9 +149,9 @@ export type SurfacePlatformRequest =
   | { readonly capability: 'workspace.select'; readonly input: { readonly workspaceId: string } }
   | { readonly capability: 'composer.insertText'; readonly input: { readonly text: string } }
   /**
-   * 读输入框此刻的草稿开头收件人（design §23.15 v2 修订·偏差 2）：**只在收件人来自调用方插件自己的
-   * `@` 来源时回它**，别的插件的收件人一律答「没有」；`addressed` 说这一句是否交给调用方（收件人
-   * 是它的，或这条会话归它处理）。
+   * 读输入框此刻「这一句交给谁」（design §23.15 v2 修订·偏差 2）：`addressed` 说这一句是否交给调用方
+   * （选中的是它的引擎行，或这条会话归它处理）；`engine` **只在选中的引擎行属于调用方时回它**，
+   * 别的插件的一律答 `null`；`modelMenu` 说此刻有没有可打开的模型菜单。
    */
   | { readonly capability: 'composer.draft'; readonly input: Readonly<Record<never, never>> }
   | { readonly capability: 'composer.captureInput'; readonly input: Readonly<Record<never, never>> }
@@ -164,6 +167,19 @@ export type SurfacePlatformRequest =
       readonly capability: 'composer.annotate';
       readonly input: { readonly value: Readonly<Record<string, unknown>> | null };
     }
+  /**
+   * 打开承载这块界面的输入框自带的模型菜单，由用户自己挑选；界面不能指定或改写所选模型。
+   * 回 `{ accepted }`：此刻没有可打开的菜单即 `false`。
+   */
+  | {
+      readonly capability: 'composer.openModelMenu';
+      readonly input: Readonly<Record<never, never>>;
+    }
+  /**
+   * 请承载这块界面的输入框暂停 / 恢复发送（草稿照旧可编辑、不清空）。只在这一句交给调用方时
+   * 作数，别的插件说了不算；界面卸下即自动恢复。回 `{ accepted }`。
+   */
+  | { readonly capability: 'composer.holdSend'; readonly input: { readonly held: boolean } }
   | {
       readonly capability: 'catalog.read';
       readonly input:
@@ -294,36 +310,6 @@ function parseWorkspaceRequest(
       : null;
   }
   return parseComposerRequest(capability, input);
-}
-
-/** 序列化后不超过上限的纯 JSON 对象；循环引用、超限或不是对象一律不认。 */
-function parseComposerRequest(
-  capability: string,
-  input: Readonly<Record<string, unknown>>,
-): SurfacePlatformRequest | null {
-  if (capability === 'composer.captureInput') {
-    return exactKeys(input, []) ? { capability, input: {} } : null;
-  }
-  if (capability === 'composer.applyInput') {
-    const ticket = parseComposerInputTicket(input.ticket);
-    return exactKeys(input, ['ticket', 'text']) &&
-      ticket !== null &&
-      nonEmptyText(input.text) &&
-      input.text.length <= 32000
-      ? { capability, input: { ticket, text: input.text } }
-      : null;
-  }
-  if (capability === 'composer.draft') {
-    return exactKeys(input, []) ? { capability, input: {} } : null;
-  }
-  if (capability !== 'composer.annotate' || !exactKeys(input, ['value'])) {
-    return null;
-  }
-  if (input.value === null) {
-    return { capability, input: { value: null } };
-  }
-  const value = smallJsonObjectOf(input.value);
-  return value === null ? null : { capability, input: { value } };
 }
 
 function parseCatalogRequest(

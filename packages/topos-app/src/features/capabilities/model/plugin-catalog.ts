@@ -111,6 +111,14 @@ export type PluginInspectorSurface = PluginCatalogSurface & {
   readonly visibleWhen: (typeof VISIBILITIES)[number];
 };
 
+/**
+ * 插件是否声明了外部连接。宿主给没有连接的插件补 `{ kind: 'none' }`，所以「有这个字段」不等于
+ * 「有连接」——插件卡的连接状态与侧栏的「扩展」分组都按这一处判。
+ */
+export function declaresConnection(row: Pick<PluginCatalogRow, 'connection'> | undefined): boolean {
+  return row?.connection !== undefined && row.connection.kind !== 'none';
+}
+
 export interface PluginCatalogRow {
   readonly reason?: string | undefined;
   readonly connection?: PluginConnectionDeclaration;

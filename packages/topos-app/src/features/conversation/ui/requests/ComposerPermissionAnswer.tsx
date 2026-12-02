@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Select } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 import { ShieldAlert as ShieldWarning } from '@topos/ui/icons.js';
+import { BrandIcon } from '@topos/ui/shared/ui/BrandIcon.js';
 import type { PermissionRequest } from '@topos/core/protocol';
 import type { AnswerAction } from '@/features/conversation/model/requests/pending-request.js';
 import {
@@ -9,9 +10,43 @@ import {
   approvalCandidateRange,
   approvalModeLabel,
   approvalTargetLabel,
+  approvalTitle,
   approvalViolationTarget,
 } from '@/features/conversation/model/requests/approval-presentation.js';
 import styles from '@/features/conversation/ui/requests/composer-permission.module.css';
+
+/**
+ * 卡头：「权限审批 · {标题}」、请求方标记（只在执行方发起时有）与审批模式。
+ *
+ * 请求方标记是品牌图标加名称；图按不透明种子由贡献方清单解析，查不到就只显示名称，不放占位图标。
+ * 插件标识只进审计，不上屏。
+ */
+function PermissionHeader(props: { request: PermissionRequest }) {
+  const { request } = props;
+  const title = approvalTitle(request);
+  const requester = request.requester;
+  return (
+    <header
+      className={styles.head}
+      data-permission-header
+      data-permission-category={request.category}
+    >
+      <strong className={requester === undefined ? undefined : styles.titleWithRequester}>
+        <ShieldWarning size={16} aria-hidden /> 权限审批
+        {title ? ` · ${title}` : ''}
+        {requester === undefined ? null : (
+          <span className={styles.requester} data-request-requester={requester.product ?? ''}>
+            <BrandIcon seed={requester.product} fallback={null} size={14} />
+            <span className={styles.requesterName} data-request-requester-name>
+              {requester.name}
+            </span>
+          </span>
+        )}
+      </strong>
+      <span>{approvalModeLabel(request.approvalMode)}</span>
+    </header>
+  );
+}
 
 export function ComposerPermissionAnswer(props: {
   request: PermissionRequest;
@@ -47,13 +82,7 @@ export function ComposerPermissionAnswer(props: {
     cwd ?? (request.violation.kind === 'command.exact' ? request.violation.cwd : undefined);
   return (
     <section className={styles.panel} data-permission-panel>
-      <header className={styles.head} data-permission-header>
-        <strong>
-          <ShieldWarning size={16} aria-hidden /> 权限审批
-          {request.toolName ? ` · ${request.toolName}` : ''}
-        </strong>
-        <span>{approvalModeLabel(request.approvalMode)}</span>
-      </header>
+      <PermissionHeader request={request} />
       <h3 className={styles.confirmTitle}>
         {selected === undefined
           ? '请选择授权范围'

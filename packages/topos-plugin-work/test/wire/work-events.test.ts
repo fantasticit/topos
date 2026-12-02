@@ -113,6 +113,7 @@ describe('增量而非全量 · 这是本次增补的全部理由', () => {
       waivers: [{ constraint: 'required', reason: '上游永久失败，这一步已无从做起' }],
       dependsOn: ['w-2', 'w-3'],
       assigneeRef: 'r-1',
+      performer: { ref: 'p-1', label: '甲' },
     };
     const mutations: readonly [keyof WorkItemView, WorkItemView][] = [
       ['id', { ...base, id: 'w-other' }],
@@ -132,6 +133,8 @@ describe('增量而非全量 · 这是本次增补的全部理由', () => {
        * `dependsOn` 在这里翻过一次一模一样的车。
        */
       ['assigneeRef', { ...base, assigneeRef: 'r-2' }],
+      // 展示身份与并发键是两栏：只换承接者时，只有这一栏会变（协议 v2.7）。
+      ['performer', { ...base, performer: { ref: 'p-2', label: '甲' } }],
     ];
 
     for (const [field, mutated] of mutations) {

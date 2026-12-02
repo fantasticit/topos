@@ -1,0 +1,60 @@
+/** 引擎的合成档案（界面只读，不配置）。 */
+export interface ExternalProfile {
+  readonly id: string;
+  readonly name: string;
+  readonly provider: 'codex' | 'claude';
+  readonly command: string;
+  readonly enabled: boolean;
+  readonly model?: string;
+}
+export interface Availability {
+  readonly evidence?: 'execution';
+  readonly successfulAt?: number;
+  readonly state:
+    | 'not-installed'
+    | 'permission-required'
+    | 'check-failed'
+    | 'incompatible'
+    | 'not-authenticated'
+    | 'auth-unknown'
+    | 'ready';
+  /** 结论的真实类别（协议字段，不上屏）；同一状态下按它区分恢复动作。 */
+  readonly cause?: import('../../failure-cause.js').FailureCause;
+  readonly version?: string;
+  readonly detail?: string;
+  readonly guide?: string;
+  /** 这条结论是什么时候得出的；老的后台不回这一格时界面只摆状态。 */
+  readonly checkedAt?: number;
+}
+
+/** 一条落了盘的检查结论：`Availability` 加上它说的是哪个档案。 */
+export interface ExternalCheck extends Availability {
+  readonly profileId: string;
+}
+
+/** 两款引擎的合成档案与各自已落盘的检查结论，一次取回。 */
+export interface ExternalAgentCatalog {
+  readonly profiles: readonly ExternalProfile[];
+  readonly checks: readonly ExternalCheck[];
+}
+
+/** 本插件界面取数的口子（`data/port.ts`）。 */
+export interface LocalEnginesPort {
+  readonly scopeId?: string;
+  connected?(): boolean;
+  list(): Promise<ExternalAgentCatalog>;
+  check(id: string): Promise<Availability>;
+  /** 授权列模型与检查用的那份进程请求；平台没交进程授权口时缺席。 */
+  authorize?(profile: Pick<ExternalProfile, 'id' | 'provider' | 'command'>): Promise<boolean>;
+  /** 本插件的任务一变就回调（订本插件的任务变化主题）。 */
+  watch?(changed: () => void): () => void;
+}
+export const AVAILABILITY_LABELS: Readonly<Record<Availability['state'], string>> = {
+  'not-installed': '未找到程序',
+  'permission-required': '需要程序授权',
+  'check-failed': '检查失败',
+  incompatible: '版本不兼容',
+  'not-authenticated': '尚未登录',
+  'auth-unknown': '认证状态未知',
+  ready: '可用',
+};

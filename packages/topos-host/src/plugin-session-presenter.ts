@@ -30,10 +30,13 @@ export class PluginPresentationInvalidError extends Error {
   }
 }
 
-/** 实时帧按 (会话, 轮次) 分账：同一轮的帧序号连续，客户端按轮次去重。 */
+/**
+ * 实时帧按 (会话, 轮次) 分账：同一轮的帧序号连续，客户端按轮次去重。按轮认领的一轮由平台发的
+ * 运行开始、结束帧也记在这同一本账上（`plugin-session-turn.ts`），序号才与插件的帧连得上。
+ */
 const journals = new WeakMap<ToposHost, Map<string, ServerJournal>>();
 
-function journalOf(host: ToposHost, sessionId: string, runId: string): ServerJournal {
+export function turnJournalOf(host: ToposHost, sessionId: string, runId: string): ServerJournal {
   let store = journals.get(host);
   if (store === undefined) {
     store = new Map();
@@ -108,7 +111,7 @@ function live(
   if (host.sessions.get(target.sessionId)?.workspaceId !== target.workspaceId) {
     return;
   }
-  const journal = journalOf(host, target.sessionId, runId);
+  const journal = turnJournalOf(host, target.sessionId, runId);
   for (const event of events) {
     host.emitFrame(target.sessionId, journal.event(event));
   }

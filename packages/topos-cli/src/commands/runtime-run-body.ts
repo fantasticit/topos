@@ -23,6 +23,8 @@ import type { InputResponder, PermissionResponder } from '@topos/core';
 import {
   createPluginExtensionSlotAccess,
   type ActivePluginRunContributions,
+  type PluginContributionRegistry,
+  type PluginRunPeersFor,
 } from '@topos/plugin-runtime';
 
 import { capabilitiesOf } from './runtime-capabilities.js';
@@ -38,6 +40,7 @@ import { enabledCliPluginIds } from './plugin-enabled-policy.js';
 import { captureCliPluginGeneration, type CliPluginGeneration } from './plugin-generation.js';
 import type { RunBody, RunChannel } from './serve.js';
 import { createCliApprovalPolicy } from './cli-security.js';
+import { cliPeerAccess } from './plugin-peer-control.js';
 import {
   closeCliPluginSessionScope,
   closeCliPluginWorkspaceScope,
@@ -146,6 +149,29 @@ export function respondersOf(channel: RunChannel): {
  * 但**注入口必须存在**：没有它，审批这条链在本宿主上永远只能被替身验证，
  * 而审批是协议里最难事后修改的那一部分。
  */
+/** 运行附件的插件间调用端口：与命令行插件命令同一种签发，按运行贡献所属插件这一代。 */
+function runPeersFor(
+  registry: PluginContributionRegistry | undefined,
+  run: ReturnType<typeof beginRun>,
+  env: Readonly<Record<string, string | undefined>> | undefined,
+): PluginRunPeersFor | undefined {
+  if (registry === undefined) {
+    return undefined;
+  }
+  const workspace = run.session.workspace;
+  return (plugin) =>
+    cliPeerAccess(
+      {
+        registry,
+        runtime: workspace.process,
+        userId: workspace.userId,
+        workspaceId: workspace.workspaceId,
+        environment: env ?? {},
+      },
+      plugin,
+    );
+}
+
 export function createTurnRunBody(options: TurnRunOptions): RunBody {
   return async (channel: RunChannel) => {
     const run = beginRun(options.session, {
@@ -210,16 +236,19 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         ...(fallbackBoundary === undefined ? {} : { boundaryForTools: () => fallbackBoundary }),
         ...(options.now === undefined ? {} : { now: options.now }),
       };
-      const activePluginRun = await materialized.execution.activateRun({
-        run,
-        config: baseConfig,
-        environment: options.env ?? {},
-        input: responders.ask,
-        events: channel.emit,
-        extensionSlots:
-          pluginDataRun?.extensionSlots ??
-          createPluginExtensionSlotAccess(generation.snapshot.registry),
-      });
+      const activePluginRun = await materialized.execution.activateRun(
+        {
+          run,
+          config: baseConfig,
+          environment: options.env ?? {},
+          input: responders.ask,
+          events: channel.emit,
+          extensionSlots:
+            pluginDataRun?.extensionSlots ??
+            createPluginExtensionSlotAccess(generation.snapshot.registry),
+        },
+        runPeersFor(generation.snapshot.registry, run, options.env),
+      );
       pluginRun = activePluginRun;
       generation.assertCurrent();
       const attachedConfig = activePluginRun.config as AgentConfig;

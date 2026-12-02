@@ -18,7 +18,7 @@ describe('插件事件类型：contract 与 core 一致', () => {
   });
 
   it('contract 生成的每一个类型，core 都认作插件事件与扩展事件，且可反解回原插件', () => {
-    for (const pluginId of ['@topos/plugin-external-agent', '@scope/a-b', '@scope/a_b']) {
+    for (const pluginId of ['@topos/plugin-local-engines', '@scope/a-b', '@scope/a_b']) {
       const type = pluginEventType(pluginId, 'state-changed');
       expect(isPluginEventType(type)).toBe(true);
       expect(isExtensionEventType(type)).toBe(true);

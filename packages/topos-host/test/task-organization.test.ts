@@ -7,9 +7,15 @@ it('任务偏好CAS、标签增量关联和删除预览从真实RPC贯通', asyn
     const next = await f.rpc('task.organize.patch', {
       ...f.ref,
       expectedRevision: current.revision,
-      patch: { notificationsMuted: true, snooze: { kind: 'indefinite' } },
+      patch: { notificationsMuted: true },
     });
     expect(next.notificationsMuted).toBe(true);
+    // 收件箱删除后，延期与已读位置不再是可写字段。
+    for (const patch of [{ snooze: { kind: 'indefinite' } }, { readThroughActivity: 1 }]) {
+      await expect(
+        f.rpc('task.organize.patch', { ...f.ref, expectedRevision: next.revision, patch }),
+      ).rejects.toMatchObject({ data: { code: 'INVALID_PARAMS' } });
+    }
     await expect(
       f.rpc('task.organize.patch', {
         ...f.ref,
@@ -33,22 +39,29 @@ it('任务偏好CAS、标签增量关联和删除预览从真实RPC贯通', asyn
     await f.dispose();
   }
 });
-it('显示与语言偏好按用户模式隔离，语言切换不改回答语言', async () => {
+it('显示偏好只有列表一种模式，语言切换不改回答语言', async () => {
   const f = await q1Fixture();
   try {
+    const value = {
+      style: 'card',
+      sortBy: 'activity',
+      groupBy: 'state',
+      fields: ['time'],
+      filters: { tagIds: [] },
+    };
     const saved = await f.rpc('task.view-preferences.set', {
-      mode: 'inbox',
+      mode: 'list',
       expectedRevision: 0,
-      value: {
-        style: 'card',
-        sortBy: 'activity',
-        groupBy: 'state',
-        fields: ['time'],
-        filters: { tagIds: [] },
-      },
+      value,
     });
     expect(saved.value.style).toBe('card');
-    expect((await f.rpc('task.view-preferences.get', { mode: 'list' })).revision).toBe(0);
+    expect((await f.rpc('task.view-preferences.get', { mode: 'list' })).revision).toBe(1);
+    for (const call of [
+      f.rpc('task.view-preferences.get', { mode: 'inbox' }),
+      f.rpc('task.view-preferences.set', { mode: 'inbox', expectedRevision: 0, value }),
+    ]) {
+      await expect(call).rejects.toMatchObject({ data: { code: 'INVALID_VIEW_MODE' } });
+    }
     const locale = await f.rpc('locale.preferences.set', { expectedRevision: 0, requested: 'en' });
     expect(locale.requested).toBe('en');
     expect(locale.effectiveLocale).toBe('zh-CN');

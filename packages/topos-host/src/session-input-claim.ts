@@ -5,6 +5,8 @@
  * 宿主不认识任何认领者，也不读附注内容：附注按插件标识原样分发（只交给键名对应的那个
  * 插件），排队私有状态只交回排队的那个插件。认领失败原样抛给提交方——**绝不静默回落主模型**。
  */
+import { randomUUID } from 'node:crypto';
+
 import {
   openSessionContext,
   openSessionLog,
@@ -14,6 +16,8 @@ import {
 } from '@topos/core';
 import {
   PLUGIN_SESSION_QUEUE_ACTIONS,
+  type PluginSessionContextFragment,
+  type PluginSessionPersona,
   type PluginSessionQueueAction,
   type PluginSessionRef,
 } from '@topos/plugin-node-api';
@@ -32,6 +36,7 @@ import { assertRestartAllowed } from './restart-readiness.js';
 import { optionalString, optionalStringArray, requiredString } from './json-rpc.js';
 import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import {
+  beginClaimTurn,
   publishedQueueOf,
   rememberSessionHolder,
   recordSessionClaim,
@@ -39,6 +44,9 @@ import {
   sessionClaimantOf,
 } from './plugin-session-control.js';
 import { userTurnFrame } from './session-frames.js';
+import { sessionContextOf } from './session-engine-context.js';
+import { sessionPersonaOf } from './session-engine-persona.js';
+import { engineNeedsNewSession, engineUnclaimed } from './session-engines.js';
 import { cancelOrphanedSummon, settledSummonSweeps } from './summon-release.js';
 import type { QueuedInput } from './types.js';
 
@@ -84,9 +92,94 @@ async function holderPresent(host: ToposHost, pluginId: string): Promise<boolean
     );
 }
 
+/** 点名引擎的一句随选择交给拥有者的两样东西：会话召唤的人格与插件贡献的上下文。 */
+interface EngineHandoff {
+  readonly persona?: PluginSessionPersona | undefined;
+  readonly context?: readonly PluginSessionContextFragment[] | undefined;
+}
+
+function claimInputOf(input: QueuedInput, handoff: EngineHandoff) {
+  const { persona, context } = handoff;
+  return {
+    id: input.id,
+    text: input.text,
+    at: input.at,
+    preapproved: input.preapproval !== undefined,
+    ...(input.inputId === undefined ? {} : { inputId: input.inputId }),
+    ...(input.annotations === undefined ? {} : { annotations: input.annotations }),
+    ...(input.claimState === undefined ? {} : { claimState: input.claimState }),
+    ...(input.engine === undefined
+      ? {}
+      : {
+          engine: {
+            ...input.engine,
+            ...(persona === undefined ? {} : { persona }),
+            ...(context === undefined || context.length === 0 ? {} : { context }),
+          },
+        }),
+  };
+}
+
+/** 没人认领时：点了引擎的一句、已归属的会话都拒收；只有两者皆无才交主模型。 */
+function assertUnheld(input: QueuedInput, holder: string | undefined): void {
+  if (input.engine !== undefined) {
+    // 点了名的拥有者没接手：拒收，绝不交主模型或本机文本客户端。
+    throw engineUnclaimed(input.engine.owner);
+  }
+  if (holder !== undefined) {
+    // 已归属的会话不交主模型：认领者在场却没接手，同样 fail-closed。
+    throw new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_DECLINED_MESSAGE, {
+      rpcCode: -32010,
+      httpStatus: 409,
+      details: { pluginId: holder, declined: true },
+    });
+  }
+}
+
+/**
+ * 点了引擎的一句在问认领之前先过这道：归属不转让——已归别的插件的会话要求换新会话；拥有者
+ * 不在场即拒。都不写任何东西。没有归属的会话（含已有对话的）照常交拥有者按轮认领：选引擎只
+ * 决定这一句由谁执行，不改会话归属。过了这道再取会话召唤的人格（解析不动即拒），最后收齐
+ * 插件贡献的上下文（失败的那份不带，不拒），一并交回调用方。
+ */
+async function assertEngineTarget(
+  host: ToposHost,
+  session: PluginSessionRef,
+  input: QueuedInput & { readonly engine: NonNullable<QueuedInput['engine']> },
+  holder: string | undefined,
+): Promise<EngineHandoff> {
+  const owner = input.engine.owner;
+  if (holder !== undefined && holder !== owner) {
+    throw engineNeedsNewSession(owner);
+  }
+  if (!(await holderPresent(host, owner))) {
+    throw engineUnclaimed(owner);
+  }
+  const persona = await sessionPersonaOf(host, session.workspaceId, session.sessionId);
+  const context = await sessionContextOf(host, session.workspaceId, session.sessionId, input.text);
+  return { persona, context };
+}
+
+/**
+ * 先写归属事实再启动：认领者此后缺席，这条会话不会落到主模型上。只有认领者明确要整会话持有
+ * （`holdSession`）才写；点了引擎的一句本身不构成持有。
+ * 认领者可能已在认领中自己写过（绑定与留痕一次追加），重读一次，归属事实只留一条。
+ */
+async function holdSession(
+  host: ToposHost,
+  log: ReturnType<typeof openSessionLog>,
+  sessionId: string,
+  pluginId: string,
+): Promise<void> {
+  if (sessionHolderOf(await log.records()) === undefined) {
+    await log.append([sessionHolderEvent(pluginId, Date.now())]);
+  }
+  rememberSessionHolder(host, sessionId, pluginId);
+}
+
 /**
  * 问一遍。认领了返回 `true`（这一句已经交出去或排进平台队列），没人认领返回 `false`，
- * 由调用方交主模型。
+ * 由调用方交主模型。带引擎选择的一句永远不返回 `false`：要么交给拥有者，要么抛错。
  */
 export async function claimSessionInput(
   host: ToposHost,
@@ -114,41 +207,37 @@ export async function claimSessionInput(
       throw holderUnavailable(holder);
     }
   }
+  // 点了引擎的一句：会话召唤的人格与插件贡献的上下文随选择一起只交给拥有者；召唤解析不动当场抛，
+  // 不启动执行方。
+  const handoff: EngineHandoff =
+    input.engine === undefined
+      ? {}
+      : await assertEngineTarget(host, session, { ...input, engine: input.engine }, holder);
   if (host.pluginContributions === undefined) {
     return false;
   }
   // 认领者的会话状态挂在它的生命周期上；先确保用户作用域已经打开。
   await openHostPluginUserScope(host);
+  // 点了引擎的一句与已归属的会话同一机制：只问那一个插件。
+  const only = holder ?? input.engine?.owner;
+  // 按轮认领时这一句就是一轮运行；标识预先分配，认领者的呈现帧与平台的生命周期帧共用它。
+  const turnRunId = `turn-${randomUUID()}`;
   const result = await claimPluginSessionInput(
     host.pluginContributions,
     {
       session,
-      input: {
-        id: input.id,
-        text: input.text,
-        at: input.at,
-        preapproved: input.preapproval !== undefined,
-        ...(input.inputId === undefined ? {} : { inputId: input.inputId }),
-        ...(input.annotations === undefined ? {} : { annotations: input.annotations }),
-        ...(input.claimState === undefined ? {} : { claimState: input.claimState }),
-      },
+      input: claimInputOf(input, handoff),
       fromQueue,
       phase: record.phase,
       backlog: host.sessions.hasBacklog(sessionId),
+      turn: { runId: turnRunId },
       transformInput: transformFor(host, session),
-      ...(holder === undefined ? {} : { heldBy: holder }),
+      ...(only === undefined ? {} : { heldBy: only }),
     },
     await enabledPluginIdsOf(host),
   );
   if (result.kind === 'unclaimed') {
-    if (holder !== undefined) {
-      // 已归属的会话不交主模型：认领者在场却没接手，同样 fail-closed。
-      throw new HostError(SESSION_HOLDER_UNAVAILABLE_CODE, SESSION_HOLDER_DECLINED_MESSAGE, {
-        rpcCode: -32010,
-        httpStatus: 409,
-        details: { pluginId: holder, declined: true },
-      });
-    }
+    assertUnheld(input, holder);
     return false;
   }
   await freezeInputPreferences(host, sessionId);
@@ -162,15 +251,16 @@ export async function claimSessionInput(
     return true;
   }
   if (result.holdSession && holder === undefined) {
-    // 先写归属事实再启动：认领者此后缺席，这条会话不会落到主模型上。
-    await log.append([sessionHolderEvent(result.plugin.id, Date.now())]);
-    rememberSessionHolder(host, sessionId, result.plugin.id);
+    await holdSession(host, log, sessionId, result.plugin.id);
   }
   const claim = recordSessionClaim(host, sessionId, result.plugin.id);
   const userFrame = userTurnFrame(input.text, input.at);
   claim.userFrameIds.set(input.id, userFrame.runId);
   host.emitFrame(sessionId, userFrame);
   host.emitStatus(sessionId, 'running');
+  if (!result.holdSession && holder === undefined) {
+    beginClaimTurn(host, sessionId, claim, turnRunId);
+  }
   try {
     result.start();
   } catch (error) {

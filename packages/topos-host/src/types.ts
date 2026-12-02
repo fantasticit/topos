@@ -89,6 +89,12 @@ export interface HostSession {
  * 有人在场的运行，可写集合退回整个主目录——而这一切发生在**没有任何人在场**的时候，
  * 沿途一个字都不会说。
  */
+/** 已校验过的引擎选择：拥有者插件标识 + 交给它的三格选择（`ref` 原样转交，宿主不解析）。 */
+export interface SubmittedEngine {
+  readonly owner: string;
+  readonly selection: import('@topos/plugin-contract').PluginSessionEngineSelection;
+}
+
 export interface QueuedInput {
   readonly modelGroupId?: string;
   readonly selectedModel?: import('./model-groups.js').AcceptedModelSelection;
@@ -100,6 +106,10 @@ export interface QueuedInput {
    * 只把 `annotations[认领者]` 交给认领者；公开队列项原样回显（这是客户端自己交的数据）。
    */
   readonly annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
+  /**
+   * 本句点名的整会话执行引擎。随队列保留：放行时仍只问拥有者，没人认领即拒，不交主模型。
+   */
+  readonly engine?: SubmittedEngine | undefined;
   /** 认领者把这一句交平台排队时留的私有状态；只交回它自己，不向控制面公开。 */
   readonly claimState?:
     { readonly pluginId: string; readonly state: Readonly<Record<string, unknown>> } | undefined;

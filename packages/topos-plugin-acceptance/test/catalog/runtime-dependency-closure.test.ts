@@ -28,6 +28,7 @@ interface WorkspacePlugin {
   readonly name: string;
   readonly runtimeEntry?: string | undefined;
   readonly runtimeDependencies?: unknown;
+  readonly runtimeDependencyOmissions?: unknown;
   readonly required: readonly string[];
 }
 
@@ -42,7 +43,10 @@ function workspacePlugins(): ReadonlyMap<string, WorkspacePlugin> {
     }
     const manifest = JSON.parse(text) as {
       readonly name: string;
-      readonly topos?: { readonly runtimeDependencies?: unknown };
+      readonly topos?: {
+        readonly runtimeDependencies?: unknown;
+        readonly runtimeDependencyOmissions?: unknown;
+      };
       readonly toposPlugin?: {
         readonly runtime?: { readonly entry?: string };
         readonly capability?: {
@@ -57,6 +61,7 @@ function workspacePlugins(): ReadonlyMap<string, WorkspacePlugin> {
       name: manifest.name,
       runtimeEntry: manifest.toposPlugin.runtime?.entry,
       runtimeDependencies: manifest.topos?.runtimeDependencies,
+      runtimeDependencyOmissions: manifest.topos?.runtimeDependencyOmissions,
       required: (manifest.toposPlugin.capability?.dependencies ?? [])
         .filter((dependency) => dependency.required)
         .map((dependency) => dependency.id),
@@ -103,20 +108,34 @@ const LAZY_RESOLVE =
   /(?:\brequire|\)|\bimport\.meta)\.resolve\(\s*['"]((?:@[^'"/]+\/)?[^'"./][^'"]*)['"]/g;
 const STATIC_IMPORT =
   /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)['"]((?:@[^'"/]+\/)?[^'"./][^'"]*)['"]/g;
+/**
+ * dist 里按需 `import('包名')`：入口加载时不会走到，第一次用到才解析（曾因此漏铺依赖）。
+ * 只认合法包名形状，排除打包产物里模板字符串拼出的 `import("{0}")` 一类。
+ */
+const LAZY_IMPORT =
+  /\bimport\(\s*['"]((?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*(?:\/[\w.-]+)*)['"]\s*\)/g;
+
+/** 说明符所属的包名（`@scope/name/sub` → `@scope/name`）。 */
+function packageNameOf(specifier: string): string {
+  const parts = specifier.split('/');
+  return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier);
+}
 
 /**
- * 入口 import 不会走到的解析：dist 里按需 `require.resolve` 的包（如被拉起的子进程），
- * 以及随包分发（`package.json#files`）、在 dist 之外运行的脚本的静态依赖。二者都只能在
- * 用到时才炸。测试夹具等未声明分发的文件不算。
+ * 入口 import 不会走到的解析：dist 里按需 `require.resolve` 或 `import()` 的包（如被拉起的
+ * 子进程、延迟加载的库），以及随包分发（`package.json#files`）、在 dist 之外运行的脚本的静态
+ * 依赖。三者都只能在用到时才炸。测试夹具等未声明分发的文件不算。
+ *
+ * 按需 `import()` 只核对插件自己 `dependencies` 里声明过的包：没声明的是刻意的可选引用
+ * （找不到就降级），不在本条判据之内。
  */
 async function deferredSpecifiers(packageRoot: string): Promise<readonly [string, string][]> {
-  const shipped = new Set(
-    (
-      JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
-        readonly files?: readonly string[];
-      }
-    ).files ?? [],
-  );
+  const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
+    readonly files?: readonly string[];
+    readonly dependencies?: Readonly<Record<string, string>>;
+  };
+  const shipped = new Set(manifest.files ?? []);
+  const declared = new Set(Object.keys(manifest.dependencies ?? {}));
   const pairs: [string, string][] = [];
   for (const entry of await readdir(packageRoot, { recursive: true, withFileTypes: true })) {
     const file = path.join(entry.parentPath, entry.name);
@@ -125,8 +144,16 @@ async function deferredSpecifiers(packageRoot: string): Promise<readonly [string
       continue;
     }
     const text = readFileSync(file, 'utf8');
-    const pattern = relative[0] === 'dist' ? LAZY_RESOLVE : STATIC_IMPORT;
-    for (const match of text.matchAll(pattern)) {
+    const matches =
+      relative[0] === 'dist'
+        ? [
+            ...text.matchAll(LAZY_RESOLVE),
+            ...[...text.matchAll(LAZY_IMPORT)].filter(
+              (match) => match[1] !== undefined && declared.has(packageNameOf(match[1])),
+            ),
+          ]
+        : [...text.matchAll(STATIC_IMPORT)];
+    for (const match of matches) {
       if (match[1] !== undefined && !match[1].startsWith('node:')) {
         pairs.push([file, match[1]]);
       }
@@ -179,19 +206,25 @@ function packageNameAt(parentPath: string, name: string): string | undefined {
   return scoped && parent.startsWith('@') ? `${parent}/${name}` : undefined;
 }
 
-/** 目录里任意层级 `node_modules` 下出现的浏览器依赖。 */
-async function browserPackagesUnder(root: string): Promise<readonly string[]> {
+/** 目录里任意层级 `node_modules` 下出现的、属于给定名单的包。 */
+async function packagesUnder(root: string, names: ReadonlySet<string>): Promise<readonly string[]> {
   const found = new Set<string>();
   for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
     if (!entry.isDirectory()) {
       continue;
     }
     const name = packageNameAt(entry.parentPath, entry.name);
-    if (name !== undefined && BROWSER_ONLY.has(name)) {
+    if (name !== undefined && names.has(name)) {
       found.add(name);
     }
   }
   return [...found].sort();
+}
+
+/** 插件清单声明为永不随包的传递依赖（`topos.runtimeDependencyOmissions`）。 */
+function declaredOmissions(owner: string): ReadonlySet<string> {
+  const omissions = PLUGINS.get(owner)?.runtimeDependencyOmissions;
+  return new Set(Array.isArray(omissions) ? (omissions as string[]) : []);
 }
 
 /**
@@ -249,7 +282,9 @@ describe('官方插件的后台依赖闭包', () => {
           { activate: 'function', missing: [] },
         );
         expect(await unpublishedEntries(packageRoot)).toEqual([]);
-        expect(await browserPackagesUnder(staged.root)).toEqual([]);
+        expect(await packagesUnder(staged.root, BROWSER_ONLY)).toEqual([]);
+        // 声明为不随包的传递依赖一个都不得出现在目录里。
+        expect(await packagesUnder(staged.root, declaredOmissions(owner))).toEqual([]);
       } finally {
         await staged.dispose();
       }

@@ -200,7 +200,7 @@
       "windowsTests": [
         "test/history/",
         "test/task-organization.test.ts",
-        "test/task-inbox.test.ts",
+        "test/task-attention.test.ts",
         "test/task-recovery.test.ts",
         "test/session-operation-gate.test.ts",
         "test/auxiliary/"
@@ -208,7 +208,7 @@
       "tests": [
         "test/history/",
         "test/task-organization.test.ts",
-        "test/task-inbox.test.ts",
+        "test/task-attention.test.ts",
         "test/task-recovery.test.ts",
         "test/session-operation-gate.test.ts",
         "test/auxiliary/"
@@ -950,12 +950,6 @@
       "workspace": "@topos/plugin-browser-operation",
       "windowsTests": ["test/session.test.ts", "test/control.test.ts"],
       "tests": ["test/session.test.ts", "test/control.test.ts"]
-    },
-    {
-      "sources": ["packages/topos-plugin-local-input/src/"],
-      "workspace": "@topos/plugin-local-input",
-      "windowsTests": ["test/control.test.ts"],
-      "tests": ["test/control.test.ts"]
     },
     {
       "sources": [

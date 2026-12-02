@@ -13,6 +13,8 @@ import type {
   PluginDiagnosticContribution,
   PluginDiagnosticResult,
   PluginExternalInputContribution,
+  PluginIdentity,
+  PluginPeerAccess,
   PluginRunContext,
   PluginRunAttachment,
   PluginRunAttachmentContext,
@@ -236,12 +238,19 @@ export async function materializePluginRunContributions(
   });
 }
 
+/** 组合根按贡献所属插件这一代签发插件间调用端口；不给即附件拿不到 `peers`。 */
+export type PluginRunPeersFor = (plugin: PluginIdentity) => PluginPeerAccess | undefined;
+
 /** 运行附件顺序应用、逆序释放；任一附件装配失败时先回滚已经打开的前置附件。 */
 export async function activatePluginRunContributions(
   registry: PluginContributionRegistry | undefined,
-  context: PluginRunAttachmentContext,
+  input: Omit<PluginRunAttachmentContext, 'peers'>,
   enabledPluginIds?: ReadonlySet<string>,
+  peersFor?: PluginRunPeersFor,
 ): Promise<ActivePluginRunContributions> {
+  // 调用方给的上下文里不许夹带端口：端口只按每个贡献的所属插件签发。
+  const { peers: _ignored, ...context } = input as PluginRunAttachmentContext;
+  void _ignored;
   const trusted = trustedRunConfig(bindRunExtensionSlots(context.config, context.extensionSlots));
   let config = trusted;
   const attachments: PluginRunAttachment[] = [];
@@ -256,10 +265,11 @@ export async function activatePluginRunContributions(
       }
       const attach = contribution.attach;
       assertPluginContributionGenerationActive(registry, record.plugin, record);
+      const peers = peersFor?.(record.plugin);
       let attachment: PluginRunAttachment;
       try {
         attachment = await acquirePluginRunAttachmentGeneration(registry, record.plugin, () =>
-          attach({ ...context, config }),
+          attach({ ...context, config, ...(peers === undefined ? {} : { peers }) }),
         );
       } catch (error) {
         assertPluginContributionGenerationActive(registry, record.plugin, record);

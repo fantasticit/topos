@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN" data-p0a-fixture>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>P0-A 授权行恢复态夹具</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      [data-p0a-page] {
+        min-height: 100dvh;
+        padding: 24px 16px;
+        box-sizing: border-box;
+        background: var(--surface-page);
+        color: var(--text-primary);
+      }
+      /* 模拟输入框那张卡：授权行用负外边距铺到卡边界，这里给出同一组变量。 */
+      [data-p0a-card] {
+        --conversation-body-inset: 14px;
+        --composer-radius: 14px;
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 14px var(--conversation-body-inset) 6px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--composer-radius);
+        background: var(--surface-panel, transparent);
+        box-sizing: border-box;
+      }
+      [data-p0a-card] textarea {
+        width: 100%;
+        box-sizing: border-box;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./p0a.fixture.tsx"></script>
+  </body>
+</html>

@@ -1,97 +1,9 @@
-import { Button, Checkbox, DatePicker, Dropdown, Input, Popover, Radio, Select, Tag } from 'antd';
-import { Clock, Ellipsis as DotsThree } from '@topos/ui/icons.js';
+import { Button, Checkbox, Dropdown, Input, Radio, Select, Tag } from 'antd';
+import { Ellipsis as DotsThree } from '@topos/ui/icons.js';
 import { useState } from 'react';
-import { SidebarSessionRow } from '@/features/conversation/ui/SidebarSessionRow.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
-import { NOW, SESSIONS, type PreviewState } from './fixtures.js';
+import type { PreviewState } from './fixtures.js';
 import { PreviewContent } from './preview-state.js';
-export function InboxSidebar(props: { state: PreviewState; onSelect: () => void }) {
-  const [snooze, setSnooze] = useState(
-    new URLSearchParams(location.search).get('detail') === 'snooze',
-  );
-  const [until, setUntil] = useState('tomorrow');
-  const [sections, setSections] = useState([0, 1, 2, 3]);
-  const move = (index: number, destination: number) =>
-    setSections(sections.map((section, at) => (at === index ? destination : section)));
-  return (
-    <section className="q1-inbox-sidebar">
-      <div className="q1-toolbar">
-        <Radio.Group
-          size="small"
-          defaultValue="inbox"
-          options={[
-            { value: 'list', label: '全部任务' },
-            { value: 'inbox', label: '收件箱' },
-          ]}
-          optionType="button"
-        />
-      </div>
-      <PreviewContent state={props.state} empty="暂时没有需要处理的任务。">
-        {['待处理', '进行中', '稍后处理', '已处理'].map((title, i) => (
-          <section className="q1-inbox-group" key={title}>
-            <h2>
-              {title}
-              <span>{sections.filter((section) => section === i).length}</span>
-            </h2>
-            {SESSIONS.map((session, index) =>
-              sections[index] === i ? (
-                <div key={session.sessionId}>
-                  <SidebarSessionRow
-                    session={session}
-                    current={index === 0}
-                    now={NOW}
-                    onSelect={props.onSelect}
-                  />
-                  {i === 2 ? <small>明天 09:00 唤回</small> : null}
-                  {i === 0 || i === 2 ? (
-                    <Button size="small" type="text" onClick={() => move(index, i === 2 ? 0 : 3)}>
-                      {i === 2 ? '提前取回' : '完成'}
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null,
-            )}
-          </section>
-        ))}
-        <Popover
-          open={snooze}
-          onOpenChange={setSnooze}
-          trigger="click"
-          placement="right"
-          title="稍后处理"
-          content={
-            <div className="q1-snooze">
-              <Radio.Group
-                value={until}
-                onChange={(e) => setUntil(e.target.value)}
-                options={[
-                  { value: 'today', label: '今天稍晚' },
-                  { value: 'tomorrow', label: '明天上午 09:00' },
-                  { value: 'indefinite', label: '暂不安排时间' },
-                  { value: 'custom', label: '自定义时间' },
-                ]}
-              />
-              {until === 'custom' ? <DatePicker showTime aria-label="唤回时间" /> : null}
-              <Button
-                type="primary"
-                onClick={() => {
-                  setSnooze(false);
-                  setSections(sections.map((section, index) => (index === 0 ? 2 : section)));
-                }}
-              >
-                确认延期
-              </Button>
-            </div>
-          }
-        >
-          <Button type="text" icon={<Clock />}>
-            稍后处理当前任务
-          </Button>
-        </Popover>
-      </PreviewContent>
-    </section>
-  );
-}
 export function Organization(props: {
   state: PreviewState;
   onClose: () => void;
@@ -290,7 +202,6 @@ function ViewOptions() {
           { value: 'workspace', label: '工作区' },
         ]}
       />
-      <p className="q1-muted">收件箱保持四区与活动顺序，偏好独立保存。</p>
     </div>
   );
 }

@@ -110,7 +110,10 @@ async function resolveExecutable(
       // 继续查找 PATH 中的下一个候选程序。
     }
   }
-  return invalid('未找到可执行程序。请检查程序路径后重试。');
+  // 与「请求无效」分开：找不到程序是用户可以去安装后重试的状态，界面需要据此区分。
+  throw new HostError('PROCESS_EXECUTABLE_NOT_FOUND', '未找到可执行程序。请检查程序路径后重试。', {
+    rpcCode: -32602,
+  });
 }
 
 function declarationOf(host: ToposHost, pluginId: string, request: GrantRequest) {

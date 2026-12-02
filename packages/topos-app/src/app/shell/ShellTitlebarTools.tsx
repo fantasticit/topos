@@ -1,5 +1,4 @@
-import { ArrowLeft, ArrowRight, ListChecks, PanelLeft as SidebarSimple } from '@topos/ui/icons.js';
-import { useTaskManagement } from '@/features/conversation/index.js';
+import { ArrowLeft, ArrowRight, PanelLeft as SidebarSimple } from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
 
 import type { AppShortcuts } from '@/features/preferences/model/index.js';
@@ -18,8 +17,6 @@ export function ShellTitlebarTools(props: {
   };
 }) {
   const sidebarShortcut = shortcutLabel(props.shortcuts.toggleSidebar);
-  const management = useTaskManagement();
-  const inbox = management?.mode === 'inbox';
   const modifier = /Mac/i.test(window.navigator.platform || window.navigator.userAgent)
     ? '⌘'
     : 'Ctrl+';
@@ -59,17 +56,6 @@ export function ShellTitlebarTools(props: {
             disabledReason={`${forwardLabel}：没有可前往的页面`}
             onClick={props.history?.goForward}
           />
-          {management ? (
-            <Button
-              type="text"
-              aria-label={inbox ? '离开收件箱' : '进入收件箱'}
-              title={inbox ? '离开收件箱' : '进入收件箱'}
-              aria-pressed={inbox}
-              icon={<ListChecks size={15} />}
-              data-task-list-mode-toggle
-              onClick={() => management.setMode(inbox ? 'list' : 'inbox')}
-            />
-          ) : null}
         </>
       )}
     </div>

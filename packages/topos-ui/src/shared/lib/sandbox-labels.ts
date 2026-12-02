@@ -29,7 +29,7 @@
  * （界面依赖不到宿主，两者之间只有 JSON-RPC），**只能靠两边说同一个词**——
  * 改这份表时那一处要一起改。
  */
-import type { SandboxChoice } from './slash.js';
+import type { EnginePermissionChoice, SandboxChoice } from './slash.js';
 
 export const SANDBOX_MODE_LABELS: Record<SandboxChoice, string> = {
   'read-only': '只读',
@@ -44,4 +44,36 @@ export const SANDBOX_MODE_LABELS: Record<SandboxChoice, string> = {
 
 export function sandboxModeLabelOf(mode: SandboxChoice): string {
   return SANDBOX_MODE_LABELS[mode];
+}
+
+/**
+ * **整会话执行引擎那四档叫什么**（已批准 P01、N03–N05）。只在选中引擎行时出现；主模型那一路
+ * 仍用上面那张表，两张表的「只读」是同一个词。
+ *
+ * 「完全放行」而不是「完全访问」：引擎那一路统一用这个词，连同危险档的确认说明一起
+ * （见 `ENGINE_UNRESTRICTED_NOTE`）。
+ */
+export const ENGINE_PERMISSION_LABELS: Record<EnginePermissionChoice, string> = {
+  'read-only': SANDBOX_MODE_LABELS['read-only'],
+  'ask-outside': '越界询问',
+  'native-auto': '自动',
+  full: '完全放行',
+};
+
+/** 档位行下方的说明（已批准 N06）。只有「自动」有，其余三档不摆说明。 */
+export const ENGINE_PERMISSION_HINTS: Partial<Record<EnginePermissionChoice, string>> = {
+  'native-auto': '由本机程序自动审查，必要时仍需确认。',
+};
+
+/**
+ * 举起「完全放行」确认时的说明：沿用三档菜单危险档的原句，档名统一为「完全放行」。
+ *
+ * 未举起确认时引擎菜单**不摆**总体说明：三档菜单那句「超出范围时将请求授权」在引擎会话里
+ * 要到越界请求接入审批卡之后才成立，在那之前隐藏。
+ */
+export const ENGINE_UNRESTRICTED_NOTE =
+  '完全放行会让命令绕过沙箱：工作区边界不再生效，模型可以修改本机上的任何文件。';
+
+export function enginePermissionLabelOf(level: EnginePermissionChoice): string {
+  return ENGINE_PERMISSION_LABELS[level];
 }

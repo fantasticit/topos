@@ -19,7 +19,12 @@ import { parseBrandIconDeclarations } from './brand-icon-declaration.js';
 import { parseFileSourceDeclarations } from './file-source-declaration.js';
 import { parseMentionSourceDeclarations } from './mention-source-declaration.js';
 import { parseReadinessDeclaration } from './readiness-declaration.js';
+import {
+  assertSessionEnginesProtocol,
+  parseSessionEngineDeclarations,
+} from './session-engine-declaration.js';
 import { parseMetricDeclarations } from './metric-declaration.js';
+import { assertSessionContextsProtocol, sessionDeclarationsOf } from './session-declarations.js';
 import { parsePeerOnlyControls } from './peer-only-control-declaration.js';
 import {
   DECLARATION_KEYS,
@@ -86,6 +91,8 @@ const CONTRIBUTION_KEYS = [
   'brandIcons',
   'readiness',
   'sessionInputs',
+  'sessionContexts',
+  'sessionEngines',
   'summonProviders',
   'backgroundServices',
   'providedSlots',
@@ -202,6 +209,7 @@ function assertProtocolCoversDeclares(
       `toposPlugin.declares.deferred 需要 toposPlugin.protocol 至少为 ${String(DEFERRED_MIN_PROTOCOL.major)}.${String(DEFERRED_MIN_PROTOCOL.minor)}。`,
     );
   }
+  assertSessionContextsProtocol(protocol, declares.sessionContexts);
 }
 
 function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclaration {
@@ -268,10 +276,13 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
     peerOnlyControls === undefined &&
     raw.readiness === undefined &&
     raw.brandIcons === undefined &&
-    raw.deferred === undefined
+    raw.deferred === undefined &&
+    raw.sessionEngines === undefined
   ) {
     return declarations;
   }
+  const brandIcons =
+    raw.brandIcons === undefined ? undefined : parseBrandIconDeclarations(raw.brandIcons);
   return Object.freeze({
     ...declarations,
     ...(raw.deferred === undefined
@@ -283,9 +294,15 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
           ),
         }),
     ...(peerOnlyControls === undefined ? {} : { peerOnlyControls }),
-    ...(raw.brandIcons === undefined
+    ...(brandIcons === undefined ? {} : { brandIcons }),
+    ...(raw.sessionEngines === undefined
       ? {}
-      : { brandIcons: parseBrandIconDeclarations(raw.brandIcons) }),
+      : {
+          sessionEngines: parseSessionEngineDeclarations(raw.sessionEngines, {
+            controls: declarations.controls,
+            brandIcons,
+          }),
+        }),
     ...(raw.readiness === undefined
       ? {}
       : {
@@ -377,14 +394,7 @@ function sourceDeclarationsOf(raw: Record<string, unknown>): PluginContributionD
             stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
           ),
         }),
-    ...(raw.sessionInputs === undefined
-      ? {}
-      : { sessionInputs: arrayOf(raw.sessionInputs, 'toposPlugin.declares.sessionInputs') }),
-    ...(raw.summonProviders === undefined
-      ? {}
-      : {
-          summonProviders: arrayOf(raw.summonProviders, 'toposPlugin.declares.summonProviders'),
-        }),
+    ...sessionDeclarationsOf(raw),
     backgroundServices: arrayOf(raw.backgroundServices, 'toposPlugin.declares.backgroundServices'),
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),
@@ -490,6 +500,7 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
   const declares = contributionsOf(raw.declares);
   assertConnectionControlOwnership(declares.controls);
   assertProtocolCoversDeclares(protocol, declares);
+  assertSessionEnginesProtocol(protocol, declares.sessionEngines);
   const migration = parsePluginMigrationDeclaration(raw.migration);
   const nativeCapabilities = parseProcessCapabilityRequests(runtime.nativeCapabilities);
   return Object.freeze({

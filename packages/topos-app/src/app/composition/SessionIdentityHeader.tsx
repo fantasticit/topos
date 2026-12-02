@@ -42,6 +42,7 @@ export function SessionIdentityHeader(props: {
         disabled={!surface}
         onClick={() => setOpen(true)}
         className={styles.title ?? ''}
+        data-session-identity=""
       >
         {lockup}
       </Button>

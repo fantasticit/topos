@@ -98,3 +98,35 @@ it('跨文档表面先通过实际颜色属性解析，消息不携带变量依�
   stop();
   root.remove();
 });
+
+it('表面颜色在承载节点上解析：承载层改写的页面底色进入隔离文档，缺省仍按根节点', () => {
+  const root = document.createElement('div');
+  const host = document.createElement('div');
+  root.append(host);
+  document.body.append(root);
+  // 承载节点把页面底色改写为透明，根节点是整窗底色；探针按所在父节点取值。
+  const pageColor = (element: Element) =>
+    element === host ? 'rgba(0, 0, 0, 0)' : 'rgb(242, 242, 237)';
+  vi.stubGlobal('getComputedStyle', (element: HTMLElement) => ({
+    getPropertyValue: (name: string) => (name === '--surface-page' ? 'var(--page)' : ''),
+    backgroundColor: element.parentElement ? pageColor(element.parentElement) : '',
+  }));
+  const hosted = vi.fn();
+  const stopHosted = pushSurfaceAppearance(
+    { postMessage: hosted } as unknown as MessagePort,
+    root,
+    vi.fn(),
+    () => host,
+  );
+  expect(hosted.mock.lastCall?.[0].surfaces['--surface-page']).toBe('rgba(0, 0, 0, 0)');
+  const plain = vi.fn();
+  const stopPlain = pushSurfaceAppearance(
+    { postMessage: plain } as unknown as MessagePort,
+    root,
+    vi.fn(),
+  );
+  expect(plain.mock.lastCall?.[0].surfaces['--surface-page']).toBe('rgb(242, 242, 237)');
+  stopHosted();
+  stopPlain();
+  root.remove();
+});

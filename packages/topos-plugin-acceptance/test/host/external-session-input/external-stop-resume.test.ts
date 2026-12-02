@@ -4,15 +4,11 @@ import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
 import { ToposHost } from '../../fixtures/external-test-host.js';
-import {
-  createEngineSession,
-  externalTaskLog,
-  externalTasks,
-} from '../../fixtures/external-owner.js';
-import { upsertExternalProfile } from '@topos/plugin-external-agent';
+import { engineSubmit } from '../../fixtures/external-engine-submit.js';
+import { engineTurnStatuses } from '../../fixtures/external-owner.js';
 import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
 
-it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续指令不会滞留在取消状态', async () => {
+it('引擎会话停止后立即继续，等待旧轮次收尾再恢复，后续指令不会滞留在取消状态', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-stop-resume-'));
   const fixture = await externalWireFixture(home);
   const host = new ToposHost({
@@ -23,27 +19,8 @@ it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续�
   });
   try {
     await host.createWorkspace('workspace', '工作空间');
-    await upsertExternalProfile(host.process.docs, {
-      id: 'codex',
-      name: 'Codex',
-      provider: 'codex',
-      command: process.execPath,
-      enabled: true,
-    });
-    await createEngineSession(host, {
-      workspaceId: 'workspace',
-      sessionId: 'external',
-      agent: 'codex',
-      project: fixture.project,
-    });
-    await host.submit('external', 'first', 'danger-full-access');
-    await expect.poll(() => host.requests.list('external').length, { timeout: 10000 }).toBe(1);
-    const pending = host.requests.list('external')[0]!;
-    host.requests.answer('external', pending.id, {
-      type: 'input',
-      outcome: 'answered',
-      choiceId: 'authorize-task',
-    });
+    await host.createSession('external', 'workspace');
+    await engineSubmit(host, 'external', 'first');
     await expect
       .poll(
         async () =>
@@ -55,30 +32,20 @@ it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续�
       )
       .toBe(true);
     host.interruptSession('external');
-    await host.submit('external', 'continue', 'danger-full-access');
+    await engineSubmit(host, 'external', 'continue');
     await writeFile(path.join(fixture.project, 'release'), '');
+    // 停下的那一轮按中止收场，继续的那一句正常收场，不滞留在取消状态。
     await expect
-      .poll(
-        async () => {
-          const task = (await externalTasks(host, 'external'))[0];
-          return { status: task?.status, error: task?.error };
-        },
-        {
-          timeout: 10000,
-        },
-      )
-      .toEqual({ status: 'completed', error: undefined });
-    const task = (await externalTasks(host, 'external'))[0]!;
-    const logs = await externalTaskLog(host, task);
-    expect(
-      logs
-        .filter((row) => row.event.kind === 'input')
-        .map((row) => promptBody(String(row.event.text))),
-    ).toEqual([
+      .poll(() => engineTurnStatuses(host, 'external'), { timeout: 10000 })
+      .toEqual(['interrupted', 'ok']);
+    const turns = await fixture.receivedTurns();
+    expect(turns.map((turn) => promptBody(turn.text))).toEqual([
+      // 新会话的第一句之前没有对话可补，交出去的就是这一句；续接时也只有这一句可送。
       expect.stringMatching(/^first(?:\n\n|$)/u),
       expect.stringMatching(/^continue(?:\n\n|$)/u),
     ]);
-    expect(task.providerSessionId).toBe('external-thread');
+    // 继续的那一句续接原生会话，不另开一个。
+    expect(turns.map((turn) => turn.threadId)).toEqual(['external-thread', 'external-thread']);
   } finally {
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();

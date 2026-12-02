@@ -113,6 +113,8 @@ export type LiveAction =
         import('@topos/ui/features/models/model/model-selection.js').ModelSelection | undefined;
       readonly inputId?: string | undefined;
       readonly thinkingValue?: string | undefined;
+      /** 本次交给引擎时的权限档。接管之后的重发要用同一档。 */
+      readonly permission?: import('@/shared/lib/slash.js').EnginePermissionChoice | undefined;
     };
 
 /** 当前会话存在时，把一次本机链接点击变成既有的网页预览信封。 */
@@ -252,6 +254,7 @@ function reduceOrdinaryLive(
       lastUserThinkingValue: action.thinkingValue,
       lastUserSessionId: action.sessionId,
       lastUserAnnotations: action.annotations,
+      lastUserPermission: action.permission,
     };
   }
   if (action.type === 'answered') {

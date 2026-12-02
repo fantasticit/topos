@@ -1,0 +1,479 @@
+<!doctype html>
+<!--
+  设置 → 浏览器操作：自动侦测本机浏览器 UX 初稿 v1（2026-12-02，收尾修正 · 浏览器操作）。
+  裁决来源：specs/engine/boundary.md「收尾修正」；做法照文档渲染插件的设置页（状态块 + 安装位置两节）。
+  改了什么：
+  - 「本机浏览器」节顶部换成状态块：已找到时一行「已找到 {浏览器名} {版本}」+ 实际路径（等宽小字）；
+    不可用时警示图标 + 标题 + 原因 + 「重新检测」。判据只有一处（后端 status），状态不只靠颜色：
+    图标形状（对勾 / 感叹号）与标题文字各自成立。
+  - 版本只在「重新检测」或保存后才有（要真起一次无界面浏览器）；平时显示「已找到 {浏览器名}」。
+    已找到时也给「重新检测」，用于取版本或换装浏览器后刷新。
+  - 原「浏览器程序」必填输入改为「安装位置」节的「浏览器路径」，留空即自动查找；保存 / 清空；
+    保存被拒时字段下方一句「未保存：……」，不落盘。
+  - 「浏览器配置」「操作授权」两行与底注保持；底注删去「程序连接状态以任务工作面的实际启动结果为准。」。
+  - 任务工作面：只有侦测不到时才出现「尚未找到可用的浏览器。……」，此时「打开独立浏览器」禁用；
+    找到时沿用「浏览器尚未连接。」与原按钮，不再要求先填路径。
+  - 不加「前往下载页」按钮（推荐哪个浏览器、哪个官网属于产品决策，未获批）。
+  文字：只用诊断第 2 节已批准推荐稿 1–10 与已上线文字；面板角标（A–F）是初稿注记，不进产品。
+  动效：「重新检测」进行中按钮内图标旋转 + aria-busy；减少动态效果时不旋转，只保留 aria-busy 与禁用态。
+  窄窗：字段与按钮纵向堆叠，路径换行不截断。
+  渲染：?scheme=light|dark；窄窗用 560 视口。
+-->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --page: #f2f2ed;
+        --card: #fdfdf8;
+        --border: rgb(0 0 0 / 0.1);
+        --fg: #1d1d1b;
+        --muted: rgb(0 0 0 / 0.58);
+        --brand: #2f6b4f;
+        --ok: #2f6b4f;
+        --warn: #9a5b00;
+        --danger: #b3261e;
+        --input: #ffffff;
+        --tag: rgb(0 0 0 / 0.06);
+      }
+      :root[data-scheme='dark'] {
+        --page: #1c1c1e;
+        --card: #262628;
+        --border: rgb(255 255 255 / 0.12);
+        --fg: #ececea;
+        --muted: rgb(255 255 255 / 0.6);
+        --brand: #6cc08b;
+        --ok: #6cc08b;
+        --warn: #e0a44a;
+        --danger: #f2817a;
+        --input: #1f1f21;
+        --tag: rgb(255 255 255 / 0.08);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--fg);
+        font:
+          14px/1.5 -apple-system,
+          'PingFang SC',
+          system-ui,
+          sans-serif;
+      }
+      .sheet {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 32px 40px 48px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
+        gap: 28px;
+      }
+      .panel {
+        display: grid;
+        gap: 10px;
+        align-content: start;
+      }
+      .tag {
+        justify-self: start;
+        font-size: 12px;
+        color: var(--muted);
+        background: var(--tag);
+        border-radius: 6px;
+        padding: 2px 8px;
+      }
+      .settings {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        display: grid;
+        gap: 20px;
+      }
+      h2 {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 0;
+      }
+      section {
+        display: grid;
+        gap: 12px;
+      }
+      section + section {
+        border-top: 1px solid var(--border);
+        padding-top: 18px;
+      }
+      .status {
+        display: grid;
+        grid-template-columns: 20px 1fr;
+        gap: 10px;
+        align-items: start;
+      }
+      .glyph {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 1.6px solid currentColor;
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1;
+      }
+      .glyph.ok {
+        color: var(--ok);
+      }
+      .glyph.warn {
+        color: var(--warn);
+      }
+      .what {
+        margin: 0;
+        font-weight: 600;
+      }
+      .why {
+        margin: 2px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .location {
+        font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+        font-size: 12px;
+        word-break: break-all;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        margin-top: 10px;
+      }
+      .note {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      button {
+        font: inherit;
+        font-size: 13px;
+        color: var(--fg);
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 5px 12px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      button.primary {
+        background: var(--brand);
+        border-color: var(--brand);
+        color: #fff;
+      }
+      :root[data-scheme='dark'] button.primary {
+        color: #10261a;
+      }
+      button[disabled] {
+        opacity: 0.45;
+      }
+      .spin {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border: 1.5px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+      }
+      .row small,
+      .hint {
+        display: block;
+        color: var(--muted);
+        font-size: 13px;
+        margin: 0;
+      }
+      .field {
+        display: grid;
+        gap: 8px;
+      }
+      .label {
+        font-weight: 500;
+      }
+      .control {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .input {
+        flex: 1;
+        min-width: 0;
+        background: var(--input);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-size: 13px;
+        font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+        word-break: break-all;
+      }
+      .input.placeholder {
+        color: var(--muted);
+        font-family: inherit;
+      }
+      .input.invalid {
+        border-color: var(--danger);
+      }
+      .error {
+        color: var(--danger);
+        font-size: 13px;
+        margin: 0;
+      }
+      .saved {
+        color: var(--muted);
+        font-size: 13px;
+        margin: 0;
+      }
+      .switch {
+        width: 32px;
+        height: 18px;
+        border-radius: 999px;
+        background: var(--brand);
+        opacity: 0.45;
+        position: relative;
+      }
+      .switch::after {
+        content: '';
+        position: absolute;
+        right: 2px;
+        top: 2px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #fff;
+      }
+      .foot {
+        color: var(--muted);
+        font-size: 13px;
+        margin: 0;
+      }
+      .workspace {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        display: grid;
+        gap: 12px;
+        justify-items: start;
+      }
+      .workspace p {
+        margin: 0;
+      }
+      @media (max-width: 600px) {
+        .sheet {
+          padding: 20px 16px 32px;
+          grid-template-columns: 1fr;
+        }
+        .control {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .control .buttons {
+          display: flex;
+          gap: 8px;
+        }
+        .row {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <!-- A：已找到，并已重新检测拿到版本 -->
+      <div class="panel">
+        <span class="tag">A · 设置 · 已找到（重新检测后带版本）</span>
+        <div class="settings">
+          <section>
+            <h2>本机浏览器</h2>
+            <div class="status">
+              <span class="glyph ok" aria-hidden="true">✓</span>
+              <div>
+                <p class="what">已找到 Google Chrome 158.0.8127.91</p>
+                <p class="why location">/Applications/Google Chrome.app/Contents/MacOS/Google Chrome</p>
+                <div class="actions"><button>重新检测</button></div>
+              </div>
+            </div>
+            <div class="row">
+              <div>
+                浏览器配置<small>仅使用此工作区的独立配置。首次打开后请在浏览器窗口中手动登录。</small>
+              </div>
+              <div>专用配置</div>
+            </div>
+          </section>
+          <section>
+            <h2>安装位置</h2>
+            <div class="field">
+              <span class="label">浏览器路径</span>
+              <p class="hint">留空时自动查找常见安装位置。仅当浏览器安装在其他位置时填写。</p>
+              <div class="control">
+                <div class="input placeholder">自动查找</div>
+                <span class="buttons"><button class="primary" disabled>保存</button> <button disabled>清空</button></span>
+              </div>
+            </div>
+          </section>
+          <section>
+            <h2>操作授权</h2>
+            <div class="row">
+              <div>每次任务单独授权<small>确认目标网站和允许的操作。切换网站后需要重新确认。</small></div>
+              <span class="switch" aria-hidden="true"></span>
+            </div>
+            <div class="row">
+              <div>授权有效期<small>每次授权最长五分钟。停止会撤销授权并关闭独立浏览器。</small></div>
+              <div>5 分钟</div>
+            </div>
+          </section>
+          <p class="foot">不会读取其他浏览器的登录状态、扩展或下载记录。</p>
+        </div>
+      </div>
+
+      <!-- B：尚未找到；重新检测进行中 -->
+      <div class="panel">
+        <span class="tag">B · 设置 · 尚未找到（重新检测进行中）</span>
+        <div class="settings">
+          <section>
+            <h2>本机浏览器</h2>
+            <div class="status">
+              <span class="glyph warn" aria-hidden="true">!</span>
+              <div>
+                <p class="what">尚未找到可用的浏览器</p>
+                <p class="why">
+                  浏览器操作需要本机安装 Google Chrome 或 Chromium；未找到时，任务中无法打开独立浏览器。
+                </p>
+                <div class="actions">
+                  <button aria-busy="true" disabled><span class="spin" aria-hidden="true"></span>重新检测</button>
+                  <span class="note">安装完成后无需重启应用。</span>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section>
+            <h2>安装位置</h2>
+            <div class="field">
+              <span class="label">浏览器路径</span>
+              <p class="hint">留空时自动查找常见安装位置。仅当浏览器安装在其他位置时填写。</p>
+              <div class="control">
+                <div class="input placeholder">自动查找</div>
+                <span class="buttons"><button class="primary" disabled>保存</button> <button disabled>清空</button></span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- C：填写的路径失效（已保存过，后来文件被删） -->
+      <div class="panel">
+        <span class="tag">C · 设置 · 配置的路径不可用</span>
+        <div class="settings">
+          <section>
+            <h2>本机浏览器</h2>
+            <div class="status">
+              <span class="glyph warn" aria-hidden="true">!</span>
+              <div>
+                <p class="what">配置的浏览器路径不可用</p>
+                <p class="why">下方填写的路径不存在或不可执行，因此没有改用其他位置的浏览器。</p>
+                <div class="actions"><button>重新检测</button></div>
+              </div>
+            </div>
+          </section>
+          <section>
+            <h2>安装位置</h2>
+            <div class="field">
+              <span class="label">浏览器路径</span>
+              <p class="hint">留空时自动查找常见安装位置。仅当浏览器安装在其他位置时填写。</p>
+              <div class="control">
+                <div class="input">/opt/browsers/chromium/chrome</div>
+                <span class="buttons"><button class="primary" disabled>保存</button> <button>清空</button></span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- D：找到了但起不来 -->
+      <div class="panel">
+        <span class="tag">D · 设置 · 浏览器无法启动</span>
+        <div class="settings">
+          <section>
+            <h2>本机浏览器</h2>
+            <div class="status">
+              <span class="glyph warn" aria-hidden="true">!</span>
+              <div>
+                <p class="what">浏览器无法启动</p>
+                <p class="why">
+                  已找到的浏览器未能以独立配置启动。请更新浏览器后点击重新检测，或在下方填写其他浏览器的路径。
+                </p>
+                <div class="actions"><button>重新检测</button></div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- E：保存被拒、保存成功 -->
+      <div class="panel">
+        <span class="tag">E · 设置 · 保存被拒 / 已保存</span>
+        <div class="settings">
+          <section>
+            <h2>安装位置</h2>
+            <div class="field">
+              <span class="label">浏览器路径</span>
+              <p class="hint">留空时自动查找常见安装位置。仅当浏览器安装在其他位置时填写。</p>
+              <div class="control">
+                <div class="input invalid">chrome</div>
+                <span class="buttons"><button class="primary">保存</button> <button>清空</button></span>
+              </div>
+              <p class="error" role="alert">
+                未保存：该路径不是完整路径。请填写浏览器可执行文件的完整路径，或清空以恢复自动查找。
+              </p>
+            </div>
+            <div class="field">
+              <div class="control">
+                <div class="input invalid">/opt/missing/chrome</div>
+                <span class="buttons"><button class="primary">保存</button> <button>清空</button></span>
+              </div>
+              <p class="error" role="alert">未保存：该路径不存在或不可执行。请更正路径，或清空以恢复自动查找。</p>
+            </div>
+            <div class="field">
+              <div class="control">
+                <div class="input">/opt/browsers/chromium/chrome</div>
+                <span class="buttons"><button class="primary" disabled>保存</button> <button>清空</button></span>
+              </div>
+              <p class="saved" role="status">已保存，无需重启应用。</p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- F：任务工作面 -->
+      <div class="panel">
+        <span class="tag">F · 任务工作面 · 未找到 / 已找到未连接</span>
+        <div class="workspace">
+          <p role="status">尚未找到可用的浏览器。请在浏览器操作设置中查看检测结果。</p>
+          <button disabled>打开独立浏览器</button>
+        </div>
+        <div class="workspace">
+          <p role="status">浏览器尚未连接。</p>
+          <button>打开独立浏览器</button>
+        </div>
+      </div>
+    </div>
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') ?? 'light';
+    </script>
+  </body>
+</html>

@@ -63,6 +63,12 @@ export type WorkViewStatus = (typeof WORK_VIEW_STATUSES)[number];
 export const WORK_VIEW_SCOPES = ['session', 'workspace'] as const;
 export type WorkViewScope = (typeof WORK_VIEW_SCOPES)[number];
 
+/** 执行者展示身份的线上形状：不透明引用 + 可直接显示的名字，两格都非空才上线。 */
+export interface WorkPerformerView {
+  readonly ref: string;
+  readonly label: string;
+}
+
 /**
  * 受阻的呈现形态。**扁平且只有两个字段**：卡在什么上（`kind`），以及一个可定位的标识。
  *
@@ -172,6 +178,13 @@ export interface WorkItemView {
    * 内容为空的假增量。
    */
   readonly assigneeRef?: string;
+  /**
+   * 实际承接这一项的那一位的**展示身份**（协议 v2.7）。**没有就不写。**
+   *
+   * 与 `assigneeRef` 是两句话：`assigneeRef` 是并发键（同一位一次一件），这一栏只说「由谁承接」，
+   * 同一位可以同时承接多项。`ref` 是执行者自有的不透明引用，消费者不必按它分支；`label` 可直接显示。
+   */
+  readonly performer?: WorkPerformerView;
   /** 仅 `status === 'blocked'` 时有意义。 */
   readonly blocked?: WorkBlockedView;
   /**

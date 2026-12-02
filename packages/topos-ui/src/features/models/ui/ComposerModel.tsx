@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown as CaretDown, Check, Bot, Settings as Gear } from '../../../icons.js';
 import { ActionButton, AnchoredMenu, ChoiceStrip, SearchField } from '../../../v6.js';
 import type {
@@ -7,6 +7,13 @@ import type {
 } from '../../../platform/host/contracts/model-listings.js';
 import { composerCapabilityLabel } from '../model/model-capability.js';
 import { isListedModelCompatible, MAIN_MODEL_REQUIREMENTS } from '../model/model-compatibility.js';
+import type { ComposerEngineModel } from '../../../platform/host/contracts/session-engine-listings.js';
+import {
+  EngineModelSections,
+  EngineTriggerIcon,
+  engineRowsMatching,
+  selectedEngineRow,
+} from './ComposerEngineRows.js';
 import styles from './composer-model.module.css';
 
 export type ComposerModelPlacement = 'up-end' | 'up-start' | 'down-start';
@@ -37,6 +44,19 @@ export interface ComposerModelProps {
   readonly onSelect: (profileId: string) => void;
   readonly onConfigure: () => void;
   readonly renderSourceIcon?: ((channelId: string) => ReactNode) | undefined;
+  /**
+   * 菜单挂出来时把「打开菜单」登记给宿主，返回撤销函数；没有可选模型（只剩配置入口）时不登记。
+   * 只打开，由用户自己挑，登记方不能借它改写所选模型。
+   */
+  readonly bindOpen?: ((open: () => void) => () => void) | undefined;
+  /**
+   * 插件贡献的整会话引擎行。选中只经 `onChange` 写 `kind: 'engine'`，不走 `onSelect`
+   * （那是改主模型默认档案）。不给即菜单与今天一致。
+   */
+  readonly engineModels?: readonly ComposerEngineModel[] | undefined;
+  readonly renderEngineSourceIcon?: ((row: ComposerEngineModel) => ReactNode) | undefined;
+  /** 引擎来源组头右侧的额度（Q01）。不给即组头与今天一致。 */
+  readonly renderEngineSourceQuota?: ((row: ComposerEngineModel) => ReactNode) | undefined;
 }
 // 只滚动列表；scrollIntoView 会连同尚未对齐的浮层及文档祖先一起滚动。
 function revealModelChoice(node: HTMLElement | null) {
@@ -66,14 +86,31 @@ export function ComposerModel(props: ComposerModelProps) {
     },
     [open],
   );
+  const engineModels = props.engineModels ?? [];
+  const menu = props.models.length > 0 || engineModels.length > 0 || props.loading === true;
+  const { bindOpen, onOpen } = props;
+  useEffect(() => {
+    if (!menu || bindOpen === undefined) {
+      return undefined;
+    }
+    return bindOpen(() => {
+      setOpen(true);
+      onOpen?.();
+    });
+  }, [menu, bindOpen, onOpen]);
   const current = props.models.find((one) => one.id === props.currentModelId);
   const selection = props.selection;
   const selectedGroup = props.groups?.find(
     (one) => selection?.kind === 'group' && one.id === selection.groupId,
   );
+  const engineRow = selectedEngineRow(engineModels, selection);
+  // 选了引擎行：触发器只说那一行，不再回落到主模型默认档案的名字。
+  const profileSelected = selection?.kind !== 'group' && selection?.kind !== 'engine';
   let label = current?.displayName ?? props.placeholder ?? '选择模型';
   if (selection?.kind === 'group') {
     label = selectedGroup?.name ?? '模型组已移除';
+  } else if (selection?.kind === 'engine') {
+    label = engineRow?.displayName ?? props.placeholder ?? '选择模型';
   }
   const needle = query.trim().toLocaleLowerCase();
   const matches = (value: string) => value.toLocaleLowerCase().includes(needle);
@@ -85,6 +122,7 @@ export function ComposerModel(props: ComposerModelProps) {
       (category !== 'vision' || model.inputModalities.includes('image')) &&
       matches([model.displayName, model.remoteModelId, model.channelDisplayName].join(' ')),
   );
+  const engineRows = engineRowsMatching(engineModels, needle, category);
   const order = [...new Set([...(props.sourceOrder ?? []), ...models.map((one) => one.channelId)])];
   const groups =
     props.onChange === undefined || category !== 'all'
@@ -94,7 +132,7 @@ export function ComposerModel(props: ComposerModelProps) {
     setOpen(false);
     trigger.current?.focus();
   };
-  if (props.models.length === 0 && !props.loading) {
+  if (!menu) {
     return (
       <ActionButton
         ref={trigger}
@@ -186,11 +224,18 @@ export function ComposerModel(props: ComposerModelProps) {
           ) : null}
           <div className={styles.list} data-model-list aria-busy={props.loading === true}>
             {props.loading ? <p role="status">正在加载模型配置</p> : null}
-            {models.length === 0 && groups.length === 0 && !props.loading ? (
+            {models.length === 0 &&
+            engineRows.length === 0 &&
+            groups.length === 0 &&
+            !props.loading ? (
               <div className={styles.empty} role="status">
-                <strong>{props.models.length === 0 ? '尚未配置模型' : '没有匹配的模型'}</strong>
+                <strong>
+                  {props.models.length === 0 && engineModels.length === 0
+                    ? '尚未配置模型'
+                    : '没有匹配的模型'}
+                </strong>
                 <p>
-                  {props.models.length === 0
+                  {props.models.length === 0 && engineModels.length === 0
                     ? '打开模型设置，添加来源并选择可用模型。'
                     : '请尝试其他关键词或调整筛选条件。'}
                 </p>
@@ -237,12 +282,10 @@ export function ComposerModel(props: ComposerModelProps) {
                       className={styles.row ?? ''}
                       data-model-choice
                       data-model-option={model.id}
-                      aria-pressed={
-                        selection?.kind !== 'group' && model.id === props.currentModelId
-                      }
+                      aria-pressed={profileSelected && model.id === props.currentModelId}
                       title={model.displayName}
                       ref={(node) => {
-                        if (open && model.id === props.currentModelId) {
+                        if (open && profileSelected && model.id === props.currentModelId) {
                           revealModelChoice(node);
                         }
                       }}
@@ -257,7 +300,7 @@ export function ComposerModel(props: ComposerModelProps) {
                         <span className={styles.name}>{model.displayName}</span>
                         <small>{composerCapabilityLabel(model)}</small>
                       </span>
-                      {selection?.kind !== 'group' && model.id === props.currentModelId ? (
+                      {profileSelected && model.id === props.currentModelId ? (
                         <Check size={14} />
                       ) : null}
                     </ActionButton>
@@ -265,6 +308,27 @@ export function ComposerModel(props: ComposerModelProps) {
                 </section>
               );
             })}
+            <EngineModelSections
+              rows={engineRows}
+              selection={selection}
+              disabled={props.loading === true}
+              renderSourceIcon={props.renderEngineSourceIcon}
+              renderSourceQuota={props.renderEngineSourceQuota}
+              reveal={(node) => {
+                if (open) {
+                  revealModelChoice(node);
+                }
+              }}
+              onPick={(row) => {
+                props.onChange?.({
+                  kind: 'engine',
+                  owner: row.owner,
+                  engineId: row.engineId,
+                  ref: row.ref,
+                });
+                close();
+              }}
+            />
           </div>
           <footer>
             {props.configuration}
@@ -286,10 +350,17 @@ export function ComposerModel(props: ComposerModelProps) {
     >
       <ActionButton
         ref={trigger}
-        icon={<Bot size={14} aria-hidden="true" />}
+        icon={
+          engineRow === undefined ? (
+            <Bot size={14} aria-hidden="true" />
+          ) : (
+            <EngineTriggerIcon row={engineRow} />
+          )
+        }
         emphasis="tool"
         data-composer-model
-        data-model-id={current?.id ?? ''}
+        data-model-id={engineRow?.ref ?? (profileSelected ? (current?.id ?? '') : '')}
+        data-engine-selected={engineRow?.engineId}
         aria-expanded={open}
         className={styles.trigger ?? ''}
       >

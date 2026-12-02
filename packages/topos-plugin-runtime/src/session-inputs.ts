@@ -4,16 +4,19 @@
  */
 import type {
   PluginIdentity,
+  PluginSessionContextFragment,
   PluginSessionInput,
   PluginSessionInputClaim,
   PluginSessionInputContext,
   PluginSessionInputContribution,
+  PluginSessionPersona,
   PluginSessionQueueAction,
   PluginSessionQueueContext,
   PluginSessionQueueParams,
   PluginSessionRef,
   PluginSessionReleaseContext,
 } from '@topos/plugin-node-api';
+import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
 
 import type {
   OwnedPluginContribution,
@@ -45,19 +48,33 @@ export class InvalidSessionInputClaimError extends Error {
 
 export interface SessionInputClaimRequest {
   readonly session: PluginSessionRef;
-  readonly input: Omit<PluginSessionInput, 'annotation' | 'state'> & {
+  readonly input: Omit<
+    PluginSessionInput,
+    'annotation' | 'state' | 'engine' | 'persona' | 'context'
+  > & {
     /** 客户端交来的整份附注，键为插件标识；平台只按键分发，不读内容。 */
     readonly annotations?: Readonly<Record<string, JsonRecord>> | undefined;
+    /** 本句点名的执行引擎：选择、会话人格与上下文只交给 `owner` 自己，别的插件看不到。 */
+    readonly engine?:
+      | {
+          readonly owner: string;
+          readonly selection: PluginSessionEngineSelection;
+          readonly persona?: PluginSessionPersona | undefined;
+          readonly context?: readonly PluginSessionContextFragment[] | undefined;
+        }
+      | undefined;
     /** 上一次交平台排队的那个插件留下的私有状态，只交回它自己。 */
     readonly claimState?: { readonly pluginId: string; readonly state: JsonRecord } | undefined;
   };
   readonly fromQueue: boolean;
   readonly phase: PluginSessionInputContext['phase'];
   readonly backlog: boolean;
+  /** 平台为这一句预先分配的轮次；按轮认领时它就是这一轮的运行标识。 */
+  readonly turn: PluginSessionInputContext['turn'];
   transformInput(text: string): Promise<string>;
   /**
-   * 会话日志里的归属事实（认领者插件标识）。给了就只问它一个：别的插件不能借认领
-   * 截走一条已归属的会话。
+   * 只问这一个插件：会话日志里的归属事实（认领者插件标识），或本句点名的引擎拥有者。
+   * 给了就只问它一个：别的插件不能借认领截走一条已归属的会话或点了名的一句。
    */
   readonly heldBy?: string | undefined;
 }
@@ -87,11 +104,18 @@ function isRecord(value: unknown): value is JsonRecord {
 }
 
 function inputFor(request: SessionInputClaimRequest, pluginId: string): PluginSessionInput {
-  const { annotations, claimState, ...input } = request.input;
+  const { annotations, claimState, engine, ...input } = request.input;
   const annotation = annotations?.[pluginId];
   const state = claimState?.pluginId === pluginId ? claimState.state : undefined;
   return Object.freeze({
     ...input,
+    ...(engine?.owner === pluginId ? { engine: Object.freeze({ ...engine.selection }) } : {}),
+    ...(engine?.owner === pluginId && engine.persona !== undefined
+      ? { persona: Object.freeze({ ...engine.persona }) }
+      : {}),
+    ...(engine?.owner === pluginId && engine.context !== undefined && engine.context.length > 0
+      ? { context: Object.freeze(engine.context.map((one) => Object.freeze({ ...one }))) }
+      : {}),
     ...(annotation === undefined ? {} : { annotation: structuredClone(annotation) }),
     ...(state === undefined ? {} : { state: structuredClone(state) }),
   });
@@ -177,6 +201,7 @@ export async function claimPluginSessionInput(
               fromQueue: request.fromQueue,
               phase: request.phase,
               backlog: request.backlog,
+              turn: Object.freeze({ runId: request.turn.runId }),
               transformInput: request.transformInput,
             }),
           ),

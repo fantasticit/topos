@@ -1,5 +1,6 @@
 import type { SurfaceInstancesPush, SurfaceReport, SurfaceTopicPush } from '@topos/plugin-contract';
 
+import { surfaceErrorCode } from './plugin-surface-port.js';
 import type { SurfaceTopicBridge } from './plugin-surface-topics.js';
 
 export interface EmbeddedSurfaceClient {
@@ -28,6 +29,18 @@ export interface EmbeddedSurfaceClientHandle {
   pushInstances(instances: SurfaceInstancesPush['instances']): void;
 }
 
+/**
+ * 宿主 JSON-RPC 失败带着数字 `code`：换成与独占端口同一份稳定码（`data.code` 优先），
+ * 插件界面在两条路径上拿到同形的错误。其余错误本来就是平台自己的，原样交出。
+ */
+function normalizedFailure(error: unknown): unknown {
+  if (typeof (error as { code?: unknown } | null)?.code !== 'number') {
+    return error;
+  }
+  const message = error instanceof Error ? error.message : '该操作未能完成。';
+  return Object.assign(new Error(message), { code: surfaceErrorCode(error) });
+}
+
 /** embedded 模块与 iframe 共用上层 request dispatcher；这里只把函数调用适配成同一份 client。 */
 export function createEmbeddedSurfaceClient(input: {
   readonly location?: import('./plugin-surface-host-types.js').SurfacePlatform['location'];
@@ -48,7 +61,9 @@ export function createEmbeddedSurfaceClient(input: {
     call(method, params = {}) {
       return closed || method.trim() === ''
         ? Promise.reject(new Error('插件界面连接不可用。'))
-        : input.perform(method, params);
+        : input.perform(method, params).catch((error: unknown) => {
+            throw normalizedFailure(error);
+          });
     },
     callControl(method, params = {}) {
       return this.call('control.call', { method, params });

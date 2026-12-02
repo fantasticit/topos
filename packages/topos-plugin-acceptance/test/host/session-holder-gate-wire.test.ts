@@ -190,6 +190,10 @@ describe('宿主重启后的恢复空窗（S-APP-14）', () => {
             await vi.waitFor(() => expect(queues.at(-1)?.restoring).toBe(true));
 
             expect(control).toBeDefined();
+            // 归属者答复「我不另管队列」（撤回快照）同样结束空窗：平台队列即权威，不能永远停在占位。
+            control!.publishQueue({ sessionId: 'held', workspaceId: 'w1' }, undefined);
+            expect(queues.at(-1)).toEqual({ type: 'queue', sessionId: 'held', items: [] });
+
             control!.adopt({ sessionId: 'held', workspaceId: 'w1' });
             control!.publishQueue({ sessionId: 'held', workspaceId: 'w1' }, []);
             expect(queues.at(-1)).toEqual({ type: 'queue', sessionId: 'held', items: [] });

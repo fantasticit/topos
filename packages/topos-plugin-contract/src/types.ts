@@ -311,11 +311,6 @@ export interface PluginMentionSourceDeclaration {
   readonly placement?: 'leading' | undefined;
   /** 候选图像的按需读取方法，必须属于本插件已声明的 control。 */
   readonly imageRead?: string | undefined;
-  /**
-   * 选中后怎么落进草稿（design §23.15 v2 修订·偏差 2）：缺省在光标处插一条提及；`recipient` 把它
-   * 放到草稿开头作为这一句的收件人（整句交给它，主模型的选择器随之收起）。
-   */
-  readonly insert?: 'recipient' | undefined;
 }
 
 /**
@@ -339,6 +334,47 @@ export interface PluginDeferredDeclaration {
   readonly summary: string;
   readonly tools: readonly string[];
   readonly prompts: readonly string[];
+}
+
+/**
+ * 整会话执行引擎的权限档：只读 / 越界询问 / 执行方自带的自动审查 / 完全放行。
+ * 四档是通用语义，没装任何插件也成立；某一档能否执行由声明方按自身能力收窄。
+ */
+export type SessionEnginePermission = 'read-only' | 'ask-outside' | 'native-auto' | 'full';
+
+/** 一项整会话执行引擎声明（协议 1.13 起）。 */
+export interface PluginSessionEngineDeclaration {
+  /** 插件内唯一。 */
+  readonly id: string;
+  /** 引擎显示名，原样显示。 */
+  readonly title: string;
+  /** 本清单 `brandIcons` 里的种子。 */
+  readonly brandIcon: string;
+  /** 列出该引擎模型行的 control，须已在本清单 `controls` 登记。 */
+  readonly models: string;
+  /**
+   * 交出该引擎各模型来源额度快照的 control（协议 1.14 起，可选），须已在本清单 `controls` 登记。
+   * 答复 `{ quotas: PluginSourceQuotaSnapshot[] }`；不声明即这个引擎的来源不显示额度。
+   */
+  readonly quota?: string | undefined;
+  /** 静态上限：实际每行可用的档位只能是它的子集。 */
+  readonly permissionLevels: readonly SessionEnginePermission[];
+}
+
+/** 会话输入里的引擎选择：只交给声明该引擎的插件；`ref` 是该插件自有的不透明串。 */
+export interface PluginSessionEngineSelection {
+  readonly engineId: string;
+  readonly ref: string;
+  readonly permission: SessionEnginePermission;
+}
+
+/**
+ * 会话的引擎绑定事实：「下一句交给谁」。与 `executor`（最近实际执行者）分开。
+ * `owner` 由平台按投影来源补上，插件自报的一律覆盖。
+ */
+export interface PluginSessionEngineBinding extends PluginSessionEngineSelection {
+  readonly owner: string;
+  readonly label: string;
 }
 
 export interface PluginContributionDeclarations {
@@ -387,6 +423,16 @@ export interface PluginContributionDeclarations {
   /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
   readonly sessionInputs?: readonly unknown[] | undefined;
   /**
+   * 会话上下文贡献（协议 1.15 起）：点名执行方的一句交出去之前，本插件为它提供一份上下文；
+   * 平台限时限量收齐，只交给被点名的执行方。
+   */
+  readonly sessionContexts?: readonly unknown[] | undefined;
+  /**
+   * 整会话执行引擎（协议 1.13 起）：本插件能接手整条会话的执行方，模型行由 `models` control 列出。
+   * 平台只校验结构与清单内引用，不认识任何具体引擎。
+   */
+  readonly sessionEngines?: readonly PluginSessionEngineDeclaration[] | undefined;
+  /**
    * 召唤目录（G4，硬切 C6-3）：本插件列出并解释一批可召唤的条目，召唤引用的 `provider` 即本插件 id。
    * 插件不在运行时这些条目召唤不了；平台不解析条目标识。
    */
@@ -420,6 +466,15 @@ export interface PluginSessionIdentity {
     | undefined;
 }
 
+/**
+ * 会话的执行者身份：`name` 原样显示；`brand` 是品牌图标种子（与发言者的 `product` 同义），
+ * 图由贡献方在清单的 `brandIcons` 里声明，平台只按种子取图，不认识任何具体取值。
+ */
+export interface PluginSessionExecutor {
+  readonly name: string;
+  readonly brand?: string | undefined;
+}
+
 export interface PluginSessionPresentation {
   /** 与 hidden: true、reusable: false 同时存在时声明为贡献方维护的持续会话，不参与普通任务归档。 */
   readonly identity?: PluginSessionIdentity | undefined;
@@ -427,6 +482,13 @@ export interface PluginSessionPresentation {
   readonly icon?: string | undefined;
   /** 实际执行者的图像；与会话来源分开，避免两个贡献方争用来源字段。 */
   readonly executorIcon?: string | undefined;
+  /**
+   * 实际执行这条会话的那一位（协议 v2.7）。与 `identity` 分开：两者可以由不同贡献方提供；
+   * 平台在它存在时以它作会话头身份。
+   */
+  readonly executor?: PluginSessionExecutor | undefined;
+  /** 这条会话按模型行绑定到的整会话执行引擎（协议 v2.8）；只有模型优先绑定的会话才有。 */
+  readonly engineBinding?: PluginSessionEngineBinding | undefined;
   readonly pinned?: boolean | undefined;
   readonly notifyNeedsInput?: boolean | undefined;
   /**

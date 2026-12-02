@@ -10,7 +10,8 @@ export function composerModelReady(
   savingQueuedInput = false,
 ) {
   // 保存已有排队输入不发起新的模型运行。
-  if (savingQueuedInput) {
+  // 引擎行交给贡献它的插件整会话处理，不走主模型；能否执行由该插件的恢复提示说明。
+  if (savingQueuedInput || selection?.kind === 'engine') {
     return true;
   }
   const usable = models.filter((model) => isListedModelCompatible(model, MAIN_MODEL_REQUIREMENTS));
@@ -21,19 +22,23 @@ export function composerModelReady(
   return usable.some((model) => model.id === profileId);
 }
 
-/** 配置提示与发送阻断共用判据；有独立收件人的输入沿贡献方契约处理。 */
+/**
+ * 配置提示与发送阻断共用判据；有独立收件人的输入沿贡献方契约处理。
+ * `collapsed`（主模型那几样控件收不收起）缺省同 `addressed`；模型优先绑定的会话交给插件但不收起。
+ */
 export function composerModelGate(
   ready: boolean | undefined,
   addressed: boolean,
   blocked: string | undefined,
   models: readonly ListedModel[] | undefined,
+  collapsed: boolean = addressed,
 ) {
   const required = ready === false && !addressed;
   const configured = (models?.length ?? 0) > 0;
   return {
     required,
     configured,
-    external: addressed,
+    external: collapsed,
     reason: blocked ?? (required ? '请先配置模型后发送。' : undefined),
   };
 }

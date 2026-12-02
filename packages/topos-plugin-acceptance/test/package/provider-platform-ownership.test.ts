@@ -26,9 +26,6 @@ const PROTECTED_PACKAGES = [
   'topos-plugin-ui-api',
   'topos-ui',
 ] as const;
-const MCP_PRESENTATION_COMPATIBILITY_FILES = new Set([
-  'packages/topos-app/test/features/external-agent/model/execution-log.test.ts',
-]);
 const TEXT_EXTENSIONS = new Set([
   '.cjs',
   '.css',
@@ -387,9 +384,7 @@ describe('provider 的平台零侵入门禁', () => {
   });
 
   it('MCP 动态工具展示在 owner descriptor 落地前只允许留在现有兼容展示面', () => {
-    const leaks = leaksIn(['packages/topos-app', 'packages/topos-ui'], ['mcp__']).filter(
-      ({ file }) => !MCP_PRESENTATION_COMPATIBILITY_FILES.has(file),
-    );
+    const leaks = leaksIn(['packages/topos-app', 'packages/topos-ui'], ['mcp__']);
 
     expect(leaks).toEqual([]);
     expect(platformLeaks(['migrateCliMcpApprovals'])).toEqual([]);

@@ -1,0 +1,4 @@
+{"event":"executable","ms":208,"command":{"redacted":true,"length":6,"firstMarker":false,"secondMarker":false},"version":{"redacted":true,"length":21,"firstMarker":false,"secondMarker":false},"sha256":"f6e6e83714cb7d73c65e2235e1df6a008f44e4668b3cfecc1dea9631c8159d12"}
+{"event":"version","cli":"claude","version":"2.1.333 (Claude Code)","sha256":"f6e6e83714cb7d73c65e2235e1df6a008f44e4668b3cfecc1dea9631c8159d12","platform":"darwin","arch":"arm64"}
+{"event":"probe-error","ms":449,"name":"Error","code":"ERR_PACKAGE_PATH_NOT_EXPORTED","message":{"redacted":true,"length":196,"firstMarker":false,"secondMarker":false}}
+{"event":"cleanup","ms":700,"groups":0,"workspaceRemoved":true}

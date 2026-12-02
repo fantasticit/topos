@@ -20,8 +20,7 @@ import {
   type ComposerSendShortcut,
 } from '@/features/preferences/model/index.js';
 import type { Mention } from '@/shared/lib/mention.js';
-import { replaceEditorRecipient, composerDocument } from './editor-recipient.js';
-import { recipientOf } from '@/shared/lib/recipient.js';
+import { composerDocument } from './editor-document.js';
 import { filesFromClipboard, filesFromDrop } from '@/shared/lib/paste-files.js';
 import { createMentionExtension } from '@/shared/ui/mention-extension.js';
 import { useInputHistoryRecall, type HistoryDraft } from './composer-history.js';
@@ -33,7 +32,6 @@ import {
 export interface ComposerEditorHandle {
   captureInput(): ComposerInputTicket | null;
   applyInput(ticket: ComposerInputTicket, text: string): boolean;
-  setRecipient(mention?: Mention): void;
   focus(): void;
   noteDraftEdit(): void;
   /**
@@ -272,9 +270,6 @@ export function ComposerEditor(props: {
           editor.view.dispatch(editor.state.tr.insertText(text, ticket.from, ticket.to));
           return true;
         },
-        setRecipient(mention?: Mention) {
-          replaceEditorRecipient(editor, triggerLength(editor), mention);
-        },
         focus() {
           editor.commands.focus('end');
         },
@@ -308,9 +303,7 @@ export function ComposerEditor(props: {
            * **整段换掉，不是追加。** 这一句是新任务的开场白，而那一刻输入框里可能还
            * 留着上一次没发出去的半句——拼在一起的那段话两边都不认识。
            */
-          editor.commands.setContent(
-            composerDocument(text, references || recipientOf(text) !== undefined),
-          );
+          editor.commands.setContent(composerDocument(text, references));
           editor.commands.focus('end');
         },
         serialized() {

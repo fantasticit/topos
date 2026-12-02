@@ -1,0 +1,15 @@
+{"schemaVersion":2,"event":"version","cli":"claude","version":"2.1.333 (Claude Code)","sdk":"@anthropic-ai/claude-agent-sdk 0.3.333","platform":"darwin","arch":"arm64","note":"P2 Claude 冒烟 5 次的结构摘要：只有类型、计数、布尔与毫秒，无自由文本、无路径、无标识"}
+{"schemaVersion":2,"event":"S1-handshake","data":{"ok":true,"ms":204,"pathToClaudeCodeExecutable":"command-name-only","launchVia":"spawn-bridge→platform-node-supervisor","envFilter":"declarative-inheritKeys","sdkAddedEnvDropped":["CLAUDE_CODE_ENTRYPOINT","CLAUDE_AGENT_SDK_VERSION","CLAUDE_CODE_SDK_READS_SESSION_STATE","BUN_ENABLE_CRASH_REPORTING"],"argsHead":["--output-format","stream-json","--verbose","--input-format","stream-json"],"argCount":8,"argBytes":140,"initializeKeys":25,"models":14,"getTaskOutputIsFunction":true,"messagesSent":0}}
+{"schemaVersion":2,"event":"S2-turn","data":{"turn":"reply","status":"completed","ms":2925,"sessionLaunches":1}}
+{"schemaVersion":2,"event":"S2-turn","data":{"turn":"two-phase-command","status":"completed","ms":9346,"sessionLaunches":1,"tool":[{"phase":"start","ms":1246},{"phase":"progress","ms":5902,"bytes":11},{"phase":"end","ms":8562}],"progressBeforeEnd":true}}
+{"schemaVersion":2,"event":"S2-turn","data":{"turn":"interrupt-during-command","status":"cancelled","ms":1390,"sessionLaunches":1}}
+{"schemaVersion":2,"event":"S2-turn","data":{"turn":"after-interrupt","status":"completed","ms":2142,"sessionLaunches":1}}
+{"schemaVersion":2,"event":"S2-turn","data":{"turn":"after-killing-supervisor-bootstrap","status":"failed","ms":23,"sessionLaunches":1,"note":"杀的是监督器引导进程而不是 CLI：下一句以失败结算，不是 resume；见回执未覆盖风险"}}
+{"schemaVersion":2,"event":"S3-turn","data":{"turn":"new","status":"completed","ms":4141,"continuity":["fresh"],"sessionLaunches":1}}
+{"schemaVersion":2,"event":"S3-crash","data":{"killedCliProcesses":1}}
+{"schemaVersion":2,"event":"S3-turn","data":{"turn":"after-cli-crash","status":"completed","ms":3020,"continuity":["unknown"],"sameNativeSession":true,"sessionLaunches":2}}
+{"schemaVersion":2,"event":"S3-turn","data":{"turn":"missing-native-session","status":"failed","ms":240,"fallback":false,"note":"首版判据（一条消息都没有）不成立，见 S4"}}
+{"schemaVersion":2,"event":"S4-sdk-message","data":{"ms":196,"index":0,"type":"result","subtype":"error_during_execution","is_error":true,"errorsCount":1,"keys":["duration_api_ms","duration_ms","errors","is_error","modelUsage","num_turns","permission_denials","result_index","session_id","stop_reason","subtype","total_cost_usd","type","usage","uuid"],"precededBySystemInit":false}}
+{"schemaVersion":2,"event":"S4-end","data":{"iteratorEnded":true,"ms":716,"messages":1}}
+{"schemaVersion":2,"event":"S5-turn","data":{"turn":"missing-native-session","status":"completed","continuity":["unknown","fresh"],"fallback":true,"newNativeSession":true,"sessionLaunches":2}}
+{"schemaVersion":2,"event":"S5-turn","data":{"turn":"two-phase-command","status":"completed","continuity":["unknown"],"sessionLaunches":2,"tool":[{"phase":"start","ms":1301},{"phase":"progress","ms":5382},{"phase":"end","ms":8049}],"progressFrames":1,"progressBeforeEnd":true,"finalStartsWithStreamed":true,"shownEqualsFinalAfterDedupe":true}}

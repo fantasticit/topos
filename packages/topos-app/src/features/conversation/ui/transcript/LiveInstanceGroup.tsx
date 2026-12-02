@@ -4,7 +4,8 @@
  * 正常态由 owner 的 `transcript-card` 界面画（平台只给它这一组的 `[{ key, payload }]` 与一块落点）；
  * 平台只画三种自己的态：载入中（静态占位条，高度取上次、首次 96px）、未能加载（一行说明 +
  * 「重新加载」，其下按帧随附的描述符画通用卡）、所属插件已停用（一行说明 +「前往「插件」页」，
- * 同样落到通用卡）。所属插件不在目录、或没连上后台服务时只画通用卡，不摆说明。
+ * 同样落到通用卡）。所属插件不在目录、或没连上后台服务时只画通用卡，不摆说明。所属插件还在、但已
+ * 不再声明这个界面时（升级撤下了它）整组不画。
  */
 import {
   RotateCw as ArrowClockwise,
@@ -150,6 +151,9 @@ export function LiveInstanceGroup(props: {
    * 一张时滚到这一组（iframe 里那一张卡的位置平台看不见）。
    */
   const targets = JSON.stringify(instances.map((one) => activityAnchorOf(owner, one.key)));
+  if (state?.kind === 'retired') {
+    return null;
+  }
   if (port === undefined || state === undefined || state.kind === 'missing') {
     return <>{props.fallback(props.rows)}</>;
   }

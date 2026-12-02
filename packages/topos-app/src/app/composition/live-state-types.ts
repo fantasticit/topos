@@ -156,5 +156,7 @@ export interface LiveState {
   /** 上一次提交交给插件的附注（接管重发要原样带上）。 */
   readonly lastUserAnnotations?:
     Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
+  /** 上一次提交交给引擎时的权限档（接管重发要原样带上）。 */
+  readonly lastUserPermission?: import('@/shared/lib/slash.js').EnginePermissionChoice | undefined;
   readonly lastError: string;
 }

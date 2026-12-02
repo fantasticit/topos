@@ -1,4 +1,3 @@
-import { openSessionLog } from '@topos/core';
 import type { ToposHost } from './host.js';
 import type { TaskRef } from './task-metadata.js';
 import { requireTaskWorkspace } from './task-metadata.js';
@@ -8,17 +7,14 @@ import {
   preferenceError,
   readPreference,
 } from './preference-documents.js';
-export type Snooze =
-  { kind: 'indefinite' } | { kind: 'until'; at: string; timeZone: string } | null;
+/**
+ * 每个任务的组织信息。早先的收件箱写过延期与已读位置等字段，旧文档里可能还在：读入后原样
+ * 保留、不再解释（收件箱已于 2026-12-02 删除）。
+ */
 export interface TaskOrganization {
   revision: number;
   notificationsMuted: boolean;
-  snooze: Snooze;
   tagIds: string[];
-  readThroughActivity: number;
-  snoozeThroughSeq?: number;
-  snoozeStatusRevision?: number;
-  snoozeOwnerEpoch?: string;
 }
 export interface TaskTag {
   id: string;
@@ -37,9 +33,7 @@ const KEY = 'task-organization.json';
 export const emptyOrganization = (): TaskOrganization => ({
   revision: 0,
   notificationsMuted: false,
-  snooze: null,
   tagIds: [],
-  readThroughActivity: 0,
 });
 export const refEquals = (a: TaskRef, b: TaskRef) =>
   a.workspaceId === b.workspaceId && a.sessionId === b.sessionId;
@@ -102,72 +96,25 @@ export async function readTaskOrganization(host: ToposHost, ref: TaskRef) {
   await requireTaskWorkspace(host, ref);
   return taskOrganizationOf(await organizationDocument(host), ref);
 }
-function validSnooze(raw: unknown): raw is Snooze {
-  if (raw === null) {
-    return true;
-  }
-  if (typeof raw !== 'object') {
-    return false;
-  }
-  const value = raw as Record<string, unknown>;
-  if (value.kind === 'indefinite') {
-    return Object.keys(value).length === 1;
-  }
-  if (
-    value.kind !== 'until' ||
-    typeof value.at !== 'string' ||
-    typeof value.timeZone !== 'string'
-  ) {
-    return false;
-  }
-  const at = Date.parse(value.at);
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: value.timeZone });
-  } catch {
-    return false;
-  }
-  return (
-    Number.isFinite(at) &&
-    at > Date.now() &&
-    at < Date.now() + 366 * 86400000 &&
-    new Date(at).toISOString() === value.at
-  );
-}
 export async function patchTaskOrganization(
   host: ToposHost,
   ref: TaskRef,
   expectedRevision: number,
   patch: Record<string, unknown>,
 ) {
-  const workspace = await requireTaskWorkspace(host, ref);
+  await requireTaskWorkspace(host, ref);
   if (
-    Object.keys(patch).some(
-      (k) => !['notificationsMuted', 'snooze', 'readThroughActivity'].includes(k),
-    ) ||
-    (patch.notificationsMuted !== undefined && typeof patch.notificationsMuted !== 'boolean') ||
-    (patch.snooze !== undefined && !validSnooze(patch.snooze)) ||
-    (patch.readThroughActivity !== undefined &&
-      (!Number.isSafeInteger(patch.readThroughActivity) ||
-        (patch.readThroughActivity as number) < 0))
+    Object.keys(patch).some((k) => k !== 'notificationsMuted') ||
+    (patch.notificationsMuted !== undefined && typeof patch.notificationsMuted !== 'boolean')
   ) {
     throw preferenceError('INVALID_PARAMS');
   }
-  const snoozeThroughSeq =
-    patch.snooze === undefined || patch.snooze === null
-      ? undefined
-      : await openSessionLog({ store: workspace.events, sessionId: ref.sessionId }).lastSeq();
-  const snoozeStatusRevision = host.sessions.get(ref.sessionId)?.statusRevision ?? 0;
   return mutateOrganization(host, (doc) => {
     const current = writableOrganization(doc, ref);
     if (current.revision !== expectedRevision) {
       throw preferenceError('PREFERENCE_CONFLICT');
     }
     Object.assign(current, patch);
-    if (snoozeThroughSeq !== undefined) {
-      current.snoozeThroughSeq = snoozeThroughSeq;
-      current.snoozeStatusRevision = snoozeStatusRevision;
-      current.snoozeOwnerEpoch = host.lifecycleId;
-    }
     current.revision++;
     return current;
   });
@@ -175,16 +122,4 @@ export async function patchTaskOrganization(
 /** 静音只控制通知投递；未读和审批事实保持不变。 */
 export async function taskNotificationsAllowed(host: ToposHost, ref: TaskRef) {
   return !(await readTaskOrganization(host, ref)).notificationsMuted;
-}
-
-export async function clearTaskSnooze(host: ToposHost, ref: TaskRef) {
-  const current = taskOrganizationOf(await organizationDocument(host), ref);
-  if (current.snooze === null) {
-    return;
-  }
-  await mutateOrganization(host, (doc) => {
-    const value = writableOrganization(doc, ref);
-    value.snooze = null;
-    value.revision++;
-  });
 }

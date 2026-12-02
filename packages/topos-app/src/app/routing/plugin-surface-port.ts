@@ -39,6 +39,29 @@ function failure(port: MessagePort, requestId: string, code: string, message: st
   });
 }
 
+const STABLE_CODE = /^[A-Z][A-Z0-9_]{0,63}$/u;
+
+/**
+ * 交给插件界面的稳定错误码。宿主 JSON-RPC 失败的数字码在 `code`、稳定码在 `data.code`；
+ * 平台自己抛的错误把稳定码直接挂在 `code` 上。两处都只认大写稳定码，其余一律归为通用失败，
+ * 不把任意错误对象转交出去。
+ */
+export function surfaceErrorCode(error: unknown): string {
+  const row = (typeof error === 'object' && error !== null ? error : {}) as {
+    readonly code?: unknown;
+    readonly data?: unknown;
+  };
+  const data = (typeof row.data === 'object' && row.data !== null ? row.data : {}) as {
+    readonly code?: unknown;
+  };
+  for (const candidate of [data.code, row.code]) {
+    if (typeof candidate === 'string' && STABLE_CODE.test(candidate)) {
+      return candidate;
+    }
+  }
+  return 'PLUGIN_SURFACE_REQUEST_FAILED';
+}
+
 /** 把独占端口上的请求逐条交给 `perform`，限并发、限重复，并在关闭后丢弃迟到的应答。 */
 export function bindSurfacePort(
   port: MessagePort,
@@ -79,13 +102,10 @@ export function bindSurfacePort(
         },
         (error: unknown) => {
           if (!closed) {
-            const candidate = (error as { code?: unknown } | null)?.code;
-            let code = 'PLUGIN_SURFACE_REQUEST_FAILED';
-            if (error instanceof Error && error.name === 'SurfaceNotVisibleError') {
-              code = 'PLUGIN_SURFACE_NOT_VISIBLE';
-            } else if (typeof candidate === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/u.test(candidate)) {
-              code = candidate;
-            }
+            const code =
+              error instanceof Error && error.name === 'SurfaceNotVisibleError'
+                ? 'PLUGIN_SURFACE_NOT_VISIBLE'
+                : surfaceErrorCode(error);
             failure(port, request.requestId, code, '该操作未能完成。请检查插件状态后重试。');
           }
         },

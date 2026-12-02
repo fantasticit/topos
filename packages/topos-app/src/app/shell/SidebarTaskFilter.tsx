@@ -11,17 +11,15 @@ import {
 import { Button } from '@topos/ui/controls.js';
 import { Popover } from 'antd';
 import type { ComponentType } from 'react';
-import { useTaskManagement } from '@/features/conversation/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import styles from '@/shared/ui/sidebar.module.css';
 
-/** 列表标题只负责状态筛选，收件箱模式统一由顶部清单按钮切换。 */
+/** 列表标题只负责状态筛选。 */
 export function SidebarTaskFilter(props: {
   phase: 'all' | UiSession['phase'];
   loading: boolean;
   onPhase(phase: 'all' | UiSession['phase']): void;
 }) {
-  const management = useTaskManagement();
   return (
     <Popover
       placement="bottomLeft"
@@ -30,7 +28,7 @@ export function SidebarTaskFilter(props: {
         <div className={styles.taskFilters} data-task-filters="true">
           {SESSION_FILTERS.map((filter) => {
             const Icon = filter.Icon;
-            const active = management?.mode !== 'inbox' && props.phase === filter.value;
+            const active = props.phase === filter.value;
             return (
               <Button
                 key={filter.value}
@@ -61,14 +59,10 @@ export function SidebarTaskFilter(props: {
         aria-label="选择任务视图"
         title="选择任务视图"
         data-session-filter-toggle="true"
-        data-filter-active={String(props.phase !== 'all' || management?.mode === 'inbox')}
+        data-filter-active={String(props.phase !== 'all')}
         aria-busy={props.loading}
       >
-        <span>
-          {management?.mode === 'inbox'
-            ? '收件箱'
-            : SESSION_FILTERS.find((filter) => filter.value === props.phase)?.label}
-        </span>
+        <span>{SESSION_FILTERS.find((filter) => filter.value === props.phase)?.label}</span>
         <CaretDown size={14} />
       </Button>
     </Popover>

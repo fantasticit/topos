@@ -93,6 +93,12 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
   const latestAppearanceRevision = useRef(0);
   const revisionRequired = useRef(false);
   const revealed = useRef(false);
+  /**
+   * 嵌入式界面挂载完成后先在隐藏状态下画过两帧再揭开：页签、分段控件等要在挂载后的第一帧
+   * 量过尺寸才显示文字，立即揭开会露出缺了这些控件的半成品，看起来是闪一下。
+   */
+  const embeddedReveal = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => embeddedReveal.current?.(), [session]);
   const instances = useRef(props.instances);
   instances.current = props.instances;
   const pushInstances = useRef<((value: NonNullable<typeof props.instances>) => void) | undefined>(
@@ -251,7 +257,11 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
             setFailure('resource');
           }}
           onReady={() => {
-            setReadyState({ nonce: session.nonce, appearance: 'legacy' });
+            embeddedReveal.current?.();
+            embeddedReveal.current = afterFirstPaint(() => {
+              embeddedReveal.current = undefined;
+              setReadyState({ nonce: session.nonce, appearance: 'legacy' });
+            });
           }}
           onReport={props.onReport}
           perform={(request, channel) =>

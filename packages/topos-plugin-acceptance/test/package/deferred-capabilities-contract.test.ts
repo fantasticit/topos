@@ -32,11 +32,10 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   '@topos/plugin-automation': ['automation'],
   '@topos/plugin-app-theme': ['app-theme'],
   '@topos/plugin-team': ['team-admin'],
-  '@topos/plugin-external-agent': ['external-agent'],
 };
 
 describe('随仓插件的延迟加载声明', () => {
-  it('五个目标插件都声明了各自的组', () => {
+  it('四个目标插件都声明了各自的组', () => {
     const declared = Object.fromEntries(
       pluginPackages()
         .filter((one) => one.name in EXPECTED)

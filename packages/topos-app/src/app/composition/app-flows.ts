@@ -1,5 +1,6 @@
 import { codeOf, messageOf } from '@/shared/lib/report-error.js';
 import type { SummonRef } from '@topos/core/protocol';
+import { SESSION_ENGINE_NEEDS_NEW_SESSION_CODE } from '@topos/plugin-contract';
 import { saveThinkingChoice } from '@/platform/browser/session-thinking.js';
 import { keepsModelCatalog } from '@/features/models/model/index.js';
 import { rememberTaskModel, clearDraftTaskModel } from '@/features/models/application/index.js';
@@ -13,7 +14,7 @@ import { type UiSession } from '@/features/conversation/model/index.js';
 import { modelListOf } from '@/features/models/data/index.js';
 import { ensureWorkspace } from '@/features/workspaces/data/index.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
-import type { buildPayload } from '../../shared/lib/slash.js';
+import type { buildPayload, EnginePermissionChoice } from '../../shared/lib/slash.js';
 import type { HostActions } from './host-actions.js';
 import type { LiveAction } from './live-state.js';
 
@@ -195,6 +196,8 @@ export async function sendLive(
   payload: ReturnType<typeof buildPayload>,
   dispatch: (action: AppAction) => void,
   dispatchLive: (action: LiveAction) => void,
+  /** 已经因「须在新会话提交」换过一次会话；再撞同一个码就照常报错，不再换。 */
+  engineRetried = false,
 ): Promise<void> {
   if (bridge === undefined) {
     dispatchLive({ type: 'error', message: offlineMessageOf('本次内容未发送') });
@@ -246,6 +249,7 @@ export async function sendLive(
        */
       ...(payload.modelProfileId === undefined ? {} : { modelProfileId: payload.modelProfileId }),
       ...(payload.thinkingValue === undefined ? {} : { thinkingValue: payload.thinkingValue }),
+      ...(payload.permission === undefined ? {} : { permission: payload.permission }),
     });
     dispatch({ type: 'route', route: 'transcript' });
     await submitTurn(
@@ -258,8 +262,15 @@ export async function sendLive(
       payload.annotations,
       payload.modelSelection,
       payload.inputId,
+      payload.permission,
     );
   } catch (error) {
+    if (
+      !engineRetried &&
+      (await resendInNewSession(error, bridge, state, workspaces, payload, dispatch, dispatchLive))
+    ) {
+      return;
+    }
     dispatchLive({
       type: 'error',
       message: messageOf(error),
@@ -279,6 +290,42 @@ export async function sendLive(
      */
     dispatch({ type: 'compose-prompt', text: payload.text, keepRoute: true });
   }
+}
+
+/**
+ * 宿主说「这一句带的引擎须在新会话里提交」（会话归属不转让）时：新建一条会话、记下同一个引擎
+ * 选择，把同一句话、同一份附注换一个新输入标识重发一次。宿主拒收时什么都没写，重发是安全的。
+ * 新会话没建成就回 `false`，由调用方按原错误处理。
+ */
+async function resendInNewSession(
+  error: unknown,
+  bridge: HostBridge,
+  state: AppState,
+  workspaces: readonly { id: string; name: string }[],
+  payload: ReturnType<typeof buildPayload>,
+  dispatch: (action: AppAction) => void,
+  dispatchLive: (action: LiveAction) => void,
+): Promise<boolean> {
+  const selection = payload.modelSelection;
+  if (codeOf(error) !== SESSION_ENGINE_NEEDS_NEW_SESSION_CODE || selection?.kind !== 'engine') {
+    return false;
+  }
+  const workspaceId = payload.workspaceId || state.workspaceId;
+  const sessionId = await createLiveSession(
+    bridge,
+    workspaceId,
+    workspaces,
+    dispatch,
+    dispatchLive,
+  );
+  if (sessionId === null) {
+    return false;
+  }
+  rememberTaskModel(bridge, workspaceId, sessionId, selection);
+  const retry = { ...state, workspaceId, currentSessionId: sessionId };
+  const fresh = { ...payload, inputId: crypto.randomUUID() };
+  await sendLive(bridge, retry, workspaces, fresh, dispatch, dispatchLive, true);
+  return true;
 }
 
 /**
@@ -371,6 +418,7 @@ export function submitErrorOf(parts: {
     lastUserInputId?: string | undefined;
     lastUserThinkingValue?: string | undefined;
     lastUserAnnotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
+    lastUserPermission?: EnginePermissionChoice | undefined;
   };
   readonly bridge: HostBridge | undefined;
   readonly sessionId: string | null;
@@ -407,6 +455,7 @@ export function submitErrorOf(parts: {
         parts.live.lastUserAnnotations,
         parts.live.lastUserModelSelection,
         parts.live.lastUserInputId,
+        parts.live.lastUserPermission,
       );
     },
   };
@@ -432,6 +481,8 @@ export async function takeoverAndResend(
   modelSelection?:
     import('@topos/ui/features/models/model/model-selection.js').ModelSelection | undefined,
   inputId?: string | undefined,
+  /** 原来那次交给引擎时的权限档。**重发不带它，宿主会按缺档拒收。** */
+  permission?: EnginePermissionChoice | undefined,
 ): Promise<void> {
   if (bridge === undefined || sessionId === null) {
     return;
@@ -450,6 +501,7 @@ export async function takeoverAndResend(
       annotations,
       modelSelection,
       inputId,
+      permission,
     );
   } catch (error) {
     dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error), sessionId });

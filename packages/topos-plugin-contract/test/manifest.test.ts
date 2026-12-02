@@ -262,6 +262,21 @@ describe('统一插件清单', () => {
     expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
   });
 
+  it('会话上下文贡献只声明稳定标识，需要协议 1.15；不是数组即整份拒收', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { protocol: string; declares: Record<string, unknown> };
+    };
+    source.toposPlugin.declares.sessionContexts = [{ id: 'main' }];
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+    source.toposPlugin.protocol = '1.15';
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.sessionContexts).toEqual([
+      { id: 'main' },
+    ]);
+    expect(parseToposPluginManifest(manifest()).declares.sessionContexts).toBeUndefined();
+    source.toposPlugin.declares.sessionContexts = { id: 'main' };
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+  });
+
   it('召唤目录只声明稳定标识；不是数组即整份拒收', () => {
     const source = JSON.parse(manifest()) as {
       toposPlugin: { declares: Record<string, unknown> };

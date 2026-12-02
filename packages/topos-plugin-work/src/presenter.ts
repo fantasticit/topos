@@ -49,9 +49,9 @@ import { workFocusEvent, type WorkItemView } from './wire/view.js';
 /** 派给这几种执行者的项一律留在卡上（它们没有自己的卡）。 */
 const SELF_PRESENTED: ReadonlySet<string> = new Set(['self', 'job', 'user']);
 
-/** 外部 Agent 的会话容器项：它们由外部 Agent 自己的界面呈现，不进清单也不进面板。 */
+/** 本机编程助手的会话容器项：它们由该插件自己的界面呈现，不进清单也不进面板。 */
 function isContainer(item: WorkItemView): boolean {
-  return item.id.startsWith('external-agents-') && item.assignee === 'self';
+  return item.id.startsWith('local-engines-') && item.assignee === 'self';
 }
 
 /** 这一项此刻该不该由清单卡代表。 */

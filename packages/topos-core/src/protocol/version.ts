@@ -49,9 +49,22 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  *   旧端忽略优化、继续按原始日志工作，顺序交替写入仍由旧替换屏障保守失效。
  * - **5**：插件公开输入结果保留结构化终态，并提供按日志序号恢复的工作区终态读取端口；
  *   `run.model` 增加可选来源身份快照 `source`，旧记录保持来源未知，老端忽略即可。
+ * - **6**：展示描述符新增 footer；会话展示可附执行者图像，旧端忽略新字段。
+ * - **7**：会话展示可附执行者身份 `executor`（名字 + 品牌种子）；插件线上视图可附执行者的
+ *   展示身份。旧端忽略新字段，会话头回到原有身份、任务列表回到通用标签。
+ * - **8**：会话展示可附引擎绑定事实 `engineBinding`（下一句交给哪个插件的哪个引擎）；输入框草稿答复
+ *   多一格 `engine`（只答给该引擎的拥有者）。旧端忽略新字段，按普通持有会话处理。
+ * - **9**：`PermissionRequest` 增加可选执行方身份 `requester`（显示名、品牌种子、宿主盖章的所属标识 `owner`），
+ *   与可选动作类别 `category`（界面据它取卡片标题），`SecurityAuditEvent` 增加可选 `requester`；
+ *   老端忽略即按主循环发起的审批呈现（标题取 `toolName`）。
+ * - **10**：宿主控制面新增 `session.engines.quota`，答复来源额度快照（来源、窗口、剩余、重置、采集时点、
+ *   有效性），由声明了 `sessionEngines[].quota`（插件清单协议 1.14）的插件提供；未知有效性按「暂不可用」。
+ *   会话日志与帧形状不变，老端不调用即没有额度显示。
+ * - **11**：插件按轮认领的一句（不持有会话）也是一轮运行：宿主为它发 `run.started` / `run.finished`
+ *   帧，并往日志写不配 `run.model` 的 `run.settled`，带可选 `claimedBy`（认领者插件标识）。老端忽略
+ *   `claimedBy` 即把它当作一条只有收场的运行（分段规则本就允许 `run.settled` 孤立出现）。
  */
-// v2.6：展示描述符新增 footer；会话展示可附执行者图像，旧端忽略新字段。
-export const PROTOCOL_MINOR_VERSION = 6;
+export const PROTOCOL_MINOR_VERSION = 11;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

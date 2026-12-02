@@ -1,3 +1,6 @@
+import type { PluginSessionPresentation } from '@topos/plugin-contract';
+import { personaIdentityOf } from './session-persona.js';
+
 /** 只保存本机界面偏好；身份对话与普通会话互不覆盖，不保存会话或用户数据。 */
 export type InspectorKind = 'standard' | 'identity';
 const KEY = 'topos.inspector-visibility.v1';
@@ -20,7 +23,9 @@ export function writeInspectorVisibility(kind: InspectorKind, visible: boolean):
 }
 
 export function inspectorKindOf(
-  session: { presentation?: { identity?: unknown } | undefined } | undefined,
+  session:
+    | { presentation?: Pick<PluginSessionPresentation, 'identity' | 'executor'> | undefined }
+    | undefined,
 ): InspectorKind {
-  return session?.presentation?.identity ? 'identity' : 'standard';
+  return personaIdentityOf(session?.presentation) ? 'identity' : 'standard';
 }

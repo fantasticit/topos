@@ -111,7 +111,12 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 4：可恢复工作集视图提交。
     // 5：公开输入结果的结构化终态、可恢复读取与模型来源快照。
     // 6：正文脚注的位置语义，不计为执行过程。
-    expect(PROTOCOL_MINOR_VERSION).toBe(6);
+    // 7：会话执行者身份与线上视图的执行者展示身份。
+    // 8：会话展示的引擎绑定事实与输入框草稿答复里的引擎选择。
+    // 9：权限请求与安全审计事件可带执行方身份 requester。
+    // 10：宿主控制面新增来源额度快照（session.engines.quota）。
+    // 11：插件按轮认领的一轮也有运行开始、结束帧与带 claimedBy 的孤立 run.settled。
+    expect(PROTOCOL_MINOR_VERSION).toBe(11);
     // 主版本一个字不许随增补动：加字段、加事件类型都属"多了些什么"。
     expect(PROTOCOL_MAJOR_VERSION).toBe(2);
   });

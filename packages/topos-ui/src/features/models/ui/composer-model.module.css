@@ -115,23 +115,30 @@
   color: var(--text-readable-secondary);
 }
 
-/* 多行条目覆盖标准按钮的单行高度；交互态保持相同盒模型。 */
+/* 条目占满菜单一整行；交互态保持相同盒模型。 */
 :global(:root) .row:global(.ant-btn) {
+  width: 100%;
   height: auto;
-  min-height: 40px;
+  min-height: 36px;
   flex: none;
   padding: 8px 12px;
   line-height: 20px;
   gap: 8px;
 }
+/* 名字与能力小字同一行：名字优先完整，窄窗下先省略小字。 */
 .row > span {
   display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  text-overflow: ellipsis;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+}
+.row > span > small {
+  flex: 0 100 auto;
+  min-width: 0;
 }
 .row > svg {
   flex: none;
@@ -169,6 +176,20 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 引擎来源组头的来源名：窄窗下先省略，让右侧额度完整显示。 */
+.sourceTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.engineTriggerIcon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
 }
 
 /* 定位根的限制放在样式表，避免 motion 清除 transition 简写时一并清除内联长属性。 */

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { PluginControlContribution } from '@topos/plugin-node-api';
 import plugin from '@/plugin.js';
 import { createCompanionControl } from '@/control.js';
@@ -8,11 +8,40 @@ import { companionRunGuard } from '@/run-guard.js';
 import type { Companion } from '@/types.js';
 import { fixture } from '@/../test/fixture.js';
 
-vi.mock('@topos/plugin-memory', () => ({
-  MEMORY_INSTANCE_CONFIG_KEY: 'topos.memory.instance',
-  memoryConfigOf: (config: { extensions?: Record<string, unknown> }) =>
-    config.extensions?.['topos.memory'],
-}));
+type GuardContext = Parameters<NonNullable<typeof companionRunGuard.attach>>[0];
+
+/** 平台签给运行守卫的插件间调用端口；这里记下每次调用并按夹具作答。 */
+function guardWith(answer: () => Promise<unknown>, withPeers = true) {
+  const calls: unknown[][] = [];
+  const peers = {
+    call: async (...args: unknown[]) => {
+      calls.push(args.slice(0, 3));
+      return answer();
+    },
+  };
+  const guard = {
+    attach: (context: Partial<GuardContext>) =>
+      companionRunGuard.attach!({
+        ...context,
+        ...(withPeers ? { peers } : {}),
+      } as GuardContext),
+  };
+  return { guard, calls };
+}
+
+function runOf(f: Awaited<ReturnType<typeof create>>, sessionId = f.one.canonicalSessionId) {
+  return {
+    signal: new AbortController().signal,
+    session: {
+      workspace: {
+        process: { docs: f.docs, home: '/fixture' },
+        userId: 'local',
+        workspaceId: 'w1',
+      },
+      log: { sessionId },
+    },
+  };
+}
 
 async function create() {
   const f = fixture();
@@ -76,39 +105,57 @@ describe('发行插件的真实贡献接线', () => {
     expect(await companionSummonProvider.resolve({ workspace } as never, f.one.id)).toBeUndefined();
   });
 
-  it('共享记忆存在时，运行守卫拒绝原生输入旁路且不改别的配置', async () => {
+  it('记忆插件在场、会话没绑定到这位伙伴：运行守卫拒绝原生输入旁路，且不改配置', async () => {
     const f = await create();
-    const run = {
-      session: {
-        workspace: { process: { docs: f.docs }, userId: 'local', workspaceId: 'w1' },
-        log: { sessionId: f.one.canonicalSessionId },
-      },
-    };
+    const { guard, calls } = guardWith(async () => ({ bound: false }));
     const config = { extensions: { 'topos.memory': { inject: true } } };
-    await expect(companionRunGuard.attach!({ run, config } as never)).rejects.toMatchObject({
+    await expect(guard.attach!({ run: runOf(f), config } as never)).rejects.toMatchObject({
       code: 'RESOURCE_ISOLATION_UNAVAILABLE',
     });
     expect(config.extensions['topos.memory']).toEqual({ inject: true });
+    expect(calls).toEqual([
+      [
+        '@topos/plugin-memory',
+        'memory.instances.bound',
+        {
+          workspaceId: 'w1',
+          sessionId: f.one.canonicalSessionId,
+          scope: { kind: 'instance', owner: '@topos/plugin-companions', instanceId: f.one.id },
+        },
+      ],
+    ]);
   });
 
-  it('共享记忆缺席时允许独立对话，普通会话不受额外限制', async () => {
+  it('记忆插件在场且已绑定到这位伙伴：放行，配置原样', async () => {
     const f = await create();
-    const run = {
-      session: {
-        workspace: { process: { docs: f.docs }, userId: 'local', workspaceId: 'w1' },
-        log: { sessionId: f.one.canonicalSessionId },
-      },
-    };
-    expect((await companionRunGuard.attach!({ run, config: {} } as never)).config).toEqual({});
-    run.session.log.sessionId = 'ordinary';
-    expect(
-      (
-        await companionRunGuard.attach!({
-          run,
-          config: { extensions: { 'topos.memory': {} } },
-        } as never)
-      ).config.extensions,
-    ).toEqual({ 'topos.memory': {} });
+    const { guard } = guardWith(async () => ({ bound: true }));
+    const config = { extensions: { 'topos.memory': {} } };
+    expect((await guard.attach!({ run: runOf(f), config } as never)).config).toBe(config);
+  });
+
+  it('记忆插件缺席：按可选依赖降级放行；普通会话不问记忆插件', async () => {
+    const f = await create();
+    const { guard, calls } = guardWith(async () => {
+      throw Object.assign(new Error('未安装'), { code: 'PLUGIN_PEER_UNAVAILABLE' });
+    });
+    expect((await guard.attach!({ run: runOf(f), config: {} } as never)).config).toEqual({});
+    expect(calls).toHaveLength(1);
+    await guard.attach!({ run: runOf(f, 'ordinary'), config: {} } as never);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('拿不到插件间调用端口或核对本身出错：拒绝，不当作核对通过', async () => {
+    const f = await create();
+    const without = guardWith(async () => ({ bound: true }), false).guard;
+    await expect(without.attach({ run: runOf(f), config: {} } as never)).rejects.toMatchObject({
+      code: 'RESOURCE_ISOLATION_UNAVAILABLE',
+    });
+    const { guard } = guardWith(async () => {
+      throw Object.assign(new Error('目标出错'), { code: 'INSTANCE_SCOPE_CONFLICT' });
+    });
+    await expect(guard.attach!({ run: runOf(f), config: {} } as never)).rejects.toMatchObject({
+      code: 'INSTANCE_SCOPE_CONFLICT',
+    });
   });
 
   it('交接回执稳定并只指向指定伙伴，未知附件拒绝，不重复提交', async () => {

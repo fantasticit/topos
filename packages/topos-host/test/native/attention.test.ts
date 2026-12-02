@@ -17,6 +17,17 @@ describe('提醒出口与进程身份', () => {
       ).outlet,
     ).toBe('system');
   });
+  it('不在前台又关了通知：不投递也不响，之后开通知仍会响一次', () => {
+    const router = new AttentionRouter();
+    const event = { eventId: 'event-b', revision: 1, kind: 'completed' as const };
+    const quiet = router.route(event, { foreground: false, notifications: false });
+    expect(quiet.outlet).not.toBe('system');
+    expect(quiet.sound).toBe(false);
+    expect(router.route(event, { foreground: false, notifications: true })).toEqual({
+      outlet: 'system',
+      sound: true,
+    });
+  });
   it('PID复用后不能调用旧句柄，首次CPU未知，真实退出后移除', async () => {
     let birth = 'birth-a';
     let stops = 0;

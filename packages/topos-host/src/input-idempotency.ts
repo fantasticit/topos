@@ -3,7 +3,8 @@ import type { UnattendedPreapproval } from '@topos/core';
 import { materializePluginSessionPolicy } from '@topos/plugin-runtime';
 import { snapshotInput } from './thinking-snapshot.js';
 import type { ToposHost } from './host.js';
-import type { QueuedInput, HostSession } from './types.js';
+import type { QueuedInput, HostSession, SubmittedEngine } from './types.js';
+import { engineIdentityOf } from './session-engines.js';
 import { readSessionLog } from './session-logs.js';
 import { randomUUID } from 'node:crypto';
 import { requireBackgroundModel } from './local-model-provider.js';
@@ -113,7 +114,7 @@ export async function submitUserInput(
     },
     submit,
     () => host.sessions.require(sessionId),
-    input.modelGroupId,
+    input.modelGroupId ?? engineIdentityOf(input.engine),
   );
 }
 
@@ -129,6 +130,8 @@ export type SubmitInputArgs = [
   pluginSubmission?: true,
   modelGroupId?: string,
   expectedHistory?: { workspaceId: string; throughSeq: number },
+  /** 点名的整会话执行引擎；给了就只交拥有者，没人认领即拒，不解析主模型。 */
+  engine?: SubmittedEngine,
 ];
 
 /** 身份与时刻只在首次提交生成，队列恢复复用已记录的输入。 */
@@ -145,6 +148,8 @@ export async function submitHostInput(
     annotations,
     pluginSubmission,
     modelGroupId,
+    ,
+    engine,
   ]: SubmitInputArgs,
   dispatch: (sessionId: string, input: QueuedInput) => Promise<HostSession>,
 ): Promise<HostSession> {
@@ -158,6 +163,7 @@ export async function submitHostInput(
       ...(modelGroupId === undefined ? {} : { modelGroupId }),
       ...(pluginSubmission === undefined ? {} : { pluginSubmission }),
       ...(annotations === undefined ? {} : { annotations }),
+      ...(engine === undefined ? {} : { engine }),
       ...(await materializePluginSessionPolicy(host.pluginContributions, {
         runtime: host.process,
         userId: host.userId,

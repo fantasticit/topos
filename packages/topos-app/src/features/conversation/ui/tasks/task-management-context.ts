@@ -28,8 +28,6 @@ export interface Management {
   >;
   dialog: string;
   open(value: string): void;
-  mode: 'list' | 'inbox';
-  setMode(value: 'list' | 'inbox'): void;
 }
 export const TaskManagementContext = createContext<Management | undefined>(undefined);
 export const useTaskManagement = () => useContext(TaskManagementContext);

@@ -142,9 +142,53 @@ const REMOVED_OWNER_IDENTIFIERS: Readonly<Record<string, readonly string[]>> = {
     'set_desktop_pet_hit_region',
     'set_desktop_pet_input_busy',
   ],
+  /*
+   * 2026-12-02 用户裁决整包删除、由本机编程助手插件替换。只冻结只属于它的标识；
+   * `grant-row` 等界面 id 由替换它的插件沿用，不在此列。
+   */
+  '@topos/plugin-external-agent': [
+    '@topos/plugin-external-agent',
+    'external-agent',
+    'TOPOS_EXTERNAL_AGENT',
+    'topos.external-agent',
+    'external_agent_list',
+    'external_agent_dispatch',
+    'external_agent_send',
+    'external_agent_inspect',
+    'external_agent_wait',
+    'external_agent_cancel',
+    'external-agent.session.bind',
+    'external-agent.mentions.list',
+    'external-agent.monitor.changed',
+    'external-profile-check',
+    'external-task-runtime',
+    'external-agent-mention',
+  ],
+  /*
+   * 2026-12-02 用户裁决整包删除（原生端口从未装配，只剩不可用的设置页）。冻结 manifest 派生的
+   * 稳定标识（含裸能力键）与只为它存在过的导出名；显示名不在扫描口径内，与其他已移除 owner 一致。
+   */
+  '@topos/plugin-local-input': [
+    '@topos/plugin-local-input',
+    'local-input',
+    'local-input.readiness',
+    'local-input.capture.start',
+    'local-input.capture.read',
+    'local-input.capture.cancel',
+    'local-input.handoff.insert',
+    'local-input-settings',
+    'local-input-scope',
+    'capture-workspace',
+    'mountLocalInputSettings',
+    'mountCaptureWorkspace',
+    'createLocalInputControl',
+    'LOCAL_INPUT_NATIVE_UNAVAILABLE',
+  ],
 };
 const REMOVED_OWNER_IDENTIFIER_FLOOR: Readonly<Record<string, number>> = {
   '@topos/plugin-desktop-pet': 24,
+  '@topos/plugin-external-agent': 16,
+  '@topos/plugin-local-input': 14,
 };
 const SKILL_OWNER_DIRECTORY = 'topos-plugin-skill';
 const SKILL_IDENTIFIER_HISTORY = [

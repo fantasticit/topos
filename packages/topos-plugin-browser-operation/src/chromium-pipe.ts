@@ -17,8 +17,17 @@ interface Frame {
   sessionId?: string;
 }
 
+export interface LaunchOptions {
+  /** 无界面启动：只用于检测「这个程序能不能被私有管道驱动」，不给用户看窗口。 */
+  readonly headless?: boolean;
+}
+
 /** 专用进程的私有 CDP 管道，不监听网络端口，不连接个人浏览器。 */
-export async function launchChromium(executable: string, profile: string) {
+export async function launchChromium(
+  executable: string,
+  profile: string,
+  options: LaunchOptions = {},
+) {
   if (!path.isAbsolute(executable) || !(await stat(executable)).isFile()) {
     throw new Error('BROWSER_EXECUTABLE_INVALID');
   }
@@ -26,6 +35,7 @@ export async function launchChromium(executable: string, profile: string) {
   const child = spawn(
     executable,
     [
+      ...(options.headless === true ? ['--headless=new'] : []),
       `--user-data-dir=${profile}`,
       '--remote-debugging-pipe',
       '--no-first-run',
@@ -43,7 +53,13 @@ class ChromiumPipe {
   private listener: Listener | undefined;
   private readonly pending = new Map<number, Pending>();
   private readonly input: Writable;
+  /** 进程真正退出（或根本没起来）时兑现；清理它写过的目录前要等这一刻。 */
+  readonly exited: Promise<void>;
   constructor(private readonly child: ChildProcess) {
+    this.exited = new Promise((resolve) => {
+      child.once('exit', () => resolve());
+      child.once('error', () => resolve());
+    });
     this.input = child.stdio[3] as Writable;
     const output = child.stdio[4] as Readable;
     child.on('error', this.close);

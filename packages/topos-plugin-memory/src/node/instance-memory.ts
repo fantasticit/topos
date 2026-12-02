@@ -19,6 +19,7 @@ export interface MemoryInstanceBinding {
 }
 export const MEMORY_INSTANCE_METHODS = [
   'memory.instances.bind',
+  'memory.instances.bound',
   'memory.instances.list',
   'memory.instances.create',
   'memory.instances.update',
@@ -151,6 +152,23 @@ export async function instanceMemoryForSession(workspace: WorkspaceContext, sess
   };
 }
 
+/**
+ * 只读核对：这条会话是否已绑定到调用方自己的这个实例（运行装配据同一份绑定切换实例仓储）。
+ * 绑定到别的实例或没有绑定都答否，不透露别的实例是谁。
+ */
+async function boundTo(
+  workspace: WorkspaceContext,
+  sessionId: string,
+  scope: MemoryInstanceScope,
+): Promise<boolean> {
+  const raw = await workspace.process.docs.read(bindingKey(workspace, sessionId));
+  if (raw === null) {
+    return false;
+  }
+  const binding = JSON.parse(raw) as MemoryInstanceBinding;
+  return binding.sessionId === sessionId && JSON.stringify(binding.scope) === JSON.stringify(scope);
+}
+
 const queues = new WeakMap<object, Promise<unknown>>();
 async function bind(
   workspace: WorkspaceContext,
@@ -205,6 +223,9 @@ async function handle(
       { scope, sessionId: requiredString(params, 'sessionId') },
       context.signal,
     );
+  }
+  if (method === 'memory.instances.bound') {
+    return { bound: await boundTo(workspace, requiredString(params, 'sessionId'), scope) };
   }
   const backgroundKey = `${userMemoryDirOf(workspace.process.layout.user(workspace.userId))}/background.json`;
   if (method === 'memory.instances.background.get') {

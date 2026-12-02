@@ -97,19 +97,15 @@ const fallback: ViewPreferences = {
   fields: ['time'],
   filters: { tagIds: [] },
 };
+/** 任务列表只有一种模式；旧收件箱的 `task-view-inbox.json` 不再读写。 */
 function viewKey(mode: unknown) {
-  if (mode !== 'list' && mode !== 'inbox') {
+  if (mode !== 'list') {
     throw preferenceError('INVALID_VIEW_MODE');
   }
   return `task-view-${mode}.json`;
 }
 export function readViewPreferences(host: ToposHost, mode: unknown) {
-  return readRevisionedValue(
-    host,
-    viewKey(mode),
-    mode === 'inbox' ? { ...fallback, groupBy: 'state' } : fallback,
-    decodeView,
-  );
+  return readRevisionedValue(host, viewKey(mode), fallback, decodeView);
 }
 export function saveViewPreferences(
   host: ToposHost,
@@ -118,9 +114,6 @@ export function saveViewPreferences(
   value: unknown,
 ) {
   const parsed = decodeView(value);
-  if (mode === 'inbox' && (parsed.groupBy !== 'state' || parsed.sortBy !== 'activity')) {
-    throw preferenceError('INVALID_VIEW');
-  }
   return saveRevisionedValue(host, viewKey(mode), revision, parsed, fallback, decodeView);
 }
 interface NavigationValue {

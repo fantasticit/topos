@@ -1,39 +1,36 @@
 /**
- * **绑了外部执行引擎的会话，待发队列不在宿主手里。**
+ * **引擎会话按轮执行：排队的话在平台队列里，不在外部任务自己的队里。**
  *
- * 同一个 `session.queue.*`，两条会话会落到两个完全不同的账本上：普通会话改的是宿主
- * 自己那张队列表（`run-queue.ts`），而绑了外部 Agent 的会话，那几句话排在**外部任务
- * 自己的队**里——它跨进程、跨重启存在，宿主那张表里根本没有它们。分岔就在
- * 宿主的通用转发（`session-input-claim.ts` 的 `forwardSessionQueue`）：这条会话的认领者
- * 发布着自己的队列快照就转给它，否则落回宿主。
- *
- * 认领错的两种形态都不报错，只会让用户"点了没反应"：该认领的没认领（改到了一张空表
- * 上，外部那一句照发）、不该认领的认领了（普通会话的队列操作被一句 not-found 顶回去）。
- * 所以这里的断言一律落在**账本上**——外部任务的队变没变、宿主那张表动没动。
+ * 引擎这一轮在跑时再点引擎的几句，插件一律交平台排队（认领结果 `queued`），平台在这一轮收场后
+ * 逐句放行、再问一次认领。插件不再用外部任务自己的队接后来的话——两套队列混用时，用户在界面上
+ * 改的是一份，真正发出去的是另一份。所以这里的断言一律落在**账本上**：平台那张表有没有这几句、
+ * 外部任务的队是不是空的、平台队列的改动有没有生效。
  */
 import path from 'node:path';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { expect, it } from 'vitest';
-import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
+import { createNodeProcessSupervisor } from '@topos/plugin-local-engines/node';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { dispatchControl } from '@/control.js';
-import { createEngineSession, externalTasks, sessionOf } from '../../fixtures/external-owner.js';
+import { engineSubmit } from '../../fixtures/external-engine-submit.js';
 import type { JsonRpcResponse } from '@/types.js';
 import { mixedSupervisor } from '../../fixtures/external-conversation-fixture.js';
 import { pollExternal } from '../../fixtures/external-poll.js';
-import {
-  disposeTestHost,
-  provisionModel,
-  queueSink,
-  queuedTextsOf,
-  tempHome,
-} from '@host-test/support.js';
+import { disposeTestHost, provisionModel, tempHome } from '@host-test/support.js';
 
 function resultOf(response: JsonRpcResponse): unknown {
   if (!('result' in response)) {
     throw new Error(`调用失败：${JSON.stringify(response)}`);
   }
   return response.result;
+}
+
+/** 插件落盘的任务记录（读任务的控制方法已删；与下面「关闭运行时」一条同样直接读落盘结果）。 */
+async function persistedTasks(
+  host: ToposHost,
+): Promise<readonly { readonly status: string; readonly queue: readonly unknown[] }[]> {
+  const keys = (await host.process.docs.list()).filter((key) => /\/tasks\/[^/]+\.json$/u.test(key));
+  return Promise.all(keys.map(async (key) => JSON.parse((await host.process.docs.read(key))!)));
 }
 
 async function queueControl(
@@ -44,7 +41,7 @@ async function queueControl(
   return dispatchControl(host, { jsonrpc: '2.0', id: method, method, params });
 }
 
-it('外部会话的队列操作落在外部任务的账本上，宿主自己那张队列表始终没有它们', async () => {
+it('引擎这一轮在跑时再点引擎的几句排进平台队列，外部任务自己的队始终为空', async () => {
   const home = await tempHome();
   const project = path.join(home, 'project');
   await mkdir(project);
@@ -53,117 +50,22 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
   try {
     await host.createWorkspace('workspace', '工作区');
     host.selectWorkspace('workspace');
-    await createEngineSession(host, {
-      workspaceId: 'workspace',
-      sessionId: 'external',
-      agent: 'codex',
-      project,
-    });
+    await host.createSession('external', 'workspace');
 
-    /*
-     * **还没有任何一句被认领：队列控制面落在平台自己那张表上。**
-     *
-     * 探针用改序：平台的改序没有"找不到"这一档（`control.ts` 上那段注释：认不出的身份
-     * 一律忽略），无条件答 `{ ok: true }`。外部那条路要等这条会话的第一句被认领、
-     * 并发布了自己的队列快照之后才接手。
-     */
-    expect(
-      resultOf(
-        await queueControl(host, 'session.queue.reorder', {
-          sessionId: 'external',
-          ids: ['nothing-queued-yet'],
-        }),
-      ),
-    ).toEqual({ ok: true });
-
-    await host.submit('external', '第一句', 'danger-full-access');
-    await pollExternal(() => host.requests.list('external').length).toBe(1);
-    /*
-     * **认领之后、授权之前：队列控制面转给外部任务，由它明确拒绝。**
-     *
-     * 同一个改序，这一次答的是外部任务账本上的「待授权不能改队」——平台那张表的改序
-     * 永远答 `{ ok: true }`，所以收到这一句只可能是认领者自己答的。
-     */
-    expect(
-      resultOf(
-        await queueControl(host, 'session.queue.reorder', {
-          sessionId: 'external',
-          ids: ['nothing-queued-yet'],
-        }),
-      ),
-    ).toEqual({ ok: false, reason: 'preapproved' });
-    const approval = host.requests.list('external')[0]!;
-    host.requests.answer('external', approval.id, {
-      type: 'input',
-      outcome: 'answered',
-      choiceId: 'authorize-task',
-    });
+    // 引擎入口选「完全放行」：菜单里二次确认即授权，第一句直接开跑（夹具按住第一轮）。
+    await engineSubmit(host, 'external', '第一句');
     await pollExternal(() => fixture.starts.length).toBe(1);
 
-    await host.submit('external', '第二句', 'danger-full-access');
-    await host.submit('external', '第三句', 'danger-full-access');
-    await pollExternal(async () => (await externalTasks(host, 'external'))[0]?.queue.length).toBe(
-      2,
-    );
-    const queued = (await externalTasks(host, 'external'))[0]!.queue;
-    expect(queued.map((item) => item.text)).toEqual(['第二句', '第三句']);
-    /*
-     * 这三句一句都没进宿主那张表——外部会话的排队是外部任务自己在记账。
-     */
-    expect(host.sessions.queueOf('external')).toEqual([]);
+    await engineSubmit(host, 'external', '第二句');
+    await engineSubmit(host, 'external', '第三句');
+    expect(host.sessions.queueOf('external').map((item) => item.text)).toEqual([
+      '第二句',
+      '第三句',
+    ]);
+    expect((await persistedTasks(host)).map((task) => task.queue)).toEqual([[]]);
 
-    const owner = await sessionOf(host, 'workspace', 'external');
-    const source = path.join(owner.workspace.scope.root, 'uploads', 'input.txt');
-    await mkdir(path.dirname(source), { recursive: true });
-    await writeFile(source, '队列编辑后的文件');
-    const editedSource = '参考 @file{uploads/input.txt|input.txt} 完成检查';
-    expect(
-      resultOf(
-        await queueControl(host, 'session.queue.edit.start', {
-          sessionId: 'external',
-          id: queued[0]!.id,
-        }),
-      ),
-    ).toEqual({ ok: true });
-    expect(
-      resultOf(
-        await queueControl(host, 'session.queue.update', {
-          sessionId: 'external',
-          id: queued[0]!.id,
-          text: editedSource,
-        }),
-      ),
-    ).toEqual({ ok: true });
-    const edited = (await externalTasks(host, 'external'))[0]!.queue[0]!;
-    expect(queued[0]!.inputId).toEqual(expect.any(String));
-    expect(edited.inputId).toBe(queued[0]!.inputId);
-    expect(edited.sourceText).toBe(editedSource);
-    expect(edited.text).not.toContain('@file{');
-    expect(edited.text).toContain('input.txt');
-
-    /*
-     * **重新连上来时界面看到的那一份队列，来自外部任务。**
-     *
-     * 认领者发布的队列快照就是平台推给客户端的那一份（`host.ts` 的 `emitQueue`）；
-     * 不发布的话，界面上是空的，而那两句话仍会依次发给外部 Agent——用户看不到自己排了什么。
-     */
-    const sink = queueSink(host, 'external');
-    await pollExternal(() => queuedTextsOf(sink)).toEqual([editedSource, '第三句']);
-
-    // 改序按 id 认领：用户按下按钮时看到的下标随时可能已经指向别人。
-    expect(
-      resultOf(
-        await queueControl(host, 'session.queue.reorder', {
-          sessionId: 'external',
-          ids: [queued[1]!.id, queued[0]!.id],
-        }),
-      ),
-    ).toEqual({ ok: true });
-    await pollExternal(async () =>
-      (await externalTasks(host, 'external'))[0]?.queue.map((item) => item.text),
-    ).toEqual(['第三句', edited.text]);
-
-    // 撤掉一句，改的仍是外部那张队。
+    // 平台队列的改动照常生效：撤掉一句，平台那张表随之变化，外部任务的队仍是空的。
+    const queued = host.sessions.queueOf('external');
     expect(
       resultOf(
         await queueControl(host, 'session.queue.remove', {
@@ -171,32 +73,9 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
           id: queued[1]!.id,
         }),
       ),
-    ).toEqual({ ok: true });
-    await pollExternal(async () =>
-      (await externalTasks(host, 'external'))[0]?.queue.map((item) => item.text),
-    ).toEqual([edited.text]);
-    expect(host.sessions.queueOf('external')).toEqual([]);
-
-    // 认不出的队列动作要当场拒绝，不能当成某个近似的动作去改队。
-    expect(
-      await queueControl(host, 'session.queue.discard', {
-        sessionId: 'external',
-        id: queued[0]!.id,
-      }),
-    ).toHaveProperty('error');
-    const task = (await externalTasks(host, 'external'))[0]!;
-    expect(task.queue).toHaveLength(1);
-
-    await host.closePluginDataScopes();
-    const taskKey = (await host.process.docs.list()).find((key) =>
-      key.endsWith(`/tasks/${task.id}.json`),
-    );
-    expect(taskKey).toBeTypeOf('string');
-    const persisted = JSON.parse((await host.process.docs.read(taskKey!))!) as {
-      readonly status: string;
-      readonly queue: readonly unknown[];
-    };
-    expect(persisted).toMatchObject({ status: 'interrupted', queue: [] });
+    ).toMatchObject({ ok: true });
+    expect(host.sessions.queueOf('external').map((item) => item.text)).toEqual(['第二句']);
+    expect((await persistedTasks(host)).map((task) => task.queue)).toEqual([[]]);
   } finally {
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();
@@ -213,35 +92,15 @@ it('关闭外部运行时会中止运行中任务，并在会话资源释放前�
   try {
     await host.createWorkspace('workspace', '工作区');
     host.selectWorkspace('workspace');
-    await createEngineSession(host, {
-      workspaceId: 'workspace',
-      sessionId: 'external',
-      agent: 'codex',
-      project,
-    });
-    await host.submit('external', '保持运行', 'danger-full-access');
-    await pollExternal(() => host.requests.list('external').length).toBe(1);
-    const approval = host.requests.list('external')[0]!;
-    host.requests.answer('external', approval.id, {
-      type: 'input',
-      outcome: 'answered',
-      choiceId: 'authorize-task',
-    });
-    await pollExternal(async () => (await externalTasks(host, 'external'))[0]?.status).toBe(
-      'running',
+    await host.createSession('external', 'workspace');
+    await engineSubmit(host, 'external', '保持运行');
+    await pollExternal(async () => (await persistedTasks(host)).map((task) => task.status)).toEqual(
+      ['running'],
     );
-    const task = (await externalTasks(host, 'external'))[0]!;
 
     await host.closePluginDataScopes();
 
-    const taskKey = (await host.process.docs.list()).find((key) =>
-      key.endsWith(`/tasks/${task.id}.json`),
-    );
-    expect(taskKey).toBeTypeOf('string');
-    const persisted = JSON.parse((await host.process.docs.read(taskKey!))!) as {
-      readonly status: string;
-    };
-    expect(persisted.status).toBe('interrupted');
+    expect((await persistedTasks(host)).map((task) => task.status)).toEqual(['interrupted']);
   } finally {
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();

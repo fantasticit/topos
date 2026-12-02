@@ -36,7 +36,6 @@ beforeAll(async () => {
       '@topos/plugin-artifact',
       '@topos/plugin-automation',
       '@topos/plugin-context',
-      '@topos/plugin-external-agent',
       '@topos/plugin-memory',
       '@topos/plugin-skill',
       '@topos/plugin-subagent',
@@ -217,47 +216,6 @@ async function systemSeenByModel(before?: (host: ToposHost) => Promise<void>): P
 }
 
 describe('盘上那份能力块偏好真的进装配', () => {
-  it('External Agent owner 的工具与提示词只随真实 catalog 启停', async () => {
-    // 这一组是延迟加载的：工具与那一节正文都在加载之后才到模型面前。
-    const active = await requestAfterLoading(['external-agent']);
-    const activeMessages = JSON.stringify(active?.messages ?? []);
-    const promptToolNames = [
-      'external_agent_list',
-      'external_agent_dispatch',
-      'external_agent_cancel',
-    ];
-
-    expect((active?.tools ?? []).map((tool) => tool.name)).toContain('external_agent_list');
-    for (const name of promptToolNames) {
-      expect(activeMessages).toContain(name);
-    }
-
-    const disabled = await requestAfterLoading(['external-agent'], async (host) => {
-      await writeDisabledCapabilities(host.process.docs, new Set(['external-agent']));
-    });
-    const disabledMessages = JSON.stringify(disabled?.messages ?? []);
-
-    expect((disabled?.tools ?? []).map((tool) => tool.name)).not.toContain('external_agent_list');
-    for (const name of promptToolNames) {
-      expect(disabledMessages).not.toContain(name);
-    }
-  });
-
-  it('External Agent catalog 缺席时 Host 不静态回填 owner 工具或提示词', async () => {
-    const request = await requestSeenWithoutPluginCatalog();
-    const messages = JSON.stringify(request?.messages ?? []);
-
-    expect(request).toBeDefined();
-    expect((request?.tools ?? []).map((tool) => tool.name)).not.toContain('external_agent_list');
-    for (const name of [
-      'external_agent_list',
-      'external_agent_dispatch',
-      'external_agent_cancel',
-    ]) {
-      expect(messages).not.toContain(name);
-    }
-  });
-
   it('Context owner 启用时把回读工具交给真实 Host 运行', async () => {
     expect(await toolsSeenByModel()).toContain('blob_read');
   });

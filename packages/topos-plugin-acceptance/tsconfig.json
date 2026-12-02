@@ -80,8 +80,8 @@
         "../topos-plugin-automation/src/node/diagnostics/*"
       ],
       "@topos/plugin-context": ["../topos-plugin-context/src/index.ts"],
-      "@topos/plugin-external-agent/node": ["../topos-plugin-external-agent/src/node/index.ts"],
-      "@topos/plugin-external-agent": ["../topos-plugin-external-agent/src/index.ts"],
+      "@topos/plugin-local-engines/node": ["../topos-plugin-local-engines/src/node/index.ts"],
+      "@topos/plugin-local-engines": ["../topos-plugin-local-engines/src/index.ts"],
       "@topos/plugin-memory": ["../topos-plugin-memory/src/index.ts"],
       "@topos/plugin-mcp": ["../topos-plugin-mcp/src/index.ts"],
       "@topos/plugin-subagent/assignee": ["../topos-plugin-subagent/src/assignee.ts"],

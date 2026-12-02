@@ -14,7 +14,7 @@ const FILES = [
   'plugin-background-services.ts',
   'plugin-process-scope.ts',
 ] as const;
-const FORBIDDEN = ['external-profile-check', 'codex', 'claude', 'gemini', 'antigravity'] as const;
+const FORBIDDEN = ['local-engines-check', 'codex', 'claude', 'gemini', 'antigravity'] as const;
 
 it('通用 process policy 文件不含具体插件 request 或 executable 名称', () => {
   const offenders = FILES.flatMap((file) => {

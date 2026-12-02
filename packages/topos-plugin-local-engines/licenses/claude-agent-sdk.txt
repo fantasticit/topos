@@ -1,0 +1,11 @@
+本机编程助手的运行时依赖：@anthropic-ai/claude-agent-sdk（随本插件分发）
+
+包名：@anthropic-ai/claude-agent-sdk
+清单 license 字段：SEE LICENSE IN README.md
+随包原样附带该包自身的 LICENSE.md 与 README.md（位于插件目录的 node_modules/@anthropic-ai/claude-agent-sdk/）。
+
+该包 LICENSE.md 原文：
+
+© Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
+
+只分发该包本体。它按平台声明的可选依赖 @anthropic-ai/claude-agent-sdk-<平台>-<架构>（内含 Claude Code 程序本体）不随本插件分发（见 package.json 的 topos.runtimeDependencyOmissions）；运行时使用用户本机已安装的 claude 命令。

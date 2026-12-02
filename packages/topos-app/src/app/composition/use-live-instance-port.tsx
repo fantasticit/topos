@@ -30,7 +30,10 @@ export function liveInstanceStateOf(
     (one) => one.pluginId === owner && one.id === surface && one.slot === 'transcript-card',
   );
   if (found === undefined) {
-    return { kind: 'missing' };
+    // owner 还声明着别的界面却没有这一块：界面已撤下，旧实例不画；owner 不在目录才退回通用卡。
+    return surfaces.some((one) => one.pluginId === owner)
+      ? { kind: 'retired' }
+      : { kind: 'missing' };
   }
   return LIVE_STATES.has(found.pluginState)
     ? { kind: 'available', title: found.title }

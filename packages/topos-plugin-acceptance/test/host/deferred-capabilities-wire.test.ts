@@ -41,7 +41,6 @@ const TARGETS = [
   'topos-plugin-automation',
   'topos-plugin-app-theme',
   'topos-plugin-team',
-  'topos-plugin-external-agent',
 ] as const;
 
 function manifestOf(dir: string): ToposPluginManifest {
@@ -138,7 +137,7 @@ afterAll(async () => {
   await plugins?.dispose();
 });
 
-describe('五个目标插件的延迟组在桌面端生效', () => {
+describe('四个目标插件的延迟组在桌面端生效', () => {
   it('首步：没有组内工具、有加载工具；索引行在，延迟节不在系统提示词里', async () => {
     const transport = scripted(undefined);
     await withHost(

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActionButton, Switch, Tooltip } from '@topos/ui/v6.js';
 import { usePluginConnection } from '../application/use-plugin-connection.js';
 import type { PluginManagementBridge } from '../model/plugin-management.js';
-import type { PluginCatalogRow } from '../model/plugin-catalog.js';
+import { declaresConnection, type PluginCatalogRow } from '../model/plugin-catalog.js';
 import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import type { ShownRejection } from '@/features/capabilities/model/index.js';
 import {
@@ -26,7 +26,7 @@ export function InstalledPluginCard(props: {
 }) {
   const block = props.capabilities.find((entry) => entry.packageName === props.row.id);
   const enabled = block?.enabled ?? props.row.state !== 'disabled';
-  const hasConnection = props.row.connection !== undefined && props.row.connection.kind !== 'none';
+  const hasConnection = declaresConnection(props.row);
   const connection = usePluginConnection(props.bridge, props.row.id, hasConnection && enabled);
   const [failed, setFailed] = useState(false);
   const needsConnection = hasConnection && enabled && connection.value?.state !== 'connected';

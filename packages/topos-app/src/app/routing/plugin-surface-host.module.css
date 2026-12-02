@@ -28,6 +28,16 @@
   height: 100%;
 }
 
+/*
+ * 页面型界面住在主区域里，主区域自己画底色（`--workspace-surface`）。根上的 `--surface-page`
+ * 是整窗底色，页面再画一层就成了主区域里一块颜色不同的「卡片」——把页面底色让给主区域。
+ * 隔离文档的表面颜色也在承载节点上解析（`pushSurfaceAppearance` 的 `colorsAt`），两种承载一致。
+ */
+.surface[data-surface-layout='page'],
+.surface[data-surface-layout='workspace'] {
+  --surface-page: transparent;
+}
+
 /* 浮层的正文高度由外层按上报值分配，承载层要把它传给 iframe。 */
 .surface[data-surface-layout='popover'],
 .surface[data-surface-layout='page'],
@@ -42,9 +52,15 @@
   height: 100%;
 }
 
+/*
+ * 未就绪时用透明而不是 `visibility: hidden` 藏起来：页签、分段控件只在自己"可见"时量尺寸，
+ * 藏成不可见它们就要等揭开后才量，揭开那一帧露出缺控件的半成品（页面首次加载闪一下）。
+ * 透明期间同样不接受指针。
+ */
 .surface[data-surface-ready='false'] > .frame,
 .surface[data-surface-ready='false'] > .embedded {
-  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .skeleton {

@@ -2,17 +2,25 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
-import { upsertExternalProfile } from '@topos/plugin-external-agent';
 import { ToposHost } from '../../fixtures/external-test-host.js';
-import { externalProjectNote } from '../../fixtures/external-project-note.js';
-import { externalTasks, workOf } from '../../fixtures/external-owner.js';
+import { engineSubmit } from '../../fixtures/external-engine-submit.js';
+import {
+  engineTaskIdOf,
+  lastEngineTurn,
+  sessionOf,
+  workOf,
+} from '../../fixtures/external-owner.js';
 import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
 import type { ServerFrame } from '@topos/core/protocol';
-import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
+import { createNodeProcessSupervisor } from '@topos/plugin-local-engines/node';
+
+/*
+ * P1-g：`@` 派发入口已删，这两条改从模型优先引擎路径进入（Codex 引擎、完全放行档）。
+ * 引擎的命令名固定是 `codex`，夹具里的进程替身按这个命令名接管。
+ */
 
 it('启动端口抛出异常时也在当前对话发送原因及终态，不遗留空白运行消息', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-missing-'));
-  const command = path.join(home, 'missing-external-cli.exe');
   const native = createNodeProcessSupervisor();
   const host = new ToposHost({
     home,
@@ -20,7 +28,7 @@ it('启动端口抛出异常时也在当前对话发送原因及终态，不遗�
     processSupervisor: {
       dispose: () => native.dispose(),
       async launch(options) {
-        if (options.command === command) {
+        if (options.command === 'codex') {
           throw new Error('LAUNCH_FAILED');
         }
         return native.launch(options);
@@ -30,37 +38,27 @@ it('启动端口抛出异常时也在当前对话发送原因及终态，不遗�
   try {
     await host.createWorkspace('workspace', '工作空间');
     await host.createSession('parent', 'workspace');
-    await upsertExternalProfile(host.process.docs, {
-      id: 'codex',
-      name: 'Codex',
-      provider: 'codex',
-      enabled: true,
-      command,
-    });
-    await host.submit('parent', '@agent{codex} 检查', 'read-only');
-    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status, {
-      timeout: 10000,
-    }).toBe('failed');
-    const task = (await externalTasks(host, 'parent'))[0]!;
-    expect(task.error).toEqual(expect.any(String));
+    await engineSubmit(host, 'parent', '检查');
+    await pollExternal(() => lastEngineTurn(host, 'parent'), { timeout: 10000 }).toBe('error');
+    const records = await (await sessionOf(host, 'workspace', 'parent')).log.records();
+    expect(JSON.stringify(records)).toContain('LAUNCH_FAILED');
+    /*
+     * 引擎会话的终态经工作项与会话相位交回（不再像旧 @ 对话那样另发一条说话帧）：
+     * 这一轮的工作项落到失败，会话离开运行中，不遗留一条转着圈的空白运行。
+     */
     const frames = host.sessions.framesAfter('parent', 0) as readonly ServerFrame[];
     const events = frames.flatMap((frame) => (frame.kind === 'event' ? [frame.event] : []));
     expect(events).toContainEqual(
       expect.objectContaining({
         type: '$unknown',
         payload: expect.objectContaining({
-          speech: expect.objectContaining({ done: true, status: 'failed' }),
+          changed: expect.arrayContaining([
+            expect.objectContaining({ assignee: 'self', status: 'failed' }),
+          ]),
         }),
       }),
     );
-    expect(events).toContainEqual(
-      expect.objectContaining({
-        type: '$unknown',
-        payload: expect.objectContaining({
-          speech: expect.objectContaining({ text: expect.stringContaining(task.error!) }),
-        }),
-      }),
-    );
+    await pollExternal(() => host.sessions.get('parent')?.phase).not.toBe('running');
   } finally {
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();
@@ -73,53 +71,33 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-recovery-'));
   const fixture = await externalWireFixture(home);
   await writeFile(path.join(fixture.project, 'release'), '');
-  let host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor() });
+  let host = new ToposHost({
+    home,
+    homedir: home,
+    processSupervisor: fixture.supervisor(),
+  });
   try {
     await host.createWorkspace('workspace', '工作空间');
     await host.createSession('old', 'workspace');
-    await upsertExternalProfile(host.process.docs, {
-      id: 'codex',
-      name: 'Codex',
-      provider: 'codex',
-      command: process.execPath,
-      enabled: true,
-    });
-    await host.submit(
-      'old',
-      '@agent{codex} 首次任务',
-      'read-only',
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      externalProjectNote(fixture.project),
-    );
-    await pollExternal(async () => (await externalTasks(host, 'old'))[0]?.status, {
-      timeout: 10000,
-    }).toBe('completed');
-    const task = (await externalTasks(host, 'old'))[0]!;
-    await (await workOf(host, task)).apply([{ kind: 'reopen', id: `external-agents-${task.id}` }]);
+    await engineSubmit(host, 'old', '首次任务');
+    await pollExternal(() => lastEngineTurn(host, 'old'), { timeout: 10000 }).toBe('ok');
+    const taskId = await engineTaskIdOf(host, 'old');
+    await (
+      await workOf(host, 'workspace', 'old')
+    ).apply([{ kind: 'reopen', id: `local-engines-${taskId!}` }]);
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     host.dispose();
-    host = new ToposHost({ home, homedir: home, processSupervisor: fixture.supervisor() });
+    host = new ToposHost({
+      home,
+      homedir: home,
+      processSupervisor: fixture.supervisor(),
+    });
     await host.createSession('new', 'workspace');
     expect(host.sessions.get('old')).toBeUndefined();
-    // 重启后运行时先恢复完再答：任务控制面这一问即等恢复。
-    await expect(externalTasks(host, 'new', 'workspace')).resolves.toEqual([]);
-    await host.submit(
-      'new',
-      '@agent{codex} 新的任务',
-      'read-only',
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      externalProjectNote(fixture.project),
-    );
-    await pollExternal(async () => (await externalTasks(host, 'new'))[0]?.status, {
-      timeout: 10000,
-    }).toBe('completed');
+    // 重启后运行时先恢复完再认领：修复旧父项不挡新会话的第一轮。
+    await engineSubmit(host, 'new', '新的任务');
+    await pollExternal(() => lastEngineTurn(host, 'new'), { timeout: 10000 }).toBe('ok');
   } finally {
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();

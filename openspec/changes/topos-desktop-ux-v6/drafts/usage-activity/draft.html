@@ -1,0 +1,155 @@
+<!doctype html>
+<!--
+  设置 → 用量 → 查看明细 →「本机活动」按日活动格 UX 修订初稿 v1（2026-12-02，Q6-12）。
+  问题（用户真机反馈）：日期格继承了操作按钮的胶囊圆角，单格时成了椭圆；用量条用前景色画成粗黑条，
+  抢过了数字本身。修订只动这一组格子的样子，不增删文字：
+  - 格子用控件圆角的矩形（与设置卡内其它卡片一致），左对齐：日期（小字、次要色）→ 用量数字 → 细用量条；
+  - 用量条 4px，底轨用边框色、填充用品牌色（与模型菜单组头的额度条同一画法）；
+  - 选中格：品牌色 1px 描边 + 选中行底色；未选中格无描边。选中不只靠颜色：描边粗细不同且读屏有 aria-pressed；
+  - 窄窗下格子仍按最小 110px 自动换行。
+  渲染：?scheme=light|dark，窄窗用 720 视口。
+-->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --page: #f2f2ed;
+        --card: #fdfdf8;
+        --tile: #f5f5ef;
+        --selected: #ecece5;
+        --border: rgb(0 0 0 / 0.1);
+        --fg: #1d1d1b;
+        --muted: rgb(0 0 0 / 0.58);
+        --brand: #2f6b4f;
+      }
+      :root[data-scheme='dark'] {
+        --page: #1c1c1e;
+        --card: #262628;
+        --tile: #2d2d30;
+        --selected: #35353a;
+        --border: rgb(255 255 255 / 0.12);
+        --fg: #ececea;
+        --muted: rgb(255 255 255 / 0.6);
+        --brand: #6cc08b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--fg);
+        font:
+          14px/1.5 -apple-system,
+          'PingFang SC',
+          system-ui,
+          sans-serif;
+      }
+      .page {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 40px 48px;
+      }
+      h2 {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 0 0 4px;
+      }
+      .desc {
+        color: var(--muted);
+        font-size: 13px;
+        margin: 0 0 12px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+        display: grid;
+        gap: 16px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .row small {
+        display: block;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .days {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+        gap: 8px;
+      }
+      .tile {
+        display: grid;
+        gap: 4px;
+        justify-items: start;
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: var(--tile);
+        border: 1px solid transparent;
+        font-variant-numeric: tabular-nums;
+        text-align: left;
+      }
+      .tile[aria-pressed='true'] {
+        background: var(--selected);
+        border-color: var(--brand);
+      }
+      .tile span {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .tile strong {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .track {
+        width: 100%;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--border);
+        overflow: hidden;
+      }
+      .track i {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--brand);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <h2>本机活动</h2>
+      <p class="desc">仅包含保留的本机记录。未记录的日期不补为零，清理历史会影响统计。</p>
+      <div class="card">
+        <div class="row">
+          <div>连续活动<small>最长连续 3 天</small></div>
+          <div>2 天</div>
+        </div>
+        <div class="days" aria-label="按日用量">
+          <div class="tile" aria-pressed="false">
+            <span>2026-11-29</span><strong>4,212</strong>
+            <div class="track"><i style="width: 40%"></i></div>
+          </div>
+          <div class="tile" aria-pressed="false">
+            <span>2026-11-30</span><strong>2,050</strong>
+            <div class="track"><i style="width: 19%"></i></div>
+          </div>
+          <div class="tile" aria-pressed="true">
+            <span>2026-12-01</span><strong>10,639</strong>
+            <div class="track"><i style="width: 100%"></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') ?? 'light';
+    </script>
+  </body>
+</html>

@@ -43,6 +43,14 @@ export {
   type SessionInputClaimRequest,
 } from './session-inputs.js';
 export {
+  collectPluginSessionContext,
+  sessionContextDroppedLogLine,
+  type PluginSessionContextDropReason,
+  type PluginSessionContextDroppedNotice,
+  type SessionContextCollectOptions,
+  type SessionContextCollectRequest,
+} from './session-contexts.js';
+export {
   InvalidSummonListingError,
   listPluginSummonables,
   pluginPackageGroupsAvailable,
@@ -189,6 +197,7 @@ export {
   materializePluginPromptVars,
   materializePluginRunContributions,
   activatePluginRunContributions,
+  type PluginRunPeersFor,
   planPluginRunPreparations,
   type ActivePluginRunContributions,
   type MaterializedAgentContributions,

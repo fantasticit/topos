@@ -1,4 +1,9 @@
-import { sessionIdentityOf, type PluginSessionPresentation } from '@topos/plugin-contract';
+import {
+  sessionEngineBindingOf,
+  sessionExecutorOf,
+  sessionIdentityOf,
+  type PluginSessionPresentation,
+} from '@topos/plugin-contract';
 import type {
   PluginSessionProjectionContext,
   PluginSessionProjectionContribution,
@@ -36,6 +41,24 @@ function assertLiteralFields(pluginId: string, projection: Readonly<Record<strin
   }
 }
 
+/**
+ * 引擎绑定的 `owner` 只能是投影它的插件：平台按来源补上并覆盖插件自报的值，
+ * 结构无效即整份拒收。
+ */
+function withEngineOwner(
+  pluginId: string,
+  projection: PluginSessionPresentation,
+): PluginSessionPresentation {
+  if (projection.engineBinding === undefined) {
+    return projection;
+  }
+  const engineBinding = sessionEngineBindingOf({ ...projection.engineBinding, owner: pluginId });
+  if (engineBinding === undefined) {
+    throw new Error('INVALID_SESSION_PROJECTION：引擎绑定无效');
+  }
+  return { ...projection, engineBinding };
+}
+
 /** 会话展示字段按所有权合并；同一字段的多个提供方必须显式消解，不能靠顺序覆盖。 */
 export async function materializePluginSessionPresentation(
   registry: PluginContributionRegistry | undefined,
@@ -57,7 +80,10 @@ export async function materializePluginSessionPresentation(
     if (projection.identity !== undefined && !sessionIdentityOf(projection.identity)) {
       throw new Error('INVALID_SESSION_PROJECTION：身份资源无效');
     }
-    for (const [field, value] of Object.entries(projection)) {
+    if (projection.executor !== undefined && !sessionExecutorOf(projection.executor)) {
+      throw new Error('INVALID_SESSION_PROJECTION：执行者身份无效');
+    }
+    for (const [field, value] of Object.entries(withEngineOwner(record.plugin.id, projection))) {
       if (value === undefined) {
         continue;
       }

@@ -32,17 +32,13 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
   const teamEnabled = context.capabilities.some(
     (item) => item.id === AGENT_COLLABORATION_SURFACE.capabilityId && item.enabled,
   );
-  const externalEnabled = context.capabilities.some(
-    (item) => item.id === 'external-agent' && item.enabled,
-  );
-  if (!active || (!teamEnabled && !externalEnabled)) {
+  if (!active || !teamEnabled) {
     return null;
   }
   return (
     <CollaborationPane
       service={service}
       teamEnabled={teamEnabled}
-      externalEnabled={externalEnabled}
       workspaceId={context.workspaceId}
       workspaces={context.workspaces}
       onWorkspace={context.onWorkspace}
@@ -70,7 +66,6 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
         ? {}
         : { agentCatalog: context.agentCatalogSlot })}
       {...(context.teamCatalogSlot === undefined ? {} : { teamCatalog: context.teamCatalogSlot })}
-      {...(context.agentRuntimes === undefined ? {} : { runtimes: context.agentRuntimes })}
       {...(context.onSubmitCollaboration === undefined
         ? {}
         : { onSummonTask: context.onSubmitCollaboration })}

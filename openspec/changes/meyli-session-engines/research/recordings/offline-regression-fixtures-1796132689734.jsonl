@@ -1,0 +1,3 @@
+{"schemaVersion":2,"event":"realtime-result","ms":1,"data":{"helperStarted":false,"helperExited":false,"helperFinished":false,"observed":false}}
+{"schemaVersion":2,"event":"realtime-result","ms":1,"data":{"helperStarted":true,"helperExited":true,"helperFinished":false,"observed":false}}
+{"schemaVersion":2,"event":"cleanup","ms":253,"data":{"groups":0,"workspaceRemoved":true}}

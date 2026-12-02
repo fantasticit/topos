@@ -1,6 +1,6 @@
 /**
- * 插件界面的两组承载类请求（design §23.15 v2 修订）：输入框扩展读草稿开头收件人、写自己的提交附注
- * （`composer.*`）；打开本插件自己的面板、面板读回打开它时交的参数（`surface.openPanel` /
+ * 插件界面的两组承载类请求（design §23.15 v2 修订）：输入框扩展读「这一句交给谁」、写自己的提交
+ * 附注、请求暂停发送（`composer.*`）；打开本插件自己的面板、面板读回打开它时交的参数（`surface.openPanel` /
  * `surface.panel`）。**一律按调用方插件取它自己的那一份**，归属由平台按界面会话所属插件定。
  */
 import type { SurfacePlatformRequest, ComposerInputTicket } from '@topos/plugin-contract';
@@ -11,6 +11,10 @@ export interface SurfaceComposerPort {
   applyInput?: ((ticket: ComposerInputTicket, text: string) => boolean) | undefined;
   draft(): unknown;
   annotate(value: Readonly<Record<string, unknown>> | null): void;
+  /** 打开输入框自带的模型菜单，由用户自己挑；没有可打开的菜单即 `false`。 */
+  openModelMenu?: (() => boolean) | undefined;
+  /** 替调用方这块界面请求暂停 / 恢复发送；输入框不支持即 `false`。 */
+  holdSend?: ((held: boolean) => boolean) | undefined;
 }
 
 /** 打开插件面板：只认调用方插件自己的面板；打不开即回 `false`。 */
@@ -24,7 +28,7 @@ export type HostingRequest = Extract<
   SurfacePlatformRequest,
   {
     readonly capability:
-      | `composer.${'draft' | 'annotate' | 'captureInput' | 'applyInput'}`
+      | `composer.${'draft' | 'annotate' | 'captureInput' | 'applyInput' | 'openModelMenu' | 'holdSend'}`
       | 'surface.openPanel'
       | 'surface.panel';
   }
@@ -36,6 +40,8 @@ export function isHostingRequest(request: SurfacePlatformRequest): request is Ho
     request.capability === 'composer.captureInput' ||
     request.capability === 'composer.applyInput' ||
     request.capability === 'composer.annotate' ||
+    request.capability === 'composer.openModelMenu' ||
+    request.capability === 'composer.holdSend' ||
     request.capability === 'surface.openPanel' ||
     request.capability === 'surface.panel'
   );
@@ -71,6 +77,14 @@ export function performHostingRequest(
   if (request.capability === 'composer.applyInput') {
     return Promise.resolve({
       accepted: platform.composer.applyInput?.(request.input.ticket, request.input.text) ?? false,
+    });
+  }
+  if (request.capability === 'composer.openModelMenu') {
+    return Promise.resolve({ accepted: platform.composer.openModelMenu?.() ?? false });
+  }
+  if (request.capability === 'composer.holdSend') {
+    return Promise.resolve({
+      accepted: platform.composer.holdSend?.(request.input.held) ?? false,
     });
   }
   platform.composer.annotate(request.input.value);

@@ -8,7 +8,17 @@
  * 平台不解释输入文法，也不读附注内容：`annotation` 是客户端在 `session.submit` 里写给本插件
  * 的那一格，`state` 是本插件交平台排队时自己留的那一格，两者都原样交回本插件。
  */
-import type { InputOutcome, InputRequest } from '@topos/core';
+import type {
+  ApprovalCause,
+  ApprovalDecision,
+  BoundaryViolation,
+  InputOutcome,
+  InputRequest,
+  PermissionCategory,
+} from '@topos/core';
+import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
+
+import type { PluginSessionContextFragment } from './session-context.js';
 
 /** 平台会话表里的相位；插件只读它来判断这一句是否该先排队。 */
 export type PluginSessionPhase = 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
@@ -30,6 +40,27 @@ export interface PluginSessionInput {
   readonly annotation?: Readonly<Record<string, unknown>> | undefined;
   /** 本插件上一次把这一句交平台排队时留的私有状态（放行时原样交回）。 */
   readonly state?: Readonly<Record<string, unknown>> | undefined;
+  /**
+   * 用户在模型菜单里选中的本插件引擎行（`declares.sessionEngines`）。平台只把它交给声明该引擎的
+   * 插件，别的插件问不到；`ref` 原样交回，平台不解析。缺省即这一句没有指定引擎。
+   */
+  readonly engine?: PluginSessionEngineSelection | undefined;
+  /**
+   * 这条会话当前召唤的人格（平台按与主模型同一套召唤解析取得）。只随 `engine` 一起交给被点名
+   * 执行这一句的引擎拥有者，别的插件拿不到；会话没有召唤、或召唤不带人格时缺省。
+   */
+  readonly persona?: PluginSessionPersona | undefined;
+  /**
+   * 已启用插件为这一句贡献的上下文（`session-context` 贡献），按注册顺序。与 `persona` 同一道闸：
+   * 只随 `engine` 交给被点名的引擎拥有者；没有任何贡献时缺省。
+   */
+  readonly context?: readonly PluginSessionContextFragment[] | undefined;
+}
+
+/** 交给执行方的人格：名字与正文原样，平台不加包装。 */
+export interface PluginSessionPersona {
+  readonly name: string;
+  readonly instructions: string;
 }
 
 export interface PluginSessionInputContext {
@@ -40,8 +71,25 @@ export interface PluginSessionInputContext {
   /** 平台会话表此刻的相位与是否还有积压（决定这一句是否该先排队）。 */
   readonly phase: PluginSessionPhase;
   readonly backlog: boolean;
+  /**
+   * 这一句若被按轮认领（不持有会话）即成为一轮运行，平台为它预先分配的轮次标识。认领者这一轮的
+   * 呈现帧与实时帧都应带这个 `runId`，才会与平台发的运行开始、结束帧归在同一轮。
+   */
+  readonly turn: PluginSessionTurn;
   /** 平台的插件输入转换（与主模型同一份）；平台不解释转换出的文法。 */
   transformInput(text: string): Promise<string>;
+}
+
+export interface PluginSessionTurn {
+  readonly runId: string;
+}
+
+/**
+ * 按轮认领的这一轮怎么收场，由认领者在 `settled` 时汇报。平台据此发运行结束帧、往会话日志写
+ * 运行收场记账（耗时由平台按认领启动到收场的墙钟计）。缺省按 `ok`。
+ */
+export interface PluginSessionSettlement {
+  readonly status: 'ok' | 'error' | 'interrupted';
 }
 
 export type PluginSessionInputClaim =
@@ -58,6 +106,9 @@ export type PluginSessionInputClaim =
       /**
        * 这一认领接管的是**整条会话**（例如固定执行引擎的会话），不只是这一句。平台把认领者
        * 写进会话日志作为归属事实；此后认领者缺席时，平台对这条会话的提交一律拒绝，不交主模型。
+       *
+       * 不给即按轮认领：平台以 `turn.runId` 为这一轮发运行开始帧，认领者收场时调 `settled`，
+       * 平台随之发运行结束帧并记运行收场。
        */
       readonly holdSession?: true | undefined;
     }
@@ -137,6 +188,53 @@ export interface PluginSessionAnswer {
   readonly choiceId?: string;
 }
 
+/**
+ * 被认领会话的执行方申请一次越界权限。平台按宿主同一套审批策略裁决并记两本账（中央审计与会话日志）；
+ * 宿主的长期允许规则、自主模式与完全访问都不代放行，放行只能由用户当场点「允许一次」。
+ */
+export interface PluginPermissionRequest {
+  /** 本插件对这次原生动作的不透明关联键；进审计与界面关联，平台不解释。 */
+  readonly callId: string;
+  /**
+   * 动作名：进审计；作答卡的标题不用它，由 `category` 决定。对话记录里的历史请求行仍会显示它，
+   * 所以仍须是已批准的文字（与类别标题一致即可）。
+   */
+  readonly toolName: string;
+  /** 动作类别：平台据它给卡片取标题（执行命令、写入文件、访问网络、调用工具、向运行中的命令发送输入）。 */
+  readonly category: PermissionCategory;
+  /** 将被执行的那份入参；平台冻结快照，答复里交回的就是它。 */
+  readonly input: unknown;
+  /** 必填：没有越界就不该来问。命令类的 `shell` 由宿主按系统填写，载荷给的不作数。 */
+  readonly violation: BoundaryViolation;
+  /** 本会话执行方此刻的沙箱档；只读档的越界申请直接拒绝并入账，不出卡。 */
+  readonly sandboxMode: 'read-only' | 'workspace-write' | 'danger-full-access';
+  /** 卡片上的请求方：显示名与不透明品牌种子；插件标识由平台按端口身份填写。 */
+  readonly requester: { readonly name: string; readonly product?: string | undefined };
+}
+
+export interface PluginPermissionOptions {
+  /** 本插件撤回这次申请（原生侧已自行结算等）：平台收卡并以 cancelled 结算。 */
+  readonly signal?: AbortSignal | undefined;
+  /** 无人值守（`PluginSessionInput.preapproved`）：只会收得更严，判 unavailable、不出卡。 */
+  readonly unattended?: boolean | undefined;
+}
+
+export interface PluginPermissionAnswer {
+  /** 只有 `allowed-once` 可以执行，且只执行这一次。 */
+  readonly decision: ApprovalDecision;
+  readonly cause: ApprovalCause;
+  /** 交还执行方（模型）的说明。 */
+  readonly modelText: string;
+  /** 审批时冻结的入参；放行时执行必须用它。 */
+  readonly input: unknown;
+  /** 放行的动作收场后回报一次结果，写进执行记录；未放行或重复回报不写。 */
+  recordExecution(result: {
+    readonly ok: boolean;
+    readonly code?: string | undefined;
+    readonly exitCode?: number | null | undefined;
+  }): Promise<'recorded' | 'not-required' | 'unknown'>;
+}
+
 export interface PluginSessionPhaseOptions {
   readonly error?: string | undefined;
   readonly cancelled?: boolean | undefined;
@@ -163,6 +261,17 @@ export interface PluginSessionControl {
   ): void;
   /** 平台停住一次提问、推请求帧并切 needs-input；停止或插件排空时以 cancelled 兑现。 */
   ask(session: PluginSessionRef, request: InputRequest): Promise<PluginSessionAnswer>;
+  /**
+   * 申请一次越界权限（见 {@link PluginPermissionRequest}）。同一会话同一时刻只出一张卡，其余排队；
+   * 超时按拒绝结算并收卡；停止、本插件排空或撤回时以 cancelled 结算。放行落定后平台再核对一次
+   * 归属、工作区与插件这一代，任一不再成立即改判 cancelled。答复后相位不自动切回，由本插件 `setPhase`。
+   * 请求形状不合法时抛 TypeError，不出卡。
+   */
+  askPermission(
+    session: PluginSessionRef,
+    request: PluginPermissionRequest,
+    options?: PluginPermissionOptions,
+  ): Promise<PluginPermissionAnswer>;
   /** 用户停止这条会话时回调；触发前平台已撤掉本会话停着的提问。返回取消订阅。 */
   onStop(session: PluginSessionRef, listener: (reason: string) => void): () => void;
   /**
@@ -173,6 +282,10 @@ export interface PluginSessionControl {
     session: PluginSessionRef,
     items: readonly PluginSessionQueueItem[] | undefined,
   ): void;
-  /** 本插件这一段收场：平台释放认领、交还队列，并放行会话队列里排着的下一句。 */
-  settled(session: PluginSessionRef): void;
+  /**
+   * 本插件这一段收场：平台释放认领、交还队列，并放行会话队列里排着的下一句。按轮认领的一轮先按
+   * `settlement` 记运行收场（先落盘、再发结束帧），之后才释放与放行；返回的 Promise 在这些都做完时兑现。
+   * 不在认领中即同步抛 PLUGIN_SESSION_NOT_OWNED。
+   */
+  settled(session: PluginSessionRef, settlement?: PluginSessionSettlement): Promise<void>;
 }

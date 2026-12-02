@@ -352,6 +352,43 @@ export interface ApprovalGateOptions {
   readonly ids?: (() => string) | undefined;
   /** 独立于沙箱的审批策略；不给时保留旧版按边界询问的行为。 */
   readonly policy?: import('./types.js').ApprovalPolicyRuntime | undefined;
+  /**
+   * 放行落定之后、交还调用方之前的复核：发起方的归属、作用域此刻是否仍然成立。返回 `false` 时
+   * 结局改判为 `cancelled` / `aborted`，并给同一审计编号追加一条更正记录（原记录不覆盖）。
+   */
+  readonly revalidate?: (() => boolean) | undefined;
+}
+
+/** 放行后复核不通过：追加更正事实而不覆盖先前的裁决，执行从未获得放行。 */
+async function revalidated(
+  options: ApprovalGateOptions,
+  decisions: ApprovalOutcome[],
+  outcome: ApprovalOutcome,
+): Promise<ApprovalOutcome> {
+  if (outcome.decision !== 'allowed-once' || options.revalidate === undefined) {
+    return outcome;
+  }
+  if (options.revalidate()) {
+    return outcome;
+  }
+  const corrected: ApprovalOutcome = {
+    ...outcome,
+    decision: ABORTED.decision,
+    cause: ABORTED.cause,
+    actualScope: 'call',
+    grantedMatcher: undefined,
+    ...outcomeTexts(ABORTED),
+  };
+  const audit = options.policy?.audit;
+  if (corrected.auditId !== undefined && audit !== undefined) {
+    try {
+      await audit.resolved(corrected);
+    } catch (error) {
+      audit.failed?.('after', error);
+    }
+  }
+  decisions.push(corrected);
+  return corrected;
 }
 
 export function createApprovalGate(options: ApprovalGateOptions = {}): ApprovalGate {
@@ -393,11 +430,12 @@ export function createApprovalGate(options: ApprovalGateOptions = {}): ApprovalG
       if (timeoutMs > 0 && remainingMs <= 0) {
         return TIMED_OUT;
       }
-      const settled = await settleWithin(async () => responder(request, context), {
-        timeoutMs: remainingMs,
-        timer,
-        signal: options.signal,
-      });
+      // 不论以何种结局收场，闸门都不再等这次应答：告诉应答方收回它摆出去的卡片。
+      const withdrawal = new AbortController();
+      const settled = await settleWithin(
+        async () => responder(request, { ...context, withdrawn: withdrawal.signal }),
+        { timeoutMs: remainingMs, timer, signal: options.signal },
+      ).finally(() => withdrawal.abort());
       if (settled.reason === 'timeout') {
         return TIMED_OUT;
       }
@@ -432,8 +470,8 @@ export function createApprovalGate(options: ApprovalGateOptions = {}): ApprovalG
       }
     },
 
-    authorize(subject: ApprovalSubject): Promise<ApprovalOutcome> {
-      return authorizeApproval(
+    async authorize(subject: ApprovalSubject): Promise<ApprovalOutcome> {
+      const outcome = await authorizeApproval(
         {
           options,
           decisions,
@@ -444,6 +482,7 @@ export function createApprovalGate(options: ApprovalGateOptions = {}): ApprovalG
         },
         subject,
       );
+      return revalidated(options, decisions, outcome);
     },
   };
 }
