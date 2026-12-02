@@ -20,6 +20,7 @@ import {
 import {
   activatePluginRunContributions,
   createPluginExtensionSlotAccess,
+  createPluginPeerAccess,
   type ActivePluginRunContributions,
   type PluginContributionGenerationSnapshot,
 } from '@topos/plugin-runtime';
@@ -41,6 +42,7 @@ import {
   runWiringOf,
 } from './run-wiring.js';
 import { openHostPluginRunScope } from './plugin-data-scopes.js';
+import { invokePeerControl } from './plugin-call-rpc.js';
 import { chatModelDefaultsOf } from './model-defaults.js';
 
 import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
@@ -486,6 +488,16 @@ async function activateScopedPluginRun(
           dataRun?.extensionSlots ?? createPluginExtensionSlotAccess(pluginGeneration.registry),
       },
       enabledPluginIds,
+      // 与控制面、后台服务同一种签发：按运行贡献所属插件这一代，授权与在途账本都在平台一侧。
+      (plugin) =>
+        pluginGeneration.registry === undefined
+          ? undefined
+          : createPluginPeerAccess({
+              registry: pluginGeneration.registry,
+              caller: plugin,
+              invoke: (target, method, params, signal, caller) =>
+                invokePeerControl(host, target, method, params, signal, caller),
+            }),
     );
     pluginGeneration.assertCurrent();
     const completed = attached;

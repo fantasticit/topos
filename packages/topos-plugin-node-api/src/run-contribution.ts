@@ -12,6 +12,7 @@ import type {
 } from '@topos/core';
 import type { AuxiliaryModelBindingAccess } from './model-binding-access.js';
 import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
+import type { PluginPeerAccess } from './peer-access.js';
 import type { PluginRunSummon } from './summon-provider.js';
 
 /**
@@ -79,6 +80,11 @@ export interface PluginRunAttachmentContext {
   readonly input: InputResponder;
   readonly events: AgentEventSink;
   readonly extensionSlots?: PluginExtensionSlotAccess | undefined;
+  /**
+   * 按本运行贡献所属插件这一代签发的插件间 control 调用端口；授权与 `PluginControlContext.peers`
+   * 同一判据。组合根未接时缺省，插件必须明确降级或拒绝。
+   */
+  readonly peers?: PluginPeerAccess | undefined;
 }
 
 export interface PluginRunAttachment {

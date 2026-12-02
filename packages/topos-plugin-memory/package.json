@@ -208,6 +208,7 @@
         "memory.settings.get",
         "memory.settings.update",
         "memory.instances.bind",
+        "memory.instances.bound",
         "memory.instances.list",
         "memory.instances.create",
         "memory.instances.update",
@@ -275,6 +276,7 @@
       ],
       "peerOnlyControls": [
         "memory.instances.bind",
+        "memory.instances.bound",
         "memory.instances.list",
         "memory.instances.create",
         "memory.instances.update",

@@ -197,6 +197,7 @@ export {
   materializePluginPromptVars,
   materializePluginRunContributions,
   activatePluginRunContributions,
+  type PluginRunPeersFor,
   planPluginRunPreparations,
   type ActivePluginRunContributions,
   type MaterializedAgentContributions,

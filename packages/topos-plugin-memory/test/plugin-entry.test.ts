@@ -8,6 +8,7 @@ describe('记忆插件入口', () => {
     await plugin.activate({ register } as unknown as PluginRegistrar);
     expect(register.mock.calls.map((call) => call.slice(0, 2))).toEqual([
       ['control', 'memory.instances.bind'],
+      ['control', 'memory.instances.bound'],
       ['control', 'memory.instances.list'],
       ['control', 'memory.instances.create'],
       ['control', 'memory.instances.update'],

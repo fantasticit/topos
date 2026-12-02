@@ -14,6 +14,7 @@ import {
 import { fixture } from '@/../test/fixture.js';
 import { createCompanionControl } from '@/control.js';
 import { companionRunGuard } from '@/run-guard.js';
+import { companionStore } from '@/store.js';
 import type { Companion, Turn } from '@/types.js';
 
 registerModelVisibleEvent(MEMORY_CONTEXT_EVENT, projectMemoryContext);
@@ -86,6 +87,7 @@ async function setup(memory: boolean, advertised = memory) {
       environment: {},
       input: {} as never,
       events: () => undefined,
+      peers: f.context.peers,
     });
     const off = instance
       ? attachMemoryContext({ run, repository: instance.repository })
@@ -127,33 +129,40 @@ async function setup(memory: boolean, advertised = memory) {
 }
 
 describe('伙伴对话进入真实 agent 循环', () => {
-  it('真实运行入口拒绝其他实例的范围标记', async () => {
-    const { target, one } = await setup(true);
-    const session = openSessionContext(target.workspace, { sessionId: one.canonicalSessionId });
-    const run = beginRun(session, { runId: 'scope-check' });
-    try {
-      await expect(
-        companionRunGuard.attach!({
+  it('真实运行入口：记忆插件在场时，挂在伙伴名下却没绑定到它记忆实例的会话被拒', async () => {
+    const { f, target, one } = await setup(true);
+    // 一条挂在这位伙伴名下、却从没经控制面绑定记忆实例的会话（例如从普通输入入口进来的）。
+    await companionStore(
+      f.context.runtime!.docs,
+      target.workspace.userId,
+      target.workspace.workspaceId,
+    ).update((state) => {
+      state.links.push({
+        conversationId: one.conversationId,
+        companionId: one.id,
+        sessionId: 'stray',
+      });
+    });
+    const attach = async (sessionId: string) => {
+      const session = openSessionContext(target.workspace, { sessionId });
+      const run = beginRun(session, { runId: `scope-check-${sessionId}` });
+      try {
+        return await companionRunGuard.attach!({
           run,
-          config: {
-            extensions: {
-              [MEMORY_CONFIG_KEY]: {},
-              [MEMORY_INSTANCE_CONFIG_KEY]: {
-                kind: 'instance',
-                owner: '@topos/plugin-companions',
-                instanceId: 'other',
-              },
-            },
-          },
+          config: {},
           environment: {},
           input: async () => ({ outcome: 'unavailable' as const }),
           events: () => undefined,
-        }),
-      ).rejects.toMatchObject({ code: 'RESOURCE_ISOLATION_UNAVAILABLE' });
-    } finally {
-      run.dispose();
-      session.dispose();
-    }
+          peers: f.context.peers,
+        });
+      } finally {
+        run.dispose();
+        session.dispose();
+      }
+    };
+    await expect(attach('stray')).rejects.toMatchObject({ code: 'RESOURCE_ISOLATION_UNAVAILABLE' });
+    // 经控制面打开、已绑定到它自己实例的会话照常放行。
+    await expect(attach(one.canonicalSessionId)).resolves.toMatchObject({ config: {} });
   });
   it.each([
     [true, true],

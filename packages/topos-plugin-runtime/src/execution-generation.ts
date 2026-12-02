@@ -16,6 +16,7 @@ import {
   type ActivePluginRunContributions,
   type MaterializedPluginRunContributions,
   type PlannedPluginRunPreparations,
+  type PluginRunPeersFor,
 } from './agent-contributions.js';
 import {
   materializeAgentContributions,
@@ -50,7 +51,10 @@ export interface MaterializedPluginExecutionGeneration {
     context: PluginRunContext,
     auxiliaryModels?: AuxiliaryModelBindingAccess,
   ): Promise<MaterializedPluginRunContributions>;
-  activateRun(context: PluginRunAttachmentContext): Promise<ActivePluginRunContributions>;
+  activateRun(
+    context: Omit<PluginRunAttachmentContext, 'peers'>,
+    peersFor?: PluginRunPeersFor,
+  ): Promise<ActivePluginRunContributions>;
   planRun(
     context: PluginRunPreparationContext,
     auxiliaryModels?: AuxiliaryModelBindingAccess,
@@ -119,8 +123,8 @@ export function materializePluginExecutionGeneration(
     materializeRun(context: PluginRunContext, auxiliaryModels?: AuxiliaryModelBindingAccess) {
       return materializePluginRunContributions(registry, context, undefined, auxiliaryModels);
     },
-    activateRun(context: PluginRunAttachmentContext) {
-      return activatePluginRunContributions(registry, context);
+    activateRun(context: Omit<PluginRunAttachmentContext, 'peers'>, peersFor?: PluginRunPeersFor) {
+      return activatePluginRunContributions(registry, context, undefined, peersFor);
     },
     planRun(context: PluginRunPreparationContext, auxiliaryModels?: AuxiliaryModelBindingAccess) {
       return planPluginRunPreparations(registry, context, undefined, auxiliaryModels);
