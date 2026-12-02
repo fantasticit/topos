@@ -20,7 +20,8 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
     question?: string;
     attachments: unknown[];
   }>();
-  const [includeQuestion, setIncludeQuestion] = useState(false);
+  // 缺省带上这条回答对应的提问：导出图里提问在上、回答在下，两者一眼分得清（2026-12-02 用户反馈）。
+  const [includeQuestion, setIncludeQuestion] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [title, setTitle] = useState(true);
@@ -67,7 +68,7 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
     request.session?.sessions.find(
       (item) => item.sessionId === sessionId && item.workspaceId === workspaceId,
     )?.preview || t('任务对话');
-  const text = `${title ? `${taskTitle}\n\n` : ''}${includeQuestion && content?.question ? `${content.question}\n\n` : ''}${content?.text ?? ''}`;
+  const question = includeQuestion ? content?.question : undefined;
   const exportImage = async (copy: boolean) => {
     if (paper.current === null) {
       return;
@@ -122,7 +123,7 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
       }
     >
       <Radio.Group
-        value={includeQuestion}
+        value={question !== undefined}
         onChange={(event) => setIncludeQuestion(event.target.value as boolean)}
         options={[
           { value: false, label: '仅回答' },
@@ -138,7 +139,15 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
       {error ? <p role="alert">{error}</p> : null}
       {content ? (
         <div className={styles.paper} ref={paper}>
-          <MarkdownBody live={false} text={text} />
+          {title ? <MarkdownBody live={false} text={taskTitle} /> : null}
+          {question === undefined ? null : (
+            <div className={styles.exportAsk} data-export-question>
+              <div className={styles.exportBubble}>{question}</div>
+            </div>
+          )}
+          <div data-export-answer>
+            <MarkdownBody live={false} text={content.text} />
+          </div>
         </div>
       ) : (
         <Spin />

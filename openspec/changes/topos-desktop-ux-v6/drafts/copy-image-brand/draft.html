@@ -11,6 +11,11 @@
     再留 20px 底边；品牌行水平居中；
   - 图片宽度小于品牌行 + 两侧 16px 时整行等比缩小，不溢出；
   - 不新增任何文字（字标是图形资产）。
+  v2（2026-12-02，用户反馈「复制出来的图片太模糊了，提问和回答没有区分度」+ 参考图）：
+  - 导出画布按设备像素比、至少 2 倍绘制（正文、气泡、品牌资产同一倍率）；
+  - 提问在上、回答在下：提问画成右对齐圆角气泡（取对话里用户气泡同一组 token：卡片底色、
+    面板圆角，加 1px 细描边，内边距 12×16，最宽 80%），回答左对齐纯正文、无气泡无头像；
+  - 问答之间段距 24px；有标题时标题在最上方；没有提问时不画气泡。
   渲染：?scheme=light|dark&width=640|360。
 -->
 <html lang="zh-CN">
@@ -23,6 +28,8 @@
         --fg: #1d1d1b;
         --muted: rgb(0 0 0 / 0.58);
         --code: rgb(0 0 0 / 0.05);
+        --card: #ffffff;
+        --border: rgb(0 0 0 / 0.1);
       }
       :root[data-scheme='dark'] {
         --page: #141416;
@@ -30,6 +37,8 @@
         --fg: #ececea;
         --muted: rgb(255 255 255 / 0.6);
         --code: rgb(255 255 255 / 0.08);
+        --card: #303033;
+        --border: rgb(255 255 255 / 0.12);
       }
       body {
         margin: 0;
@@ -59,6 +68,19 @@
         background: var(--code);
         border-radius: 4px;
         padding: 1px 5px;
+      }
+      .ask {
+        display: flex;
+        justify-content: flex-end;
+        margin: 4px 0 24px;
+      }
+      .bubble {
+        max-width: 80%;
+        padding: 12px 16px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--card);
+        white-space: pre-wrap;
       }
       .brand {
         display: flex;
@@ -92,6 +114,7 @@
   <body>
     <div class="sheet">
       <h1>整理发布清单</h1>
+      <div class="ask"><div class="bubble">帮我整理一下本周的发布清单，每项附上验证方式。</div></div>
       <p>已按你的要求整理好本周的发布清单，共三项：</p>
       <p>1. 修复输入区底部的额度提示；2. 浏览器操作改为自动侦测；3. 删除任务收件箱。</p>
       <p>每一项都附了验证结果，可以直接用 <code>pnpm verify:affected</code> 复核。</p>
