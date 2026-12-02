@@ -45,8 +45,11 @@ export function UsageHistoryOverview({ history }: { history: NonNullable<UsagePa
                   <span>{one.day}</span>
                   <strong>{formatCount(one.models.length ? total : null)}</strong>
                   {one.models.length ? (
-                    <i className={styles.track} aria-hidden="true">
-                      <i style={{ width: `${Math.round((total / maximum) * 100)}%` }} />
+                    <i className={styles.bar} aria-hidden="true">
+                      <i
+                        className={styles.barFill}
+                        style={{ width: `${Math.round((total / maximum) * 100)}%` }}
+                      />
                     </i>
                   ) : null}
                 </ActionButton>

@@ -38,7 +38,7 @@
   color: var(--text-readable-secondary);
 }
 /* 用量条与模型菜单组头的额度条同一画法；静态，无过渡。 */
-.track {
+.bar {
   display: block;
   width: 100%;
   height: 4px;
@@ -46,7 +46,7 @@
   border-radius: 999px;
   background: hsl(var(--border));
 }
-.track > i {
+.barFill {
   display: block;
   height: 100%;
   border-radius: inherit;
