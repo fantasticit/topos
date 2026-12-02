@@ -16,3 +16,4 @@ export {
 } from '@/features/capabilities/model/command-rejection.js';
 
 export type { PluginCatalogRow } from './plugin-catalog.js';
+export { declaresConnection } from './plugin-catalog.js';

@@ -7,6 +7,7 @@ import {
   activeCatalogSurfaces,
   pluginSettingsPanesOf,
 } from '@/features/capabilities/data/index.js';
+import { declaresConnection } from '@/features/capabilities/model/index.js';
 import { resourceCollectionModesOf } from '@/app/composition/resource-collection-navigation.js';
 import { useSurfaceNavigation } from '@/app/composition/use-surface-navigation.js';
 import {
@@ -14,6 +15,17 @@ import {
   settingsNavOf,
   settledSettingsPane,
 } from '@/app/composition/settings-nav.js';
+
+function catalogRowBase() {
+  return {
+    version: '1',
+    digest: 'd',
+    source: 'bundled',
+    state: 'active',
+    capability: { title: '示例贡献', description: '' },
+    surfaces: [],
+  };
+}
 
 function catalog() {
   const surface = { slot: 'route', layout: 'page', lifecycle: 'runtime', icon: 'folder' };
@@ -67,6 +79,18 @@ describe('导航声明从目录贯穿到真实入口', () => {
     fireEvent.click(item);
     expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'other-entry', root: true });
     await waitFor(() => expect(view.queryByRole('menu')).toBeNull());
+  });
+
+  it('宿主给无连接插件补的 kind:none 不算外部连接，页面仍进「更多」；声明了连接的才算扩展', () => {
+    const [plain, linked] = pluginCatalogRowsOf(
+      [
+        { id: '@fixture/plain', connection: { kind: 'none' } },
+        { id: '@fixture/linked', connection: { kind: 'endpoint' } },
+      ].map((row) => ({ ...catalogRowBase(), ...row })),
+    );
+    expect(declaresConnection(plain)).toBe(false);
+    expect(declaresConnection(linked)).toBe(true);
+    expect(declaresConnection(undefined)).toBe(false);
   });
 
   it('资源分段独立筛选，停用贡献撤下；返回集合使用公开句柄', () => {
