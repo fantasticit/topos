@@ -9,18 +9,13 @@
     },
     "capability": {
       "title": "GitHub",
-      "description": "连接 GitHub 并提供代码仓库工具。外部执行服务为可选能力，用于将 Issue 或 PR 交给本机其他助手修复。",
+      "description": "连接 GitHub 并提供代码仓库工具。",
       "defaultEnabled": true,
       "dependencies": [
         {
           "id": "@topos/plugin-mcp",
           "range": "^0.0.1",
           "required": true
-        },
-        {
-          "id": "@topos/plugin-external-agent",
-          "range": "^0.0.1",
-          "required": false
         }
       ],
       "requires": [
@@ -37,9 +32,7 @@
       "prompts": [],
       "controls": [
         "github.repository",
-        "github.items",
-        "github.agents",
-        "github.repair"
+        "github.items"
       ],
       "surfaces": [
         {

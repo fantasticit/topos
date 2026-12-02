@@ -62,28 +62,3 @@ export async function localRepository(project: string, signal?: AbortSignal) {
     return { root: null, repos: [] };
   }
 }
-
-export async function repairCommit(
-  root: string,
-  head: string | undefined,
-  signal?: AbortSignal,
-): Promise<string> {
-  if (head !== undefined && !/^[a-f0-9]{40}$/u.test(head)) {
-    throw new Error('PR 源提交无效。');
-  }
-  try {
-    const commit = (
-      await git(root, ['rev-parse', '--verify', `${head ?? 'HEAD'}^{commit}`], signal)
-    ).trim();
-    if (/^[a-f0-9]{40}$/u.test(commit) && (head === undefined || head === commit)) {
-      return commit;
-    }
-  } catch {
-    signal?.throwIfAborted();
-  }
-  throw new Error(
-    head === undefined
-      ? '本地仓库没有可用的当前提交。'
-      : '本地仓库没有此 PR 的源提交，请先获取该提交，再重试。',
-  );
-}

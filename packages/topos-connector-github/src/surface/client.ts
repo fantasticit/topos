@@ -7,12 +7,6 @@ export interface Repository {
   readonly selected?: string;
 }
 
-export interface Agent {
-  readonly id: string;
-  readonly label: string;
-  readonly detail?: string;
-}
-
 export interface ViewQuery {
   readonly repo: string;
   readonly project: string | null;
@@ -57,18 +51,8 @@ export async function createRepositoryClient(client: PluginSurfaceClient) {
     },
     detail: (query: ViewQuery, number: number) =>
       control<RepositoryItem>('github.items', { ...query, number }),
-    agents: async () => (await control<{ items: readonly Agent[] }>('github.agents')).items,
-    repair: (query: ViewQuery, item: RepositoryItem, agent: string) =>
-      control<{ sessionId: string }>('github.repair', {
-        ...query,
-        number: item.number,
-        head: item.head,
-        agent,
-      }),
     settings: navigate,
     openExternal: (url: string) => client.call('external.open', { url }),
-    openConversation: (id: string) =>
-      client.call('conversation.open', { workspaceId: scope.workspaceId, sessionId: id }),
   };
 }
 

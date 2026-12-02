@@ -12,8 +12,6 @@ describe('GitHub 连接器插件入口', () => {
       ['consumed-slot', '@topos/plugin-mcp.connectors'],
       ['control', 'github.repository'],
       ['control', 'github.items'],
-      ['control', 'github.agents'],
-      ['control', 'github.repair'],
       ['surface', 'repository-items'],
     ]);
   });

@@ -1,11 +1,10 @@
 import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { ArrowUpRight } from '@phosphor-icons/react';
-import { Select } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { RepositoryItem } from '../reader.js';
-import type { Agent, RepositoryClient, ViewQuery } from './client.js';
+import type { RepositoryClient, ViewQuery } from './client.js';
 import { itemStatus, SyncStatus } from './controls.js';
 import { markdownBody } from './markdown.js';
 import { messageOf, useDelayedPending } from './use-repository-list.js';
@@ -18,7 +17,6 @@ export function ItemDetail(props: {
 }) {
   const { client, query, selected, back } = props;
   const [item, setItem] = useState<RepositoryItem>();
-  const [agents, setAgents] = useState<readonly Agent[]>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [attempt, setAttempt] = useState(0);
@@ -39,14 +37,6 @@ export function ItemDetail(props: {
       .catch((reason: unknown) => {
         if (active) {
           setError(messageOf(reason));
-        }
-      });
-    void client
-      .agents()
-      .catch(() => [])
-      .then((value) => {
-        if (active) {
-          setAgents(value);
         }
       });
     return () => {
@@ -124,92 +114,6 @@ export function ItemDetail(props: {
           {notice}
         </p>
       )}
-      <footer className="repair">
-        {item && (
-          <RepairControls
-            item={item}
-            agents={agents}
-            client={client}
-            query={query}
-            fail={(reason) => setNotice(messageOf(reason))}
-          />
-        )}
-      </footer>
     </div>
-  );
-}
-
-function RepairControls(props: {
-  readonly item: RepositoryItem;
-  readonly agents: readonly Agent[] | undefined;
-  readonly client: RepositoryClient;
-  readonly query: ViewQuery;
-  readonly fail: (reason: unknown) => void;
-}) {
-  const { item, agents, client, query, fail } = props;
-  const [agent, setAgent] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const [session, setSession] = useState<string>();
-  const open = (id: string) => void client.openConversation(id).catch(fail);
-  async function start(id: string) {
-    setBusy(true);
-    try {
-      const result = await client.repair(query, item, id);
-      setSession(result.sessionId);
-      open(result.sessionId);
-    } catch (reason) {
-      fail(reason);
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (session !== undefined) {
-    return <Button onClick={() => open(session)}>打开修复对话</Button>;
-  }
-  if (query.kind === 'pulls' && item.head === undefined) {
-    return <p>无法确认此 PR 的源提交。</p>;
-  }
-  if (agents === undefined) {
-    return <SyncStatus>正在检查代码代理…</SyncStatus>;
-  }
-  if (!agents.some((option) => option.detail === undefined)) {
-    return (
-      <>
-        <p>请先配置 Claude Code 或 Codex。</p>
-        <Button
-          onClick={() => {
-            void client.settings('agent-runtimes').catch(fail);
-          }}
-        >
-          运行时设置
-        </Button>
-      </>
-    );
-  }
-  return (
-    <>
-      <Select
-        aria-label="代码代理"
-        placeholder="选择代码代理"
-        options={agents.map((option) => ({
-          value: option.id,
-          label: option.detail ? `${option.label}（${option.detail}）` : option.label,
-          disabled: option.detail !== undefined,
-        }))}
-        onChange={setAgent}
-      />
-      <Button
-        type="primary"
-        loading={busy}
-        disabled={agent === undefined}
-        onClick={() => {
-          if (agent !== undefined) {
-            void start(agent);
-          }
-        }}
-      >
-        创建修复对话
-      </Button>
-    </>
   );
 }
