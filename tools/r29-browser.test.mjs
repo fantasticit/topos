@@ -56,7 +56,7 @@ after(async () => {
 
 // 指挥沙箱外：node --test tools/r29-browser.test.mjs
 // WebKit：R29_BROWSER=webkit node --test tools/r29-browser.test.mjs
-// 变异：R29_MUTATION=shift / overlap / inbox，必须命中各自的几何断言。
+// 变异：R29_MUTATION=shift / overlap，必须命中各自的几何断言。
 async function sample(page) {
   return page.locator('[data-session]').evaluateAll((rows) => {
     const rect = (node) => {
@@ -165,17 +165,10 @@ for (const scheme of ['light', 'dark']) {
             await page.locator('[data-fixture-ready]').waitFor();
             const rows = page.locator('[data-session]');
             await rows.first().waitFor();
-            await page.locator('[data-session="inbox-2"]').waitFor();
-            if (process.env.R29_MUTATION === 'inbox') {
-              await page
-                .locator('[data-r29-inbox] [data-task-view-style]')
-                .evaluate((node) => node.style.setProperty('--session-row-action-space', '36px'));
-            }
             const before = await sample(page);
             await rows.nth(1).hover();
             stable(before, await sample(page), '工作区 hover');
             await rows.nth(1).click();
-            await page.locator('[data-session="inbox-2"]').waitFor();
             if (process.env.R29_MUTATION === 'shift') {
               await rows.nth(1).evaluate((row) => {
                 row.style.transform = 'translateX(-14px)';
@@ -205,31 +198,7 @@ for (const scheme of ['light', 'dark']) {
                 source: Boolean(node.querySelector('[data-session-source]')),
               })),
             );
-            all.forEach((one) =>
-              assert.equal(
-                one.source,
-                one.id.startsWith('inbox-') || Number(one.id.split('-')[1]) % 3 !== 0,
-              ),
-            );
-            for (const id of ['inbox-0', 'inbox-1', 'inbox-2']) {
-              const inboxRow = page.locator(`[data-session="${id}"]`);
-              await inboxRow.hover();
-              stable(before, await sample(page), `${id} hover`);
-              await inboxRow.click();
-              await page.locator('[data-session="inbox-2"]').waitFor();
-              await inboxRow.focus();
-              await page.keyboard.press('Tab');
-              stable(before, await sample(page), `${id} selected/keyboard`);
-              const timeBox = await inboxRow.locator('time').boundingBox();
-              const actionsBox = await inboxRow
-                .locator('..')
-                .locator('[data-session-actions]')
-                .boundingBox();
-              assert.ok(
-                timeBox && actionsBox && timeBox.x + timeBox.width <= actionsBox.x + 0.5,
-                `${id} 收件箱双动作区不可覆盖时间 ${JSON.stringify({ time: timeBox, actions: actionsBox })}`,
-              );
-            }
+            all.forEach((one) => assert.equal(one.source, Number(one.id.split('-')[1]) % 3 !== 0));
             for (const age of [17 * 3600000 + 5 * 60000, 59 * 60000 + 30000, 30000, 8 * 86400000]) {
               await page.locator('[data-r29-time-age]').selectOption(String(age));
               await page.locator(`[data-r29-age="${age}"]`).waitFor();

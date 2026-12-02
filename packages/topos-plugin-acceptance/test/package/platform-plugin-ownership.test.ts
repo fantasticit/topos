@@ -164,10 +164,31 @@ const REMOVED_OWNER_IDENTIFIERS: Readonly<Record<string, readonly string[]>> = {
     'external-task-runtime',
     'external-agent-mention',
   ],
+  /*
+   * 2026-12-02 用户裁决整包删除（原生端口从未装配，只剩不可用的设置页）。冻结 manifest 派生的
+   * 稳定标识（含裸能力键）与只为它存在过的导出名；显示名不在扫描口径内，与其他已移除 owner 一致。
+   */
+  '@topos/plugin-local-input': [
+    '@topos/plugin-local-input',
+    'local-input',
+    'local-input.readiness',
+    'local-input.capture.start',
+    'local-input.capture.read',
+    'local-input.capture.cancel',
+    'local-input.handoff.insert',
+    'local-input-settings',
+    'local-input-scope',
+    'capture-workspace',
+    'mountLocalInputSettings',
+    'mountCaptureWorkspace',
+    'createLocalInputControl',
+    'LOCAL_INPUT_NATIVE_UNAVAILABLE',
+  ],
 };
 const REMOVED_OWNER_IDENTIFIER_FLOOR: Readonly<Record<string, number>> = {
   '@topos/plugin-desktop-pet': 24,
   '@topos/plugin-external-agent': 16,
+  '@topos/plugin-local-input': 14,
 };
 const SKILL_OWNER_DIRECTORY = 'topos-plugin-skill';
 const SKILL_IDENTIFIER_HISTORY = [

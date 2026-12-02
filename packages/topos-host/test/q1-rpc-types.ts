@@ -21,7 +21,7 @@ import type { readViewPreferences, saveViewPreferences } from '@/view-preference
 import type { readLocalePreferences, saveLocalePreferences } from '@/locale-preferences.js';
 import type { readTaskPreferences } from '@/task-preferences.js';
 import type { renameTask } from '@/task-metadata.js';
-import type { taskAttentionSnapshot, wakeTask, completeInboxTask } from '@/task-attention.js';
+import type { taskAttentionSnapshot } from '@/task-attention.js';
 import type { listTaskRecovery, continueTaskRecovery } from '@/task-recovery.js';
 import type { saveAuxiliaryRoute } from '@/auxiliary/routes.js';
 import type { cancelAuxiliary, readAuxiliaryCall, generateAuxiliary } from '@/auxiliary/calls.js';
@@ -53,8 +53,6 @@ export interface Q1RpcResults {
   'desktop.task-preferences.read': Result<typeof readTaskPreferences>;
   'session.rename': Result<typeof renameTask>;
   'task.attention.snapshot': Result<typeof taskAttentionSnapshot>;
-  'task.inbox.wake': Result<typeof wakeTask>;
-  'task.inbox.complete': Result<typeof completeInboxTask>;
   'task.recovery.list': Result<typeof listTaskRecovery>;
   'task.recovery.continue': Result<typeof continueTaskRecovery>;
   'auxiliary.route.set': Result<typeof saveAuxiliaryRoute>;

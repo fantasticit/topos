@@ -1,4 +1,3 @@
-import { clearTaskSnooze } from './task-organization.js';
 import { openSessionLog } from '@topos/core';
 import type { ToposHost } from './host.js';
 import { HostError } from './errors.js';
@@ -78,10 +77,6 @@ export function submitSessionOperation(
           '任务历史已变化，本次输入尚未提交。请核对当前任务后重试。',
         );
       }
-    }
-    const session = host.sessions.get(args[0]);
-    if (session !== undefined) {
-      await clearTaskSnooze(host, { workspaceId: session.workspaceId, sessionId: args[0] });
     }
     const result = await submitHostInput(host, args, (id, input) =>
       dispatch(id, input, false, prepared),

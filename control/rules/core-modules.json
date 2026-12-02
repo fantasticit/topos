@@ -952,12 +952,6 @@
       "tests": ["test/session.test.ts", "test/control.test.ts"]
     },
     {
-      "sources": ["packages/topos-plugin-local-input/src/"],
-      "workspace": "@topos/plugin-local-input",
-      "windowsTests": ["test/control.test.ts"],
-      "tests": ["test/control.test.ts"]
-    },
-    {
       "sources": [
         "packages/topos-plugin-assistant-channels/src/durable-inbox.ts",
         "packages/topos-plugin-assistant-channels/src/socket-connector.ts",

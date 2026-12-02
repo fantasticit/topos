@@ -151,6 +151,8 @@
 
 ## 9. G06：收件箱与稍后处理
 
+> **已移除**（2026-12-02 用户裁决「收件箱，这个功能不要，删除掉相关代码。」，见 `specs/engine/boundary.md`）：收件箱模式、四区、稍后处理 / 提前取回 / 完成与 `task.inbox.*` 全部删除；`task.attention.snapshot` 只保留普通列表用的 `{ref,tagIds,activityRevision,activityAt}`，`task.organize.*` 不再接受延期与已读位置。下文为历史设计记录。
+
 **源码/价值。** R `features/cc-agent/sidebar/{TaskInbox,SessionSnoozeAction}.tsx`、D `task-inbox.md`：普通列表与收件箱互斥，待处理/进行中/稍后处理/已处理四区；延期持久保存、到期仅重新归类，不启动模型；完成复用完整归档或保留策略。源码中伙伴/计划的特判不可搬入平台。
 
 **归属/数据。** 宿主组织模型，app 通用分区，core 仅供真实运行状态。`Snooze = {kind:'until',at:UTC_ISO,timeZone}|{kind:'indefinite'}|null`；`TaskOrganization{schemaVersion:1,revision,notificationsMuted,snooze,readThroughActivity,tagIds}` 当前用户本机任务；`AttentionFacts` 从公开声明聚合，不读取插件内部。Q3/Q2 提供 `needsResponse/retention/suppressedWhenIdle` 等中性事实，其 owner 解释业务，不由平台识别来源。

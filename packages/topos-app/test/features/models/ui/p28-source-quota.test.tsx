@@ -4,7 +4,8 @@
  * 中性夹具：示例插件甲、示例引擎甲 / 乙、示例来源甲 / 乙。只断言数据属性、状态判据与宿主调用，
  * 不断言文案与颜色。不变量：
  * - 同一时刻剩余百分比只出现一处（菜单开时在组头、关时在摘要、详情开时在详情）；
- * - 非有效态（暂不可用 / 尚未更新 / 不提供订阅额度）替代数字，任何地方都不出现百分比；
+ * - 尚未更新时替代文字代替数字，任何地方都不出现百分比；暂不可用与不提供订阅额度时底部摘要
+ *   与组头都不摆（2026-12-02 收尾修正）；
  * - 重置时刻已过即判尚未更新；读取失败时旧值转尚未更新、没有旧值即暂不可用；
  * - 没有快照的来源不摆任何额度元素；拉取只在摘要出现、菜单打开、回合结算后发生。
  */
@@ -225,24 +226,47 @@ describe('来源额度：三处互斥', () => {
   });
 });
 
+/** 等额度读取落账并让界面画完，再断言「不摆」，免得断言跑在渲染之前而假绿。 */
+async function quotaSettled(harness: { readonly quotaCalls: () => number }, calls = 1) {
+  await waitFor(() => expect(harness.quotaCalls()).toBe(calls));
+  await act(async () => {
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
+  });
+}
+
 describe('来源额度：替代态', () => {
-  it.each(['stale', 'unavailable', 'not-subscription'])(
-    '%s：摘要与详情给出该状态，任何地方都没有百分比，组头不摆额度',
+  it('尚未更新：摘要与详情给出该状态，任何地方都没有百分比，组头不摆额度', async () => {
+    fakeNow();
+    const state = 'stale';
+    mount([{ quotas: [{ owner: OWNER, engineId: 'engine-a', sourceId: 'source-a', state }] }]);
+    await summaryState(state);
+    expect(percents()).toHaveLength(0);
+    fireEvent.click(trigger()!);
+    await waitFor(() =>
+      expect(document.querySelector('[data-quota-detail]')?.getAttribute('data-quota-state')).toBe(
+        state,
+      ),
+    );
+    expect(percents()).toHaveLength(0);
+    fireEvent.click(trigger()!);
+    await openModelMenu();
+    expect(document.querySelector('[data-source-quota]')).toBeNull();
+  });
+
+  it.each(['unavailable', 'not-subscription'])(
+    '%s：底部摘要与组头都不摆任何额度元素',
     async (state) => {
       fakeNow();
-      mount([{ quotas: [{ owner: OWNER, engineId: 'engine-a', sourceId: 'source-a', state }] }]);
-      await summaryState(state);
-      expect(percents()).toHaveLength(0);
-      fireEvent.click(trigger()!);
-      await waitFor(() =>
-        expect(
-          document.querySelector('[data-quota-detail]')?.getAttribute('data-quota-state'),
-        ).toBe(state),
-      );
-      expect(percents()).toHaveLength(0);
-      fireEvent.click(trigger()!);
+      const harness = mount([
+        { quotas: [{ owner: OWNER, engineId: 'engine-a', sourceId: 'source-a', state }] },
+      ]);
+      await quotaSettled(harness);
+      expect(document.querySelector('[data-quota-summary]')).toBeNull();
       await openModelMenu();
       expect(document.querySelector('[data-source-quota]')).toBeNull();
+      await userEvent.setup().keyboard('{Escape}');
+      await quotaSettled(harness, 2);
+      expect(document.querySelector('[data-quota-summary]')).toBeNull();
     },
   );
 
@@ -253,7 +277,7 @@ describe('来源额度：替代态', () => {
     expect(percents()).toHaveLength(0);
   });
 
-  it('读取失败：有旧值转尚未更新；从未成功则暂不可用', async () => {
+  it('读取失败：有旧值转尚未更新；从未成功则暂不可用，底部不摆摘要', async () => {
     fakeNow();
     const failed = { quotas: [], failures: [{ owner: OWNER, engineId: 'engine-a', code: 'X' }] };
     const after = mount([{ quotas: [AVAILABLE], failures: [] }, failed]);
@@ -263,8 +287,9 @@ describe('来源额度：替代态', () => {
     await userEvent.setup().keyboard('{Escape}');
     await summaryState('stale');
     cleanup();
-    mount([failed]);
-    await summaryState('unavailable');
+    const never = mount([failed]);
+    await quotaSettled(never);
+    expect(document.querySelector('[data-quota-summary]')).toBeNull();
   });
 
   it('没有快照也没有失败（引擎未声明额度）或没选引擎：不摆摘要', async () => {

@@ -1,7 +1,8 @@
 /**
  * P2-8 浏览器夹具：真实模型菜单（app 薄封装 + 平台下拉）与输入坞底部的来源额度摘要（Q01 / Q02）。
  * 查询参数：`scheme=light|dark`、`state=available|stale|unavailable|not-subscription`、
- * `motion=reduce`、`long`（超长来源名）。
+ * `motion=reduce`、`long`（超长来源名）。`unavailable` 与 `not-subscription` 时底部摘要与组头都不摆，
+ * 页面上只剩模型触发器（2026-12-02 收尾修正）。
  * 只用中性样本（示例插件甲、示例来源甲 / 乙）；宿主桥是假的，只答模型设置、引擎列表与额度。
  */
 import 'antd/dist/reset.css';

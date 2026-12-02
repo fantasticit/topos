@@ -77,10 +77,12 @@
         "browser-operation.cancel",
         "browser-operation.read",
         "browser-operation.settings.read",
-        "browser-operation.settings.save"
+        "browser-operation.settings.save",
+        "browser-operation.settings.redetect",
+        "browser-operation.readiness"
       ],
       "readiness": {
-        "status": "browser-operation.read"
+        "status": "browser-operation.readiness"
       },
       "tools": [],
       "surfaces": [

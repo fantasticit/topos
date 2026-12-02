@@ -1,6 +1,5 @@
 import { closeHostPluginConnections } from './plugin-connection-rpc.js';
 import { assertSessionArchivable } from './persistent-sessions.js';
-import { clearTaskSnooze } from './task-organization.js';
 import { submitSessionOperation } from './session-operation-gate.js';
 import { answerRequestWithStatus } from './request-status.js';
 import { createPluginPlatform } from './plugin-platform.js';
@@ -737,7 +736,6 @@ export class ToposHost {
        * 要求目标已经归档，并且由用户在确认框里点头。
        */
       await markSessionArchived(await this.workspaceOf(workspaceId), sessionId);
-      await clearTaskSnooze(this, { workspaceId, sessionId });
     }
   }
 

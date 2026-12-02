@@ -4,11 +4,22 @@ import path from 'node:path';
 import { ControlError } from '@topos/core/plugin-control';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 import { openBrowserBackend } from './backend.js';
+import { createBrowserDetector, type BrowserDetector } from './detect.js';
+import { locateBrowser } from './locate.js';
 import { BrowserSession, type BrowserAction, type BrowserBackend } from './session.js';
+import {
+  READINESS,
+  SETTINGS_READ,
+  SETTINGS_REDETECT,
+  SETTINGS_SAVE,
+  handleSettings,
+} from './settings-control.js';
 
 export const BROWSER_METHODS = [
-  'browser-operation.settings.read',
-  'browser-operation.settings.save',
+  SETTINGS_READ,
+  SETTINGS_SAVE,
+  SETTINGS_REDETECT,
+  READINESS,
   'browser-operation.open',
   'browser-operation.grant',
   'browser-operation.execute',
@@ -21,7 +32,10 @@ interface Entry {
   readonly taskId: string;
   readonly workspaceId: string;
 }
-export function createBrowserControl(open: OpenBackend = openBrowserBackend) {
+export function createBrowserControl(
+  open: OpenBackend = openBrowserBackend,
+  detector: BrowserDetector = createBrowserDetector(),
+) {
   const entries = new Map<string, Entry>();
   const opening = new Set<string>();
   const userKey = (context: PluginControlContext) => `${context.home}\0${context.userId}`;
@@ -61,15 +75,11 @@ export function createBrowserControl(open: OpenBackend = openBrowserBackend) {
         '此操作需要在本机确认。请在应用内选择目标并批准。',
       );
     }
-    if (method.startsWith('browser-operation.settings.')) {
-      const dir = context.runtime.layout.user(context.userId).dataDir('browser-operation');
-      const settings = createBrowserSettings(context.runtime.storage.createDocStore(dir));
-      return method === 'browser-operation.settings.read'
-        ? settings.read()
-        : settings.save(params, context.signal);
+    if (method.startsWith('browser-operation.settings.') || method === READINESS) {
+      return handleSettings(context, method, params, detector);
     }
     if (method === 'browser-operation.open') {
-      return start(context, params, key, entries, opening, open);
+      return start(context, params, key, entries, opening, { open, detector });
     }
     const entry = entries.get(key);
     if (entry === undefined) {
@@ -120,7 +130,7 @@ async function start(
   key: string,
   entries: Map<string, Entry>,
   opening: Set<string>,
-  open: OpenBackend,
+  deps: { readonly open: OpenBackend; readonly detector: BrowserDetector },
 ) {
   if (opening.has(key)) {
     throw new Error('BROWSER_OPEN_ACTIVE');
@@ -137,11 +147,10 @@ async function start(
     const taskId = stringOf(params.taskId);
     await requireTask(context, taskId);
     const dir = context.runtime!.layout.user(context.userId!).dataDir('browser-operation');
+    const executable = await resolveExecutable(context, dir, deps.detector);
     const profile = path.join(dir, createHash('sha256').update(workspaceId).digest('hex'));
     const holder: { session?: BrowserSession } = {};
-    backend = await open(stringOf(params.executable), profile, (url) =>
-      holder.session?.observe(url),
-    );
+    backend = await deps.open(executable, profile, (url) => holder.session?.observe(url));
     context.signal?.throwIfAborted();
     const session = new BrowserSession(backend, workspaceId, taskId);
     holder.session = session;
@@ -155,6 +164,29 @@ async function start(
     opening.delete(key);
   }
 }
+/**
+ * 浏览器路径由后端解析：设置里填了就只认它，否则自动查找；不再接受前端传来的路径。
+ * 不以启动检测结果为前提——检测失败时用户仍可在任务里直接尝试打开。
+ */
+async function resolveExecutable(
+  context: PluginControlContext,
+  dir: string,
+  detector: BrowserDetector,
+): Promise<string> {
+  const settings = createBrowserSettings(context.runtime!.storage.createDocStore(dir));
+  const located = locateBrowser({
+    ...detector.facts(),
+    configuredPath: (await settings.read()).executable,
+  });
+  if (located.kind !== 'found') {
+    throw new ControlError(
+      'BROWSER_EXECUTABLE_NOT_FOUND',
+      '尚未找到可用的浏览器。请在浏览器操作设置中查看检测结果。',
+    );
+  }
+  return located.executable;
+}
+
 function stringOf(value: unknown): string {
   if (typeof value !== 'string' || !value || value.length > 4096) {
     throw new Error('BROWSER_INPUT_INVALID');
