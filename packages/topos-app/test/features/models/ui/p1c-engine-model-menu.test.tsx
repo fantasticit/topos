@@ -263,29 +263,50 @@ describe('输入区接线', () => {
     );
   });
 
-  it('已有对话的会话里选引擎行：另开会话并带过输入，原会话的草稿与选择不变', async () => {
+  it('已有对话、无归属的会话里选引擎行：按轮执行留在原会话，草稿不动，发送带 engine 选择', async () => {
     const { bridge } = bridgeWith();
     const onStartWithModel = vi.fn(async () => true);
-    dock(bridge, { onStartWithModel, inputHistory: ['之前的一句'] });
+    const { props } = dock(bridge, { onStartWithModel, inputHistory: ['之前的一句'] });
     const user = userEvent.setup();
-    await user.type(document.querySelector<HTMLElement>('[data-composer-input]')!, '待带过的输入');
+    await user.type(document.querySelector<HTMLElement>('[data-composer-input]')!, '这一句');
     const { option } = await openMenu();
     await user.click(option);
-    expect(onStartWithModel).toHaveBeenCalledWith(engineSelection, '待带过的输入');
-    expect((document.querySelector('input[name="text"]') as HTMLInputElement).value).toBe('');
+    expect(onStartWithModel).not.toHaveBeenCalled();
+    expect((document.querySelector('input[name="text"]') as HTMLInputElement).value).toBe('这一句');
     expect(
-      document.querySelector('[data-composer-model]')?.hasAttribute('data-engine-selected'),
-    ).toBe(false);
+      document.querySelector('[data-composer-model]')?.getAttribute('data-engine-selected'),
+    ).toBe('engine-a');
+    await user.click(document.querySelector('[data-composer-send="send"]')!);
+    expect(props.onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ text: '这一句', modelSelection: engineSelection }),
+    );
+  });
+
+  /** 旧的整会话持有引擎会话（有归属事实、绑定归同一插件）里换主模型行。 */
+  async function switchHeldToModel(onStartWithModel: ReturnType<typeof vi.fn>, draft: string) {
+    const { bridge } = bridgeWith();
+    dock(bridge, {
+      onStartWithModel,
+      holderId: OWNER,
+      current: session({ engineBinding: binding }),
+    });
+    const user = userEvent.setup();
+    await user.type(document.querySelector<HTMLElement>('[data-composer-input]')!, draft);
+    await openMenu();
+    await user.click(document.querySelector('[data-model-option="p"]')!);
+  }
+
+  it('旧的持有引擎会话里换主模型：另开会话并带过输入', async () => {
+    const onStartWithModel = vi.fn(async () => true);
+    await switchHeldToModel(onStartWithModel, '待带过的输入');
+    expect(onStartWithModel).toHaveBeenCalledWith(expect.anything(), '待带过的输入');
+    expect((document.querySelector('input[name="text"]') as HTMLInputElement).value).toBe('');
   });
 
   it('另开会话没成（被取消或失败）时把草稿放回原处', async () => {
-    const { bridge } = bridgeWith();
     const onStartWithModel = vi.fn(async () => false);
-    dock(bridge, { onStartWithModel, inputHistory: ['之前的一句'] });
-    const user = userEvent.setup();
-    await user.type(document.querySelector<HTMLElement>('[data-composer-input]')!, '保留的输入');
-    const { option } = await openMenu();
-    await user.click(option);
+    await switchHeldToModel(onStartWithModel, '保留的输入');
+    expect(onStartWithModel).toHaveBeenCalledTimes(1);
     await waitFor(() =>
       expect((document.querySelector('input[name="text"]') as HTMLInputElement).value).toBe(
         '保留的输入',

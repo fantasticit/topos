@@ -255,7 +255,6 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
     taskModel,
     current: props.current,
     holderId: props.holderId,
-    inputHistory: props.inputHistory,
     onStartWithModel: props.onStartWithModel,
   });
   const { address, notes, sendHeld } = useComposerAddressState(

@@ -4,8 +4,8 @@
  * - `session.engines.list`：遍历已启用插件的 `declares.sessionEngines`，调它们声明的列表 control，
  *   行的拥有者与引擎标识由宿主补上；一家失败只缺它自己。
  * - `session.submit` 带引擎选择：只问拥有者；没人认领即拒（`SESSION_ENGINE_UNCLAIMED`），
- *   主模型一次都不调用；已有对话的会话不改绑（`SESSION_ENGINE_NEEDS_NEW_SESSION`）；
- *   归属事实恰好一条。
+ *   主模型一次都不调用；已归别的插件的会话不改绑（`SESSION_ENGINE_NEEDS_NEW_SESSION`）；
+ *   无归属的会话（含已有对话的）按轮认领、不写归属，只有认领者要求持有时归属事实恰好一条。
  *
  * 夹具一律中性（示例插件甲 / 乙、示例引擎甲 / 乙）；断言落在账本上，不断言文案。
  */
@@ -33,6 +33,7 @@ import {
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
+import { createPluginSessionControl } from '@/plugin-session-control.js';
 import type { QueuedInput, RunSubmit } from '@/types.js';
 
 import { provisionModel, withHost } from '@test/support.js';
@@ -208,6 +209,16 @@ const claimed = (): Claim => () => ({
   holdSession: true,
 });
 const grabsAll: Claim = () => ({ kind: 'claimed', start: () => undefined });
+/** 按轮认领：只接这一句，不持有会话。 */
+const perTurn: Claim = (context) =>
+  context.input.engine === undefined
+    ? { kind: 'unclaimed' }
+    : { kind: 'claimed', start: () => undefined };
+const SESSION = { sessionId: 's1', workspaceId: 'w1' };
+
+function plainSubmit(sessionId: string, text: string): Record<string, unknown> {
+  return { sessionId, text, sandboxMode: 'read-only' };
+}
 const unclaimed: Claim = () => ({ kind: 'unclaimed' });
 
 describe('session.engines.list', () => {
@@ -429,49 +440,51 @@ describe('session.submit 带引擎选择', () => {
     );
   });
 
-  it('已有主模型对话的会话：要求新建会话，不问拥有者、不写归属；新会话里同一句照常交给拥有者', async () => {
+  it('已有主模型对话、无归属的会话：引擎按轮认领，不写归属；收场后下一句不点引擎交主模型', async () => {
     const f = fixture();
-    f.install(A, claimed());
+    f.install(A, perTurn);
     const model = recordingDriver();
     await withHost(
       async (host) => {
         await prepared(host);
         await spokenIn(host, 's1');
-        await expect(rpc(host, 'session.submit', engineSubmit('s1', A))).rejects.toMatchObject({
-          code: SESSION_ENGINE_NEEDS_NEW_SESSION_CODE,
-        });
-        expect(f.seen.has(A.id)).toBe(false);
+        await rpc(host, 'session.submit', engineSubmit('s1', A));
+        expect(f.seen.get(A.id)).toHaveLength(1);
         expect(await holdersIn(host, 's1')).toEqual([]);
         expect(model.calls).toEqual([]);
 
-        await prepared(host, 's2');
-        await rpc(host, 'session.submit', engineSubmit('s2', A));
-        expect(f.seen.get(A.id)).toHaveLength(1);
-        expect(await holdersIn(host, 's2')).toEqual([A.id]);
+        const control = createPluginSessionControl(host, A);
+        control.setPhase(SESSION, 'idle');
+        control.settled(SESSION);
+        await rpc(host, 'session.submit', plainSubmit('s1', '换回主模型'));
+        expect(model.calls.map((call) => call.text)).toEqual(['换回主模型']);
+        expect(await holdersIn(host, 's1')).toEqual([]);
       },
       { driver: model.driver, pluginContributions: f.registry, pluginCatalog: CATALOG },
     );
   });
 
-  it('还没有用户消息但平台队列里压着一句：与空会话判据一致，同样要求新建会话', async () => {
+  it('引擎这一轮还没收场时来一句不点引擎的：进平台队列，收场后才交主模型', async () => {
     const f = fixture();
-    f.install(A, claimed());
+    f.install(A, perTurn);
+    const model = recordingDriver();
     await withHost(
       async (host) => {
         await prepared(host);
-        host.sessions.enqueue('s1', {
-          id: 'q1',
-          at: Date.now(),
-          text: '排着的一句',
-          sandboxMode: 'read-only',
+        await rpc(host, 'session.submit', engineSubmit('s1', A));
+        await rpc(host, 'session.submit', plainSubmit('s1', '排在引擎后面'));
+        expect(model.calls).toEqual([]);
+        expect(host.sessions.queueOf('s1').map((item) => item.text)).toEqual(['排在引擎后面']);
+
+        const control = createPluginSessionControl(host, A);
+        control.setPhase(SESSION, 'idle');
+        control.settled(SESSION);
+        await vi.waitFor(() => {
+          expect(model.calls.map((call) => call.text)).toEqual(['排在引擎后面']);
         });
-        await expect(rpc(host, 'session.submit', engineSubmit('s1', A))).rejects.toMatchObject({
-          code: SESSION_ENGINE_NEEDS_NEW_SESSION_CODE,
-        });
-        expect(f.seen.has(A.id)).toBe(false);
         expect(await holdersIn(host, 's1')).toEqual([]);
       },
-      { pluginContributions: f.registry, pluginCatalog: CATALOG },
+      { driver: model.driver, pluginContributions: f.registry, pluginCatalog: CATALOG },
     );
   });
 

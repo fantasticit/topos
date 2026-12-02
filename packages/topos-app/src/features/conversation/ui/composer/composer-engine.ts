@@ -1,12 +1,12 @@
 /**
  * 输入区对「整会话执行引擎」的判据（P1-c）。只认会话事实与选择身份，不认识任何一个插件。
  *
- * - 选择：内存里的任务选择优先；会话有模型优先绑定（`engineBinding`）时，打开会话即恢复成那一行，
- *   不回落全局默认模型。
+ * - 选择：内存里的任务选择优先；没有记忆而会话有引擎绑定（`engineBinding`）时，打开会话即恢复
+ *   成那一行，不回落全局默认模型。
  * - 收起：有收件人，或「有归属、但这条会话不是模型优先绑定」时，主模型那几样控件不摆；
  *   模型优先绑定的会话保留模型与权限控件。
- * - 另开会话：会话归属一经写定不转让。已有对话的会话里选引擎行、或引擎会话里换到别的模型，
- *   都另开一条会话并带过输入；同一引擎内换模型留在原会话。
+ * - 另开会话：选引擎按轮执行、不写归属，无归属的会话怎么换都留在原会话。归属一经写定不转让：
+ *   旧的整会话持有引擎会话换到别的模型、或已归别的插件的会话选引擎行，才另开一条并带过输入。
  */
 import {
   SESSION_ENGINE_PERMISSIONS,
@@ -40,14 +40,15 @@ function sameEngine(
   );
 }
 
+/**
+ * 内存里的任务选择优先：按轮执行时用户在引擎轮之后换回主模型，绑定（最近一轮的引擎）不得盖掉它。
+ * 没有记忆时（刚打开会话）才按绑定恢复成那一行，不回落全局默认模型。
+ */
 export function effectiveModelSelection(
   remembered: ModelSelection | undefined,
   binding: PluginSessionEngineBinding | undefined,
 ): ModelSelection | undefined {
-  if (binding === undefined || sameEngine(remembered, binding)) {
-    return remembered;
-  }
-  return engineSelectionOfBinding(binding);
+  return remembered ?? engineSelectionOfBinding(binding);
 }
 
 /**
@@ -100,24 +101,24 @@ export function composerRouting(address: {
   };
 }
 
+/**
+ * 选引擎按轮执行，不改会话归属，所以没有归属的会话（含已有对话的）怎么换都留在原会话。
+ * 只有归属已写定的会话才另开：旧的整会话持有引擎会话换出这个引擎，或已归别的插件的会话选引擎行。
+ */
 export function selectionStartsNewSession(
   next: ModelSelection,
   context: {
     readonly sessionId: string | null;
-    readonly hasConversation: boolean;
     readonly binding?: PluginSessionEngineBinding | undefined;
     /** 会话归属插件（`session.holder`）。 */
     readonly holder?: string | undefined;
   },
 ): boolean {
-  if (context.sessionId === null) {
+  if (context.sessionId === null || context.holder === undefined) {
     return false;
   }
-  if (context.binding !== undefined) {
+  if (context.binding !== undefined && context.binding.owner === context.holder) {
     return !sameEngine(next, context.binding);
   }
-  return (
-    next.kind === 'engine' &&
-    (context.hasConversation || (context.holder !== undefined && context.holder !== next.owner))
-  );
+  return next.kind === 'engine' && context.holder !== next.owner;
 }

@@ -39,7 +39,6 @@ import {
   sessionClaimantOf,
 } from './plugin-session-control.js';
 import { userTurnFrame } from './session-frames.js';
-import { sessionIsEmpty } from './session-empty.js';
 import { engineNeedsNewSession, engineUnclaimed } from './session-engines.js';
 import { cancelOrphanedSummon, settledSummonSweeps } from './summon-release.js';
 import type { QueuedInput } from './types.js';
@@ -116,26 +115,16 @@ function assertUnheld(input: QueuedInput, holder: string | undefined): void {
 }
 
 /**
- * 点了引擎的一句在问认领之前先过这道：归属不转让——已归别的插件、或已有对话（空会话判据与
- * `session.is-empty` 同一份）的会话都要求换新会话；拥有者不在场即拒。都不写任何东西。
- *
- * 队列放行的那一句在提交时已经过了空会话判据，放行时不再判（它自己可能正排在队里）。
+ * 点了引擎的一句在问认领之前先过这道：归属不转让——已归别的插件的会话要求换新会话；拥有者
+ * 不在场即拒。都不写任何东西。没有归属的会话（含已有对话的）照常交拥有者按轮认领：选引擎只
+ * 决定这一句由谁执行，不改会话归属。
  */
 async function assertEngineTarget(
   host: ToposHost,
-  session: PluginSessionRef,
   owner: string,
   holder: string | undefined,
-  fromQueue: boolean,
 ): Promise<void> {
   if (holder !== undefined && holder !== owner) {
-    throw engineNeedsNewSession(owner);
-  }
-  if (
-    holder === undefined &&
-    !fromQueue &&
-    !(await sessionIsEmpty(host, session.workspaceId, session.sessionId)).empty
-  ) {
     throw engineNeedsNewSession(owner);
   }
   if (!(await holderPresent(host, owner))) {
@@ -144,7 +133,8 @@ async function assertEngineTarget(
 }
 
 /**
- * 先写归属事实再启动：认领者此后缺席，这条会话不会落到主模型上。点了引擎的一句即整会话持有。
+ * 先写归属事实再启动：认领者此后缺席，这条会话不会落到主模型上。只有认领者明确要整会话持有
+ * （`holdSession`）才写；点了引擎的一句本身不构成持有。
  * 认领者可能已在认领中自己写过（绑定与留痕一次追加），重读一次，归属事实只留一条。
  */
 async function holdSession(
@@ -190,7 +180,7 @@ export async function claimSessionInput(
     }
   }
   if (input.engine !== undefined) {
-    await assertEngineTarget(host, session, input.engine.owner, holder, fromQueue);
+    await assertEngineTarget(host, input.engine.owner, holder);
   }
   if (host.pluginContributions === undefined) {
     return false;
@@ -226,7 +216,7 @@ export async function claimSessionInput(
     host.emitQueue(sessionId);
     return true;
   }
-  if ((result.holdSession || input.engine !== undefined) && holder === undefined) {
+  if (result.holdSession && holder === undefined) {
     await holdSession(host, log, sessionId, result.plugin.id);
   }
   const claim = recordSessionClaim(host, sessionId, result.plugin.id);

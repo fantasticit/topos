@@ -37,16 +37,16 @@ describe('引擎选择与会话绑定', () => {
     expect(engineSelectionOfBinding(undefined)).toBeUndefined();
   });
 
-  it('打开绑定会话时选择恢复为绑定，不回落主模型；同引擎换行以内存选择为准', () => {
+  it('没有记忆时按绑定恢复成引擎行；记住了别的选择（含换回主模型）以记忆为准', () => {
     expect(effectiveModelSelection(undefined, binding)).toEqual(engine);
-    expect(effectiveModelSelection({ kind: 'profile', profileId: 'p' }, binding)).toEqual(engine);
+    expect(effectiveModelSelection(undefined, undefined)).toBeUndefined();
+    const profile = { kind: 'profile', profileId: 'p' } as const;
+    expect(effectiveModelSelection(profile, binding)).toEqual(profile);
     const other = { ...engine, ref: 'model-2' };
     expect(effectiveModelSelection(other, binding)).toEqual(other);
-    expect(effectiveModelSelection({ ...engine, engineId: 'engine-b' }, binding)).toEqual(engine);
-    expect(effectiveModelSelection({ kind: 'profile', profileId: 'p' }, undefined)).toEqual({
-      kind: 'profile',
-      profileId: 'p',
-    });
+    const otherEngine = { ...engine, engineId: 'engine-b' };
+    expect(effectiveModelSelection(otherEngine, binding)).toEqual(otherEngine);
+    expect(effectiveModelSelection(profile, undefined)).toEqual(profile);
   });
 
   it('只有引擎选择才写进输入区的引擎事实', () => {
@@ -105,20 +105,29 @@ describe('引擎选择与会话绑定', () => {
     expect(nativeControlsCollapsed({})).toBe(false);
   });
 
-  it('已有对话的会话里选引擎行要另开会话；空会话、同一引擎换行不另开', () => {
-    const base = { sessionId: 's1', hasConversation: true } as const;
-    expect(selectionStartsNewSession(engine, base)).toBe(true);
+  it('无归属的会话（含已有对话、有最近一轮引擎绑定的）怎么换都留在原会话', () => {
+    const base = { sessionId: 's1' } as const;
+    expect(selectionStartsNewSession(engine, base)).toBe(false);
     expect(selectionStartsNewSession({ kind: 'profile', profileId: 'p' }, base)).toBe(false);
-    expect(selectionStartsNewSession(engine, { ...base, hasConversation: false })).toBe(false);
-    expect(selectionStartsNewSession(engine, { sessionId: null, hasConversation: false })).toBe(
-      false,
-    );
-    // 空会话但已归别的插件：同样另开；归同一插件则留在原会话。
-    const empty = { sessionId: 's1', hasConversation: false } as const;
-    expect(selectionStartsNewSession(engine, { ...empty, holder: '示例插件乙' })).toBe(true);
-    expect(selectionStartsNewSession(engine, { ...empty, holder: '示例插件甲' })).toBe(false);
+    expect(selectionStartsNewSession(engine, { sessionId: null })).toBe(false);
+    const perTurn = { ...base, binding };
+    expect(selectionStartsNewSession({ kind: 'profile', profileId: 'p' }, perTurn)).toBe(false);
+    expect(selectionStartsNewSession({ ...engine, engineId: 'engine-b' }, perTurn)).toBe(false);
+    expect(selectionStartsNewSession({ ...engine, owner: '示例插件乙' }, perTurn)).toBe(false);
+  });
+
+  it('归属已写定的会话：归别的插件时选引擎行另开；旧的持有引擎会话换出该引擎另开', () => {
+    const base = { sessionId: 's1' } as const;
+    expect(selectionStartsNewSession(engine, { ...base, holder: '示例插件乙' })).toBe(true);
+    expect(selectionStartsNewSession(engine, { ...base, holder: '示例插件甲' })).toBe(false);
+    expect(
+      selectionStartsNewSession(
+        { kind: 'profile', profileId: 'p' },
+        { ...base, holder: '示例插件乙' },
+      ),
+    ).toBe(false);
     // 引擎会话的归属不转让：换主模型或换别的引擎都另开，同一引擎换模型留在原会话。
-    const held = { ...base, binding };
+    const held = { ...base, binding, holder: '示例插件甲' };
     expect(selectionStartsNewSession({ ...engine, ref: 'model-2' }, held)).toBe(false);
     expect(selectionStartsNewSession({ ...engine, engineId: 'engine-b' }, held)).toBe(true);
     expect(selectionStartsNewSession({ ...engine, owner: '示例插件乙' }, held)).toBe(true);

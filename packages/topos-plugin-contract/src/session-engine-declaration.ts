@@ -29,7 +29,10 @@ export const SESSION_ENGINE_PERMISSIONS: readonly SessionEnginePermission[] = Ob
  */
 /** 点名的拥有者不在场、没声明该引擎或没认领这一句。 */
 export const SESSION_ENGINE_UNCLAIMED_CODE = 'SESSION_ENGINE_UNCLAIMED';
-/** 会话已有对话或已归别的插件：归属不转让，这一句须在新会话里提交。 */
+/**
+ * 会话已归别的插件：归属不转让，这一句须在新会话里提交。没有归属的会话（含已有对话的）里
+ * 选引擎按轮认领，不用这个码。
+ */
 export const SESSION_ENGINE_NEEDS_NEW_SESSION_CODE = 'SESSION_ENGINE_NEEDS_NEW_SESSION';
 /** 所选档位不在该引擎声明的档位上限内。 */
 export const SESSION_ENGINE_PERMISSION_UNAVAILABLE_CODE = 'SESSION_ENGINE_PERMISSION_UNAVAILABLE';

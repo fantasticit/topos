@@ -28,7 +28,6 @@ export function useComposerModelScope(input: {
   readonly taskModel: ReturnType<typeof useTaskModelChoice>;
   readonly current: UiSession | undefined;
   readonly holderId: string | undefined;
-  readonly inputHistory: readonly string[] | undefined;
   readonly onStartWithModel: StartWithModel | undefined;
 }) {
   const { taskModel, current, holderId, onStartWithModel } = input;
@@ -41,11 +40,8 @@ export function useComposerModelScope(input: {
   const factKey = fact === undefined ? '' : JSON.stringify(fact);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 以内容键代替对象身份
   const engine = useMemo(() => fact, [factKey]);
+  // 只有旧的整会话持有引擎会话成立：按轮执行的会话不写归属，绑定只是最近一轮的引擎。
   const engineHeld = binding !== undefined && binding.owner === holderId;
-  const hasConversation =
-    (input.inputHistory?.length ?? 0) > 0 ||
-    current?.title !== undefined ||
-    current?.preview !== undefined;
   const scope = useMemo(() => ({ ...taskModel, selection }), [taskModel, selection]);
   const modelSwitch = useMemo<ComposerModelSwitch | undefined>(
     () =>
@@ -55,13 +51,12 @@ export function useComposerModelScope(input: {
             startsNewSession: (next) =>
               selectionStartsNewSession(next, {
                 sessionId: taskModel.sessionId,
-                hasConversation,
                 binding,
                 holder: holderId,
               }),
             start: onStartWithModel,
           },
-    [onStartWithModel, taskModel.sessionId, hasConversation, binding, holderId],
+    [onStartWithModel, taskModel.sessionId, binding, holderId],
   );
   return { scope, selection, engine, engineHeld, modelSwitch };
 }
