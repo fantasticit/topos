@@ -393,16 +393,9 @@ function observeBound(scope: BoundSessions, task: ExternalTask, event?: Provider
   if (terminal ? !host.owns(session) : !host.hold(session)) {
     return;
   }
-  host.control.publishQueue(
-    session,
-    task.status === 'awaiting-authorization'
-      ? []
-      : task.queue.map((item) => ({
-          id: item.id,
-          text: item.sourceText ?? item.text,
-          at: item.at,
-        })),
-  );
+  // 按轮执行不用任务自己的队接后来的话（忙时交平台排队）：队列交还平台，界面与队列操作都落在
+  // 平台那一份上；同时撤掉重启后为旧的持有会话报过的那份快照。
+  host.control.publishQueue(session, undefined);
   if (task.status === 'running' || task.status === 'queued') {
     // 审批卡停着时不把相位改回运行中，否则卡片会被状态覆盖；卡片收起时由申请方切回。
     if (!host.asking(session.sessionId)) {

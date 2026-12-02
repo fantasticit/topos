@@ -30,10 +30,9 @@ it('文件引用指向用户选中的工作区内容并形成稳定副本，越�
 
     await engineSubmit(host, 'parent', '参考 @file{uploads/input.txt|input.txt} 完成检查');
     await pollExternal(() => fixture.prompts.length).toBe(1);
-    // 引擎会话的首轮经上下文包交付（`instruction` 是 JSON 字段，引用随之再转义一层），先取出本轮指令。
-    const head = promptBody(fixture.prompts[0]!).split('\n\n')[0]!;
-    const packet = JSON.parse(head.split('\n').slice(1).join('\n')) as { instruction: string };
-    const match = /"path":("(?:[^"\\]|\\.)*")/u.exec(packet.instruction);
+    // 新会话的首轮之前没有对话可补，交付的就是本轮指令本身（语言规矩另起一段附在后面）。
+    const instruction = promptBody(fixture.prompts[0]!).split('\n\n')[0]!;
+    const match = /"path":("(?:[^"\\]|\\.)*")/u.exec(instruction);
     expect(match).not.toBeNull();
     const file = JSON.parse(match![1]!) as string;
     expect(await readFile(file, 'utf8')).toBe('SELECTED_CONTENT');

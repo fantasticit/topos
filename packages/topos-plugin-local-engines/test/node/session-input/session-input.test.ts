@@ -203,7 +203,7 @@ describe('固定引擎会话的两段式认领', () => {
 });
 
 describe('任务状态汇报', () => {
-  it('固定引擎任务：接管会话、发布公开队列（用户原文）并报相位；增量帧只推送', async () => {
+  it('引擎任务在跑：接管会话、队列交还平台并报相位；增量帧只推送', async () => {
     const { inputs, control, presenter } = await setup();
     inputs.observe(
       taskOf({
@@ -212,7 +212,7 @@ describe('任务状态汇报', () => {
     );
     expect(control.calls).toEqual([
       ['adopt', 'parent'],
-      ['publishQueue', 'parent', [{ id: 'q1', text: '用户原文', at: 5 }]],
+      ['publishQueue', 'parent', undefined],
       ['setPhase', 'parent', 'running', undefined],
     ]);
     inputs.observe(taskOf(), { kind: 'text', text: '增量' } as never);
@@ -222,12 +222,12 @@ describe('任务状态汇报', () => {
     ]);
   });
 
-  it('待授权时公开队列为空、相位不动；会话被别人占着时只推帧不汇报', async () => {
+  it('待授权时队列交还平台、相位不动；会话被别人占着时只推帧不汇报', async () => {
     const { inputs, control } = await setup();
     inputs.observe(taskOf({ status: 'awaiting-authorization' }));
     expect(control.calls).toEqual([
       ['adopt', 'parent'],
-      ['publishQueue', 'parent', []],
+      ['publishQueue', 'parent', undefined],
     ]);
     const other = await setup();
     other.control.refuseAdopt();
@@ -279,7 +279,7 @@ describe('任务状态汇报', () => {
       control.calls.length = 0;
       inputs.observe(taskOf({ status, lastInstruction: current }));
       expect(control.calls.map((call) => call.slice(0, 3))).toEqual([
-        ['publishQueue', 'parent', []],
+        ['publishQueue', 'parent', undefined],
         ['setPhase', 'parent', 'idle'],
         ['settled', 'parent', { status: settlement }],
       ]);

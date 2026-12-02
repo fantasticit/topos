@@ -52,8 +52,8 @@ it('引擎会话停止后立即继续，等待旧轮次收尾再恢复，后续�
         .filter((row) => row.event.kind === 'input')
         .map((row) => promptBody(String(row.event.text))),
     ).toEqual([
-      // 引擎会话的第一句随一份对话快照交出去，本轮指令在快照的 `instruction` 里。
-      expect.stringContaining('"instruction":"first"'),
+      // 新会话的第一句之前没有对话可补，交出去的就是这一句；续接时也只有这一句可送。
+      expect.stringMatching(/^first(?:\n\n|$)/u),
       expect.stringMatching(/^continue(?:\n\n|$)/u),
     ]);
     expect(task.providerSessionId).toBe('external-thread');
