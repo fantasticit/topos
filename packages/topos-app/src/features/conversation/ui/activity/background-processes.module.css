@@ -162,9 +162,9 @@
   flex-direction: column;
   gap: 8px;
   padding: 8px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-chip);
-  background: hsl(var(--muted) / 0.6);
+  background: var(--surface-card);
   font-size: var(--fs-2xs);
   line-height: 1.6;
   animation: background-confirm-in 200ms cubic-bezier(0.2, 0, 0, 1);
@@ -209,7 +209,7 @@
   padding: 8px;
   border: 1px solid hsl(var(--tone) / 0.4);
   border-radius: var(--radius-chip);
-  background: hsl(var(--tone) / 0.1);
+  background: var(--surface-card);
   font-size: var(--fs-2xs);
   line-height: 1.7;
   color: hsl(var(--foreground) / 0.82);

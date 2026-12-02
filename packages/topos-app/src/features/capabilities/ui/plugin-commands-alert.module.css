@@ -9,10 +9,10 @@
   align-items: start;
   gap: 4px 12px;
   padding: 14px 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-left: 3px solid hsl(var(--danger));
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
   color: hsl(var(--foreground));
 }
 

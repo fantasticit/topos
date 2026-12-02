@@ -5,8 +5,8 @@ import type { Plugin } from 'vite';
  *
  * Phosphor 每个图标的定义文件是一个 `Map`，同时带着 thin / light / regular / bold /
  * fill / duotone 六套路径；按图标 tree-shake 之后，首屏主包里这一项仍有 354 KB
- * （未压缩）。全仓只用三套：regular（`App.tsx` 里的全局缺省）、fill（侧栏选中态）、
- * bold。构建时把另外三套从定义里剔掉。
+ * （未压缩）。平台图标已迁到 Lucide；此构建优化仅服务仍自带该依赖的插件。
+ * 插件现用 regular / fill / bold，构建时把另外三套从定义里剔掉。
  *
  * **剔掉的代价是静默的**：谁写了一个被剔掉的粗细，那个图标渲染成一个空的 `<svg>`，
  * 不报错。所以同一个插件还扫一遍打进包里的每一个源码模块——粗细必须是字面量、且在

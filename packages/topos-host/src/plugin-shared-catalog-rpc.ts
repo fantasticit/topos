@@ -53,5 +53,5 @@ export async function readPluginSharedCatalog(
       '该插件目录当前不可用。请重新加载提供方插件后重试。',
     );
   }
-  return catalog.read(createPluginPlatformContext(host));
+  return catalog.read(createPluginPlatformContext(host, undefined, owner.manifest.id));
 }

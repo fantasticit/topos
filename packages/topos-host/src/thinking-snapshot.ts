@@ -14,7 +14,13 @@ export function snapshotInput(
   profile: ResolvedModelProfile,
   input: Pick<
     QueuedInput,
-    'text' | 'sandboxMode' | 'preapproval' | 'inputId' | 'pluginPreparationComplete'
+    | 'text'
+    | 'sandboxMode'
+    | 'preapproval'
+    | 'inputId'
+    | 'pluginPreparationComplete'
+    | 'selectedModel'
+    | 'modelGroupId'
   >,
   selected?: string,
 ): QueuedInput {

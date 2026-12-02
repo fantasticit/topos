@@ -3,7 +3,7 @@
  *
  * `?scheme=light|dark`。条目由 `window.__TOPOS_REPLAY_ENTRIES__` 注入（浏览器用例从
  * `TOPOS_REPLAY_ENTRIES_FILE` 读出一份 JSON 塞进来）；缺席时用一组中性合成条目。平台包里
- * 不写任何插件的条目形状——做前后对照时，切片之前与之后各自的条目由命令行传入
+ * 不写任何插件的条目形状——做前后对照时，分段之前与之后各自的条目由命令行传入
  * （命令见 design §23.11）。同一组事件在两边各截一张图，像素一致即等价。
  */
 import { ConfigProvider } from 'antd';

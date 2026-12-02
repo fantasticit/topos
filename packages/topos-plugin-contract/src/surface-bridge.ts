@@ -1,7 +1,12 @@
+import { parsePageNavigationRequest, type PageNavigationRequest } from './surface-navigation.js';
+import { recordOf, exactKeys, nonEmptyText, smallJsonObjectOf } from './surface-parse-utils.js';
 import { parseProcessGrantRequest } from './surface-process-grants.js';
 import { parseNotificationRequest } from './surface-notifications.js';
+import { parseComposerInputTicket, type ComposerInputTicket } from './composer-input.js';
 import { createConversationInputOf, type CreateConversationInput } from './surface-conversation.js';
 import { validReportField, revealOffsetsFitHeight } from './surface-report-offsets.js';
+import type { DesktopAppearanceRequest } from './surface-desktop-appearance.js';
+import { parseAppearanceRequest } from './surface-appearance-requests.js';
 
 export const SURFACE_PLATFORM_CAPABILITIES = [
   'workspace.current',
@@ -9,12 +14,16 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'workspace.select',
   'composer.insertText',
   'composer.draft',
+  'composer.captureInput',
+  'composer.applyInput',
   'composer.annotate',
   'catalog.read',
   'preference.read',
   'preference.write',
   'navigation.targets',
   'navigation.open',
+  'navigation.location',
+  'navigation.history',
   'conversation.current',
   'conversation.list',
   'conversation.create',
@@ -24,10 +33,13 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'input-request.current',
   'input-request.answer',
   'external.open',
+  'network.authorize',
   'folder.pick',
   'notification.deliver',
   'notification.requestPermission',
   'appearance.tokens',
+  'appearance.dockState',
+  'appearance.selectDockIcon',
   'appearance.installThemePack',
   'appearance.applyTheme',
   'appearance.previewThemePack',
@@ -46,7 +58,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
  * 小 JSON 载荷的上限（UTF-8 字节，序列化后）：输入框扩展写的附注与打开面板时交的参数。它们是
  * 一句话的配套信息，不是数据通道。
  */
-export const SURFACE_SMALL_JSON_MAX_BYTES = 4096;
+export { SURFACE_SMALL_JSON_MAX_BYTES } from './surface-parse-utils.js';
 
 /** 订阅标识由界面自带，便于先登记监听再发请求；长度上限防止把它当载荷通道。 */
 export const SURFACE_SUBSCRIPTION_ID_MAX_LENGTH = 128;
@@ -76,12 +88,17 @@ export const SURFACE_REPORT_CAPTION_MAX_LENGTH = 24;
  * `label`（触发钮的读屏名）。平台只画，不解释它们说的是什么。
  */
 export interface SurfaceReport {
+  readonly dirty?: boolean | undefined;
+  readonly composing?: boolean | undefined;
+  readonly pendingWrites?: number | undefined;
   readonly height?: number | undefined;
   readonly revealOffsets?:
     readonly { readonly key: string; readonly top: number; readonly height: number }[] | undefined;
   readonly count?: number | undefined;
   readonly active?: boolean | undefined;
   readonly progress?: number | undefined;
+  /** 贡献方拥有进度含义，平台不按百分比推断告警。 */
+  readonly progressTone?: 'neutral' | 'warning' | undefined;
   readonly label?: string | undefined;
   /**
    * 工具条触发钮上紧挨图标的几个字（≤ {@link SURFACE_REPORT_CAPTION_MAX_LENGTH} 字，design §23.15 v2
@@ -134,6 +151,11 @@ export type SurfacePlatformRequest =
    * 是它的，或这条会话归它处理）。
    */
   | { readonly capability: 'composer.draft'; readonly input: Readonly<Record<never, never>> }
+  | { readonly capability: 'composer.captureInput'; readonly input: Readonly<Record<never, never>> }
+  | {
+      readonly capability: 'composer.applyInput';
+      readonly input: { readonly ticket: ComposerInputTicket; readonly text: string };
+    }
   /**
    * 写调用方插件自己的那一份提交附注（`annotations[调用方]`）；`null` 清掉。键由平台按调用方定，
    * 界面自报的任何归属都不认；别的插件的那一份读不到也写不了。
@@ -158,6 +180,7 @@ export type SurfacePlatformRequest =
       readonly capability: 'preference.write';
       readonly input: { readonly key: 'keepAwake'; readonly value: boolean };
     }
+  | PageNavigationRequest
   | { readonly capability: 'navigation.targets'; readonly input: Readonly<Record<never, never>> }
   | { readonly capability: 'navigation.open'; readonly input: { readonly handle: string } }
   | { readonly capability: 'conversation.current'; readonly input: Readonly<Record<never, never>> }
@@ -179,6 +202,7 @@ export type SurfacePlatformRequest =
       readonly input: { readonly action: SurfaceInputRequestAction };
     }
   | { readonly capability: 'external.open'; readonly input: { readonly url: string } }
+  | { readonly capability: 'network.authorize'; readonly input: { readonly host: string } }
   | { readonly capability: 'folder.pick'; readonly input: Readonly<Record<never, never>> }
   | {
       readonly capability: 'notification.deliver';
@@ -189,6 +213,7 @@ export type SurfacePlatformRequest =
       readonly input: Readonly<Record<never, never>>;
     }
   | { readonly capability: 'appearance.tokens'; readonly input: Readonly<Record<never, never>> }
+  | DesktopAppearanceRequest
   | {
       readonly capability: 'appearance.installThemePack';
       readonly input: { readonly pack: Readonly<Record<string, unknown>> };
@@ -251,21 +276,6 @@ export type SurfacePlatformRequest =
       };
     };
 
-function recordOf(value: unknown): Readonly<Record<string, unknown>> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Readonly<Record<string, unknown>>)
-    : null;
-}
-
-function exactKeys(value: Readonly<Record<string, unknown>>, keys: readonly string[]): boolean {
-  const actual = Object.keys(value);
-  return actual.length === keys.length && actual.every((key) => keys.includes(key));
-}
-
-function nonEmptyText(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '';
-}
-
 function parseWorkspaceRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
@@ -287,23 +297,22 @@ function parseWorkspaceRequest(
 }
 
 /** 序列化后不超过上限的纯 JSON 对象；循环引用、超限或不是对象一律不认。 */
-function smallJsonObjectOf(value: unknown): Readonly<Record<string, unknown>> | null {
-  const record = recordOf(value);
-  if (record === null) {
-    return null;
-  }
-  try {
-    const bytes = new TextEncoder().encode(JSON.stringify(record)).length;
-    return bytes <= SURFACE_SMALL_JSON_MAX_BYTES ? record : null;
-  } catch {
-    return null;
-  }
-}
-
 function parseComposerRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
 ): SurfacePlatformRequest | null {
+  if (capability === 'composer.captureInput') {
+    return exactKeys(input, []) ? { capability, input: {} } : null;
+  }
+  if (capability === 'composer.applyInput') {
+    const ticket = parseComposerInputTicket(input.ticket);
+    return exactKeys(input, ['ticket', 'text']) &&
+      ticket !== null &&
+      nonEmptyText(input.text) &&
+      input.text.length <= 32000
+      ? { capability, input: { ticket, text: input.text } }
+      : null;
+  }
   if (capability === 'composer.draft') {
     return exactKeys(input, []) ? { capability, input: {} } : null;
   }
@@ -365,6 +374,10 @@ function parseNavigationRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
 ): SurfacePlatformRequest | null {
+  const page = parsePageNavigationRequest(capability, input);
+  if (page !== null) {
+    return page;
+  }
   if (capability === 'navigation.targets') {
     return exactKeys(input, []) ? { capability, input: {} } : null;
   }
@@ -472,33 +485,6 @@ function parseExternalRequest(
     : null;
 }
 
-function parseAppearanceRequest(
-  capability: string,
-  input: Readonly<Record<string, unknown>>,
-): SurfacePlatformRequest | null {
-  if (capability === 'appearance.tokens') {
-    return exactKeys(input, []) ? { capability, input: {} } : null;
-  }
-  if (capability === 'appearance.installThemePack') {
-    const pack = recordOf(input.pack);
-    return exactKeys(input, ['pack']) && pack !== null ? { capability, input: { pack } } : null;
-  }
-  if (capability === 'appearance.applyTheme') {
-    const appearance = recordOf(input.appearance);
-    return exactKeys(input, ['appearance']) && appearance !== null
-      ? { capability, input: { appearance } }
-      : null;
-  }
-  if (capability === 'appearance.previewThemePack') {
-    const pack = recordOf(input.pack);
-    return exactKeys(input, ['pack']) && pack !== null ? { capability, input: { pack } } : null;
-  }
-  if (capability === 'appearance.clearPreview') {
-    return exactKeys(input, []) ? { capability, input: {} } : null;
-  }
-  return null;
-}
-
 function subscriptionIdOf(value: unknown): string | null {
   return nonEmptyText(value) && value.length <= SURFACE_SUBSCRIPTION_ID_MAX_LENGTH ? value : null;
 }
@@ -579,6 +565,11 @@ export function parseSurfacePlatformRequest(
     parseInputRequest(capability, input) ??
     parseExternalRequest(capability, input) ??
     parseNotificationRequest(capability, input) ??
+    (capability === 'network.authorize' &&
+    exactKeys(input, ['host']) &&
+    typeof input.host === 'string'
+      ? { capability, input: { host: input.host } }
+      : null) ??
     (capability === 'folder.pick' && exactKeys(input, []) ? { capability, input: {} } : null) ??
     parseAppearanceRequest(capability, input) ??
     parseTopicRequest(capability, input) ??

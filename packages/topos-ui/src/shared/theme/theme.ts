@@ -1,3 +1,5 @@
+import { PALETTE } from './palette.generated.js';
+
 export const THEME_ROLES = [
   'background',
   'foreground',
@@ -14,7 +16,10 @@ type ActionInk = { readonly fill: string; readonly hover: string; readonly activ
 export type Surface = Record<ThemeRole, string> & {
   /** 内置主题的主操作墨色。自定义皮肤沿用自己的品牌强调色。 */
   readonly actionInk?: ActionInk;
+  readonly actionForeground?: string;
+  readonly designRoles?: DesignRoles;
   readonly subtle: string;
+  readonly solidCard?: string;
   /**
    * **弱底**：选中项、被激活的那一格。
    *
@@ -26,31 +31,15 @@ export type Surface = Record<ThemeRole, string> & {
   readonly fillHover: string;
 };
 
-/** 弱底两档。与 `tokens.css` 的 `--hover-bg` / `--active-bg` 同一意图，只是这里要不透明色值。 */
-const FILL: Record<ColorScheme, { fill: string; fillHover: string }> = {
-  light: { fill: '0 0% 92%', fillHover: '0 0% 87%' },
-  dark: { fill: '0 0% 17%', fillHover: '0 0% 22%' },
-};
-
 /** 与 `tokens.css` 同一套 HSL 通道；antd 需要可解析色，不能写 `var(--*)`。 */
-const CHANNEL: Record<ColorScheme, Record<Exclude<ThemeRole, 'brand'>, string>> = {
-  light: {
-    background: '240 6% 95%',
-    foreground: '240 6% 11%',
-    muted: '240 6% 91%',
-    accent: '240 6% 11%',
-    card: '0 0% 100%',
-    border: '240 6% 88%',
-  },
-  dark: {
-    background: '0 0% 0%',
-    foreground: '240 6% 96%',
-    muted: '240 6% 15%',
-    accent: '240 6% 96%',
-    card: '240 6% 11%',
-    border: '240 6% 20%',
-  },
-};
+const CHANNEL = PALETTE.semantic;
+
+export type DesignRoles = Record<keyof typeof PALETTE.roles, string>;
+export function designRolesOf(scheme: ColorScheme): DesignRoles {
+  return Object.fromEntries(
+    Object.entries(PALETTE.roles).map(([name, pair]) => [name, pair[scheme]]),
+  ) as DesignRoles;
+}
 
 export function nextScheme(current: ColorScheme): ColorScheme {
   return current === 'light' ? 'dark' : 'light';
@@ -64,27 +53,32 @@ export function contrastPair(_scheme: ColorScheme): {
 }
 
 export function surfaceOf(scheme: ColorScheme): Surface {
-  const channel = CHANNEL[scheme];
+  const channel = Object.fromEntries(
+    Object.entries(CHANNEL).map(([name, pair]) => [name, pair[scheme]]),
+  ) as Record<keyof typeof CHANNEL, string>;
   return {
     background: cssHsl(channel.background),
     foreground: cssHsl(channel.foreground),
     muted: cssHsl(channel.muted),
     accent: cssHsl(channel.accent),
     card: cssHsl(channel.card),
+    solidCard: cssHsl(channel.card),
     border: cssHsl(channel.border),
-    brand: cssHsl(channel.foreground),
-    subtle: cssHsl('0 0% 54%'),
+    brand: cssHsl(channel.brand),
+    subtle: cssHsl(channel.subtle),
     actionInk: actionInkOf(scheme),
-    fill: cssHsl(FILL[scheme].fill),
-    fillHover: cssHsl(FILL[scheme].fillHover),
+    actionForeground: PALETTE.roles['action-foreground'][scheme],
+    designRoles: designRolesOf(scheme),
+    fill: PALETTE.roles['active-bg'][scheme],
+    fillHover: PALETTE.roles['hover-bg'][scheme],
   };
 }
 
 export function actionInkOf(scheme: ColorScheme): ActionInk {
   return {
-    fill: cssHsl(CHANNEL[scheme].foreground),
-    hover: cssHsl(scheme === 'light' ? '240 6% 19%' : '240 6% 88%'),
-    active: cssHsl(scheme === 'light' ? '240 6% 26%' : '240 6% 81%'),
+    fill: cssHsl(CHANNEL.accent[scheme]),
+    hover: PALETTE.roles['action-hover'][scheme],
+    active: PALETTE.roles['action-active'][scheme],
   };
 }
 

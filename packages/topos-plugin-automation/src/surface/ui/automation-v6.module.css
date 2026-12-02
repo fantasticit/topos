@@ -1,0 +1,446 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  height: 100%;
+  flex: 1;
+  background: var(--surface-page);
+  color: hsl(var(--foreground));
+  padding: var(--space-page-title-block) var(--space-page-inline) var(--space-page-inline);
+  box-sizing: border-box;
+  container-type: inline-size;
+  container-name: automation;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  min-height: 360px;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: transparent;
+  border-right: 1px solid var(--border-subtle);
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: start;
+  border: 0;
+  border-radius: var(--radius-card);
+  padding: 16px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.item[aria-pressed='true'],
+.item:hover {
+  background: var(--surface-card-hover);
+}
+.item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.item span,
+.detailHead p,
+.history p {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-settings-hint);
+  margin: 0;
+}
+.detail {
+  min-width: 0;
+}
+.detailBody {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.detailHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.detailHead h2 {
+  margin: 0 0 12px;
+  font-size: var(--fs-settings-title);
+  font-weight: 500;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.history {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.history > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px;
+  flex-wrap: wrap;
+}
+.history > div + div {
+  border-top: 1px solid hsl(var(--border));
+}
+.back {
+  display: none;
+}
+.template {
+  border-bottom: 1px solid hsl(var(--border));
+  padding: 20px;
+}
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.85fr);
+  gap: 24px;
+  align-items: start;
+}
+.selectors > div {
+  border: 0;
+  padding: 0;
+}
+@container automation (max-width: 760px) {
+  .split {
+    display: block;
+  }
+  .split[data-detail-open='false'] .detail,
+  .split[data-detail-open='true'] .list {
+    display: none;
+  }
+  .list {
+    border: 0;
+  }
+  .back {
+    display: inline-flex;
+    margin: 16px;
+  }
+  .detailBody {
+    padding: 16px;
+    gap: 20px;
+  }
+}
+
+.prompt {
+  margin: 0;
+  max-width: 65ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 对话框拥有唯一滚动区，复用字段组时取消旧侧栏的高度限制。 */
+.settings > div {
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+}
+
+.preferences {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.editorMain {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.editorHint {
+  margin: 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.help {
+  padding: 0 4px;
+  border: none;
+  color: hsl(var(--tone-blue));
+  background: transparent;
+  font: inherit;
+  cursor: help;
+}
+.help:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+.runtimeSettings {
+  width: min(360px, calc(100vw - 64px));
+}
+.template {
+  margin-block: 8px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+.template h2 {
+  margin: 0 0 6px;
+  font-size: var(--fs-md);
+}
+.template p {
+  margin: 0 0 12px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-sm);
+}
+@media (max-width: 700px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+.item strong {
+  font-size: var(--fs-catalog-name);
+  font-weight: 500;
+}
+.history {
+  background: var(--surface-card);
+}
+
+.page > section > div > header {
+  min-height: 36px;
+}
+.page > section > div > header h1 {
+  font-size: calc(var(--fs-settings-title) * 0.9);
+  line-height: 1.4;
+  font-weight: 500;
+}
+.page > section > div > header :global(.ant-btn) {
+  height: 36px;
+}
+
+.page {
+  padding: 0;
+}
+.pageHeader {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.pageHeader > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pageHeader h1 {
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  margin: 0;
+}
+.pageHeader > div > span,
+.scheduleSummary {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+}
+.split {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.list,
+.detail {
+  overflow-y: auto;
+}
+.ownerGroup summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px;
+  cursor: pointer;
+  font-size: var(--fs-xs);
+}
+.ownerGroup .item {
+  width: 100%;
+  padding: 14px;
+  border-radius: 12px;
+}
+.detailBody {
+  gap: 20px;
+}
+.detailBody h3 {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 40px 20px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-sm);
+}
+.typeBadge {
+  align-self: flex-start;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: var(--fs-2xs);
+  color: var(--text-readable-secondary);
+}
+
+.emptyPage {
+  min-height: min(480px, calc(100dvh - 120px));
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  text-align: center;
+  color: var(--text-readable-secondary);
+}
+.emptyPage h2 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: var(--fs-lg);
+  font-weight: 500;
+}
+.emptyPage p {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.editorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 主操作读取宿主的明暗语义角色，避免隔离根用品牌灰阶替代操作强调。 */
+.primaryAction:global(.ant-btn-primary):not(:disabled) {
+  background: hsl(var(--accent));
+  color: var(--action-foreground);
+}
+.primaryAction:global(.ant-btn-primary):not(:disabled):hover {
+  background: var(--action-hover);
+}
+.primaryAction:global(.ant-btn-primary):not(:disabled):active {
+  background: var(--action-active);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.modelNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+}
+.modelNotice p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-readable-secondary);
+}
+.promptField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--fs-sm);
+}
+.editorDialog :global([role='textbox'][contenteditable]) {
+  background: var(--surface-overlay);
+}
+.editorDialog :global(.ant-input),
+.editorDialog :global([role='textbox'][contenteditable]) {
+  border-radius: var(--radius-control);
+}
+:root .editorDialog :global(.ant-picker-focused),
+:root .editorDialog :global(.ant-input):focus,
+:root .editorDialog :global(.ant-input):focus-visible,
+:root .editorDialog :global([role='textbox'][contenteditable]):focus-visible {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+/* 正文滚动由公共对话框负责，末行不使用遮罩隐藏。 */
+.editorMain > [data-density='compact'] {
+  padding-inline: 0;
+}
+
+.editorMain > div:has(> label) {
+  gap: 8px;
+}
+.editorMain > div > label {
+  margin: 0;
+  font-weight: 400;
+}
+.editorDialog :global(.ant-modal-body) {
+  padding-top: 24px;
+}
+
+.editorMain > [data-settings-section] {
+  padding-block-start: 0;
+}
+
+/* 表单字段不参与纵向压缩，唯一滚动区由对话框持有。 */
+.editorMain > *,
+.settings > *,
+.editorMain > div > * {
+  flex-shrink: 0;
+}
+.pageHeader {
+  min-height: 72px;
+  box-sizing: border-box;
+}
+
+/* 时间字段位于首屏，正文与时间共享公共滚动区。 */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.editorMain > [data-density='compact'] {
+  min-height: 0;
+  padding-block: 0;
+}
+@media (max-width: 700px) {
+  .settings {
+    order: -1;
+  }
+}
+
+.editorMain {
+  gap: 16px;
+}
+.editorMain > [data-settings-section] {
+  padding-block-start: 0;
+}
+.selectors [data-automation-assets] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.editorDialog :global([data-settings-section]) {
+  padding-block-start: 0;
+}
+.editorDialog :global([role='textbox'][contenteditable]) {
+  min-height: 80px;
+}

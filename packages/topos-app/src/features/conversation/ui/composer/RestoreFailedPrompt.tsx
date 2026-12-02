@@ -1,5 +1,5 @@
 import { Button } from '@topos/ui/controls.js';
-import { ArrowCounterClockwise } from '@phosphor-icons/react';
+import { RotateCcw as ArrowCounterClockwise } from '@topos/ui/icons.js';
 
 export function RestoreFailedPrompt(props: {
   readonly prompt: string | undefined;

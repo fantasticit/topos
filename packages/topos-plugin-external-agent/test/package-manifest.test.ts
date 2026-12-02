@@ -85,9 +85,11 @@ describe('外部 Agent 插件清单', () => {
       'claude',
       'codex',
       'gemini',
+      'antigravity',
     ]);
     for (const { src } of manifest.declares.brandIcons ?? []) {
-      expect(src.startsWith('data:image/svg+xml;base64,')).toBe(true);
+      expect(src).toMatch(/^data:image\/(?:svg\+xml|png);base64,/u);
+      expect(src.length).toBeLessThanOrEqual(16_384);
     }
   });
 

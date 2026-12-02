@@ -1,7 +1,8 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { Alert, Descriptions, Empty, Space, Tag } from 'antd';
 import { Button } from '@topos/ui/controls.js';
 import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
-import { ArrowLeft, ArrowsClockwise, Pencil, Wrench } from '@phosphor-icons/react';
+import { ArrowsClockwise, Pencil, Wrench } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
@@ -201,15 +202,9 @@ function PageHeader(props: {
   return (
     <header className={styles.pageHeader}>
       <div>
-        <Button
-          type="text"
-          icon={<ArrowLeft size={16} />}
-          aria-label="返回上一层"
-          disabled={props.backDisabled}
-          onClick={props.onBack}
-        >
+        <BackButton aria-label="返回上一层" disabled={props.backDisabled} onClick={props.onBack}>
           返回
-        </Button>
+        </BackButton>
         <h2>{props.title}</h2>
         <p>{props.description}</p>
       </div>

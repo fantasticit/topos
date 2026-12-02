@@ -92,8 +92,7 @@
 }
 .groupTab[aria-selected='true'] {
   color: hsl(var(--foreground));
-  background: hsl(var(--foreground) / 0.07);
-  font-weight: 550;
+  background: var(--surface-row-selected);
 }
 .groupTab:focus-visible {
   outline: var(--focus-ring);
@@ -160,7 +159,7 @@
  */
 .folderRow:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover),
 .folderRow:global(.ant-btn):hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
 }
 .pageList [data-wiki-page][aria-current='page'] > span {
   font-weight: 600;
@@ -223,10 +222,10 @@
  * 「写了等于没写」。这里凑到 (0,6,0)，胜负与两张样式表谁先进场无关。
  */
 .readerTools :global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled)):hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
 }
 .readerTools :global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled)):active {
-  background: var(--active-bg);
+  background: var(--surface-row-selected);
   transform: translateY(1px);
 }
 .readerTools :global(.ant-btn.ant-btn-variant-text:not(:disabled)) {
@@ -560,7 +559,7 @@
    * 竖线（用户报的就是这个）。材质那一档是给大面积表面用的，它假设背后是墙纸与内容，
    * 而不是一条 1px 的分隔线；小面板压在正文上，要的是读得清，不是透得出。
    */
-  background: hsl(var(--card));
+  background: var(--surface-card);
   box-shadow: var(--material-shadow);
 }
 

@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { firstPaintSurfaces, useFirstPaintHint } from '@/app/bootstrap/first-paint.js';
 import { activeCatalogSurfaces } from '@/features/capabilities/data/index.js';
 import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
+import { PluginCatalogIcon } from '@/features/capabilities/index.js';
 import type { MainRoute } from '@/app/routing/nav.js';
 import type { ColorScheme } from '@/shared/theme/theme.js';
 import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
@@ -12,10 +13,12 @@ export interface PluginNavItem {
   readonly id: MainRoute;
   readonly title: string;
   readonly icon: ReactNode;
+  readonly extension: boolean;
   /** manifest 给的语义图标名（命令面板「前往」那一行按同一张图标表画）。 */
   readonly iconName: string;
   /** 入口进侧栏一级（「新建任务」之后，与平台入口按 order 交错），否则进插件扩展组。 */
   readonly primary: boolean;
+  readonly collectionPlacement?: 'resources' | undefined;
   /** 一级入口的排位（manifest `order`），与平台入口共用一根数轴。 */
   readonly order?: number | undefined;
 }
@@ -78,17 +81,23 @@ export function usePluginNav(
 ): readonly PluginNavItem[] {
   const hinted = useMemo(() => firstPaintSurfaces(), []);
   const surfaces = useMemo(
-    () => (source.bootstrapped ? activeCatalogSurfaces(source.pluginCatalog, 'route') : hinted),
+    () =>
+      source.bootstrapped
+        ? activeCatalogSurfaces(source.pluginCatalog, 'route').filter(
+            (surface) => surface.sidebarSection === undefined,
+          )
+        : hinted,
     [source.bootstrapped, source.pluginCatalog, hinted],
   );
   useFirstPaintHint(
     visual.scheme,
     useMemo(
       () =>
-        surfaces.map(({ id, title, icon, navPlacement, order }) => ({
+        surfaces.map(({ id, title, icon, navPlacement, order, collectionPlacement }) => ({
           id,
           title,
           icon,
+          collectionPlacement,
           ...(navPlacement === 'primary' && order !== undefined ? { navPlacement, order } : {}),
         })),
       [surfaces],
@@ -98,14 +107,31 @@ export function usePluginNav(
   );
   return useMemo(
     () =>
-      orderedNavSurfaces(surfaces).map(({ id, title, icon, navPlacement, order }) => ({
-        id,
-        title,
-        icon: <PluginSurfaceIcon name={icon} />,
-        iconName: icon,
-        primary: navPlacement === 'primary',
-        ...(navPlacement === 'primary' && order !== undefined ? { order } : {}),
-      })),
-    [surfaces],
+      orderedNavSurfaces(surfaces).map(
+        ({ id, title, icon, navPlacement, order, collectionPlacement }) => ({
+          id,
+          title,
+          ...navigationDetails(source.pluginCatalog, id, icon),
+          iconName: icon,
+          collectionPlacement,
+          primary: navPlacement === 'primary',
+          ...(navPlacement === 'primary' && order !== undefined ? { order } : {}),
+        }),
+      ),
+    [surfaces, source.pluginCatalog],
   );
+}
+
+function navigationDetails(catalog: readonly PluginCatalogRow[], id: string, icon: string) {
+  const owner = catalog.find((row) => row.surfaces.some((surface) => surface.id === id));
+  const branded = owner?.capability.icon?.kind === 'brand';
+  return {
+    extension: branded || owner?.connection !== undefined,
+    icon:
+      branded && owner ? (
+        <PluginCatalogIcon row={owner} size={16} />
+      ) : (
+        <PluginSurfaceIcon name={icon} />
+      ),
+  };
 }

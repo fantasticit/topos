@@ -79,7 +79,23 @@
       "controls": [
         "theme.skin.save",
         "theme.skin.list",
-        "theme.skin.remove"
+        "theme.skin.reveal",
+        "theme.skin.remove",
+        "theme.media.list",
+        "theme.media.import",
+        "theme.media.select",
+        "theme.media.remove",
+        "theme.media.cancel",
+        "theme.media.status",
+        "theme.media.bundled.read",
+        "theme.media.configure",
+        "theme.media.reset",
+        "theme.media.read",
+        "theme.media.import-bytes",
+        "theme.media.transfer.begin",
+        "theme.media.transfer.append",
+        "theme.media.transfer.finish",
+        "theme.media.transfer.cancel"
       ],
       "surfaces": [
         {
@@ -93,7 +109,8 @@
           "lifecycle": "runtime",
           "settingsPlacement": "pane",
           "settingsGroup": "preferences",
-          "description": "主题、壁纸、字体与动效"
+          "description": "主题、壁纸、字体与动效",
+          "settingsOrder": 20
         }
       ],
       "appActions": [],
@@ -101,6 +118,10 @@
         {
           "id": "installed-theme-library",
           "projectionTarget": "appearance.theme-packs"
+        },
+        {
+          "id": "background-media",
+          "projectionTarget": "appearance.background"
         }
       ],
       "events": [],
@@ -125,10 +146,17 @@
           ],
           "prompts": []
         }
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "主题与壁纸",
+          "dataDir": "themes"
+        }
       ]
     }
   },
-  "description": "Topos 桌面主题：主题清单的 schema 与盘上形态、四件工具（列 / 存 / 换 / 排版）",
+  "description": "桌面主题：主题清单的 schema 与盘上形态、四件工具（列 / 存 / 换 / 排版）",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -148,7 +176,8 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "assets"
   ],
   "engines": {
     "node": ">=22"
@@ -175,6 +204,7 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "jsdom": "^26.0.0",
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",

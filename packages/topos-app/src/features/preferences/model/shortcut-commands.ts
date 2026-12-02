@@ -5,17 +5,17 @@ export const SHORTCUT_COMMANDS: readonly {
   label: string;
   scope?: string;
 }[] = [
-  { id: 'openSettings', label: '打开设置' },
-  { id: 'findConversation', label: '对话内搜索' },
-  { id: 'openCommandPalette', label: '打开命令面板' },
-  { id: 'newTask', label: '开始新对话' },
-  { id: 'stopGeneration', label: '停止生成' },
-  { id: 'previousTask', label: '上一个任务' },
-  { id: 'nextTask', label: '下一个任务' },
-  { id: 'toggleSidebar', label: '收起或展开侧边栏' },
-  { id: 'toggleSessionFiles', label: '切换右侧会话文件面板' },
-  { id: 'focusComposer', label: '聚焦输入框' },
-  { id: 'toggleFullscreen', label: '进入或退出全屏' },
+  { id: 'openSettings', label: '打开设置', scope: '调整应用偏好' },
+  { id: 'findConversation', label: '对话内搜索', scope: '查找当前对话中的内容' },
+  { id: 'openCommandPalette', label: '打开命令面板', scope: '搜索页面与常用操作' },
+  { id: 'newTask', label: '开始新对话', scope: '创建新的任务对话' },
+  { id: 'stopGeneration', label: '停止生成', scope: '停止当前回复' },
+  { id: 'previousTask', label: '上一个任务', scope: '切换到前一个任务' },
+  { id: 'nextTask', label: '下一个任务', scope: '切换到后一个任务' },
+  { id: 'toggleSidebar', label: '收起或展开侧边栏', scope: '调整左侧导航显示' },
+  { id: 'toggleSessionFiles', label: '切换右侧会话文件面板', scope: '查看当前任务的文件' },
+  { id: 'focusComposer', label: '聚焦输入框', scope: '返回消息输入区域' },
+  { id: 'toggleFullscreen', label: '进入或退出全屏', scope: '切换窗口显示方式' },
   { id: 'toggleWindow', label: '唤起或隐藏主窗口', scope: '系统全局 · 桌面端' },
 ];
 

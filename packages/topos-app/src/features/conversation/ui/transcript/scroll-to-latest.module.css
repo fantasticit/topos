@@ -14,7 +14,7 @@
   z-index: var(--z-raised);
   transform: translateX(-50%);
   color: hsl(var(--foreground) / 0.7);
-  background: var(--material-thin-background);
+  background: var(--surface-overlay);
   border-color: var(--material-edge);
 }
 

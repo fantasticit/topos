@@ -114,13 +114,15 @@ describe('description 写成多行', () => {
     const text = await catalogOf(
       source({
         'frontend-dev': assetDoc([
-          'description: 自动化浏览器操作，用于网页测试、填表、截图，',
-          '  也可以从页面里抽取信息。',
+          'description: 这是一份多行描述，包含几个由逗号分隔的部分，',
+          '  续行中的补充信息也应保留。',
         ]),
       }),
     );
 
-    expect(text).toContain('自动化浏览器操作，用于网页测试、填表、截图， 也可以从页面里抽取信息。');
+    expect(text).toContain(
+      '这是一份多行描述，包含几个由逗号分隔的部分， 续行中的补充信息也应保留。',
+    );
   });
 
   /**

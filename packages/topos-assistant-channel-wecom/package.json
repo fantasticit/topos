@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "企业微信助理消息通道提供方",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.9",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -21,7 +21,11 @@
       "requires": [
         "@topos/plugin-assistant-channels"
       ],
-      "modelSlots": []
+      "modelSlots": [],
+      "icon": {
+        "kind": "brand",
+        "name": "brand-mark-5720a92027a1"
+      }
     },
     "declares": {
       "tools": [],
@@ -40,6 +44,30 @@
       ],
       "internalTerms": [
         "wecom"
+      ],
+      "brandIcons": [
+        {
+          "id": "brand-mark-5720a92027a1",
+          "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSLkvIHkuJrlvq7kv6EiPgogIDwhLS0gU291cmNlOiBpY29uZm9udC5jbiBzZWFyY2jjgIzkvIHkuJrlvq7kv6HjgI0vIGxhYmVsIFdlQ29tIOKAlCBibHVlIG91dGxpbmUgYnViYmxlICsgNC1jb2xvciBwZXRhbHMgLS0+CiAgPHBhdGggZmlsbD0iIzAwODFFRiIgZD0iTTU3Ni4yIDc1Ny4yYy0yMS41IDcuOS00My42IDEzLjktNjYuMiAxNy43LTYyLjQgMTAuNy0xMjQuMyA4LjUtMTg1LjUtOC4xLTQuNy0xLjMtOC4yIDAuMS0xMi4xIDIuMS0zMy43IDE2LjktNjcuNSAzMy44LTEwMS4yIDUwLjgtMTAuOCA1LjUtMjEuMiA2LTMwLjktMS4zLTEwLjItNy42LTEzLTE4LTExLjEtMzAuOCA0LjQtMjguNSA3LjctNTcuMiAxMS42LTg1LjggMC43LTUtMi45LTctNS42LTkuNy0yOS43LTI4LjMtNTYuNC01OS4xLTc1LjktOTUuNEMzNy42IDQ4MiA1OCAzNDcuMiAxNTEgMjUyLjhjNTQuOS01NS43IDEyMS4zLTkwLjIgMTk3LjYtMTA1LjUgOTguNi0xOS44IDE5My40LTguMiAyODIuNSAzOS4zIDY5IDM2LjggMTIxLjcgODkuOCAxNTIuOSAxNjIuMyAxNy44IDQxLjIgMjUgODQuNCAyMS45IDEzMC44LTkuNy03LjctMTkuMS0xNC4yLTMwLjgtMTUuNC0xMS45LTEuNi0yMy45IDAuNy0zNC40IDYuNSAxLjEtMjQuOS0yLjEtNDkuNy05LjItNzMuNi0xOC4xLTU4LjktNTQuNy0xMDQtMTA1LjEtMTM4LjMtNTIuNy0zNS45LTExMS41LTUzLjYtMTc0LjktNTYuMy03OS42LTMuNC0xNTIuOCAxNi0yMTcuMiA2My42LTYwLjQgNDQuOC05OC4zIDEwMy43LTEwMy45IDE4MC00LjMgNTkuMSAxNC41IDExMS41IDUwLjggMTU4IDE0LjYgMTguOCAzMS43IDM1LjUgNTAuOCA0OS43IDEyLjQgOS4xIDE2LjMgMjAuNCAxMi4yIDM1LjEtNC44IDE3LTkuMSAzNC4xLTEzLjUgNTEuMi0wLjggMy4xLTIuNCA2LjggMC42IDkuNCAzLjUgMyA2LjItMC41IDguOS0yLjEgMjAuMy0xMS44IDQwLjYtMjMuNSA2MC42LTM1LjcgMTIuMi03LjQgMjQuNC05LjUgMzguNC01LjUgNjMuNiAxOC4xIDEzMSAxNy44IDE5NC41LTAuNyA2LjItMS44IDguOC0yLjQgOS4xIDUuOSAwLjkgMjEuNiAxMy4zIDM1LjcgMzMuNCA0NS43eiIvPgogIDxwYXRoIGZpbGw9IiNGRUNCMDAiIGQ9Ik03MTQuMyA1ODYuNGMtNS4yLTIuNy0xMC4zLTItMTQuOCAyLjgtMjQuNyAyNi40LTU3LjQgNDMuOC05My4xIDQ5LjQtMjQuNiA0LjEtNDMuMiAyOS4xLTQxIDUyLjggMi42IDI3LjggMjQuMSA0OC40IDUwLjkgNDguNyAyMy45IDAuMyA0Ny0xNy4zIDUwLjktNDAuMiA1LjUtMzUuNCAyMi42LTY4LjEgNDguNS05Mi44IDIuMi0xLjcgMy44LTQgNC42LTYuNiAxLjItNi4yLTAuOC0xMS40LTYtMTQuMXoiLz4KICA8cGF0aCBmaWxsPSIjMDA4MkVGIiBkPSJNOTU1LjEgNjY2LjNjLTExLjQtMjEtMzIuMy0zMS44LTU0LjYtMjguMi0yMiAzLjYtMzguNyAyMC43LTQyLjcgNDQuMy0zLjggMjEuNi0xMiA0Mi4zLTI0LjMgNjAuNS03LjEgMTAuMy0xNS4yIDE5LjgtMjQuMiAyOC41LTMuNyAzLjctNS41IDgtMy43IDEzLjMgMS41IDQuNSA1LjYgNy42IDEwLjMgNy45IDUuNCAwLjcgOC45LTIuNyAxMi40LTYuMyAyNC42LTI1LjEgNTMuOS00MS4yIDg4LjktNDYuNSAyNC43LTMuOCA0Mi44LTI1LjUgNDIuOC01MS43IDAuMy03LjUtMS40LTE1LTQuOS0yMS44eiIvPgogIDxwYXRoIGZpbGw9IiMyREJCMDAiIGQ9Ik04NjEuMSA2MjMuOWMtMjUuNy0yNC45LTQxLjgtNTQuOC00Ny41LTkwLjItNC4yLTI2LjEtMjgtNDMuOS01NS41LTQyLjEtMjQuNyAxLjctNDYuNCAyNS00Ni42IDUxLjUgMC44IDcuOSAyLjEgMTYuOCA2LjkgMjQuOSA4IDEzLjYgMTkuNyAyMi44IDM1LjEgMjUuMyAzNS44IDUuOSA2NS44IDIyLjMgOTEuMSA0Ny45IDcgNy4yIDEzLjYgNy4zIDE5IDEuNyA1LjItNS42IDQuNC0xMi4zLTIuNS0xOXoiLz4KICA8cGF0aCBmaWxsPSIjRjk2NTAwIiBkPSJNNzczLjQgNzg0LjZjLTM2LjItNi42LTY3LjMtMjIuMy05Mi43LTQ4LjktMi4zLTIuNC00LjktNC43LTguNS00LjctNS4zLTAuMS05LjggMS44LTEyIDYuNy0yLjYgNS45LTAuNiAxMSA0LjEgMTUuNSAyNS41IDI0LjYgNDEuNyA1NCA0Ny41IDg5LjMgNC44IDI5IDI4LjUgNDUuOSA1OC4xIDQzLjEgMjQuNC0yLjMgNDMuOS0yNS4yIDQzLjktNTEuMy0wLjEtMjMuOS0xNi41LTQ1LjMtNDAuNC00OS43eiIvPgo8L3N2Zz4KCg=="
+        }
+      ]
+    },
+    "connection": {
+      "kind": "apiKey",
+      "description": "通过企业微信接收请求并投递助理回复。",
+      "fields": [
+        {
+          "key": "botId",
+          "label": "机器人 ID",
+          "secret": false,
+          "required": true
+        },
+        {
+          "key": "secret",
+          "label": "机器人 Secret",
+          "secret": true,
+          "required": true
+        }
       ]
     }
   },

@@ -22,17 +22,17 @@
 //!
 //! ## 字面量
 //!
-//! 两个色值是 `palette.generated.css`（由 `theme-palette.json` 生成）两档 `--background` 的抄本。
-//! Rust 侧拿不到 CSS，所以必须有字面量；`test/window-background.test.ts` 逐档对账。
+//! 两个色值由 App 的 `generate-theme-palette.mjs` 从 `theme-palette.json` 同步。
+//! Rust 侧拿不到 CSS，生成检查同时核对这里的常量，避免首帧与网页工作面分裂。
 
 use std::path::Path;
 
 use tauri::window::Color;
 
-/// 亮色档 `--background`（`240 6% 95%`）。
-pub const WINDOW_BACKGROUND_LIGHT: &str = "#F1F1F3";
-/// 暗色档 `--background`（`0 0% 0%`）。
-pub const WINDOW_BACKGROUND_DARK: &str = "#000000";
+/// 亮色档页底；由主题源表同步。
+pub const WINDOW_BACKGROUND_LIGHT: &str = "#F2F2ED";
+/// 暗色档页底；由主题源表同步。
+pub const WINDOW_BACKGROUND_DARK: &str = "#181818";
 
 /// 宿主桌面配置的位置。**与 `@topos/host` 的 `DESKTOP_CONFIG_DIRNAME` / `DESKTOP_CONFIG_FILENAME` 同一字面量**，
 /// 由 `test/window-background.test.ts` 对账。
@@ -110,4 +110,36 @@ pub fn system_scheme() -> Option<Scheme> {
     .ok()?;
   let light: u32 = key.get_value("AppsUseLightTheme").ok()?;
   Some(if light == 0 { Scheme::Dark } else { Scheme::Light })
+}
+
+/// macOS 从系统偏好读外观；不支持读取的平台明确返回未知，由底色算法回退。
+#[cfg(target_os = "macos")]
+pub fn system_scheme() -> Option<Scheme> {
+  use objc2::{class, msg_send, runtime::AnyObject};
+  use objc2_foundation::NSString;
+  unsafe {
+    let defaults: *mut AnyObject = msg_send![class!(NSUserDefaults), standardUserDefaults];
+    if defaults.is_null() { return None; }
+    let key = NSString::from_str("AppleInterfaceStyle");
+    let value: *mut AnyObject = msg_send![defaults, stringForKey: &*key];
+    if value.is_null() { return Some(Scheme::Light); }
+    let dark = NSString::from_str("Dark");
+    let is_dark: objc2::runtime::Bool = msg_send![value, isEqualToString: &*dark];
+    Some(if is_dark.as_bool() { Scheme::Dark } else { Scheme::Light })
+  }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn system_scheme() -> Option<Scheme> { None }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  #[test]
+  fn explicit_scheme_takes_precedence_and_system_remains_unspecified() {
+    assert_eq!(chosen_scheme(Some(r#"{"appearance":{"schemePreference":"dark","scheme":"light"}}"#)), Some(Scheme::Dark));
+    assert_eq!(chosen_scheme(Some(r#"{"appearance":{"schemePreference":"system","scheme":"dark"}}"#)), None);
+    assert_eq!(chosen_scheme(Some(r#"{"appearance":{"scheme":"dark"}}"#)), Some(Scheme::Dark));
+    assert_eq!(chosen_scheme(None), None);
+  }
 }

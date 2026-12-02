@@ -1,0 +1,87 @@
+.identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px;
+}
+.identity img {
+  width: 48px;
+  height: 48px;
+}
+.brand {
+  flex: 1;
+  min-width: 160px;
+}
+.brand strong {
+  font-size: var(--fs-settings-label, var(--fs-sm));
+  font-weight: 500;
+  line-height: 1.5;
+}
+.brand p {
+  margin: 4px 0 0;
+  font-size: var(--fs-settings-hint, var(--fs-xs));
+  line-height: 1.4;
+  color: var(--text-readable-secondary);
+}
+:global(.ant-modal-root .ant-modal-wrap)
+  .dialog:global(.ant-modal.ant-modal)
+  > *
+  > :global(.ant-modal-body) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.metadata {
+  flex: none;
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-settings-hint, var(--fs-xs));
+  color: var(--text-readable-secondary);
+}
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  min-width: 0;
+  max-height: min(60dvh, 600px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  user-select: text;
+}
+.content > * {
+  flex: none;
+}
+.notes {
+  min-width: 0;
+  max-width: 100%;
+}
+.notes :global(.markdown-flow),
+.notes :global([data-streamdown='code-block']) {
+  min-width: 0;
+  max-width: 100%;
+}
+.notes pre,
+.notes :global([data-streamdown='code-block-body']) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.content:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.path {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+  font-size: var(--fs-settings-hint, var(--fs-xs));
+  color: var(--text-readable-secondary);
+}
+
+.about > section > header {
+  display: none;
+}

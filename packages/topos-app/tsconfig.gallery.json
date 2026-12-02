@@ -1,0 +1,29 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "@topos/ui/*": ["../topos-ui/src/*"],
+      "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"],
+      "@topos/plugin-ui-api": ["../topos-plugin-ui-api/src/index.ts"],
+      "@topos/core/thinking": ["../topos-core/src/model/thinking.ts"],
+      "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
+      "@topos/core/observability": ["../topos-core/src/observability/index.ts"],
+      "@topos/core/plugin-commands": ["../topos-core/src/plugin/commands.ts"],
+      "@topos/core": ["../topos-core/src/index.ts"],
+      "@topos/doctor": ["../topos-doctor/src/index.ts"],
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"],
+      "antd": ["./node_modules/antd/es/index.d.ts"]
+    },
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "gallery/surface-draft-preview.tsx",
+    "../*/gallery/draft.tsx",
+    "../*/gallery/preview.tsx",
+    "../topos-ui/src/styles.d.ts",
+    "../*/gallery/entry.ts"
+  ]
+}

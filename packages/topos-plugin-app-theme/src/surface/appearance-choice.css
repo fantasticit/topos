@@ -1,0 +1,11 @@
+.appearance-check {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 6px;
+  box-sizing: content-box;
+  padding: 3px;
+  border-radius: 50%;
+  color: hsl(var(--on-accent));
+  background: hsl(var(--brand));
+  pointer-events: none;
+}

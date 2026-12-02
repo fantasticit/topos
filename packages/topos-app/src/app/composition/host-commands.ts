@@ -95,7 +95,7 @@ async function readPluginList(
 }
 
 /**
- * 首轮拉取。**互不依赖的四个请求同时发出**（S1，`topos-desktop-quit-and-startup-latency`）：
+ * 首轮拉取。**互不依赖的四个请求同时发出**（启动阶段，`topos-desktop-quit-and-startup-latency`）：
  * 从前它们一个接一个，最慢的 `plugin.list`（要问每个插件的就绪状态）排在第三跳，后面全等它。
  *
  * 派发仍然**等四个全部到齐**、按从前的先后：任何一个失败都在派发任何东西之前整个抛出，

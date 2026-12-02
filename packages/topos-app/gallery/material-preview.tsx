@@ -39,7 +39,7 @@ function Preview() {
         <div className="ant-layout" style={{ display: 'flex', flexDirection: 'row' }}>
           <aside className="ant-layout-sider" style={{ width: 250, flexShrink: 0 }}>
             <div className={sidebar.sider}>
-              <h2>小搭</h2>
+              <h2>梅莉</h2>
               <Button
                 onClick={() => {
                   const next = !dark;

@@ -1,0 +1,16 @@
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-sm);
+}
+
+.notice :global(.ant-btn-link) {
+  color: hsl(var(--foreground));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding-inline: 0;
+  height: auto;
+  font-weight: 500;
+}

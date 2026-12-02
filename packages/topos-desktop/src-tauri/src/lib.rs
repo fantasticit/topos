@@ -11,7 +11,7 @@
 //! ——但停法换了。曾经有一轮它连这一样也没有（配的是"关掉应用之后后台作业继续跑"），
 //! 后果是没有任何普通用户够得着的动作能停掉后台服务，新版本发布后旧桌面端卸不掉；
 //! 现在后台运行由用户明确控制：普通关窗仍收场；开启「允许锁屏运行」后关窗只隐藏，
-//! 托盘里的「退出小搭」才执行完整收场。理由与停法写在 {@link shutdown} 与
+//! 托盘里的「退出梅莉」才执行完整收场。理由与停法写在 {@link shutdown} 与
 //! {@link request_shutdown} 上。于是那三样东西各有去处：
 //!
 //!  - `spawn_host` → 按需拉起宿主的入口脚本（见 {@link launch_daemon}），
@@ -29,19 +29,35 @@ mod background_notifications;
 mod macos_notifications;
 mod daemon;
 mod log_stamp;
+#[path = "dock-icon.rs"]
+mod dock_icon;
+#[path = "native-ports.rs"]
+mod native_ports;
+#[path = "focus-guard.rs"]
+mod focus_guard;
+#[path = "content-window.rs"]
+mod content_window;
+#[path = "content-placement.rs"]
+mod content_placement;
+#[path = "window-lifecycle.rs"]
+mod window_lifecycle;
+mod lifecycle;
 mod quit;
 mod startup_diagnostics;
 mod system_preferences;
+#[path = "file-dialogs.rs"]
+mod file_dialogs;
+#[path = "open-task.rs"]
+mod open_task;
+#[path = "summary-window.rs"]
+mod summary_window;
 #[cfg(target_os = "windows")]
 #[path = "windows-notifications.rs"]
 mod windows_notifications;
-#[cfg(target_os = "windows")]
-#[path = "native-material-windows.rs"]
-mod native_material_windows;
 #[cfg(any(target_os = "windows", test))]
 mod taskbar_icon;
-// 建窗底色只在 Windows 上接线（其余平台的窗口仍由配置建），纯函数在各平台都编译以便 `cargo test`。
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+mod tray_icon;
+// 所有平台在建窗时按同一外观偏好设置不透明底色。
 mod window_background;
 mod window_rescue;
 mod shortcuts;
@@ -52,6 +68,9 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
+#[path = "online-update.rs"]
+mod online_update;
+
 use tauri::path::BaseDirectory;
 use tauri::{
   menu::{Menu, MenuItem},
@@ -69,10 +88,28 @@ use daemon::{
 use quit::{OpenRequest, QuitGate, QuitHost};
 
 const INVOKE_ALLOWLIST: &[&str] = &[
+  "desktop_summary_ready",
+  "desktop_safe_restart",
+  "desktop_content_window_reveal",
+  "desktop_content_window_discard",
+  "desktop_content_window_target",
+  "desktop_content_window_show",
+  "desktop_content_window_create",
+  "desktop_window_identity_read",
+  "desktop_window_identity_remember",
+  "desktop_dock_state",
+  "desktop_dock_select",
+  "desktop_native_ports",
+  "desktop_focus_guard_state",
+  "read_json_file",
+  "save_text_file",
+  "open_directory",
+  "open_task_window",
   "pick_path",
   "pick_file",
   "pick_upload_files",
   "check_update",
+  "desktop_update",
   "host_port",
   "mint_ticket",
   "open_external",
@@ -81,11 +118,41 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "set_keep_awake",
   "set_background_enabled",
   "request_notification_permission",
+  "open_notification_settings",
   "set_window_shortcut",
   "toggle_fullscreen",
   "native_material_status",
   "set_window_theme",
 ];
+
+#[tauri::command]
+async fn desktop_content_window_create(app: AppHandle, surface_ref: Option<String>) -> Result<String, String> { content_window::create(&app, surface_ref.unwrap_or_else(|| "content".into())).await }
+#[tauri::command]
+fn desktop_summary_ready(window: tauri::WebviewWindow) -> Result<(), String> { summary_window::ready(window) }
+#[tauri::command]
+fn desktop_safe_restart(app: AppHandle) { lifecycle::request_exit(app, true); }
+#[tauri::command]
+async fn desktop_content_window_target(app: AppHandle, label: String) -> Result<String, String> { content_window::target(&app, label).await }
+#[tauri::command]
+fn desktop_content_window_show(window: tauri::WebviewWindow) -> Result<(), String> { content_window::show(window) }
+#[tauri::command]
+fn desktop_content_window_reveal(app: AppHandle, window_id: String) -> Result<(), String> { content_window::reveal(app, window_id) }
+#[tauri::command]
+async fn desktop_content_window_discard(app: AppHandle, label: String) -> Result<(), String> { content_window::discard(app, label).await }
+
+#[tauri::command]
+fn desktop_window_identity_read(window: tauri::WebviewWindow) -> Result<Option<window_lifecycle::WindowIdentity>, String> { window_lifecycle::read(&window) }
+#[tauri::command]
+fn desktop_window_identity_remember(window: tauri::WebviewWindow, identity: window_lifecycle::WindowIdentity) -> Result<(), String> { window_lifecycle::remember(&window, identity) }
+
+#[tauri::command]
+fn desktop_dock_state(app: AppHandle) -> dock_icon::DockState { dock_icon::desktop_dock_state(app) }
+#[tauri::command]
+async fn desktop_dock_select(app: AppHandle, asset_id: String) -> Result<(), String> { dock_icon::desktop_dock_select(app, asset_id).await }
+#[tauri::command]
+fn desktop_native_ports() -> native_ports::NativePortAvailability { native_ports::desktop_native_ports() }
+#[tauri::command]
+fn desktop_focus_guard_state(app: AppHandle) -> focus_guard::FocusGuardState { focus_guard::state(&app) }
 
 #[tauri::command]
 fn set_window_shortcut(app: AppHandle, binding: String) -> Result<(), String> {
@@ -104,94 +171,16 @@ fn native_material_status(status: tauri::State<'_, NativeMaterialStatus>) -> boo
 
 struct NativeMaterialStatus(bool);
 
-/// 侧栏用不用系统材质。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SidebarMaterial {
-  /// 申请系统材质，成功才向网页报告可用。
-  Native,
-  /// 不申请任何材质 API，窗口不透明，网页走实色档。
-  Solid,
-}
-
 /**
- * **按平台判定侧栏材质，全壳只此一处。**
+ * **主窗口统一由壳创建，在构造阶段应用底色与激活点击策略。**
  *
- * 只有 macOS 申请（Sidebar 材质）。Windows 全系实色——用户 2026-10-30 裁决推翻了 #348 的
- * Windows 材质（topos-windows-solid-sidebar）；`native-material-windows.rs` 原样保留，回退时把
- * `"windows"` 加回 `Native` 一格，并把 `tauri.windows.conf.json` 改回透明窗口。两格必须一起改：
- * 只改这里会在不透明窗口上报材质可用，只改配置会在没有材质的透明窗口里露出桌面。
- * 壳建窗的底色（`create_main_window`）也以这里为判据（{@link main_window_background}），回退时不必另改。
- */
-fn sidebar_material_for(os: &str) -> SidebarMaterial {
-  match os {
-    "macos" => SidebarMaterial::Native,
-    _ => SidebarMaterial::Solid,
-  }
-}
-
-fn install_native_material(app: &tauri::App) -> bool {
-  if sidebar_material_for(std::env::consts::OS) == SidebarMaterial::Solid {
-    return false;
-  }
-  let Some(window) = app.get_webview_window("main") else {
-    return false;
-  };
-  match apply_native_material(&window) {
-    Ok(()) => true,
-    Err(error) => {
-      eprintln!("原生侧栏材质安装失败：{error}");
-      false
-    }
-  }
-}
-
-/**
- * **壳建主窗口时覆盖不覆盖配置里的底色，同样以 {@link sidebar_material_for} 为判据。**
- *
- * 判为实色：按外观偏好取不透明底（`opaque` 只在这时才调，偏好也只在这时才读），治暗色启动白闪。
- * 判为原生材质：返回 `None`，不覆盖——`background_color` 同时作用于窗口层与 WebView 层，不透明色会盖住系统材质，
- * 透明窗口配置里的 `#00000000` 必须原样留给材质。有了这一格，回退 Windows 材质才真的只改判定与窗口配置两处。
- */
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-fn main_window_background(
-  material: SidebarMaterial,
-  opaque: impl FnOnce() -> tauri::window::Color,
-) -> Option<tauri::window::Color> {
-  match material {
-    SidebarMaterial::Native => None,
-    SidebarMaterial::Solid => Some(opaque()),
-  }
-}
-
-#[cfg(target_os = "macos")]
-fn apply_native_material(window: &tauri::WebviewWindow) -> Result<(), String> {
-  use window_vibrancy::{apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
-
-  apply_vibrancy(window, NSVisualEffectMaterial::Sidebar, Some(NSVisualEffectState::Active), None)
-    .map_err(|error| error.to_string())
-}
-
-#[cfg(target_os = "windows")]
-fn apply_native_material(window: &tauri::WebviewWindow) -> Result<(), String> {
-  native_material_windows::install(window)
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn apply_native_material(_window: &tauri::WebviewWindow) -> Result<(), String> {
-  Err("当前平台没有侧栏原生材质".to_string())
-}
-
-/**
- * **Windows 主窗口由壳建，建之前按外观偏好算好底色。**
- *
- * `tauri.windows.conf.json` 里这扇窗口是 `create: false`：配置里的窗口在 `setup` 之前就已建好并显示，
+ * 主配置中这扇窗口为 `create: false`：配置里的窗口在 `setup` 之前就已建好并显示，
  * 那时再改底色已经晚了一帧——暗色档用户启动时先见的那一帧浅色正是它（topos-windows-solid-sidebar
- * 裁决 2）。其余字段原样取自配置，判为实色时只多一格底色（判为原生材质时不覆盖，见 {@link main_window_background}）；
+ * 裁决 2）。其余字段原样取自配置，所有平台均覆盖不透明底色；
  * 取色规则全在 `window_background.rs`。
  *
  * 数据根与后台服务同一条解析（{@link data_root}）：盘上那份 `desktop/config.json` 就是界面写回外观偏好的地方。
  */
-#[cfg(target_os = "windows")]
 fn create_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
   let config = app
     .config()
@@ -202,17 +191,17 @@ fn create_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>
     .ok_or("配置里没有主窗口")?
     .clone();
   let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
-  let background = main_window_background(sidebar_material_for(std::env::consts::OS), || {
-    window_background::background_for_data_root(
+  #[cfg(target_os = "macos")]
+  let builder = {
+    let requested = focus_guard::requested(app.handle());
+    focus_guard::applied(requested);
+    builder.accept_first_mouse(!requested)
+  };
+  let background = window_background::background_for_data_root(
       data_root(app.handle()).as_deref(),
       window_background::system_scheme(),
-    )
-  });
-  match background {
-    Some(color) => builder.background_color(color),
-    None => builder,
-  }
-  .build()?;
+    );
+  builder.background_color(background).build()?;
   Ok(())
 }
 
@@ -224,15 +213,17 @@ fn set_window_theme(app: AppHandle, source: String) -> Result<(), String> {
     "system" => None,
     _ => return Err("未知的外观偏好".to_string()),
   };
-  let window = app.get_webview_window("main").ok_or("主窗口不可用")?;
-  window.set_theme(theme).map_err(|error| error.to_string())
+  for (_, window) in app.webview_windows() {
+    window.set_theme(theme).map_err(|error| error.to_string())?;
+  }
+  Ok(())
 }
 
 /// 允许交给系统去打开的协议。**白名单，不是黑名单。**
 ///
 /// 这条闸防的是「模型写出来的链接」：转录里那些 `<a>` 的地址由模型生成，而
 /// `file://` 能拉起本机文件、`javascript:` 在某些平台的处理器里会被当成脚本、
-/// 各家应用注册的自定义协议（`slack://`、`zoommtg://`…）更是直接启动程序。
+/// 已注册的自定义协议还可能直接启动对应应用。
 /// 黑名单挡不住下一个没听说过的协议，白名单能。
 const OPENABLE_SCHEMES: &[&str] = &["http://", "https://", "mailto:"];
 
@@ -261,7 +252,7 @@ struct Daemon {
   /// 掉后台服务**：壳退出不带走它、关停行的对端被 `Stdio::null()` 掐掉、
   /// `host.shutdown` 要的会话凭证早被旧壳兑走。新版本发布后旧桌面端因此卸不掉。
   ///
-  /// 句柄必须留着，给普通关窗与托盘「退出小搭」提供完整收场。后台模式的关窗不会调用
+  /// 句柄必须留着，给普通关窗与托盘「退出梅莉」提供完整收场。后台模式的关窗不会调用
   /// `shutdown`，因此宿主与壳一起继续运行；用户明确退出时才取走这一格。
   child: Mutex<Option<std::process::Child>>,
   /// 已经有一轮连接在进行中。**只为挡住重入**：页面的重连循环会反复要票，
@@ -323,6 +314,11 @@ async fn desktop_system_state(app: AppHandle) -> Result<DesktopSystemState, Stri
 }
 
 #[tauri::command]
+fn open_notification_settings(app: AppHandle) -> Result<(), String> {
+  system_preferences::open_notification_settings(&app)
+}
+
+#[tauri::command]
 fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
   system_preferences::set_autostart(&app, enabled)
 }
@@ -342,8 +338,8 @@ fn set_keep_awake(state: tauri::State<'_, Daemon>, enabled: bool) -> Result<(), 
       .display(false)
       .idle(true)
       .sleep(false)
-      .reason("小搭正在执行后台任务")
-      .app_name("小搭")
+      .reason("梅莉正在执行后台任务")
+      .app_name("梅莉")
       .app_reverse_domain("dev.topos.desktop")
       .create()
       .map_err(|error| error.to_string())?;
@@ -597,6 +593,28 @@ async fn plugin_asset_response(app: &AppHandle, uri: &str) -> http::Response<Vec
 }
 
 #[tauri::command]
+async fn read_json_file(app: AppHandle) -> Result<Option<file_dialogs::TextFile>, String> {
+  tauri::async_runtime::spawn_blocking(move || file_dialogs::read_json(&app))
+    .await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn save_text_file(app: AppHandle, name: String, text: String) -> Result<bool, String> {
+  tauri::async_runtime::spawn_blocking(move || file_dialogs::save_text(&app, name, text))
+    .await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn open_directory(app: AppHandle, path: String, parent: bool) -> Result<(), String> {
+  file_dialogs::open_directory(&app, path, parent)
+}
+
+#[tauri::command]
+fn open_task_window(app: AppHandle, workspace_id: String, session_id: String) -> Result<(), String> {
+  open_task::open_task(&app, workspace_id, session_id)
+}
+
+#[tauri::command]
 async fn pick_path(app: AppHandle) -> Result<Option<String>, String> {
   Ok(
     app
@@ -687,9 +705,13 @@ async fn open_external(app: AppHandle, url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn check_update() -> Result<bool, String> {
-  Ok(false)
+async fn check_update(app: AppHandle) -> Result<bool, String> {
+  let state = online_update::command(app, "check".into(), None).await?;
+  if state["phase"] == "failed" { return Err(state["error"].as_str().unwrap_or("更新检查未完成，请重试。").into()); }
+  Ok(matches!(state["phase"].as_str(), Some("available" | "ready")))
 }
+#[tauri::command]
+async fn desktop_update(app: AppHandle, action: String, enabled: Option<bool>) -> Result<serde_json::Value, String> { online_update::command(app, action, enabled).await }
 
 /// 捆绑进包里的那个 Node。
 ///
@@ -815,7 +837,8 @@ fn endpoint_raw(root: &std::path::Path) -> Option<String> {
 ///
 /// **轮询，不是"睡够 N 毫秒然后当它起来了"**：后台服务要先把整个运行时装配起来，
 /// 这段时间在慢机器上是几百毫秒到几秒不等，睡一个固定值要么白等要么误判。
-const LAUNCH_TIMEOUT_MS: u64 = 30_000;
+// 维护锁最多等待约 30 秒，另留 30 秒给恢复材料与运行时装配。
+const LAUNCH_TIMEOUT_MS: u64 = 60_000;
 const LAUNCH_TICK_MS: u64 = 100;
 
 /// 停一次最多等多久。
@@ -930,12 +953,27 @@ fn await_endpoint(
   alive: &dyn Fn(u32) -> bool,
   timeout_ms: u64,
 ) -> Result<EndpointRead, String> {
-  let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+  let started = Instant::now();
+  await_endpoint_with_clock(root, child, alive, timeout_ms,
+    &|| started.elapsed(),
+    &|| std::thread::sleep(Duration::from_millis(LAUNCH_TICK_MS)), &read_endpoint_with)
+}
+
+fn await_endpoint_with_clock(
+  root: &std::path::Path,
+  child: &mut std::process::Child,
+  alive: &dyn Fn(u32) -> bool,
+  timeout_ms: u64,
+  elapsed: &dyn Fn() -> Duration,
+  tick: &dyn Fn(),
+  read: &dyn Fn(&std::path::Path, &dyn Fn(u32) -> bool) -> EndpointRead,
+) -> Result<EndpointRead, String> {
+  let deadline = Duration::from_millis(timeout_ms);
   let own = child.id();
   loop {
     let exited = child.try_wait().ok().flatten();
     let alive_now = |pid: u32| if pid == own { exited.is_none() } else { alive(pid) };
-    let read = read_endpoint_with(root, &alive_now);
+    let read = read(root, &alive_now);
     if read.is_reachable() {
       return Ok(read);
     }
@@ -946,10 +984,10 @@ fn await_endpoint(
       };
       return Err(launch_failure_text(&code));
     }
-    if Instant::now() >= deadline {
+    if elapsed() >= deadline {
       return Err(launch_failure_text("等待超时"));
     }
-    std::thread::sleep(Duration::from_millis(LAUNCH_TICK_MS));
+    tick();
   }
 }
 
@@ -1748,6 +1786,10 @@ impl QuitHost for ShellQuit {
  * 8 s 超时后强制结束那一手原样保留，只是挪到了收尾线程上（{@link request_shutdown}）。
  */
 fn quit_app(app: &AppHandle) {
+  lifecycle::request_exit(app.clone(), false);
+}
+
+fn begin_verified_quit(app: &AppHandle) {
   log_line(app, "[退出] 收到退出请求");
   quit::begin_quit(ShellQuit(app.clone()), |job| {
     std::thread::spawn(job);
@@ -1822,7 +1864,7 @@ enum CloseBehavior {
 /**
  * 关窗时隐藏还是退出。
  *
- * **没有托盘就不许隐藏**，哪怕用户开着后台运行。托盘菜单里那条「退出小搭」是
+ * **没有托盘就不许隐藏**，哪怕用户开着后台运行。托盘菜单里那条「退出梅莉」是
  * 应用内**唯一**的退出入口：关窗即隐藏、又没有托盘图标，用户就再也没有办法把这个
  * 进程停下来——单实例回调只解决"回得来吗"，不解决"出得去吗"。
  *
@@ -1864,16 +1906,19 @@ fn reveal_main_window(app: &AppHandle) {
 }
 
 fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
-  let open = MenuItem::with_id(app, "open", "打开小搭", true, None::<&str>)?;
-  let quit = MenuItem::with_id(app, "quit", "退出小搭", true, None::<&str>)?;
-  let menu = Menu::with_items(app, &[&open, &quit])?;
-  let mut tray = TrayIconBuilder::with_id("main").menu(&menu).tooltip("小搭");
-  if let Some(icon) = app.default_window_icon() {
-    tray = tray.icon(icon.clone());
-  }
+  let summary = MenuItem::with_id(app, "summary", "任务摘要", true, None::<&str>)?;
+  let open = MenuItem::with_id(app, "open", "打开梅莉", true, None::<&str>)?;
+  let quit = MenuItem::with_id(app, "quit", "退出梅莉", true, None::<&str>)?;
+  let update = MenuItem::with_id(app, "update", "检查更新…", true, None::<&str>)?;
+  let menu = Menu::with_items(app, &[&summary, &open, &update, &quit])?;
+  let mut tray = TrayIconBuilder::with_id("main").menu(&menu).tooltip("梅莉");
+  let theme = app.get_webview_window("main").and_then(|window| window.theme().ok()).unwrap_or(tauri::Theme::Light);
+  tray = tray.icon(tray_icon::image(theme)).icon_as_template(cfg!(target_os = "macos"));
   tray
     .on_menu_event(|app, event| match event.id().as_ref() {
+      "summary" => { if let Err(error) = summary_window::open(app) { eprintln!("摘要窗口未能打开：{error}"); } },
       "open" => show_main_window(app.clone()),
+      "update" => { show_main_window(app.clone()); online_update::menu_check(app.clone()); },
       "quit" => quit_app(app),
       _ => {}
     })
@@ -1882,14 +1927,9 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
 }
 
 /*
- * macOS 窗口建成后显式安装原生材质，结果保存在 NativeMaterialStatus；
- * Windows 与 Linux 不申请材质、窗口不透明（判定见 sidebar_material_for；Windows 的 DWM / Acrylic
- * 实现留在 native-material-windows.rs 作回退路径，topos-windows-solid-sidebar）。
- * 主题偏好由 set_window_theme 镜像到原生窗口；网页侧栏仅在壳报告材质能力后绘制
- * 透明渐变。若材质能力缺席，网页使用原有实色侧栏。
- *
- * macos-private-api 仍是浏览器侧 requestFullscreen() 所需，不能随着材质配置删除；
- * 该裁决及原先撤销材质的失败路径见 topos-desktop-client 的设计记录。
+ * 所有平台使用不透明窗口；native_material_status 仅保留兼容查询，始终报告不可用。
+ * 主题偏好仍由 set_window_theme 镜像到原生窗口。
+ * macos-private-api 仍用于网页 requestFullscreen()，不随材质实现删除。
  */
 
 pub fn run() {
@@ -1918,6 +1958,7 @@ pub fn run() {
     .plugin(tauri_plugin_notification::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .manage(Daemon::default())
+    .manage(online_update::OnlineUpdate::default())
     /*
      * **插件前端资源的自定义协议。**
      *
@@ -1940,10 +1981,28 @@ pub fn run() {
     .plugin(tauri_plugin_opener::init())
     .plugin(shortcuts::plugin())
     .invoke_handler(tauri::generate_handler![
+      desktop_content_window_create,
+      desktop_summary_ready,
+      desktop_safe_restart,
+      desktop_content_window_reveal,
+      desktop_content_window_discard,
+      desktop_content_window_target,
+      desktop_content_window_show,
+      desktop_window_identity_read,
+      desktop_window_identity_remember,
+      desktop_dock_state,
+      desktop_dock_select,
+      desktop_native_ports,
+      desktop_focus_guard_state,
+      read_json_file,
+      save_text_file,
+      open_directory,
+      open_task_window,
       pick_path,
       pick_file,
       pick_upload_files,
       check_update,
+      desktop_update,
       host_port,
       mint_ticket,
       open_external,
@@ -1952,22 +2011,27 @@ pub fn run() {
       set_keep_awake,
       set_background_enabled,
       request_notification_permission,
+      open_notification_settings,
       set_window_shortcut,
       toggle_fullscreen,
       native_material_status,
       set_window_theme
     ])
     .setup(|app| {
+      std::env::set_var("TOPOS_DESKTOP_VERSION", app.package_info().version.to_string());
+      if let Ok(directory) = app.path().download_dir() {
+        std::env::set_var("TOPOS_DOWNLOAD_DIRECTORY", directory);
+      }
+      online_update::start(app.handle().clone());
       let _ = INVOKE_ALLOWLIST;
       log_line(app.handle(), "[启动] 壳开始装配窗口");
       #[cfg(target_os = "windows")]
       windows_notifications::initialize(app.handle());
-      // 必须先于其后的材质、任务栏图标、窗口拉回：它们都要拿 `main` 窗口（日志行不依赖窗口）。
-      #[cfg(target_os = "windows")]
+      // 必须先于其后的任务栏图标、窗口拉回：它们都要拿 `main` 窗口（日志行不依赖窗口）。
       create_main_window(app)?;
       shortcuts::initialize(app.handle());
-      let available = install_native_material(app);
-      app.manage(NativeMaterialStatus(available));
+      app.manage(NativeMaterialStatus(false));
+      dock_icon::restore(app.handle());
       #[cfg(target_os = "windows")]
       if let Some(window) = app.get_webview_window("main") {
         let theme = window.theme().unwrap_or(tauri::Theme::Light);
@@ -2025,6 +2089,24 @@ pub fn run() {
       Ok(())
     })
     .on_window_event(|window, event| {
+      if matches!(event, WindowEvent::Destroyed) { window_lifecycle::forget(window.label()); content_placement::forget(window.label()); }
+      if window.label() == "desktop-summary" {
+        if let WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); let _ = window.hide(); }
+        if matches!(event, WindowEvent::Focused(false)) { let _ = window.hide(); }
+      }
+      if window.label().starts_with("content-") {
+        if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) { content_placement::changed(window.app_handle().clone(), window.label().to_string()); }
+        if matches!(event, WindowEvent::CloseRequested { .. }) { content_placement::changed(window.app_handle().clone(), window.label().to_string()); }
+        if let WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); let _ = window.hide(); }
+      }
+      if window.label() != "main" {
+        return;
+      }
+      if let WindowEvent::ThemeChanged(theme) = event {
+        if window.label() == "main" {
+          tray_icon::apply(window.app_handle(), *theme);
+        }
+      }
       #[cfg(target_os = "windows")]
       taskbar_icon::handle_window_event(window, event);
       if matches!(event, WindowEvent::Moved(_)) {
@@ -2069,6 +2151,13 @@ pub fn run() {
     .expect("error while building topos-desktop")
     .run(|app, event| {
       match event {
+        RunEvent::ExitRequested { api, .. } => {
+          let exiting = app.try_state::<Daemon>().is_some_and(|state| state.quit.is_closed());
+          if !exiting {
+            api.prevent_exit();
+            quit_app(app);
+          }
+        }
         RunEvent::Exit => {
           /*
            * 进程级退出（macOS 的 Cmd+Q、退出流程最后那次 `exit`）：门闩永久关上。
@@ -2406,39 +2495,6 @@ mod tests {
   #[test]
   fn 不给后台服务分配控制台窗口的那个标志值() {
     assert_eq!(daemon::CREATE_NO_WINDOW, 0x0800_0000);
-  }
-
-  /**
-   * **侧栏材质只在 macOS 申请**（topos-windows-solid-sidebar，用户 2026-10-30 裁决）。
-   * Windows 判为实色时壳不调任何材质 API，能力位报 false，网页走实色档与标题栏同底。
-   */
-  #[test]
-  fn windows_侧栏用实色不申请原生材质() {
-    assert_eq!(sidebar_material_for("windows"), SidebarMaterial::Solid);
-  }
-
-  #[test]
-  fn macos_侧栏保留原生材质() {
-    assert_eq!(sidebar_material_for("macos"), SidebarMaterial::Native);
-  }
-
-  #[test]
-  fn linux_侧栏用实色() {
-    assert_eq!(sidebar_material_for("linux"), SidebarMaterial::Solid);
-  }
-
-  /**
-   * **判为原生材质时，壳建窗不覆盖配置里的底色**（评审修订）。`background_color` 同时作用于窗口层与 WebView 层，
-   * 不透明色会盖住系统材质；回退 Windows 材质时只该改判定与窗口配置两处，不该还要记得改建窗这一格。
-   * 判为实色时才按外观偏好取不透明底，且偏好只在那时才去读。
-   */
-  #[test]
-  fn 判为原生材质时建窗不覆盖底色_判为实色时取不透明偏好底() {
-    use tauri::window::Color;
-    let dark = Color(0, 0, 0, 0xFF);
-    let native = main_window_background(SidebarMaterial::Native, || panic!("原生材质不该读外观偏好"));
-    let solid = main_window_background(SidebarMaterial::Solid, || dark);
-    assert_eq!((native, solid), (None, Some(dark)));
   }
 
   #[test]
@@ -3083,4 +3139,41 @@ mod tests {
     assert!(asked.get(), "别人留下的记录必须按进程号核实");
     assert!(read.is_err(), "核实为不在的记录不许当成可连接");
   }
+  #[test]
+  fn 恢复超过三十秒才出现端点仍连接_真正超时保留活进程() {
+    let mut child = sleeper();
+    let pid = child.id();
+    let root = std::env::temp_dir().join(format!("topos-clock-{pid}"));
+    let millis = std::cell::Cell::new(0u64);
+    let result = await_endpoint_with_clock(&root, &mut child, &|_| false,
+      LAUNCH_TIMEOUT_MS, &|| Duration::from_millis(millis.get()),
+      &|| millis.set(millis.get() + 1_000), &|_, alive| {
+        if millis.get() >= 31_000 && alive(pid) {
+          EndpointRead::Consumed { port: 1, pid }
+        } else { EndpointRead::Missing }
+      });
+    assert!(matches!(result, Ok(EndpointRead::Consumed { .. })));
+    assert_eq!(millis.get(), 31_000);
+    millis.set(0);
+    let timeout = await_endpoint_with_clock(&root, &mut child, &|_| false,
+      LAUNCH_TIMEOUT_MS, &|| Duration::from_millis(millis.get()),
+      &|| millis.set(millis.get() + 1_000), &|_, _| EndpointRead::Missing);
+    assert!(timeout.is_err());
+    assert!(child.try_wait().expect("判活").is_none());
+    let _ = child.kill(); let _ = child.wait();
+  }
+
+  #[test]
+  fn 等待端点时子进程提前退出立即返回() {
+    let mut child = Command::new("sh").args(["-c", "exit 42"]).spawn().expect("启动替身");
+    child.wait().expect("等待明确退出");
+    let root = std::env::temp_dir().join(format!("topos-early-exit-{}", child.id()));
+    let elapsed = std::cell::Cell::new(0u64);
+    let result = await_endpoint_with_clock(&root, &mut child, &|_| false,
+      LAUNCH_TIMEOUT_MS, &|| Duration::from_millis(elapsed.get()),
+      &|| elapsed.set(elapsed.get() + 1_000), &|_, _| EndpointRead::Missing);
+    assert!(result.is_err());
+    assert_eq!(elapsed.get(), 0);
+  }
+
 }

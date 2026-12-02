@@ -1,6 +1,6 @@
 import { Button } from '@topos/ui/controls.js';
-import { Archive } from '@phosphor-icons/react';
-import { memo } from 'react';
+import { Archive } from '@topos/ui/icons.js';
+import { memo, type ReactNode } from 'react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
 import { MentionText } from '../../../shared/ui/MentionText.js';
@@ -23,6 +23,8 @@ import {
 export const SidebarSessionRow = memo(function SidebarSessionRow(props: {
   session: UiSession;
   current: boolean;
+  actions?: ReactNode;
+  time?: number | undefined;
   onSelect: (session: UiSession) => void;
   onArchive?: ((sessionId: string) => void) | undefined;
   /** 「现在」。由侧栏每分钟换一次（`useMinuteNow`），行才会自己把「N 分钟前」往前走。 */
@@ -30,13 +32,18 @@ export const SidebarSessionRow = memo(function SidebarSessionRow(props: {
 }) {
   const { session, onSelect } = props;
   return (
-    <div className={styles.hoverRow} data-has-row-action={String(props.onArchive !== undefined)}>
+    <div
+      className={styles.hoverRow}
+      data-has-row-action={String(props.onArchive !== undefined || props.actions !== undefined)}
+    >
       <SessionButton
         session={session}
         current={props.current}
         now={props.now}
+        time={props.time}
         onClick={() => onSelect(session)}
       />
+      {props.actions}
       {props.onArchive === undefined ? null : (
         <Button
           type="text"
@@ -60,9 +67,11 @@ function SessionButton(props: {
   session: UiSession;
   current: boolean;
   now?: number | undefined;
+  time?: number | undefined;
   onClick: () => void;
 }) {
-  const createdAt = props.session.createdAt;
+  const createdAt = props.time ?? props.session.createdAt;
+  const sourceIcon = props.session.presentation?.executorIcon ?? props.session.presentation?.icon;
   return (
     <Button
       type="text"
@@ -79,10 +88,12 @@ function SessionButton(props: {
       <span className={styles.statusSlot} data-session-status-slot>
         <SessionStatus session={props.session} />
       </span>
-      {props.session.presentation?.pinned && (
-        <ProviderIcon icon={props.session.presentation.icon} size={18} />
+      {sourceIcon === undefined ? null : (
+        <span className={styles.sourceSlot} data-session-source aria-hidden="true">
+          <ProviderIcon icon={sourceIcon} size={18} />
+        </span>
       )}
-      <span className={styles.rowLabel}>
+      <span className={styles.rowLabel} data-session-label>
         <MentionText text={props.session.preview ?? props.session.sessionId} />
       </span>
       {createdAt === undefined ? null : (
@@ -90,7 +101,7 @@ function SessionButton(props: {
           className={styles.rowTime}
           data-session-time={createdAt}
           dateTime={new Date(createdAt).toISOString()}
-          title={`创建于 ${sessionDateTime(createdAt)}`}
+          title={`${props.time === undefined ? '创建' : '更新'}于 ${sessionDateTime(createdAt)}`}
         >
           {relativeSessionTime(createdAt, props.now)}
         </time>

@@ -1,0 +1,19 @@
+export const AVATAR_PRESETS = [
+  {
+    id: 'preset:meyli',
+    name: '梅莉',
+    src: new URL('../../assets/meyli-face.png', import.meta.url).href,
+  },
+  {
+    id: 'preset:xiaoda',
+    name: '梅莉',
+    src: new URL('../../assets/xiaoda-avatar.png', import.meta.url).href,
+  },
+  {
+    id: 'preset:xiaoda-dark',
+    name: '梅莉 · 深色',
+    src: new URL('../../assets/xiaoda-avatar-dark.png', import.meta.url).href,
+  },
+];
+export const avatarSource = (value: string | undefined) =>
+  AVATAR_PRESETS.find((one) => one.id === value)?.src ?? value;

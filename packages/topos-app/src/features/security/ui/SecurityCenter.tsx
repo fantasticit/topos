@@ -1,7 +1,7 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { Alert } from 'antd';
-import { Button } from '@topos/ui/controls.js';
-import { FileText, ListChecks, ShieldCheck, Sliders } from '@phosphor-icons/react';
+import { ActionButton as Button, ChoiceStrip } from '@topos/ui/v6.js';
+import { FileText, ListChecks, ShieldCheck, SlidersVertical as Sliders } from '@topos/ui/icons.js';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { ApprovalRule, SecurityAuditPage, SecurityAuditQuery } from '@topos/core/protocol';
@@ -26,11 +26,15 @@ const TABS = [
 ] as const;
 
 export function SecurityCenter(props: {
+  readonly initialTab?: SecurityTab;
   readonly port: SecurityPort;
   readonly sandboxMode: SandboxChoice;
   readonly onOpenPlugins?: (() => void) | undefined;
 }) {
-  const [tab, setTab] = useState<SecurityTab>('overview');
+  const [tab, setTab] = useState<SecurityTab>(props.initialTab ?? 'overview');
+  useEffect(() => {
+    setTab(props.initialTab ?? 'overview');
+  }, [props.initialTab]);
   const [overview, setOverview] = useState<SecurityOverview | null>(null);
   const [rules, setRules] = useState<readonly ApprovalRule[]>([]);
   const [audit, setAudit] = useState<SecurityAuditPage>(EMPTY_AUDIT);
@@ -104,19 +108,15 @@ export function SecurityCenter(props: {
       {error === '' ? null : (
         <Alert closable type="error" showIcon title={error} onClose={() => setError('')} />
       )}
-      <nav className={styles.tabs} aria-label="安全中心页面">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <Button
-            key={id}
-            type={tab === id ? 'primary' : 'text'}
-            data-security-tab={id}
-            icon={<Icon size={15} />}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </Button>
-        ))}
-      </nav>
+      <div data-settings-page-tabs>
+        <ChoiceStrip
+          label="权限与执行页面"
+          kind="tabs"
+          value={tab}
+          items={TABS.map(({ id, label }) => ({ id, label }))}
+          onChange={(id) => setTab(id as SecurityTab)}
+        />
+      </div>
       {tab === 'overview' ? (
         <SecurityOverviewPane
           overview={overview}

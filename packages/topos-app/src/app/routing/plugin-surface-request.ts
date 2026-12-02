@@ -1,3 +1,4 @@
+import { navigateSurfaceHistory } from './surface-location-store.js';
 import { parseSurfacePlatformRequest } from '@topos/plugin-contract';
 import {
   isNotificationRequest,
@@ -40,6 +41,16 @@ function performPreferenceAndNavigation(
     return platform.onSaveKeepAwake === undefined
       ? Promise.reject(new Error('该偏好设置当前不可修改。'))
       : platform.onSaveKeepAwake(request.input.value).then(() => ({ accepted: true }));
+  }
+  if (request.capability === 'navigation.history') {
+    navigateSurfaceHistory(request.input.direction);
+    return Promise.resolve({ accepted: true });
+  }
+  if (request.capability === 'navigation.location') {
+    if (request.input.value !== undefined) {
+      platform.location?.write(request.input.value);
+    }
+    return Promise.resolve(platform.location?.read() ?? null);
   }
   if (request.capability === 'navigation.targets') {
     return Promise.resolve({ targets: platform.navigation?.targets ?? {} });
@@ -131,10 +142,8 @@ export function performRequest(
       ? Promise.reject(new Error('当前环境无法选择本地文件夹。请在桌面应用中重试。'))
       : platform.onPickFolder().then((path) => ({ path: path ?? null }));
   }
-  if (parsed.capability === 'process-grants.authorize') {
-    return platform.onAuthorizeProcesses === undefined
-      ? Promise.reject(new Error('本机程序授权当前不可用。'))
-      : platform.onAuthorizeProcesses(parsed.input.requests).then((authorized) => ({ authorized }));
+  if (AUTHORIZATIONS.has(parsed.capability)) {
+    return performAuthorization(bridge, surface, sessionToken, platform, parsed);
   }
   if (parsed.capability !== 'control.call') {
     return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
@@ -151,4 +160,38 @@ export function performRequest(
 
 function resolveSessionToken(token: string | (() => Promise<string>)): Promise<string> {
   return typeof token === 'string' ? Promise.resolve(token) : token();
+}
+
+const AUTHORIZATIONS = new Set(['network.authorize', 'process-grants.authorize']);
+function performAuthorization(
+  bridge: PluginSurfaceBridge,
+  surface: PluginCatalogSurface,
+  sessionToken: string | (() => Promise<string>),
+  platform: SurfacePlatform,
+  request: NonNullable<ReturnType<typeof parseSurfacePlatformRequest>>,
+): Promise<unknown> {
+  if (request.capability === 'network.authorize') {
+    const approved = window.confirm(
+      `是否允许此插件访问 ${request.input.host}？仅在确认该来源可信后允许。`,
+    );
+    if (!approved) {
+      return Promise.resolve({ authorized: false });
+    }
+    return resolveSessionToken(sessionToken).then((token) =>
+      bridge.call('plugin.network.authorize', {
+        pluginId: surface.pluginId,
+        host: request.input.host,
+        approved: true,
+        surfaceSession: token,
+      }),
+    );
+  }
+  if (request.capability === 'process-grants.authorize') {
+    return platform.onAuthorizeProcesses === undefined
+      ? Promise.reject(new Error('本机程序授权当前不可用。'))
+      : platform
+          .onAuthorizeProcesses(request.input.requests)
+          .then((authorized) => ({ authorized }));
+  }
+  return Promise.reject(new Error('授权请求不符合平台契约。'));
 }

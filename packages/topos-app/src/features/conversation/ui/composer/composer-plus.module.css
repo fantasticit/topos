@@ -44,3 +44,44 @@
 .flyout[hidden] {
   display: none;
 }
+
+.agentGroups {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+}
+.agentGroups :global([aria-pressed='true']) {
+  background: var(--surface-row-selected);
+}
+.agentGroups + * {
+  position: static;
+  width: 100%;
+  box-shadow: none;
+  border-color: transparent;
+  background: transparent;
+}
+
+.categories [data-composer-menu-actions] {
+  display: flex;
+  flex-direction: column;
+}
+.categories [data-composer-menu-actions] :global(.ant-btn) {
+  width: 100%;
+  justify-content: flex-start;
+  padding-inline: 10px;
+}
+
+/* R34 开始 */
+/* 外层限高必须传到内层选择器，才能由候选列表承担滚动。 */
+.agentGroups {
+  flex-shrink: 0;
+}
+
+.agentGroups + * {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+/* R34 结束 */

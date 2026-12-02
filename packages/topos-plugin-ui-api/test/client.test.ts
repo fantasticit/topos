@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { connectPluginSurface, type PluginSurfaceEnvironment } from '@/client.js';
 
@@ -60,7 +60,7 @@ describe('surface client', () => {
     expect(posted).toEqual([
       {
         kind: 'topos.surface.connect',
-        protocol: { major: 1, minor: 5 },
+        protocol: { major: 1, minor: 8 },
         nonce: 'nonce-1',
         surfaceId: 'fixture-route',
         generation: 3,
@@ -238,3 +238,68 @@ async function until(condition: () => boolean): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
+
+it('隔离页面将历史快捷键和鼠标侧键交给同一个宿主入口', async () => {
+  const channel = new MessageChannel();
+  const { environment } = environmentOf(channel);
+  let key: ((event: KeyboardEvent) => void) | undefined;
+  let mouse: ((event: MouseEvent) => void) | undefined;
+  const requests: { capability: string; input: unknown }[] = [];
+  channel.port2.onmessage = (event) => {
+    requests.push(event.data);
+    channel.port2.postMessage({
+      kind: 'topos.surface.response',
+      requestId: event.data.requestId,
+      outcome: { ok: true, value: {} },
+    });
+  };
+  const removeKeyListener = vi.fn(),
+    removeMouseListener = vi.fn();
+  const client = await connectPluginSurface('fixture-route', {
+    ...environment,
+    addKeyListener: (listener) => {
+      key = listener;
+    },
+    addMouseListener: (listener) => {
+      mouse = listener;
+    },
+    removeKeyListener,
+    removeMouseListener,
+  });
+  key?.({
+    metaKey: true,
+    code: 'BracketLeft',
+    preventDefault: vi.fn(),
+  } as unknown as KeyboardEvent);
+  mouse?.({ button: 4, preventDefault: vi.fn() } as unknown as MouseEvent);
+  await vi.waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests.map((request) => [request.capability, request.input])).toEqual([
+    ['navigation.history', { direction: 'back' }],
+    ['navigation.history', { direction: 'forward' }],
+  ]);
+  client.close();
+  channel.port2.close();
+  expect(removeKeyListener).toHaveBeenCalled();
+  expect(removeMouseListener).toHaveBeenCalled();
+});
+
+it('界面调用失败保留稳定错误码供恢复逻辑区分', async () => {
+  const channel = new MessageChannel();
+  const { environment } = environmentOf(channel);
+  channel.port2.onmessage = (event) => {
+    channel.port2.postMessage({
+      kind: 'topos.surface.response',
+      requestId: event.data.requestId,
+      outcome: { ok: false, code: 'PLUGIN_SURFACE_NOT_VISIBLE', message: '测试失败' },
+    });
+  };
+  const client = await connectPluginSurface('fixture-route', environment);
+  try {
+    await expect(client.callControl('test.list', {})).rejects.toMatchObject({
+      code: 'PLUGIN_SURFACE_NOT_VISIBLE',
+    });
+  } finally {
+    client.close();
+    channel.port2.close();
+  }
+});

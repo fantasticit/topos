@@ -44,10 +44,10 @@ export function StartupCurtain() {
   return (
     <section className={styles.screen} data-startup-curtain="true" data-tauri-drag-region>
       <div className={styles.copy} role="status">
-        <p className={styles.title}>正在启动</p>
+        <p className={styles.title}>{slow ? '正在恢复后台服务' : '正在启动'}</p>
         <p className={styles.detail}>
           {slow
-            ? '连接耗时比平时更长。应用会继续尝试连接；如果长时间无法进入，请重新打开应用。'
+            ? '正在恢复工作区与会话记录，请保持应用开启。连接恢复后将自动进入工作区。'
             : '正在连接本机的后台服务，准备工作区与会话记录。'}
         </p>
       </div>

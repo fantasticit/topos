@@ -1,6 +1,8 @@
+import { themePopupContainer } from '../theme/theme-popup-container.js';
 import { Drawer, Modal } from 'antd';
-import type { ComponentProps } from 'react';
+import { isValidElement, useId, type ComponentProps } from 'react';
 
+import { DialogFooter } from './DialogFooter.js';
 import { appModal } from './app-statics.js';
 import { registerOpenOverlay, useOpenOverlay } from './overlay-registry.js';
 
@@ -13,12 +15,57 @@ import { registerOpenOverlay, useOpenOverlay } from './overlay-registry.js';
  */
 export function AppModal(props: ComponentProps<typeof Modal>) {
   useOpenOverlay(props.open === true);
-  return <Modal centered okText="确定" cancelText="取消" {...props} />;
+  const owner = `app-modal-${useId()}`;
+  return (
+    <Modal
+      centered
+      okText="确定"
+      cancelText="取消"
+      {...props}
+      width={modalWidth(props.width)}
+      footer={modalFooter(props.footer)}
+      getContainer={props.getContainer ?? themePopupContainer}
+      rootClassName={[props.rootClassName, owner].filter(Boolean).join(' ')}
+      afterOpenChange={(open) => {
+        if (open) {
+          focusModalContent(document.getElementsByClassName(owner)[0]);
+        }
+        props.afterOpenChange?.(open);
+      }}
+    />
+  );
+}
+
+/** 初始焦点进入当前弹窗的输入或操作区，关闭按钮保留给键盘导航。 */
+function focusModalContent(root: Element | undefined): void {
+  const active = root?.ownerDocument.activeElement;
+  // 入场结束是异步边界；用户可能已在表单或其 portal 中操作，不能再抢回初始焦点。
+  const inForm =
+    active && root?.contains(active) && active.closest('.ant-modal-body, .ant-modal-footer');
+  const openPopup = root?.querySelector(
+    '[aria-haspopup][aria-expanded="true"], .ant-select-open, .ant-dropdown-open, .ant-picker-open',
+  );
+  if (inForm || openPopup) {
+    return;
+  }
+  const selectors = [
+    '[autofocus], [data-initial-focus]',
+    '.ant-modal-body input:not([readonly]):not([disabled]):not([type="hidden"]), .ant-modal-body textarea:not([readonly]):not([disabled])',
+    '.ant-modal-footer .ant-btn-primary:not([disabled])',
+    '.ant-modal-body button:not([disabled]), .ant-modal-footer button:not([disabled])',
+  ];
+  for (const selector of selectors) {
+    const target = root?.querySelector<HTMLElement>(selector);
+    if (target !== null && target !== undefined) {
+      target.focus({ preventScroll: true });
+      return;
+    }
+  }
 }
 
 export function AppDrawer(props: ComponentProps<typeof Drawer>) {
   useOpenOverlay(props.open === true);
-  return <Drawer {...props} />;
+  return <Drawer {...props} getContainer={props.getContainer ?? themePopupContainer} />;
 }
 
 /**
@@ -125,4 +172,31 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
     value !== null &&
     typeof (value as PromiseLike<unknown>).then === 'function'
   );
+}
+
+/** 统一弹窗尺寸档；响应式或百分比宽度交还调用方。 */
+function modalWidth(width: ComponentProps<typeof Modal>['width']) {
+  if (typeof width !== 'number') {
+    return width ?? 640;
+  }
+  if (width <= 480) {
+    return 480;
+  }
+  return width <= 640 ? 640 : 800;
+}
+
+/** 默认与自定义底栏共享操作规格；已有公共底栏不再包第二层。 */
+function modalFooter(
+  footer: ComponentProps<typeof Modal>['footer'],
+): ComponentProps<typeof Modal>['footer'] {
+  if (footer === null || (isValidElement(footer) && footer.type === DialogFooter)) {
+    return footer;
+  }
+  if (typeof footer === 'function') {
+    return (origin, controls) => <DialogFooter>{footer(origin, controls)}</DialogFooter>;
+  }
+  if (footer === undefined) {
+    return (origin) => <DialogFooter>{origin}</DialogFooter>;
+  }
+  return <DialogFooter>{footer}</DialogFooter>;
 }

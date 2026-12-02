@@ -1,5 +1,5 @@
 /**
- * PDF → 每页 PNG，进程内用 PDFium 的 wasm 构建（S2：`@hyzyla/pdfium`）。
+ * PDF → 每页 PNG，进程内用 PDFium 的 wasm 构建（栅格化：`@hyzyla/pdfium`）。
  *
  * 不选 `pdfjs-dist + canvas`：canvas 是原生模块，要按目标三元组取料，正撞桌面打包那几条
  * 「装得上、起不来」的教训。wasm 与平台无关。

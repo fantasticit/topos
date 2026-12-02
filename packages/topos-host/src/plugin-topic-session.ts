@@ -252,7 +252,7 @@ class HostPluginTopicSession implements PluginTopicSession {
     }
     try {
       const iterable = await owner.contribution.subscribe(
-        createPluginPlatformContext(this.host, owner.scope),
+        createPluginPlatformContext(this.host, owner.scope, owner.record.plugin.id),
         {
           ...(subscription.request.cursor === undefined
             ? {}

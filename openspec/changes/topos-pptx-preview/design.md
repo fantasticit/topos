@@ -23,7 +23,7 @@
 
 ### D2 · SDK 是固定制品，不是跨仓源码依赖
 
-从 `/Users/custw/Documents/code/nslide` 的当前提交构建 `@nslide/sdk` 与
+从 `<home>/Documents/code/nslide` 的当前提交构建 `@nslide/sdk` 与
 `@nslide/sdk-react`，用它自己的发布流程生成两个 `.tgz`。制品归档到
 `vendor/nslide/`，Topos 的依赖只引用仓内相对路径。设计记录源提交、包版本与 SHA-256，
 使制品可追溯、可复验，也避免开发机目录成为构建前提。

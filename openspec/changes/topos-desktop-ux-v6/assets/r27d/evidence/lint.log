@@ -1,0 +1,4 @@
+
+> @topos/app@0.0.1 lint packages/topos-app
+> eslint src test gallery --ext .ts,.tsx,.css --max-warnings=0
+

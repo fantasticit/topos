@@ -1,4 +1,4 @@
-import { FileText } from '@phosphor-icons/react';
+import { FileText } from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
 import { useMemo, useState, type ReactNode } from 'react';
 

@@ -6,18 +6,37 @@ import { useMemo, useRef } from 'react';
 
 import type { SurfaceComposerPort } from '@/app/routing/plugin-surface-hosting.js';
 import { addonVisible, draftAnswerOf, useComposerAddress } from '@/features/conversation/index.js';
+import type { ComposerInputTicket } from '@topos/plugin-contract';
 
 export function useComposerPort(pluginId: string): SurfaceComposerPort {
   const address = useComposerAddress();
   const latest = useRef(address);
   latest.current = address;
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    let issued: ComposerInputTicket | null = null;
+    return {
+      captureInput: () => {
+        issued = latest.current.input?.captureInput() ?? null;
+        return issued;
+      },
+      applyInput: (ticket, text) => {
+        if (
+          issued === null ||
+          !Object.keys(issued).every(
+            (key) =>
+              issued![key as keyof ComposerInputTicket] ===
+              ticket[key as keyof ComposerInputTicket],
+          )
+        ) {
+          return false;
+        }
+        issued = null;
+        return latest.current.input?.applyInput(ticket, text) ?? false;
+      },
       draft: () => draftAnswerOf(latest.current, pluginId),
       annotate: (value) => latest.current.annotate(pluginId, value),
-    }),
-    [pluginId],
-  );
+    };
+  }, [pluginId]);
 }
 
 /** 这一块此刻该不该画：`addressed` 的只在这一句交给它所属插件时出现。 */

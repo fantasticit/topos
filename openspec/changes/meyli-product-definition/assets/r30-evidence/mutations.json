@@ -1,0 +1,20 @@
+[
+  {
+    "case": "identity",
+    "exit": 1,
+    "failed": 1,
+    "restoredSha256": "9716c014506b8ea5c41925857cb9929c0f3299bdba74fbe1547ca8dd60ebae53"
+  },
+  {
+    "case": "terminal",
+    "exit": 1,
+    "failed": 1,
+    "restoredSha256": "c0c0b1647998377b49f3f2f6dc6ac4fd829326669d12ffcb4c258b08a06bb68a"
+  },
+  {
+    "case": "reference",
+    "exit": 1,
+    "failed": 1,
+    "restoredSha256": "9996fb2ba46fc637bccf7ee058d6b37433b73fc528608b0d61f2c6cf658b6a54"
+  }
+]

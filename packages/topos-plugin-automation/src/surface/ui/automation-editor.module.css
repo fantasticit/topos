@@ -19,7 +19,7 @@
   max-width: 1180px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-input);
 }
 
 /*
@@ -225,7 +225,7 @@
 
 .railTitle {
   margin: 0;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-lg);
   font-weight: 650;
 }
 
@@ -356,7 +356,7 @@
 
 .label {
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .optional {
@@ -424,9 +424,9 @@
 
 .mode {
   padding: 12px 14px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-card);
 }
 
 .modeCurrent {
@@ -566,14 +566,36 @@
   font-size: var(--fs-xs);
 }
 
-/* 时:分。两个数字摆在一个冒号两边，读起来就是钟面上的那个时刻。 */
-.clock {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.help {
+  margin-inline-start: 6px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: hsl(var(--tone-blue));
+  font: inherit;
+  cursor: help;
+}
+.help:focus-visible {
+  outline: 2px solid var(--focus-ring);
 }
 
-.clockPart {
-  width: 68px;
-  text-align: center;
+/* 对话框只复用选择器，正文为空时不保留旧编辑页的分隔线。 */
+.selectorsOnly {
+  padding: 0;
+  border: none;
+}
+.selectorsOnly .tools {
+  padding-top: 0;
+  border-top: none;
+}
+
+/* 同排选择器都使用次级按钮边框，模型弹层内的工具按钮不受影响。 */
+.selectorsOnly [data-composer-model] {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+}
+
+.time {
+  width: 160px;
+  font-variant-numeric: tabular-nums;
 }

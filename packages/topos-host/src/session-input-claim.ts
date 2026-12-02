@@ -27,6 +27,8 @@ import {
 import { enabledPluginIdsOf } from './enabled-plugin-set.js';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
+import { freezeInputPreferences } from './task-preferences-snapshot.js';
+import { assertRestartAllowed } from './restart-readiness.js';
 import { optionalString, optionalStringArray, requiredString } from './json-rpc.js';
 import { openHostPluginUserScope } from './plugin-data-scopes.js';
 import {
@@ -149,6 +151,8 @@ export async function claimSessionInput(
     }
     return false;
   }
+  await freezeInputPreferences(host, sessionId);
+  assertRestartAllowed(host);
   if (result.kind === 'queued') {
     host.sessions.enqueue(sessionId, {
       ...input,

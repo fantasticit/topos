@@ -13,8 +13,9 @@ const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'),
           readonly id: string;
           readonly entry: string;
           readonly execution: string;
-          readonly navPlacement: string;
-          readonly order: number;
+          readonly navPlacement?: string;
+          readonly collectionPlacement?: string;
+          readonly order?: number;
         },
       ];
     };
@@ -37,10 +38,10 @@ describe('技能独立界面', () => {
         id: 'skills',
         entry: 'dist/surface-app/embedded.js',
         execution: 'embedded',
-        navPlacement: 'primary',
-        order: 100,
+        collectionPlacement: 'resources',
       }),
     ]);
+    expect(manifest.toposPlugin.declares.surfaces[0].navPlacement).toBeUndefined();
     expect(manifest.scripts.build).toContain('--mode embedded');
   });
 

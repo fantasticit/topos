@@ -1,6 +1,11 @@
 import { SESSION_PHASE_LABELS } from '@/features/conversation/model/session-phase.js';
 import { type UiSession } from '@/features/conversation/model/session.js';
-import { ChatCircleDots, CircleNotch, Clock, WarningCircle } from '@phosphor-icons/react';
+import {
+  MessageCircleMore as ChatCircleDots,
+  LoaderCircle as CircleNotch,
+  Clock,
+  CircleAlert as WarningCircle,
+} from '@topos/ui/icons.js';
 import type { ComponentType } from 'react';
 import styles from '../../../shared/ui/sidebar.module.css';
 

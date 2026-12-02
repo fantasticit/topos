@@ -1,7 +1,16 @@
+import { MediaSettings } from './MediaSettings.js';
+import { DockIconSettings } from './DockIconSettings.js';
+import {
+  ActionButton as Button,
+  ChoiceStrip,
+  SelectField,
+  SettingsGroup,
+  SettingsRow,
+  TextField,
+} from '@topos/ui/v6.js';
 import 'antd/dist/reset.css';
 import '@topos/ui/shared/theme/tokens.css';
-import { ColorPicker, ConfigProvider, Segmented, Select } from 'antd';
-import { Button, Input, Slider, Switch, useIllustratedControls } from '@topos/ui/controls.js';
+import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -10,7 +19,10 @@ import {
   connectPluginSurface,
   type PluginSurfaceClient,
 } from '@topos/plugin-ui-api';
-import { useSurfaceAntdTheme } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
+import {
+  SURFACE_BUTTON_CONFIG,
+  useSurfaceAntdTheme,
+} from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { useColorScheme } from '@topos/ui/shared/theme/use-scheme.js';
 
 import {
@@ -20,17 +32,9 @@ import {
   type SurfaceAppearance,
   type SurfaceThemePack,
 } from './model.js';
-import {
-  hasWallpaper,
-  installedThemePack,
-  overlayOf,
-  removedThemePack,
-  themePackWithOverlay,
-  themePackWithoutOverlay,
-  type SurfaceOverlayPatch,
-} from './theme-pack.js';
+import { ThemeCatalog } from './theme-catalog.js';
 import { saveAndInstallThemePack } from './theme-install.js';
-import { SchemeSection, ThemeCatalog } from './theme-catalog.js';
+import { installedThemePack, removedThemePack } from './theme-pack.js';
 import './standalone.css';
 
 const TYPE_SIZES = [12, 14, 15, 16, 17, 18, 20, 22];
@@ -65,6 +69,11 @@ function AppearanceSurface(props: {
   readonly inheritHostTheme: boolean;
 }) {
   const hostScheme = useColorScheme();
+  const dockCall = useCallback(
+    (capability: string, input?: Readonly<Record<string, unknown>>) =>
+      props.client.call(capability, input),
+    [props.client],
+  );
   const [system, setSystem] = useState(systemScheme);
   const [snapshot, setSnapshot] = useState<AppearanceSurfaceSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -140,30 +149,30 @@ function AppearanceSurface(props: {
       </div>
     );
   }
-  const current = { ...snapshot.appearance, scheme: resolvedScheme };
-  const currentPack = snapshot.themePacks.find((pack) => pack.id === current.themeId);
-  const savePack = (pack: SurfaceThemePack) => {
-    void install(pack).catch(() => setError('主题未能保存。请重试；若问题持续，请联系管理员。'));
-  };
+  // 嵌入页的预览与控件共用宿主有效配色，不能另按媒体查询解释保存值。
+  const current = { ...snapshot.appearance, scheme: controlScheme };
   return (
-    <ConfigProvider theme={surfaceTheme}>
+    <ConfigProvider button={SURFACE_BUTTON_CONFIG} theme={surfaceTheme}>
       <main data-appearance-theme-context={props.inheritHostTheme ? 'host' : 'standalone'}>
-        <header>
-          <h1>外观</h1>
-          <p>主题、壁纸、字体与动效</p>
-        </header>
+        {props.inheritHostTheme ? null : (
+          <header>
+            <h1>外观</h1>
+            <p>主题、壁纸、字体与动效</p>
+          </header>
+        )}
         {error === null ? null : (
           <div role="alert" className="error">
             {error}
           </div>
         )}
-        <SchemeSection current={current} apply={apply} />
         <ThemeCatalog
           client={props.client}
           current={current}
           packs={snapshot.themePacks}
+          onRefresh={refresh}
           apply={apply}
-          install={savePack}
+          install={install}
+          iconPicker={<DockIconSettings call={dockCall} />}
           onRemove={(id) => {
             const next = removedThemePack(snapshot, id);
             setSnapshot(next);
@@ -180,156 +189,53 @@ function AppearanceSurface(props: {
           }}
           onError={setError}
         />
-        {currentPack === undefined || !hasWallpaper(currentPack) ? null : (
-          <OverlaySection
-            client={props.client}
-            pack={currentPack}
-            scheme={current.scheme}
-            onDraft={(pack) =>
-              setSnapshot((value) => (value === null ? value : installedThemePack(value, pack)))
-            }
-            onCommit={savePack}
-          />
-        )}
-        <TypographySection
-          current={current}
-          translucencyAvailable={snapshot.translucencyAvailable}
-          apply={apply}
-        />
+        <MediaSettings client={props.client} />
+        <TypographySection current={current} apply={apply} />
       </main>
     </ConfigProvider>
   );
 }
 
-function OverlaySection(props: {
-  readonly client: PluginSurfaceClient;
-  readonly pack: SurfaceThemePack;
-  readonly scheme: 'light' | 'dark';
-  readonly onDraft: (pack: SurfaceThemePack) => void;
-  readonly onCommit: (pack: SurfaceThemePack) => void;
-}) {
-  const overlay = overlayOf(props.pack, props.scheme);
-  const preview = (patch: SurfaceOverlayPatch) => {
-    const pack = themePackWithOverlay(props.pack, patch);
-    props.onDraft(pack);
-    void props.client.call('appearance.previewThemePack', { pack });
-  };
-  const commit = (patch: SurfaceOverlayPatch) =>
-    props.onCommit(themePackWithOverlay(props.pack, patch));
-  return (
-    <section>
-      <h2>壁纸叠加</h2>
-      <div className="settings-panel">
-        <SettingRow label="遮罩颜色" hint="叠加在壁纸之上的遮罩色。">
-          <ColorPicker
-            disabledAlpha
-            showText
-            value={overlay.maskColor}
-            onChange={(value) => preview({ maskColor: value.toHexString().toUpperCase() })}
-            onChangeComplete={(value) => commit({ maskColor: value.toHexString().toUpperCase() })}
-          />
-        </SettingRow>
-        <OpacityRow
-          label="遮罩不透明度"
-          value={overlay.maskOpacity}
-          preview={(value) => preview({ maskOpacity: value })}
-          commit={(value) => commit({ maskOpacity: value })}
-        />
-        <OpacityRow
-          label="面板不透明度"
-          value={overlay.panelOpacity}
-          preview={(value) => preview({ panelOpacity: value })}
-          commit={(value) => commit({ panelOpacity: value })}
-        />
-        <div className="setting-row">
-          <span className="hint">设置随当前壁纸保存。</span>
-          <Button onClick={() => props.onCommit(themePackWithoutOverlay(props.pack))}>
-            恢复默认
-          </Button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function OpacityRow(props: {
-  readonly label: string;
-  readonly value: number;
-  readonly preview: (value: number) => void;
-  readonly commit: (value: number) => void;
-}) {
-  return (
-    <SettingRow label={props.label} hint={`${String(Math.round(props.value * 100))}%`}>
-      <Slider
-        min={0}
-        max={100}
-        value={Math.round(props.value * 100)}
-        onChange={(value) => props.preview(value / 100)}
-        onChangeComplete={(value) => props.commit(value / 100)}
-      />
-    </SettingRow>
-  );
-}
-
 function TypographySection(props: {
   readonly current: SurfaceAppearance;
-  readonly translucencyAvailable: boolean;
   readonly apply: (patch: Partial<SurfaceAppearance>) => void;
 }) {
   return (
-    <section>
-      <h2>排版与动效</h2>
-      <div className="settings-panel">
-        <TextSetting
-          label="界面字体"
-          value={props.current.font}
-          onCommit={(font) => props.apply({ font })}
+    <SettingsGroup title="排版与辅助功能" id="typography">
+      <TextSetting
+        label="界面字体"
+        value={props.current.font}
+        onCommit={(font) => props.apply({ font })}
+      />
+      <NumberSetting
+        label="界面字号"
+        value={props.current.typeSize}
+        options={TYPE_SIZES}
+        onChange={(typeSize) => props.apply({ typeSize })}
+      />
+      <TextSetting
+        label="代码字体"
+        value={props.current.monoFont}
+        onCommit={(monoFont) => props.apply({ monoFont })}
+      />
+      <NumberSetting
+        label="代码字号"
+        value={props.current.codeSize}
+        options={CODE_SIZES}
+        onChange={(codeSize) => props.apply({ codeSize })}
+      />
+      <SettingRow label="减少动态效果" hint="跟随系统，或始终减少。">
+        <ChoiceStrip
+          label="减少动态效果"
+          value={props.current.motion}
+          items={[
+            { id: 'system', label: '跟随系统' },
+            { id: 'reduce', label: '始终减少' },
+          ]}
+          onChange={(motion) => props.apply({ motion: motion as SurfaceAppearance['motion'] })}
         />
-        <NumberSetting
-          label="界面字号"
-          value={props.current.typeSize}
-          options={TYPE_SIZES}
-          onChange={(typeSize) => props.apply({ typeSize })}
-        />
-        <TextSetting
-          label="代码字体"
-          value={props.current.monoFont}
-          onCommit={(monoFont) => props.apply({ monoFont })}
-        />
-        <NumberSetting
-          label="代码字号"
-          value={props.current.codeSize}
-          options={CODE_SIZES}
-          onChange={(codeSize) => props.apply({ codeSize })}
-        />
-        <SettingRow label="减少动态效果" hint="跟随系统，或始终减少。">
-          <Segmented
-            value={props.current.motion}
-            options={[
-              { value: 'system', label: '跟随系统' },
-              { value: 'reduce', label: '始终减少' },
-            ]}
-            onChange={(motion) => props.apply({ motion: motion as SurfaceAppearance['motion'] })}
-          />
-        </SettingRow>
-        <SettingRow label="字体平滑" hint="使用系统字体抗锯齿。">
-          <Switch
-            checked={props.current.fontSmoothing}
-            onChange={(fontSmoothing) => props.apply({ fontSmoothing })}
-          />
-        </SettingRow>
-        {/* 没有侧栏原生材质时侧栏本就是实色，不摆一个恒为禁用的开关（topos-windows-solid-sidebar）。 */}
-        {props.translucencyAvailable ? (
-          <SettingRow label="降低侧栏透明度" hint="关闭侧栏透明效果，使用实色背景。">
-            <Switch
-              checked={props.current.reduceTransparency === true}
-              onChange={(reduceTransparency) => props.apply({ reduceTransparency })}
-              aria-label="降低侧栏透明度"
-            />
-          </SettingRow>
-        ) : null}
-      </div>
-    </section>
+      </SettingRow>
+    </SettingsGroup>
   );
 }
 
@@ -339,13 +245,9 @@ function SettingRow(props: {
   readonly children: ReactNode;
 }) {
   return (
-    <div className="setting-row">
-      <span className="setting-copy">
-        <strong>{props.label}</strong>
-        <span className="hint">{props.hint}</span>
-      </span>
-      <span className="setting-control">{props.children}</span>
-    </div>
+    <SettingsRow title={props.label} description={props.hint}>
+      {props.children}
+    </SettingsRow>
   );
 }
 
@@ -358,11 +260,16 @@ function TextSetting(props: {
   useEffect(() => setValue(props.value), [props.value]);
   return (
     <SettingRow label={props.label} hint="提交后生效。">
-      <Input
+      <TextField
+        label={props.label}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onBlur={() => props.onCommit(value)}
-        onPressEnter={() => props.onCommit(value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+            props.onCommit(value);
+          }
+        }}
       />
     </SettingRow>
   );
@@ -374,29 +281,19 @@ function NumberSetting(props: {
   readonly options: readonly number[];
   readonly onChange: (value: number) => void;
 }) {
-  const illustrated = useIllustratedControls();
   return (
-    <SettingRow
-      label={props.label}
-      hint={illustrated ? '拖动或使用方向键选择字号（像素）。' : '从可用档位中选择。'}
-    >
-      {illustrated ? (
-        <Slider
-          ariaLabelForHandle={props.label}
-          min={props.options[0] ?? props.value}
-          max={props.options.at(-1) ?? props.value}
-          marks={Object.fromEntries(props.options.map((value) => [value, String(value)]))}
-          step={null}
-          value={props.value}
-          onChange={props.onChange}
-        />
-      ) : (
-        <Select
-          value={props.value}
-          options={props.options.map((value) => ({ value, label: `${String(value)} px` }))}
-          onChange={props.onChange}
-        />
-      )}
+    <SettingRow label={props.label} hint="从可用档位中选择。">
+      <SelectField
+        label={props.label}
+        value={props.value}
+        onChange={(event) => props.onChange(Number(event.target.value))}
+      >
+        {props.options.map((value) => (
+          <option key={value} value={value}>
+            {value} px
+          </option>
+        ))}
+      </SelectField>
     </SettingRow>
   );
 }
@@ -412,7 +309,7 @@ export async function mountAppearanceSurface(
     (await connectPluginSurface('appearance-settings', { waitForThemeCommit: true }));
   const root = createRoot(element, surfaceRootOptions());
   root.render(
-    <ConfigProvider locale={zhCN}>
+    <ConfigProvider button={SURFACE_BUTTON_CONFIG} locale={zhCN}>
       <AppearanceSurface client={client} inheritHostTheme={inheritHostTheme} />
     </ConfigProvider>,
   );

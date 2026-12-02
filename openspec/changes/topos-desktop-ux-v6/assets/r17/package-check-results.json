@@ -1,0 +1,237 @@
+{
+  "scope": "本轮29包批次；后续增量复查见实施回执",
+  "checks": [
+    {
+      "command": "pnpm --filter @topos/app typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/app lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/assistant-channel-dingtalk typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/assistant-channel-dingtalk lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/assistant-channel-slack typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/assistant-channel-slack lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/connector-github typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/connector-github lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/connector-netease-mail typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/connector-netease-mail lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-app-theme typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-app-theme lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-artifact typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-artifact lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-assistant-channels typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-assistant-channels lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-automation typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-automation lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-browser-operation typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-browser-operation lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-companions typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-companions lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-context typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-context lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-contract typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-contract lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-document-render typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-document-render lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-document-workshop typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-document-workshop lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-external-agent typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-external-agent lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-image-generation typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-image-generation lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-learning typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-learning lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-local-input typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-local-input lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-mcp typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-mcp lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-memory typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-memory lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-side-inquiry typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-side-inquiry lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-skill typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-skill lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-team typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-team lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-trajectory typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-trajectory lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-ui-api typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-ui-api lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-web typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-web lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-wiki typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/plugin-wiki lint",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/ui typecheck",
+      "exitCode": 0
+    },
+    {
+      "command": "pnpm --filter @topos/ui lint",
+      "exitCode": 0
+    }
+  ]
+}

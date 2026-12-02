@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { withBrowserTestPlans } from './browser-test-plan.mjs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { selectBdd } from './core-test-plan.mjs';
@@ -392,4 +394,66 @@ describe('核心推送门禁', () => {
       /unregistered/u,
     );
   });
+});
+
+describe('浏览器计划与登记契约', () => {
+  it('整包回退不追加浏览器计划，精确目标仍分流', () => {
+    const workspaces = loadWorkspacePackages(root);
+    const fallback = [{ script: 'test:coverage' as const, packages: ['@topos/app'] }];
+    expect(withBrowserTestPlans(fallback, workspaces)).toEqual(fallback);
+    expect(
+      withBrowserTestPlans(
+        [
+          {
+            script: 'test:files',
+            packages: ['@topos/app'],
+            tests: ['test/a.test.ts', 'test/b.browser.test.ts'],
+          },
+        ],
+        workspaces,
+      ),
+    ).toEqual([
+      { script: 'test:files', packages: ['@topos/app'], tests: ['test/a.test.ts'] },
+      { script: 'test:browser', packages: ['@topos/app'], tests: ['test/b.browser.test.ts'] },
+    ]);
+  });
+
+  it('所有核心登记显式提供 Windows 测试集且目标存在', () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL('../control/rules/core-modules.json', import.meta.url), 'utf8'),
+    );
+    const workspaces = loadWorkspacePackages(root);
+    for (const entry of manifest.vitest) {
+      expect(Array.isArray(entry.windowsTests), entry.workspace).toBe(true);
+      const owner = workspaces.find(({ name }) => name === entry.workspace)!;
+      for (const target of [...entry.tests, ...entry.windowsTests]) {
+        expect(
+          existsSync(`${owner.absoluteDirectory}/${target}`),
+          `${entry.workspace}/${target}`,
+        ).toBe(true);
+      }
+    }
+  });
+});
+
+it.each([
+  [
+    'packages/topos-app/src/features/preferences/ui/BackgroundMedia.tsx',
+    'test/features/preferences/ui/wallpaper-pixels.browser.test.ts',
+  ],
+  [
+    'packages/topos-app/src/app/shell/AppSidebar.tsx',
+    'test/app/shell/sidebar-containment.browser.test.ts',
+  ],
+])('现存浏览器行为从精确来源 %s 接通', (source, target) => {
+  const workspaces = loadWorkspacePackages(root);
+  for (const platform of ['linux', 'win32']) {
+    expect(
+      coreTestPlansForChanges([source!], [source!], workspaces, false, platform),
+    ).toContainEqual({
+      script: 'test:browser',
+      packages: ['@topos/app'],
+      tests: [target],
+    });
+  }
 });

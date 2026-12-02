@@ -17,7 +17,7 @@ const Settings = lazy(async () => {
 });
 
 /**
- * **首次打开之后常驻**（`topos-windows-material-plugin-return` S3）：关闭只把 `open` 置假，
+ * **首次打开之后常驻**（`topos-windows-material-plugin-return`）：关闭只把 `open` 置假，
  * 不卸载。插件栏目的 iframe 一旦离开文档就会重新加载，保留表因此必须连同承载它的节点
  * 一起活过「关闭—重开」。首次打开之前仍一个字节都不加载。
  */

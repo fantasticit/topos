@@ -1,5 +1,5 @@
 import type { ConnectorPort } from '../model/connector-port.js';
-import { Radio, Select } from 'antd';
+import { Radio, Select, Tooltip } from 'antd';
 import { Input, Switch } from '@topos/ui/controls.js';
 import { useState } from 'react';
 
@@ -13,6 +13,7 @@ import {
 } from '../model/automation-draft.js';
 import { defaultTimeZones } from '../model/automation-time.js';
 import { AutomationDate, AutomationField, AutomationIssueText } from './AutomationField.js';
+import { timeZoneLabel } from './time-zone-label.js';
 import { AutomationSchedule } from './AutomationSchedule.js';
 import { ConnectorDeliveryField } from './ConnectorDeliveryField.js';
 import styles from './automation-editor.module.css';
@@ -32,26 +33,23 @@ export function AutomationSettings(props: {
   timeZones?: readonly string[] | undefined;
   issueOf: IssueOf;
   patch: Patch;
+  timing?: 'only' | 'omit';
 }) {
   const { value, issueOf, patch } = props;
+  const timing = <AutomationTimingFields {...props} />;
+  if (props.timing === 'only') {
+    return timing;
+  }
   return (
     <div className={cx(styles.rail)}>
-      <RailBlock title="计划时间">
-        <AutomationSchedule value={value} issueOf={issueOf} onPatch={patch} />
-        <TimeZoneField
-          value={value}
-          zones={props.timeZones}
-          issue={issueOf('timeZone')}
-          patch={patch}
-        />
-        <EffectiveRangeField value={value} issueOf={issueOf} patch={patch} />
-      </RailBlock>
+      {props.timing === 'omit' ? null : timing}
 
       <RailBlock title={AUTOMATION_APPROVED_MODE_FIELD}>
         <ApprovedModeField value={value} issue={issueOf('approvedMode')} patch={patch} />
         <SwitchRow
           label={NETWORK_READ_LABEL}
-          hint={NETWORK_READ_HINTS}
+          hint="允许读取公开网页，不登录或提交表单。"
+          help={NETWORK_READ_HINTS.join('\n\n')}
           field="networkRead"
           hook="data-automation-network-read-switch"
           checked={value.networkRead}
@@ -64,7 +62,7 @@ export function AutomationSettings(props: {
       <RailBlock title="运行">
         <SwitchRow
           label="启用"
-          hint="停用后这条定时任务的配置会完整保留，但不会进入执行计划。您也可以在「定时任务」列表中随时启用或停用它。"
+          hint="停用后保留配置，暂停后续计划。"
           field="enabled"
           hook="data-automation-enabled-switch"
           checked={value.enabled}
@@ -74,7 +72,7 @@ export function AutomationSettings(props: {
         />
         <AutomationField
           label="宽限窗（秒）"
-          hint="后台服务在计划时刻之后的这段时间内启动，本次仍会执行；超出则记为已跳过，不会补执行。"
+          hint="延迟不超过此时长仍可执行，超出后跳过。"
           issue={issueOf('graceSeconds')}
         >
           <Input
@@ -95,6 +93,27 @@ export function AutomationSettings(props: {
         />
       </RailBlock>
     </div>
+  );
+}
+
+function AutomationTimingFields(props: {
+  value: AutomationDraft;
+  timeZones?: readonly string[] | undefined;
+  issueOf: IssueOf;
+  patch: Patch;
+}) {
+  return (
+    <RailBlock title="执行时间">
+      <TimeZoneField
+        value={props.value}
+        zones={props.timeZones}
+        issue={props.issueOf('timeZone')}
+        patch={props.patch}
+      />
+      <AutomationSchedule value={props.value} issueOf={props.issueOf} onPatch={props.patch} />
+
+      <EffectiveRangeField value={props.value} issueOf={props.issueOf} patch={props.patch} />
+    </RailBlock>
   );
 }
 
@@ -127,6 +146,7 @@ function SwitchRow(props: {
   label: string;
   /** 一句或几段说明；几段时逐段成行。 */
   hint: string | readonly string[];
+  help?: string;
   field: string;
   hook: string;
   checked: boolean;
@@ -135,7 +155,19 @@ function SwitchRow(props: {
   return (
     <div className={cx(styles.switchRow)} data-automation-field={props.field}>
       <div className={cx(styles.switchSay)}>
-        <span className={cx(styles.label)}>{props.label}</span>
+        <span className={cx(styles.label)}>
+          {props.label}
+          {props.help ? (
+            <Tooltip
+              trigger={['hover', 'focus']}
+              title={<span style={{ whiteSpace: 'pre-line' }}>{props.help}</span>}
+            >
+              <button type="button" className={cx(styles.help)} aria-label={`${props.label}说明`}>
+                说明
+              </button>
+            </Tooltip>
+          ) : null}
+        </span>
         {typeof props.hint === 'string' ? (
           <span className={cx(styles.hint)}>{props.hint}</span>
         ) : (
@@ -171,9 +203,7 @@ function ApprovedModeField(props: {
 }) {
   return (
     <>
-      <p className={cx(styles.hint)}>
-        定时任务在无人看管时运行，无法在运行过程中向您请求授权。此处选定的范围就是它运行时的上限；需要完整系统权限的操作只能由您在提交某一次运行时当场选择，不能预先批准。
-      </p>
+      <p className={cx(styles.hint)}>无人值守运行仅使用以下权限，无法临时请求授权。</p>
       <Radio.Group
         value={props.value.approvedMode}
         onChange={(event) => {
@@ -192,7 +222,18 @@ function ApprovedModeField(props: {
             >
               <Radio value={option.value}>{option.label}</Radio>
               <p className={cx(styles.modeDetail)} data-automation-mode-detail="true">
-                {option.detail}
+                {option.value === 'read-only'
+                  ? '只读取文件，不修改内容。'
+                  : '可在工作区与临时目录内修改文件。'}
+                <Tooltip trigger={['hover', 'focus']} title={option.detail}>
+                  <button
+                    type="button"
+                    className={cx(styles.help)}
+                    aria-label={`${option.label}说明`}
+                  >
+                    详情
+                  </button>
+                </Tooltip>
               </p>
             </div>
           ))}
@@ -229,7 +270,7 @@ function EffectiveRangeField(props: { value: AutomationDraft; issueOf: IssueOf; 
     <div className={cx(styles.section)}>
       <SwitchRow
         label="设置生效区间"
-        hint="关闭表示这条任务始终生效；打开后可以指定它从哪天开始、到哪天为止。"
+        hint="关闭时始终生效。"
         field="effective-range"
         hook="data-automation-range-switch"
         checked={open}
@@ -300,15 +341,17 @@ function TimeZoneField(props: {
   return (
     <AutomationField
       label="时区"
-      hint="周期与单次两档的时刻都按这个时区解释，与运行这条任务的机器所在时区无关。"
+      hint="按所选时区执行，括号内为当前时差；夏令时会自动调整。"
       issue={props.issue}
     >
       <Select
         data-automation-timezone="true"
+        aria-label="时区"
         showSearch
         placeholder="选择一个时区"
         value={current === '' ? undefined : current}
-        options={zones.map((zone) => ({ value: zone, label: zone }))}
+        optionFilterProp="label"
+        options={zones.map((zone) => ({ value: zone, label: timeZoneLabel(zone) }))}
         onChange={(next: string | undefined) => {
           props.patch({ timeZone: next ?? '' });
         }}

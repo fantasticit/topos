@@ -1,0 +1,30 @@
+import { defineSettingsPages } from './settings-registry.js';
+import { AboutCenter, HelpCenter, UsageCenter } from '@/features/diagnostics/index.js';
+export const SYSTEM_SETTINGS_PAGES = defineSettingsPages([
+  {
+    id: 'usage',
+    title: '使用情况',
+    description: '查看本机保留记录中的模型使用量',
+    group: 'model',
+    order: 15,
+    keywords: ['统计', '缓存', '使用概览', '用量', '用量历史', 'profile', 'usage-history'],
+    component: UsageCenter,
+  },
+  {
+    id: 'help',
+    title: '帮助',
+    description: '指南、快捷操作与问题诊断',
+    group: 'support',
+    order: 40,
+    component: HelpCenter,
+  },
+  {
+    id: 'about',
+    title: '关于',
+    description: '应用与运行组件的信息、更新和诊断',
+    group: 'about',
+    order: 30,
+    keywords: ['日志', '许可', '版本', '报告'],
+    component: AboutCenter,
+  },
+]);

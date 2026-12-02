@@ -51,9 +51,9 @@
   align-items: flex-start;
   margin-top: 8px;
   padding: 14px var(--space-card);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .glyphWarn {
@@ -123,9 +123,9 @@
 .confirm {
   margin-top: 12px;
   padding: 10px 12px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-control);
-  background: hsl(var(--card));
+  background: var(--surface-card);
 }
 
 .confirmNote {

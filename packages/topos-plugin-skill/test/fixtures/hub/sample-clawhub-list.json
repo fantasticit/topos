@@ -1,0 +1,53 @@
+{
+  "items": [
+    {
+      "ownerHandle": "tenequm",
+      "slug": "go-dev",
+      "displayName": "go-dev",
+      "summary": "Opinionated Go setup with golangci-lint v2, gofumpt, gotestsum, golang-migrate, and just. Use when starting a Go project, configuring lint, format, test, coverage or CI, writing a Justfile, wiring migrations, or leaving a Makefile workflow.",
+      "description": null,
+      "categories": ["development"],
+      "tags": {
+        "latest": "0.10.0"
+      },
+      "stats": {
+        "comments": 0,
+        "downloads": 2228,
+        "installs": 15,
+        "stars": 0,
+        "versions": 16
+      },
+      "latestVersion": {
+        "version": "0.10.0",
+        "createdAt": 1795831944407,
+        "changelog": "- fix(go-dev): only the main module duplicates per worktree without -trimpath; CI cache-key bump and vet cgo caveat",
+        "license": "MIT-0"
+      }
+    },
+    {
+      "ownerHandle": "jia2332",
+      "slug": "weixin-chat-skill",
+      "displayName": "Weixin Chat",
+      "summary": "Read and monitor the user's own local weixin (薇芯) chat history on Windows. Use this when the user asks an AI to access their own weixin conversations — e.g. read the FULL chat history of a specified conversation, or WATCH a specified conversation for new incoming messages in real time. All processing is local (no network); it decrypts the user's own local database on their own machine. Commands are a plain Python CLI (`wxskill.py`) that outputs JSON, so any agent can use it.",
+      "description": null,
+      "categories": ["communication", "agents", "integrations"],
+      "tags": {
+        "latest": "0.1.0"
+      },
+      "stats": {
+        "comments": 0,
+        "downloads": 0,
+        "installs": 0,
+        "stars": 0,
+        "versions": 1
+      },
+      "latestVersion": {
+        "version": "0.1.0",
+        "createdAt": 1795831866410,
+        "changelog": "Version 0.1.0\n\n- Read full chat history and list conversations from the user’s local Weixin account.\n- Monitor conversations for new messages using polling or a persistent NDJSON stream.\n- Export messages as JSON, with optional copying of file and video media.\n- Add status checks and a setup command to capture database keys; Windows is the only verified platform.",
+        "license": "MIT-0"
+      }
+    }
+  ],
+  "nextCursor": "{\"v\":1,\"index\":\"by_active_updated\",\"key\":[{\"__undef\":1},1795831894382,1792925221447.636,\"r173v37pdq5ys765syt00y6yy98gyz8q\"]}"
+}

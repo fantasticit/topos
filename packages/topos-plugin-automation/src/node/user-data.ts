@@ -18,7 +18,7 @@ const RUNS_DIRNAME = 'runs';
 const LOCKS_DIRNAME = 'locks';
 export const DIAGNOSTICS_DIRNAME = 'diagnostics';
 
-/** 只要「某用户的 dataDir」这一件事的布局切片。 */
+/** 只要「某用户的 dataDir」这一件事的布局分段。 */
 export type AutomationLayout = Pick<AgentHomeLayout, 'user'>;
 
 function automationDirOf(layout: AutomationLayout, userId: string): string {

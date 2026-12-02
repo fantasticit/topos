@@ -1,14 +1,14 @@
-import { LinkBreak } from '@phosphor-icons/react';
+import { Unlink as LinkBreak } from '@topos/ui/icons.js';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import styles from './plugin-surface-host.module.css';
 import { useDelayedSurfaceFeedback } from './use-delayed-surface-feedback.js';
 
 /**
- * 断连时在内容顶部出说明条的布局（UX S3b）：页面型自有一整块版面，说明条放得下、也只此一处。
+ * 断连时在内容顶部出说明条的布局（UX 断连保留）：页面型自有一整块版面，说明条放得下、也只此一处。
  * 非页面型（inline / popover）嵌在别人的版面里——输入框那一行、浮层、转录卡——只冻结、尺寸不变，
  * 断连由工作栏「未连接」统一表达；但挂载点声明自己处在遮挡工作栏的弹窗里（`coversWorkbar`）时
- * 工作栏看不见，同样出说明条（S3b 补充规则，初稿 v3）。判据只看目录里的 `layout` 与
+ * 工作栏看不见，同样出说明条（断连保留 补充规则，初稿 v3）。判据只看目录里的 `layout` 与
  * 这一个容器事实，不看槽位、不看插件。
  */
 const NOTICE_LAYOUTS: ReadonlySet<string> = new Set(['page', 'workspace', 'panel']);
@@ -19,7 +19,7 @@ export function LoadingSurface(props: {
   readonly delayFeedback: boolean;
   readonly compactFeedback?: boolean;
   readonly focus: boolean;
-  /** 断连冻结（UX S3 / S3b）：内容留在原位、不可交互；页面型布局顶部再出一条说明。 */
+  /** 断连冻结（断连状态 / 断连保留）：内容留在原位、不可交互；页面型布局顶部再出一条说明。 */
   readonly frozen?: boolean | undefined;
   /** 挂载点处在遮挡工作栏的弹窗里：非页面型断连也出说明条。 */
   readonly coversWorkbar?: boolean | undefined;
@@ -53,8 +53,8 @@ export function LoadingSurface(props: {
 }
 
 /**
- * 断连说明（UX S3 三段式）。判据只有一处（连接状态）；以断链图标的形状与文字表达，细边颜色只是
- * 第三重冗余。检视分区整组那一条也用它（S3b 裁决）：同一状态只有这一句措辞。
+ * 断连说明（断连状态 三段式）。判据只有一处（连接状态）；以断链图标的形状与文字表达，细边颜色只是
+ * 第三重冗余。检视分区整组那一条也用它（断连保留 裁决）：同一状态只有这一句措辞。
  */
 export function FrozenNotice(props: {
   readonly className?: string | undefined;

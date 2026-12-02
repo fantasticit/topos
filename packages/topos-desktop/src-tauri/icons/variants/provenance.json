@@ -1,0 +1,50 @@
+{
+  "date": "2026-11-27",
+  "method": "OpenAI 内置 imagegen；各变体独立生成，sips 仅调整尺寸，保留透明通道。",
+  "references": [
+    "/private/tmp/topos-meyli-brand-source/meyli-brand-kit/masters/meyli-icon-01-1024.png",
+    "/private/tmp/topos-meyli-brand-source/meyli-brand-kit/masters/character-identity-reference.png"
+  ],
+  "promptBase": "单个梅莉 macOS 应用图标，圆角方形主体约占86%，外部透明；奶油、墨绿，保持角色身份，无额外文字和水印。",
+  "variants": {
+    "portrait": "同一角色正脸头像",
+    "cat": "深墨绿猫吉祥物",
+    "wordmark": "梅莉中文字标",
+    "monogram": "几何M融入叶片",
+    "dark": "深墨绿底奶油女性侧脸剪影"
+  },
+  "sizes": {
+    "master": 1024,
+    "windows": 256,
+    "settingsPreview": 128
+  },
+  "previewDirectory": "packages/topos-plugin-app-theme/assets/icons",
+  "default": "沿用本仓已批准的发行图标，不替换默认母版。",
+  "assets": [
+    {
+      "file": "cat.png",
+      "bytes": 1375019,
+      "sha256": "ce57a41a787a96821d0076a14e8f3957d692742a541abf5be57b0461291ea83d"
+    },
+    {
+      "file": "dark.png",
+      "bytes": 977173,
+      "sha256": "9416454b743613fc57abd4cb1dfda6bf8331dc7c09530469ebd35e4f65f69718"
+    },
+    {
+      "file": "monogram.png",
+      "bytes": 911744,
+      "sha256": "0faecef9150a99a1e94fe4ffdfc32c89b37d4da33afb82322d44fd9843839fbd"
+    },
+    {
+      "file": "portrait.png",
+      "bytes": 1379391,
+      "sha256": "cfc9dd4d6aba0083c2fc51e2af48217e7ed038c7c5c95d8d162543fd6d72e951"
+    },
+    {
+      "file": "wordmark.png",
+      "bytes": 1301287,
+      "sha256": "e663ee5673d7869cfd3b3d131e58b76620533d4944c0653dc371531534113f89"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import {
   type ApprovalSettingsDocument,
   type SecurityAuditQuery,
 } from '@topos/core';
+import { PREFERENCE_METHODS, handlePreferenceControl } from './preference-rpc.js';
 
 import { HostError, failWorkspace } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -12,6 +13,7 @@ import { asRecord, optionalString, requiredBoolean, requiredString } from './jso
 import { revealSecurityExports, saveSecurityExport } from './security-export.js';
 
 export const SECURITY_METHODS = [
+  ...PREFERENCE_METHODS,
   'security.overview',
   'security.rules',
   'security.settings.update',
@@ -166,6 +168,9 @@ export async function handleSecurity(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if ((PREFERENCE_METHODS as readonly string[]).includes(method)) {
+    return handlePreferenceControl(host, method, params);
+  }
   const workspaceId = optionalString(params, 'workspaceId');
   const requestedScope = method === 'security.rule.save' ? ruleOf(params).scope : params['scope'];
   if (requestedScope === 'workspace' && !workspaceId) {

@@ -16,8 +16,8 @@
 }
 
 .groupTitle {
-  font-size: var(--text-item-title);
-  font-weight: 600;
+  font-size: var(--fs-catalog-name);
+  font-weight: 500;
   color: hsl(var(--foreground));
 }
 
@@ -42,7 +42,7 @@
 .row {
   display: grid;
   min-width: 0;
-  grid-template-columns: var(--control-h-lg) minmax(0, 1fr) auto;
+  grid-template-columns: var(--control-h-regular) minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 9px 8px;
@@ -53,7 +53,7 @@
 
 .row:hover,
 .row:focus-within {
-  background: hsl(var(--foreground) / 0.045);
+  background: var(--surface-card-hover);
 }
 
 .head {
@@ -67,8 +67,8 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: var(--control-h-lg);
-  height: var(--control-h-lg);
+  width: var(--control-h-regular);
+  height: var(--control-h-regular);
   border-radius: var(--radius-control);
   background: hsl(var(--tone) / 0.14);
   color: hsl(var(--tone));
@@ -87,8 +87,8 @@
 }
 
 .name {
-  font-size: var(--text-item-title);
-  font-weight: 600;
+  font-size: var(--fs-catalog-name);
+  font-weight: 500;
   color: hsl(var(--foreground));
   overflow-wrap: anywhere;
 }
@@ -126,14 +126,14 @@
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  min-width: var(--control-h-lg);
-  min-height: var(--control-h-lg);
+  min-width: var(--control-h-regular);
+  min-height: var(--control-h-regular);
 }
 
 .toggleTarget {
   display: inline-flex;
-  min-width: var(--control-h-lg);
-  min-height: var(--control-h-lg);
+  min-width: var(--control-h-regular);
+  min-height: var(--control-h-regular);
   flex: none;
   align-items: center;
   justify-content: center;
@@ -147,7 +147,7 @@
 .fixed {
   display: inline-flex;
   align-items: center;
-  min-height: var(--control-h-lg);
+  min-height: var(--control-h-regular);
   text-align: right;
   color: hsl(var(--foreground) / 0.56);
   font-size: var(--fs-2xs);
@@ -223,7 +223,7 @@
   }
 
   .row {
-    grid-template-columns: var(--control-h-lg) minmax(0, 1fr);
+    grid-template-columns: var(--control-h-regular) minmax(0, 1fr);
     align-items: start;
     gap: 10px 12px;
     padding-inline: 4px;

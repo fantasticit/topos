@@ -1,3 +1,4 @@
+import type { DefinitionReferences } from '../definition-reference.js';
 import type { AgentProfile } from '../agent-profile.js';
 
 export interface TeamDraft {
@@ -43,6 +44,13 @@ export interface AvatarUpload {
 }
 
 export interface CollaborationService {
+  readReferences?(workspaceId: string, definitionId: string): Promise<DefinitionReferences>;
+  removeReference?(
+    workspaceId: string,
+    definitionId: string,
+    referenceId: string,
+    expectedRevision: number,
+  ): Promise<DefinitionReferences>;
   listAgents(workspaceId: string): Promise<readonly AgentProfile[]>;
   saveAgent(workspaceId: string, profile: AgentProfile, avatar?: AvatarUpload): Promise<void>;
   removeAgent(workspaceId: string, id: string): Promise<void>;

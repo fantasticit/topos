@@ -8,7 +8,12 @@ import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { reportTo } from '@/shared/lib/report-error.js';
 import type { ModelPurposeOption } from '@/features/models/model/index.js';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { Welcome, OnboardingReady } from './Welcome.js';
+import { useOnboardingFocus } from './use-onboarding-focus.js';
+import { useTaskRuntime } from '@/features/conversation/index.js';
 interface AppOnboardingProps {
+  readonly onOpenChange?: (open: boolean) => void;
   readonly bridge: HostBridge | undefined;
   readonly connected: boolean;
   readonly bootstrapped: boolean;
@@ -23,7 +28,11 @@ interface AppOnboardingProps {
   readonly dispatchLive: (action: LiveAction) => void;
 }
 export function AppOnboarding(props: AppOnboardingProps) {
+  const [started, setStarted] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const runtime = useTaskRuntime();
   const {
+    onOpenChange,
     bridge,
     connected,
     bootstrapped,
@@ -47,8 +56,40 @@ export function AppOnboarding(props: AppOnboardingProps) {
           currentModelId,
         })
       : [];
-  return onboarding.length === 0 ? null : (
+  // 初次就绪或完成后不再因配置缺项重新进入；具体操作在其入口提示。
+  useEffect(() => {
+    if (connected && bootstrapped && bridge !== undefined && onboarding.length === 0 && !started) {
+      setDismissed(true);
+    }
+  }, [connected, bootstrapped, bridge, onboarding.length, started]);
+  const open = !dismissed && connected && bootstrapped && (started || onboarding.length > 0);
+  useOnboardingFocus(open);
+  useLayoutEffect(() => {
+    onOpenChange?.(open);
+    return () => onOpenChange?.(false);
+  }, [open, onOpenChange]);
+  if (dismissed || !connected || !bootstrapped) {
+    return null;
+  }
+  if (onboarding.length === 0) {
+    return started ? (
+      <OnboardingReady
+        workspace={
+          workspaces.find((one) => one.id === runtime.workspaceId)?.name ??
+          workspaces[0]?.name ??
+          '已选择工作区'
+        }
+        model={models.find((one) => one.id === currentModelId)?.displayName ?? '尚未配置'}
+        onFinish={() => setDismissed(true)}
+      />
+    ) : null;
+  }
+  if (!started && workspaces.length === 0) {
+    return <Welcome onStart={() => setStarted(true)} onExit={() => setDismissed(true)} />;
+  }
+  return (
     <Onboarding
+      onExit={() => setDismissed(true)}
       displayName={userName}
       nameSkipped={nameSkipped}
       workspaces={workspaces}

@@ -1,4 +1,9 @@
 import {
+  readInspectorVisibility,
+  writeInspectorVisibility,
+  type InspectorKind,
+} from './inspector-visibility.js';
+import {
   lazy,
   Suspense,
   useCallback,
@@ -20,7 +25,10 @@ import type {
   WorkspaceBrowserPort,
   WorkspaceFileOpenRequest,
 } from '@/features/workspaces/model/index.js';
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
+import { Folder, Globe, X } from 'lucide-react';
+import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import styles from '@/shared/ui/layout.module.css';
 
 import {
@@ -30,7 +38,6 @@ import {
 } from '@/features/capabilities/data/index.js';
 
 import { ConversationPluginTab } from './ConversationPluginTab.js';
-import { ConversationMonitor } from './ConversationMonitor.js';
 import type { InspectorSectionsInput } from './InspectorSections.js';
 import { useSidebarBrowser, type SidebarBrowserState } from './use-sidebar-browser.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
@@ -42,7 +49,8 @@ const WorkspaceFileBrowser = lazy(() =>
   })),
 );
 
-export type InspectorTabId = 'monitor' | 'files' | 'browser' | 'file-preview' | `plugin:${string}`;
+export type InspectorTabId =
+  'monitor' | 'resources' | 'files' | 'browser' | 'file-preview' | `plugin:${string}`;
 
 function pluginTabId(surface: PluginCatalogSurface): InspectorTabId {
   return `plugin:${surface.pluginId}:${surface.id}`;
@@ -64,6 +72,7 @@ export interface ConversationInspectorState {
   readonly compact: boolean;
   readonly previewOpen: boolean;
   readonly visible: boolean;
+  readonly restoreOpen: boolean;
   readonly browser: SidebarBrowserState;
   readonly selectTab: (tab: InspectorTabId) => void;
   readonly toggle: () => void;
@@ -71,6 +80,7 @@ export interface ConversationInspectorState {
 }
 
 export function useConversationInspector(props: {
+  readonly kind?: InspectorKind | undefined;
   readonly sessionId: string | null;
   readonly workspaceFiles:
     | {
@@ -86,9 +96,13 @@ export function useConversationInspector(props: {
   readonly catalog?: readonly PluginCatalogRow[] | undefined;
 }): ConversationInspectorState {
   const compact = useCompactViewport();
-  const [activeTab, setActiveTab] = useState<InspectorTabId>('monitor');
+  const kind = props.kind ?? 'standard';
+  const remembered = readInspectorVisibility(kind);
+  const restoreOpen = remembered ?? kind === 'standard';
+  const [activeTab, setActiveTab] = useState<InspectorTabId>('files');
   const [requestedVisible, setRequestedVisible] = useState(false);
   const activatedPage = useRef<string | null>(null);
+  const openWorkspaceFiles = useStableCallback(props.onOpenWorkspaceFiles);
   const browser = useSidebarBrowser({
     sessionId: props.sessionId,
     requestedPage: props.view.visiblePage,
@@ -101,15 +115,23 @@ export function useConversationInspector(props: {
       : `${props.view.visiblePage.sessionId}:${String(props.view.visiblePage.opened)}`;
   const artifactOpen = props.view.visiblePreview !== null || props.view.visiblePending !== null;
   const pluginTabs =
-    props.sessionId === null ? [] : activeCatalogSurfaces(props.catalog ?? [], 'conversation-tab');
+    props.sessionId === null
+      ? []
+      : [...activeCatalogSurfaces(props.catalog ?? [], 'conversation-tab')].sort(
+          (a, b) => (a.order ?? 0) - (b.order ?? 0),
+        );
   const pluginTabAvailable = pluginTabs.some((surface) => pluginTabId(surface) === activeTab);
   const previewOpen = filesOpen || pageOpen || artifactOpen;
   const visible = requestedVisible || previewOpen;
 
   useEffect(() => {
-    setRequestedVisible(false);
-    setActiveTab('monitor');
-  }, [props.sessionId, compact]);
+    const restored = props.sessionId !== null && readInspectorVisibility(kind) === true;
+    setRequestedVisible(restored);
+    setActiveTab('files');
+    if (restored) {
+      openWorkspaceFiles();
+    }
+  }, [props.sessionId, compact, kind, openWorkspaceFiles]);
   useEffect(() => {
     if (filesOpen) {
       setRequestedVisible(true);
@@ -146,13 +168,15 @@ export function useConversationInspector(props: {
       activeTab === 'monitor' ||
       activeTab === 'files' ||
       activeTab === 'browser' ||
+      activeTab === 'resources' ||
       pluginTabAvailable ||
       (activeTab === 'file-preview' && artifactOpen);
     if (!activeExists) {
-      setActiveTab('monitor');
+      setActiveTab('files');
     }
   }, [activeTab, artifactOpen, pluginTabAvailable]);
   const close = useCallback(() => {
+    writeInspectorVisibility(kind, false);
     setRequestedVisible(false);
     props.workspaceFiles?.onClose();
     if (props.view.visiblePage !== null) {
@@ -162,9 +186,10 @@ export function useConversationInspector(props: {
       props.view.setTranscriptPreview(null);
     }
     document.querySelector<HTMLButtonElement>('[data-inspector-toggle]')?.focus();
-  }, [props.workspaceFiles, props.view]);
+  }, [props.workspaceFiles, props.view, kind]);
 
   const selectTab = (tab: InspectorTabId) => {
+    writeInspectorVisibility(kind, true);
     setActiveTab(tab);
     setRequestedVisible(true);
     if (tab === 'files' && !filesOpen) {
@@ -177,7 +202,9 @@ export function useConversationInspector(props: {
       close();
       return;
     }
-    setActiveTab('monitor');
+    writeInspectorVisibility(kind, true);
+    setActiveTab('files');
+    props.onOpenWorkspaceFiles();
     setRequestedVisible(true);
   };
 
@@ -196,6 +223,7 @@ export function useConversationInspector(props: {
 
   return {
     activeTab,
+    restoreOpen,
     pluginTabs,
     compact,
     previewOpen,
@@ -211,6 +239,8 @@ interface InspectorTab {
   readonly id: InspectorTabId;
   readonly label: string;
   readonly panel: ReactNode;
+  readonly icon?: ReactNode;
+  readonly available?: boolean;
 }
 
 function selectTabByKey(event: ReactKeyboardEvent<HTMLDivElement>): void {
@@ -270,41 +300,34 @@ export function ConversationInspector(props: {
   /** 关右栏、离开对话页时为真：整列隐藏而不卸载，插件分区保留（A 类）。 */
   readonly hidden?: boolean | undefined;
 }) {
-  const tabs: InspectorTab[] = [
-    {
-      id: 'monitor',
-      label: '任务监控',
-      panel: (
-        <ConversationMonitor
-          rows={props.rows}
-          files={props.files}
-          sessionId={props.sessionId}
-          background={props.background}
-          onOpenFile={props.view.openFileEntry}
-          sections={props.sections}
-          visible={props.hidden !== true}
-          {...(props.activityPlugins === undefined ? {} : { plugins: props.activityPlugins })}
-        />
-      ),
-    },
-  ];
+  const [availability, setAvailability] = useState<Readonly<Record<string, boolean>>>({});
+  const reportAvailability = useCallback((id: string, available: boolean) => {
+    setAvailability((old) => (old[id] === available ? old : { ...old, [id]: available }));
+  }, []);
+  useEffect(() => setAvailability({}), [props.sessionId]);
+  const tabs: InspectorTab[] = [];
   for (const surface of props.state.pluginTabs ?? []) {
     const id = pluginTabId(surface);
     tabs.push({
       id,
       label: surface.title,
+      icon: <PluginSurfaceIcon name={surface.icon} size={14} />,
+      available: availability[id] === true,
       panel: (
         <ConversationPluginTab
           surface={surface}
+          onAvailability={reportAvailability}
+          shown={props.hidden !== true}
           sections={props.sections}
           visible={props.state.activeTab === id && props.hidden !== true}
         />
       ),
     });
   }
-  tabs.push({
+  tabs.unshift({
     id: 'files',
-    label: '工作区文件',
+    label: '文件',
+    icon: <Folder size={14} />,
     panel: props.workspaceFiles ? (
       <Suspense fallback={null}>
         <WorkspaceFileBrowser {...props.workspaceFiles} embedded />
@@ -313,16 +336,19 @@ export function ConversationInspector(props: {
       <div className={styles.inspectorEmpty}>正在打开工作区文件…</div>
     ),
   });
-  tabs.push({
-    id: 'browser',
-    label: '浏览器',
-    panel: (
-      <PagePreviewPane
-        {...props.state.browser}
-        {...(props.onOpenExternally ? { onOpenExternally: props.onOpenExternally } : {})}
-      />
-    ),
-  });
+  if (props.state.browser.url !== null) {
+    tabs.push({
+      id: 'browser',
+      label: '浏览器',
+      icon: <Globe size={14} />,
+      panel: (
+        <PagePreviewPane
+          {...props.state.browser}
+          {...(props.onOpenExternally ? { onOpenExternally: props.onOpenExternally } : {})}
+        />
+      ),
+    });
+  }
   if (props.view.visiblePreview !== null && props.view.visiblePending === null) {
     const item = props.view.visiblePreview;
     tabs.push({
@@ -370,6 +396,10 @@ export function ConversationInspector(props: {
     });
   }
 
+  const availableTabs = tabs.filter((tab) => tab.available !== false);
+  const selected = availableTabs.some((tab) => tab.id === props.state.activeTab)
+    ? props.state.activeTab
+    : 'files';
   return (
     <div
       ref={props.hidden === true ? undefined : props.paneRef}
@@ -386,7 +416,7 @@ export function ConversationInspector(props: {
           aria-label="侧边栏面板"
           onKeyDown={selectTabByKey}
         >
-          {tabs.map((tab) => (
+          {availableTabs.map((tab) => (
             <Button
               key={tab.id}
               type="text"
@@ -394,10 +424,11 @@ export function ConversationInspector(props: {
               id={`inspector-tab-${tab.id}`}
               data-inspector-tab={tab.id}
               aria-controls={`inspector-panel-${tab.id}`}
-              aria-selected={props.state.activeTab === tab.id}
-              tabIndex={props.state.activeTab === tab.id ? 0 : -1}
+              aria-selected={selected === tab.id}
+              tabIndex={selected === tab.id ? 0 : -1}
               onClick={() => props.state.selectTab(tab.id)}
             >
+              {tab.icon}
               {tab.label}
             </Button>
           ))}
@@ -410,7 +441,7 @@ export function ConversationInspector(props: {
           title="关闭侧边栏"
           onClick={props.state.close}
         >
-          <span aria-hidden="true">×</span>
+          <X size={16} />
         </Button>
       </header>
       <div className={styles.inspectorBody}>
@@ -421,10 +452,13 @@ export function ConversationInspector(props: {
             className={styles.inspectorPanel}
             role="tabpanel"
             aria-labelledby={`inspector-tab-${tab.id}`}
-            hidden={props.state.activeTab !== tab.id}
+            hidden={selected !== tab.id || tab.available === false}
           >
-            {/* 列隐藏时只留「任务监控」（插件分区在里面保留）；文件、网页预览等照旧随关闭卸下。 */}
-            {props.hidden === true && tab.id !== 'monitor' && !tab.id.startsWith('plugin:')
+            {/* 通用监控保留交接连接，列隐藏时停止采样；文件、网页预览照旧随关闭卸下。 */}
+            {props.hidden === true &&
+            tab.id !== 'monitor' &&
+            tab.id !== 'resources' &&
+            !tab.id.startsWith('plugin:')
               ? null
               : tab.panel}
           </div>

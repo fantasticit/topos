@@ -1,3 +1,4 @@
+import { sidebarDeclarationOf } from './sidebar-section.js';
 /** 清单里 `declares.surfaces` 的解析：槽、布局、生命周期与各槽专属放置字段。 */
 import {
   PLUGIN_SETTINGS_GROUPS,
@@ -20,6 +21,7 @@ import {
 } from './manifest-fields.js';
 
 const SURFACE_KEYS = [
+  'sidebarSection',
   'id',
   'title',
   'icon',
@@ -29,15 +31,21 @@ const SURFACE_KEYS = [
   'execution',
   'lifecycle',
   'conversationVisibility',
+  'conversationMenu',
   'launch',
   'settingsPlacement',
   'settingsGroup',
+  'settingsOrder',
   'description',
   'order',
   'visibleWhen',
   'navPlacement',
+  'collectionPlacement',
+  'headingOwner',
+  'settingsEntry',
   'composerPlacement',
   'composerVisibility',
+  'composerTrigger',
 ] as const;
 const SURFACE_SLOTS = [
   'app-feedback',
@@ -111,11 +119,29 @@ function surfaceOf(value: unknown, index: number): PluginSurfaceDeclaration {
       : { execution: memberOf(raw.execution, SURFACE_EXECUTIONS, `${name}.execution`) }),
     lifecycle,
     ...overlay,
+    ...sidebarOf(raw, slot, lifecycle, name),
     ...(settingsPlacement === undefined ? {} : { settingsPlacement }),
     ...pane,
     ...placement,
+    ...collectionPlacementOf(raw, slot, name),
+    ...headingOwnerOf(raw, slot, layout, name),
+    ...settingsEntryOf(raw, slot, name),
     ...composer,
   });
+}
+
+function settingsEntryOf(raw: Record<string, unknown>, slot: PluginSurfaceSlot, name: string) {
+  if (raw.settingsEntry === undefined) {
+    return {};
+  }
+  if (
+    slot !== 'route' ||
+    typeof raw.settingsEntry !== 'string' ||
+    !/^[a-z][a-z0-9-]*$/.test(raw.settingsEntry)
+  ) {
+    return fail(`${name}.settingsEntry 只允许 route 声明有效的设置页标识。`);
+  }
+  return { settingsEntry: raw.settingsEntry };
 }
 
 /**
@@ -127,9 +153,9 @@ function composerPlacementOf(
   slot: PluginSurfaceSlot,
   layout: PluginSurfaceLayout,
   name: string,
-): Pick<PluginSurfaceDeclaration, 'composerPlacement' | 'composerVisibility'> {
+): Pick<PluginSurfaceDeclaration, 'composerPlacement' | 'composerVisibility' | 'composerTrigger'> {
   if (slot !== 'composer-addon') {
-    for (const key of ['composerPlacement', 'composerVisibility'] as const) {
+    for (const key of ['composerPlacement', 'composerVisibility', 'composerTrigger'] as const) {
       if (raw[key] !== undefined) {
         fail(`${name}.${key} 只允许用于 composer-addon 槽。`);
       }
@@ -139,6 +165,13 @@ function composerPlacementOf(
   if (raw.composerPlacement !== undefined && layout !== 'inline') {
     return fail(`${name}.composerPlacement 只允许用于 inline 布局。`);
   }
+  if (raw.composerTrigger !== undefined && layout !== 'popover') {
+    return fail(`${name}.composerTrigger 只允许用于 popover 布局。`);
+  }
+  const composerTrigger =
+    raw.composerTrigger === undefined
+      ? undefined
+      : memberOf(raw.composerTrigger, ['status', 'menu'] as const, `${name}.composerTrigger`);
   const composerPlacement =
     raw.composerPlacement === undefined
       ? undefined
@@ -148,6 +181,7 @@ function composerPlacementOf(
       ? undefined
       : memberOf(raw.composerVisibility, COMPOSER_VISIBILITIES, `${name}.composerVisibility`);
   return {
+    ...(composerTrigger === undefined ? {} : { composerTrigger }),
     ...(composerPlacement === undefined ? {} : { composerPlacement }),
     ...(composerVisibility === undefined ? {} : { composerVisibility }),
   };
@@ -158,7 +192,18 @@ function overlayFieldsOf(
   raw: Record<string, unknown>,
   slot: PluginSurfaceSlot,
   name: string,
-): Pick<PluginSurfaceDeclaration, 'conversationVisibility' | 'launch'> {
+): Pick<PluginSurfaceDeclaration, 'conversationVisibility' | 'conversationMenu' | 'launch'> {
+  const conversationMenu =
+    raw.conversationMenu === undefined
+      ? undefined
+      : memberOf(
+          raw.conversationMenu,
+          ['related', 'other', 'more'] as const,
+          `${name}.conversationMenu`,
+        );
+  if (conversationMenu !== undefined && slot !== 'conversation-overlay') {
+    return fail(`${name}.conversationMenu 只允许用于 conversation-overlay 槽。`);
+  }
   const conversationVisibility =
     raw.conversationVisibility === undefined
       ? undefined
@@ -178,13 +223,14 @@ function overlayFieldsOf(
     return fail(`${name}.launch 只允许用于 conversation-overlay 槽。`);
   }
   return {
+    ...(conversationMenu === undefined ? {} : { conversationMenu }),
     ...(conversationVisibility === undefined ? {} : { conversationVisibility }),
     ...(launch === undefined ? {} : { launch }),
   };
 }
 
 /**
- * 设置弹窗一格（U16）：`pane` 放置必填平台闭集分组与非空说明，其它放置一律拒绝这两格。
+ * 设置弹窗一格（U16）：`pane` 放置使用平台闭集分组（缺省 extensions）与非空说明，其它放置一律拒绝这两格。
  * 只允许 runtime 生命周期——停用后整格撤下，不留一个点进去才报错的入口。
  */
 function settingsPaneOf(
@@ -192,9 +238,9 @@ function settingsPaneOf(
   placement: PluginSettingsPlacement | undefined,
   lifecycle: PluginSurfaceLifecycle,
   name: string,
-): Pick<PluginSurfaceDeclaration, 'settingsGroup' | 'description'> {
+): Pick<PluginSurfaceDeclaration, 'settingsGroup' | 'description' | 'settingsOrder'> {
   if (placement !== 'pane') {
-    for (const key of ['settingsGroup', 'description'] as const) {
+    for (const key of ['settingsGroup', 'description', 'settingsOrder'] as const) {
       if (raw[key] !== undefined) {
         fail(`${name}.${key} 只允许用于 settingsPlacement 为 pane 的设置界面。`);
       }
@@ -205,7 +251,7 @@ function settingsPaneOf(
     return fail(`${name} 的 pane 放置只允许 runtime 生命周期。`);
   }
   const settingsGroup = memberOf(
-    raw.settingsGroup,
+    raw.settingsGroup === undefined ? 'extensions' : raw.settingsGroup,
     PLUGIN_SETTINGS_GROUPS,
     `${name}.settingsGroup`,
   );
@@ -213,7 +259,14 @@ function settingsPaneOf(
   if (description.trim() === '') {
     return fail(`${name}.description 不能为空。`);
   }
-  return { settingsGroup, description };
+  const settingsOrder = raw.settingsOrder;
+  if (
+    settingsOrder !== undefined &&
+    (typeof settingsOrder !== 'number' || !Number.isSafeInteger(settingsOrder) || settingsOrder < 0)
+  ) {
+    return fail(`${name}.settingsOrder 必须是非负整数。`);
+  }
+  return { settingsGroup, description, ...(settingsOrder === undefined ? {} : { settingsOrder }) };
 }
 
 /**
@@ -249,6 +302,24 @@ function inspectorPlacementOf(
   slot: PluginSurfaceSlot,
   name: string,
 ): Pick<PluginSurfaceDeclaration, 'order' | 'visibleWhen'> {
+  if (slot === 'conversation-tab') {
+    if (raw.navPlacement !== undefined) {
+      return fail(`${name}.navPlacement 只允许用于 route 槽。`);
+    }
+    const order = raw.order;
+    if (
+      order !== undefined &&
+      (typeof order !== 'number' || !Number.isSafeInteger(order) || order < 0)
+    ) {
+      return fail(`${name}.order 必须是非负整数。`);
+    }
+    return {
+      ...(order === undefined ? {} : { order }),
+      ...(raw.visibleWhen === undefined
+        ? {}
+        : { visibleWhen: memberOf(raw.visibleWhen, SURFACE_VISIBILITIES, `${name}.visibleWhen`) }),
+    };
+  }
   if (slot !== 'conversation-inspector') {
     for (const key of ['order', 'visibleWhen', 'navPlacement'] as const) {
       if (raw[key] !== undefined) {
@@ -287,4 +358,56 @@ function rejectDuplicatePluginSettings(surfaces: readonly PluginSurfaceDeclarati
         `实际有 ${owned.length} 个：${owned.map((one) => one.id).join('、')}。`,
     );
   }
+}
+
+/** 集合成员只描述导航归属，不改变执行作用域或侧栏位置。 */
+function collectionPlacementOf(
+  raw: Record<string, unknown>,
+  slot: PluginSurfaceSlot,
+  name: string,
+): Pick<PluginSurfaceDeclaration, 'collectionPlacement'> {
+  if (raw.collectionPlacement === undefined) {
+    return {};
+  }
+  if (slot !== 'route') {
+    return fail(`${name}.collectionPlacement 只允许用于 route 槽。`);
+  }
+  return {
+    collectionPlacement: memberOf(
+      raw.collectionPlacement,
+      ['resources'] as const,
+      `${name}.collectionPlacement`,
+    ),
+  };
+}
+
+function headingOwnerOf(
+  raw: Record<string, unknown>,
+  slot: PluginSurfaceSlot,
+  layout: PluginSurfaceLayout,
+  name: string,
+): Pick<PluginSurfaceDeclaration, 'headingOwner'> {
+  if (raw.headingOwner === undefined) {
+    return {};
+  }
+  if (slot !== 'route' || layout !== 'page') {
+    return fail(`${name}.headingOwner 只允许用于整页路由。`);
+  }
+  return { headingOwner: memberOf(raw.headingOwner, ['surface'] as const, `${name}.headingOwner`) };
+}
+
+function sidebarOf(
+  raw: Record<string, unknown>,
+  slot: PluginSurfaceSlot,
+  lifecycle: PluginSurfaceLifecycle,
+  name: string,
+) {
+  if (raw.sidebarSection === undefined) {
+    return {};
+  }
+  const declaration = sidebarDeclarationOf(raw.sidebarSection);
+  if (slot !== 'route' || lifecycle !== 'runtime' || declaration === null) {
+    return fail(`${name}.sidebarSection 必须是运行期路由的有效分区声明。`);
+  }
+  return { sidebarSection: declaration };
 }

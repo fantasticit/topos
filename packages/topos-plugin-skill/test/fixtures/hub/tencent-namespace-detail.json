@@ -1,0 +1,22 @@
+{
+  "slug": "dev-god",
+  "skill": {
+    "slug": "dev-god",
+    "displayName": "编程大神.Skill",
+    "summary": "编程方法说明",
+    "ownerName": null,
+    "namespace": null
+  },
+  "latestVersion": {
+    "version": "1.0.0"
+  },
+  "owner": {
+    "handle": "u_42bbb65f",
+    "displayName": "客叔"
+  },
+  "namespace": {
+    "handle": "ake",
+    "canonicalName": "@ake/dev-god",
+    "publicSlug": "dev-god"
+  }
+}

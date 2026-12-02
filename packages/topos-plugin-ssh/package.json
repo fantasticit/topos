@@ -1,0 +1,115 @@
+{
+  "name": "@topos/plugin-ssh",
+  "version": "0.0.1",
+  "description": "SSH 配置本机能力",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint src test --ext .ts,.tsx,.css --max-warnings=0"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "antd": "^6.6.0",
+    "@topos/ui": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "vite": "^6.0.3",
+    "@testing-library/react": "^16.2.0",
+    "jsdom": "^26.0.0"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
+  },
+  "toposPlugin": {
+    "protocol": "1.10",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "ssh-capability",
+      "title": "SSH 配置",
+      "description": "SSH 配置本机能力。",
+      "defaultEnabled": true,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": [],
+      "icon": {
+        "kind": "symbol",
+        "name": "key-round"
+      }
+    },
+    "declares": {
+      "controls": [
+        "ssh-config.list",
+        "ssh-config.save",
+        "ssh-config.remove",
+        "public-key.inspect",
+        "ssh.availability"
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "连接配置",
+          "dataDir": "ssh-configuration"
+        }
+      ],
+      "tools": [],
+      "prompts": [],
+      "surfaces": [
+        {
+          "id": "ssh-configuration",
+          "title": "SSH 本机配置",
+          "icon": "monitor",
+          "slot": "settings",
+          "layout": "panel",
+          "lifecycle": "runtime",
+          "execution": "embedded",
+          "entry": "dist/surface-app/ssh-configuration.js",
+          "settingsPlacement": "pane",
+          "settingsGroup": "data-security",
+          "description": "管理SSH 本机配置的本机配置。",
+          "settingsOrder": 40
+        }
+      ],
+      "appActions": [],
+      "catalogs": [],
+      "events": [],
+      "interceptors": [],
+      "internalTerms": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  }
+}

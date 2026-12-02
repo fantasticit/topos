@@ -1,6 +1,7 @@
+import type { KeyboardEvent } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 import { Button, Input } from '../../../illustrated/controls.js';
-import { MagnifyingGlass, X } from '@phosphor-icons/react';
+import { Search as MagnifyingGlass, X } from '../../../icons.js';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { cx } from '../../../shared/lib/cx.js';
@@ -56,6 +57,7 @@ export function SummonPicker(props: {
     <div
       className={cx(styles.pickerPanel, props.nested === true && styles.pickerNested)}
       data-summon-menu="true"
+      onKeyDown={props.nested === true ? moveCandidateFocus : undefined}
     >
       <Input
         className={styles.search ?? ''}
@@ -182,7 +184,7 @@ function SummonRow(props: {
         />
       </span>
       <span className={styles.copy}>
-        <span className={styles.name}>{summonLinesOf(card).title}</span>
+        <span className={styles.name}>{card.displayName?.trim() || '未命名对象'}</span>
         <span className={styles.summary}>{subtitleOf(card)}</span>
       </span>
     </Button>
@@ -203,4 +205,29 @@ function subtitleOf(card: SummonCard): string {
     return blurb;
   }
   return blurb === '' ? subtitle : `${subtitle} · ${blurb}`;
+}
+
+/** 嵌入选择器的方向键只移动候选焦点，不触发选择或滚动外层页面。 */
+function moveCandidateFocus(event: KeyboardEvent<HTMLDivElement>): void {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+    return;
+  }
+  const rows = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-summon-id]'),
+  );
+  if (rows.length === 0) {
+    return;
+  }
+  event.preventDefault();
+  const current = rows.indexOf(
+    event.currentTarget.ownerDocument.activeElement as HTMLButtonElement,
+  );
+  const direction = event.key === 'ArrowDown' ? 1 : -1;
+  let next = Math.max(0, Math.min(rows.length - 1, current + direction));
+  if (current < 0) {
+    next = direction === 1 ? 0 : rows.length - 1;
+  }
+  const row = rows[next];
+  row?.focus({ preventScroll: true });
+  row?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
 }

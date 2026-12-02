@@ -1,4 +1,10 @@
-import { THEME_ROLES, type ColorScheme, type Surface, type ThemeRole } from './theme.js';
+import {
+  designRolesOf,
+  THEME_ROLES,
+  type ColorScheme,
+  type Surface,
+  type ThemeRole,
+} from './theme.js';
 
 export interface SkinColors {
   readonly accent: string;
@@ -27,7 +33,7 @@ export interface SkinColors {
  * **后三格不是构图而是叠加**（压在壁纸上的遮罩、工作区面板那层薄纱）。住在同一张表上
  * 是因为它们与焦点同一个量纲：**都是这张图自己的合成参数**。用户原话「不同的图片要
  * 不同颜色的 mask 和不透明度」——换一张壁纸该跟着换一套，做成一格全局设置的话，
- * 上一张调好的那一套没有任何地方记着。落法与缺省见 `wallpaper-overlay.ts`。
+ * 旧主题的叠加字段保留用于读取兼容，实色界面不再应用面板透明配置。
  */
 export interface SkinComposition {
   readonly focusX?: number | undefined;
@@ -110,15 +116,21 @@ function nativeStyleOf(
   };
 }
 
-export const NATIVE_SKIN: SkinManifest = nativeStyleOf('native', '清晰', {
-  accent: '#1B1B1F',
-  secondary: '#6E6E78',
+export const NATIVE_SKIN: SkinManifest = nativeStyleOf('native', '梅莉默认', {
+  accent: '#292929',
+  secondary: '#666666',
   surface: '#FFFFFF',
-  text: '#1B1B1F',
+  text: '#222222',
 });
 
 export const NATIVE_STYLES: readonly SkinManifest[] = [
   NATIVE_SKIN,
+  nativeStyleOf('native-forest', '森林绿', {
+    accent: '#2E4939',
+    secondary: '#4F5B49',
+    surface: '#FFFFFF',
+    text: '#202823',
+  }),
   nativeStyleOf('native-rubber-hose', '橡皮管动画', {
     accent: '#AD452A',
     secondary: '#A88C56',
@@ -147,6 +159,14 @@ export const NATIVE_STYLES: readonly SkinManifest[] = [
 
 export function isIllustratedSkin(skin: SkinManifest): boolean {
   return skin.origin === 'native' && skin.id === 'native-rubber-hose';
+}
+
+/** 单配色皮肤不跨配色注入原色；缺少变体时由有效配色的默认色板接管。 */
+export function usesDefaultPalette(skin: SkinManifest, scheme: ColorScheme): boolean {
+  return (
+    (skin.origin === 'native' && skin.id === NATIVE_SKIN.id) ||
+    (!isIllustratedSkin(skin) && skin.appearance !== scheme)
+  );
 }
 
 export function nativeSkinOf(id: string): SkinManifest | undefined {
@@ -290,6 +310,8 @@ export function surfaceFromSkin(colors: SkinColors, appearance: ColorScheme): Su
   const text = parseHex(colors.text);
   return {
     ...roles,
+    designRoles: skinDesignRoles(roles, appearance),
+    solidCard: `hsl(${rgbToChannel(surface)})`,
     subtle: `hsl(${channels.subtle})`,
     /*
      * 弱底由**表面色混文字色**得到，而不是让组件库从主色派生：皮肤的主色是从图里
@@ -376,4 +398,29 @@ function hueTurns(r: number, g: number, b: number, max: number, delta: number): 
     return (b - r) / delta + 2;
   }
   return (r - g) / delta + 4;
+}
+
+function skinDesignRoles(surface: Record<ThemeRole, string>, scheme: ColorScheme) {
+  const defaults = designRolesOf(scheme);
+  return {
+    ...defaults,
+    'surface-subtle': surface.card,
+    'text-primary': surface.foreground,
+    'text-description': withAlpha(surface.foreground, 0.85),
+    'text-secondary': withAlpha(surface.foreground, 0.72),
+    'text-tertiary': withAlpha(surface.foreground, 0.6),
+    'text-disabled': withAlpha(surface.foreground, 0.4),
+    'border-subtle': surface.border,
+    'hover-bg': surface.muted,
+    'active-bg': surface.muted,
+    'sidebar-active-bg': surface.muted,
+    'segmented-track': surface.muted,
+    'segmented-selected-bg': surface.card,
+    'segmented-selected-border': surface.border,
+    'segmented-hover-bg': surface.muted,
+  };
+}
+
+function withAlpha(color: string, alpha: number): string {
+  return color.replace(/\)$/, ` / ${alpha})`);
 }

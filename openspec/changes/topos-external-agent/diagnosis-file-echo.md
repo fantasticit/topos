@@ -38,7 +38,7 @@ if (
 | 来源                      | 产生处                                                        | 性质                                                                                                                                                                                          |
 | ------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `projected.files`         | `presentation.ts` 的 `createProviderPresentation().observe()` | **只来自写类工具且执行成功**：Claude 的 `Write`/`Edit`/`MultiEdit` 的 `file_path`、Codex 的 `fileChange`（非 delete）、Gemini 的 `write_file`/`replace`。是「Agent 确实写过这个文件」的证据。 |
-| `externalFilePaths(body)` | `file-message.ts`，正则扫模型正文里的 Markdown 链接           | **模型自己写的字**。一句 `[看这里](/Users/x/.ssh/id_rsa)` 就能造出一条候选。                                                                                                                  |
+| `externalFilePaths(body)` | `file-message.ts`，正则扫模型正文里的 Markdown 链接           | **模型自己写的字**。一句 `[看这里](<home>/.ssh/id_rsa)` 就能造出一条候选。                                                                                                                    |
 
 现有实现对两者一视同仁，用同一条「必须在 `task.directory.cwd` 之下」的判据挡住。
 
@@ -72,16 +72,16 @@ if (
 
 ## 三、证据
 
-真实数据（只读）：`/Users/zhaoxu/.topos/`。
+真实数据（只读）：`<home>/.topos/`。
 
 **任务记录** `topos.external-agent/users/k-local/tasks/2a76591b-1d1b-4ac3-a160-8b4292fbf2bc.json`：
 
 ```json
 {
-  "workspaceId": "custw",
+  "workspaceId": "<user>",
   "directory": {
-    "project": "/Users/zhaoxu/Documents/custw",
-    "cwd": "/Users/zhaoxu/Documents/custw"
+    "project": "<home>/Documents/<user>",
+    "cwd": "<home>/Documents/<user>"
   },
   "permission": "unrestricted-task",
   "profile": { "provider": "claude", "name": "Claude Code" },
@@ -90,11 +90,11 @@ if (
 ```
 
 - `directory` **没有 `git` 字段**，且 `project === cwd` → 走的是第 2 档。
-  实测复核：`git -C /Users/zhaoxu/Documents/custw rev-parse --show-toplevel` 退出 0（是仓库），
+  实测复核：`git -C <home>/Documents/<user> rev-parse --show-toplevel` 退出 0（是仓库），
   `git -C ... rev-parse --verify --quiet HEAD` 无输出（**零提交**）。与第 2 档逐字吻合。
 - **`access` 字段不存在** → 最宽档（完全放行）。
 
-**会话日志** `users/local/workspaces/custw/sessions/fe059e27-…--external-5a0c95c0-…/events-00000.jsonl`
+**会话日志** `users/local/workspaces/<user>/sessions/fe059e27-…--external-5a0c95c0-…/events-00000.jsonl`
 （`topos.external-agent.frame` 帧统计）：
 
 | 项                                  | 值    |
@@ -104,16 +104,16 @@ if (
 | `notice`（全部是本条警告）          | 24    |
 | `artifact.published`                | **0** |
 
-8 个写目标**全部**在 `/Users/zhaoxu/Documents/code/nslide/packages/sdk/…` 之下，例如
+8 个写目标**全部**在 `<home>/Documents/code/nslide/packages/sdk/…` 之下，例如
 `…/src/canvas-renderer/paint/three-d-camera.ts`（写 8 次）、
 `…/src/canvas-renderer/shape-cache.ts`（写 2 次）。
 
 `seq 1155` 的 `tool.started` 入参 `file_path` 就是
-`/Users/zhaoxu/Documents/code/nslide/packages/sdk/src/canvas-renderer/shape-cache.ts`，
+`<home>/Documents/code/nslide/packages/sdk/src/canvas-renderer/shape-cache.ts`，
 下一帧 `tool.progress` 是 Claude 的成功回执，再下一帧（`seq 1158`）就是这条警告。
 
-**结论（逐字可核）**：`path.relative('/Users/zhaoxu/Documents/custw',
-'/Users/zhaoxu/Documents/code/nslide/…')` 以 `../` 开头 → 判据判否 → 抛错。
+**结论（逐字可核）**：`path.relative('<home>/Documents/<user>',
+'<home>/Documents/code/nslide/…')` 以 `../` 开头 → 判据判否 → 抛错。
 用户让这位 Agent 去改的是**另一个仓库**，而他在授权框里点的是「本任务完全访问」。
 24 条警告、0 件产物，与「每个写目标都被判否」完全对上。
 

@@ -12,7 +12,7 @@
 .card {
   padding: 16px;
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
   min-width: 0;
 }
 .heading {

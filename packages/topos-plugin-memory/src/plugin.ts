@@ -1,3 +1,4 @@
+import { instanceMemoryControl, MEMORY_INSTANCE_METHODS } from './instance-memory.js';
 import {
   promptContribution,
   runInterceptorContribution,
@@ -20,6 +21,9 @@ import { MEMORY_SETTINGS_SURFACE } from './settings-surface.js';
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
     const proposalOwner = createMemoryProposalOwner();
+    for (const method of MEMORY_INSTANCE_METHODS) {
+      registrar.register('control', method, instanceMemoryControl);
+    }
     const tools = toolExtensionContribution(memoryToolExtension());
     for (const toolId of MEMORY_TOOL_NAMES) {
       registrar.register('tool', toolId, tools);

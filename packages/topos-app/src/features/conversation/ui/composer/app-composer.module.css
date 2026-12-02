@@ -9,8 +9,12 @@
 .launchpad {
   margin: 0 auto;
 }
+.launchpad :global(.tiptap) {
+  min-height: 56px;
+}
 
 .transcript {
+  box-sizing: border-box;
   width: min(var(--conversation-max-width), 100%);
   margin-inline: auto;
 }
@@ -54,7 +58,7 @@
   border-radius: var(--radius-panel);
   box-shadow: var(--material-shadow);
   padding: 8px;
-  background: var(--material-background);
+  background: var(--surface-overlay);
 }
 
 .menu button {
@@ -70,9 +74,7 @@
 
 .menu button:hover,
 .menu button:active {
-  background: var(--hover-bg);
-  border-width: var(--ant-btn-border-width);
-  border-style: var(--ant-btn-border-style);
+  background: var(--surface-row-hover);
 }
 
 .menu button:focus-visible {
@@ -92,7 +94,7 @@
   z-index: 0;
   padding: 14px var(--conversation-body-inset) 6px;
   /* 边界由这一圈画，折射带里不再含描边——否则与外投影之间夹出第二条边。 */
-  border: 1px solid var(--material-edge);
+  border: 1px solid var(--surface-border);
   border-radius: var(--composer-radius);
   background: transparent;
   box-shadow: var(--composer-shadow);
@@ -101,7 +103,7 @@
     background var(--motion);
 }
 
-/* 背景层与菜单是兄弟合成层，避免祖先的 backdrop-filter 截断菜单的背景采样。 */
+/* 输入表面与菜单分层绘制，不采样或模糊正文。 */
 .body::before {
   content: '';
   position: absolute;
@@ -110,11 +112,6 @@
   border-radius: inherit;
   background: var(--composer-background);
   pointer-events: none;
-}
-
-:global(html[data-bg-image='on']) .body::before {
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
@@ -152,7 +149,7 @@
   padding: 6px 10px;
   border: 1px solid var(--material-edge);
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   pointer-events: auto;
   color: hsl(var(--subtle));
   font-size: var(--fs-xs);
@@ -333,7 +330,7 @@
 }
 
 .toolbar:is([data-toolbar-fit='icons'], [data-toolbar-fit='tight'], [data-toolbar-fit='wrapped'])
-  :is([data-workspace-pick], [data-permission-pick], [data-composer-thinking])
+  [data-composer-thinking]
   > span {
   position: absolute;
   width: 1px;
@@ -367,7 +364,7 @@
 
 .toolbar[data-toolbar-fit='wrapped'] .toolbarRight {
   flex-basis: 100%;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .footer {
@@ -399,8 +396,97 @@
 .form [data-composer-model='true']:hover,
 .footer [data-workspace-pick='true']:hover,
 .footer [data-permission-pick='true']:hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
 }
 .form [data-composer-model='true'] {
   max-width: 210px;
+}
+
+.contextRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 4px 8px;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-xs);
+}
+.contextTools {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.toolbarRight :global([data-composer-input-actions]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.contextRow:has(> .contextTools:empty) {
+  display: none;
+}
+
+.toolbarRight :global([data-composer-addon-progress='true']) {
+  order: 1;
+}
+
+.body::before {
+  -webkit-backdrop-filter: var(--composer-filter, none);
+  backdrop-filter: var(--composer-filter, none);
+}
+:global(html[data-reduced-transparency]) .body::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .body::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.toolbar :is([data-workspace-pick], [data-permission-pick]) > span {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  white-space: nowrap;
+}
+.toolbar [data-workspace-pick] > span {
+  max-width: 8ch;
+}
+.toolbar [data-permission-pick] > span {
+  flex: none;
+}
+
+/* 两条轨道按宽度固定；长标签缩略不改变行数，额外动作保持可横向访问。 */
+.toolbarLeft {
+  max-width: 48%;
+}
+.toolbarRight {
+  min-width: 0;
+}
+.toolbarRight > div:has(> [data-composer-model='true']) {
+  flex: 1 1 96px;
+  min-width: 72px;
+}
+.toolbar:not([data-toolbar-fit='wrapped']) .toolbarRight {
+  flex: 1 1 0;
+}
+.toolbar[data-toolbar-fit='wrapped'] .toolbarLeft {
+  max-width: 100%;
+  flex: 1 1 100%;
+}
+.toolbar[data-toolbar-fit='wrapped'] .toolbarRight {
+  flex: 1 1 100%;
+  overflow-x: auto;
+}
+.toolbar[data-toolbar-fit='tight'] [data-workspace-pick] > span {
+  max-width: 4ch;
 }

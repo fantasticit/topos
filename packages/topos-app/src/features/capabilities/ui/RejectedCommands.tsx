@@ -1,4 +1,4 @@
-import { Warning } from '@phosphor-icons/react';
+import { TriangleAlert as Warning } from '@topos/ui/icons.js';
 import { useId } from 'react';
 
 import type { ShownRejection } from '@/features/capabilities/model/command-rejection.js';

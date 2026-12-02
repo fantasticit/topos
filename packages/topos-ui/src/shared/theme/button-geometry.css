@@ -1,0 +1,53 @@
+/* 基态保留相同边框槽，antd交互态只改变颜色，不推挤相邻工具。 */
+.ant-btn,
+.ant-btn:not(:disabled):not(.ant-btn-disabled):is(:hover, :active, :focus-visible) {
+  border-width: var(--ant-btn-border-width, 1px) !important;
+  border-style: var(--ant-btn-border-style, solid) !important;
+}
+
+.ant-btn {
+  box-sizing: border-box;
+  align-self: auto;
+  height: var(--control-h-md, 32px);
+  min-height: var(--control-h-md, 32px);
+  padding-block: 0;
+  margin-block: 0;
+  font-weight: 400;
+}
+.ant-btn.ant-btn-sm {
+  height: var(--control-h-sm, 28px);
+  min-height: var(--control-h-sm, 28px);
+}
+.ant-btn.ant-btn-lg {
+  height: var(--control-h-lg, 36px);
+  min-height: var(--control-h-lg, 36px);
+}
+
+/* 输入装饰层不改变同档控件高度，兼容插画包装的 display:contents。 */
+:root .ant-input-affix-wrapper {
+  box-sizing: border-box;
+  height: var(--control-h-md, 32px);
+  min-height: var(--control-h-md, 32px);
+  padding-block: 0;
+}
+:root .ant-input-affix-wrapper-sm {
+  height: var(--control-h-sm, 28px);
+  min-height: var(--control-h-sm, 28px);
+}
+:root .ant-input-affix-wrapper-lg {
+  height: var(--control-h-lg, 36px);
+  min-height: var(--control-h-lg, 36px);
+}
+
+/* 覆盖组件库的全属性过渡，布局属性不能随交互滑动。 */
+.ant-btn {
+  transition-property: color, background-color, border-color, opacity !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ant-btn {
+    transition: none !important;
+  }
+}
+html[data-motion='reduce'] .ant-btn {
+  transition: none !important;
+}

@@ -1,12 +1,13 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import {
-  ArrowClockwise,
+  RotateCw as ArrowClockwise,
   Folder,
   FolderOpen,
-  MagnifyingGlass,
-  Warning,
+  Search as MagnifyingGlass,
+  TriangleAlert as Warning,
   X,
-} from '@phosphor-icons/react';
+} from '@topos/ui/icons.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@topos/ui/controls.js';
 
@@ -387,15 +388,14 @@ export default function WorkspaceFileBrowser(props: {
         <section ref={previewRegion} className={styles.preview} tabIndex={-1} aria-label="文件预览">
           <div className={styles.previewContent}>
             {selected !== null && preview === null ? (
-              <Button
+              <BackButton
                 ref={bindPreviewAction}
                 className={styles.returnFileList ?? ''}
                 data-close-preview
-                type="text"
                 onClick={clearPreview}
               >
                 返回文件列表
-              </Button>
+              </BackButton>
             ) : null}
             {preview ? (
               <FilePreviewPane

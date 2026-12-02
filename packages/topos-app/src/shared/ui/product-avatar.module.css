@@ -1,3 +1,8 @@
+img.light,
+img.dark {
+  object-fit: cover;
+}
+
 .dark.dark {
   display: none;
 }

@@ -1,0 +1,85 @@
+[
+  {
+    "id": "terminal",
+    "title": "终端",
+    "placement": "task",
+    "description": "产品研发 / 核对项目配置与说明",
+    "blocks": [
+      {
+        "kind": "tabs",
+        "items": [
+          {
+            "title": "终端 1",
+            "blocks": [
+              {
+                "kind": "code",
+                "body": "$ pwd\n/workspace/product\n\n$ printf \"builder\\n\"\nbuilder\n\n$ _",
+                "title": "本地终端样例输出",
+                "fill": true
+              },
+              {
+                "kind": "field",
+                "title": "输入命令",
+                "name": "输入命令",
+                "control": "input",
+                "value": "",
+                "description": "Enter 仅更新预览，不执行命令。"
+              }
+            ]
+          },
+          {
+            "title": "终端 2",
+            "blocks": [
+              {
+                "kind": "code",
+                "body": "$ git status --short\n M README.md\n$ _",
+                "title": "检查记录",
+                "fill": true
+              }
+            ]
+          }
+        ],
+        "fill": true
+      },
+      {
+        "kind": "text",
+        "body": "输出仅保留有限滚动记录；关闭前确认需要保留的内容。"
+      }
+    ],
+    "paneWidth": 460,
+    "actions": [
+      {
+        "label": "新建"
+      },
+      {
+        "label": "中断"
+      },
+      {
+        "label": "关闭",
+        "dialog": "dialog-1"
+      }
+    ],
+    "dialogs": {
+      "dialog-1": {
+        "title": "关闭终端",
+        "blocks": [
+          {
+            "kind": "text",
+            "body": "关闭将结束此终端及其前台作业。其他终端保持不变。"
+          }
+        ],
+        "submit": "关闭预览终端",
+        "width": 640
+      }
+    },
+    "empty": {
+      "title": "尚未打开终端",
+      "description": "在当前任务的授权目录中新建终端。",
+      "action": {
+        "label": "新建终端"
+      }
+    },
+    "previewLabel": "终端",
+    "fill": true
+  }
+]

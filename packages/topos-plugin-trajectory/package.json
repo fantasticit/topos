@@ -2,14 +2,14 @@
   "name": "@topos/plugin-trajectory",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.12",
     "runtime": {
       "entry": "dist/plugin.js"
     },
     "capability": {
       "key": "trajectory",
       "title": "轨迹",
-      "description": "按运行与调用顺序查看当前会话的可核验记录。",
+      "description": "按运行与调用顺序核对当前对话的执行记录，适合排查运行问题。",
       "icon": {
         "kind": "symbol",
         "name": "pulse"
@@ -32,7 +32,8 @@
           "layout": "panel",
           "lifecycle": "runtime",
           "entry": "dist/surface-app/embedded.js",
-          "execution": "embedded"
+          "execution": "embedded",
+          "conversationMenu": "more"
         }
       ],
       "appActions": [],
@@ -46,7 +47,7 @@
       ]
     }
   },
-  "description": "Topos 轨迹插件：将会话回放投影为可搜索、可核验的运行轨迹",
+  "description": "轨迹插件：将会话回放投影为可搜索、可核验的运行轨迹",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

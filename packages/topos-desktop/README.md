@@ -1,4 +1,4 @@
-# 小搭桌面端
+# 梅莉桌面端
 
 > 您的桌面办公搭子。
 
@@ -36,8 +36,9 @@ Linux 依赖 **webkit2gtk**，安装说明见发行注记；不为它回退 Elec
 ## 打包
 
 ```bash
-pnpm --filter topos-desktop exec tauri build          # 本机切包
-pnpm --filter topos-desktop exec tauri build --target x86_64-apple-darwin
+cd packages/topos-desktop
+pnpm exec tauri build --config "$(node scripts/product-name.mjs config)"
+pnpm exec tauri build --target x86_64-apple-darwin --config "$(node scripts/product-name.mjs config)"
 ```
 
 `beforeBuildCommand` 会依次构建 `@topos/core` / `@topos/host` / `@topos/app`，
@@ -65,7 +66,7 @@ pnpm --filter topos-desktop exec tauri build --target x86_64-apple-darwin
 macOS 产物使用临时签名，未经 Apple 公证。首次打开如提示「已损坏」：
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/小搭.app
+xattr -dr com.apple.quarantine /Applications/梅莉.app
 ```
 
 ## 在 macOS 上打 Windows 包（应急，不是流水线走的路）
@@ -75,7 +76,8 @@ xattr -dr com.apple.quarantine /Applications/小搭.app
 
 ```sh
 PATH="/opt/homebrew/opt/llvm/bin:$PATH" \
-  pnpm exec tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc
+  pnpm exec tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc \
+    --config "$(node scripts/product-name.mjs config)"
 ```
 
 三条前置，**每一条的报错都不提示该怎么办**，所以写在这里：
@@ -93,8 +95,9 @@ PATH="/opt/homebrew/opt/llvm/bin:$PATH" \
 的事故，出事点正是这两个给成了 arm64。
 
 ```sh
-file src-tauri/target/x86_64-pc-windows-msvc/release/topos-desktop.exe
-file src-tauri/binaries/topos-host-x86_64-pc-windows-msvc.exe
+product=$(node scripts/product-name.mjs)
+file -b "src-tauri/target/x86_64-pc-windows-msvc/release/$product.exe"
+file -b src-tauri/binaries/topos-host-x86_64-pc-windows-msvc.exe
 ```
 
 ## 本机联调

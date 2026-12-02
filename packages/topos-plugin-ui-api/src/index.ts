@@ -1,4 +1,4 @@
-export const PLUGIN_SURFACE_PROTOCOL = Object.freeze({ major: 1, minor: 5 });
+export const PLUGIN_SURFACE_PROTOCOL = Object.freeze({ major: 1, minor: 8 });
 
 export type {
   PluginSurfaceDeclaration,
@@ -43,3 +43,13 @@ export {
 export { randomSurfaceId } from './random-id.js';
 
 export { surfaceRootOptions } from './surface-root.js';
+
+export {
+  SurfaceLifecycleRegistry,
+  connectWindowLifecycle,
+  type SurfaceCheckpoint,
+  type SurfaceLifecycleParticipant,
+  type LifecycleControlPort,
+  type WindowLifecycleIdentity,
+} from './surface-lifecycle.js';
+export type { DockIconState } from '@topos/plugin-contract';

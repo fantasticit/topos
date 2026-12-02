@@ -151,7 +151,7 @@ pnpm lint        退出码 1    ← 一条在另一个 agent 的文件上
 ## 六、怎么验（起手就跑）
 
 ```bash
-cd /Users/zhaoxu/Documents/topos
+cd <home>/Documents/topos
 pnpm --filter @topos/core --filter @topos/host build          # host/cli 用例现在读 src，但桌面端读 dist
 node -e "import('./packages/topos-desktop/scripts/build-sidecar.mjs').then(m=>m.stageSidecar())"
 pnpm typecheck && pnpm lint && pnpm test

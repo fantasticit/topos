@@ -50,8 +50,8 @@
    * 这一格——写在 `background` 上的话，指针一扫过卡片底色会跳回实色。
    */
   --card-surface-bg: var(--surface-content);
-  background: var(--card-surface-bg);
-  border: 1px solid hsl(var(--border));
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   padding: var(--space-card);
   text-align: left;
@@ -177,8 +177,8 @@
   margin: 12px 0 4px;
 }
 .instance {
-  background: var(--surface-content);
-  border: 1px solid hsl(var(--border));
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
   display: flex;
   justify-content: space-between;
@@ -248,7 +248,7 @@
   gap: 18px;
   padding: 20px;
   margin-top: 12px;
-  background: hsl(var(--muted) / 0.45);
+  background: var(--surface-control);
   border-radius: var(--radius-card);
   font: inherit;
   color: inherit;
@@ -272,7 +272,7 @@
   display: grid;
   justify-items: center;
   gap: 16px;
-  background: hsl(var(--muted) / 0.3);
+  background: var(--surface-card);
   border-radius: var(--radius-card);
   padding: 32px 20px;
   text-align: center;

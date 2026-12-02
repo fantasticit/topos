@@ -13,9 +13,17 @@ export default defineConfig({
     ...inherited.resolve,
     alias: Object.fromEntries(
       Object.entries({
+        '@topos/plugin-assistant-channels/transport': path.resolve(
+          __dirname,
+          '../topos-plugin-assistant-channels/src/transport.ts',
+        ),
         '@topos/plugin-assistant-channels': path.resolve(
           __dirname,
           '../topos-plugin-assistant-channels/src/index.ts',
+        ),
+        '@test-plugin/companions': path.resolve(
+          __dirname,
+          '../topos-plugin-companions/src/plugin.ts',
         ),
         '@test-plugin/artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/plugin.ts'),
         '@test-plugin/automation': path.resolve(
@@ -114,6 +122,10 @@ export default defineConfig({
           '../topos-plugin-memory/src/node/index.ts',
         ),
         '@topos/plugin-memory': path.resolve(__dirname, '../topos-plugin-memory/src/index.ts'),
+        '@topos/plugin-mcp/connectors': path.resolve(
+          __dirname,
+          '../topos-plugin-mcp/src/connectors/index.ts',
+        ),
         '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
         '@topos/plugin-runtime': path.resolve(__dirname, '../topos-plugin-runtime/src/index.ts'),
         '@topos/plugin-external-agent/node': path.resolve(
@@ -238,6 +250,11 @@ export default defineConfig({
         '@cli': path.resolve(__dirname, '../topos-cli/src'),
         '@cli-test': path.resolve(__dirname, '../topos-cli/test'),
         ...inheritedAliases,
+        '@/assets': path.resolve(__dirname, '../topos-app/src/assets'),
+        '@/app': path.resolve(__dirname, '../topos-app/src/app'),
+        '@/features': path.resolve(__dirname, '../topos-app/src/features'),
+        '@/platform': path.resolve(__dirname, '../topos-app/src/platform'),
+        '@/shared': path.resolve(__dirname, '../topos-app/src/shared'),
       }).sort(([left], [right]) => right.length - left.length),
     ),
   },

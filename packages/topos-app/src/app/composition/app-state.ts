@@ -27,18 +27,14 @@ export interface AppState {
    */
   readonly overlay: 'none' | 'settings' | 'palette';
   readonly settingsPane?: 'appearance' | SettingsPane | undefined;
+  readonly settingsSection?: string | undefined;
   readonly route: MainRoute;
   /**
    * 插件页里正开着哪个插件的配置二级页（topos-plugin-config-subpage 裁决 2）。只在 `route === 'plugins'`
    * 时有意义：`reduceApp` 保证任何离开插件页的动作、以及侧栏再点「插件」，都把它清掉。
    */
   readonly pluginConfig?:
-    | {
-        readonly pluginId: string;
-        readonly returnSettings?:
-          { readonly pane: SettingsPane; readonly title: string } | undefined;
-      }
-    | undefined;
+    import('@/app/routing/navigation-location.js').PluginConfigLocation | undefined;
   readonly scheme: 'light' | 'dark';
   readonly schemePreference?: SchemePreference | undefined;
   readonly systemScheme?: 'light' | 'dark' | undefined;
@@ -107,19 +103,8 @@ export function initialState(): AppState {
     skin: NATIVE_SKIN,
     skins: [],
     sessions: [],
-    /*
-     * **开箱即完全访问。**
-     *
-     * 这一档不经沙箱接缝（`topos-sandbox` D2）：工作区边界不生效，命令改得动本机
-     * 任何文件。把它定成缺省是一次显式的产品决定——省掉每开一个会话先拨一次开关，
-     * 代价是那道边界从第一句话起就不在。
-     *
-     * **只有这一处放宽**，两道闸没跟着开：宿主对"客户端没说"仍兜底
-     * `workspace-write`（`control.ts` 的 `sandboxOf`），运行时关键路径照旧挡在
-     * 不受限分支之前（`guard.ts` 的 `runtimeCriticalOutside`）——完全访问放开的是
-     * 工作区之外的读写，不是让 agent 去改自己的会话日志与审计链。
-     */
-    sandboxMode: 'danger-full-access',
+    // 初次输入使用只读权限，完全访问仍须用户在输入框中显式确认。
+    sandboxMode: 'read-only',
     workspaceId: '',
     sidebarCollapsed: false,
     appShortcuts: loadAppShortcuts(),
@@ -131,17 +116,22 @@ export function initialState(): AppState {
 export const initialStateFrom = (value: AppState | undefined): AppState => value ?? initialState();
 
 export type AppAction =
+  | {
+      readonly type: 'restore-location';
+      readonly location: import('@/app/routing/navigation-location.js').NavigationLocation;
+    }
   | PreferenceAction
   | { readonly type: 'appearance-commit'; readonly id: number }
   | {
       readonly type: 'open-settings';
       readonly pane?: 'appearance' | SettingsPane;
+      readonly section?: string;
     }
   | { readonly type: 'close-settings' }
   | { readonly type: 'open-palette' }
   | { readonly type: 'close-palette' }
   | { readonly type: 'select-session'; readonly sessionId: string }
-  | { readonly type: 'route'; readonly route: AppState['route'] }
+  | { readonly type: 'route'; readonly route: AppState['route']; readonly root?: boolean }
   | {
       readonly type: 'open-plugin-config';
       readonly pluginId: string;
@@ -188,7 +178,12 @@ export type AppAction =
  */
 function reduceOverlay(state: AppState, action: AppAction): AppState | undefined {
   if (action.type === 'open-settings') {
-    return { ...state, overlay: 'settings', settingsPane: action.pane };
+    return {
+      ...state,
+      overlay: 'settings',
+      settingsPane: action.pane,
+      settingsSection: action.section,
+    };
   }
   if (action.type === 'close-settings') {
     return { ...state, overlay: 'none' };
@@ -244,6 +239,19 @@ function reducePluginConfig(state: AppState, action: AppAction): AppState | unde
 }
 
 export function reduceApp(state: AppState, action: AppAction): AppState {
+  if (action.type === 'restore-location') {
+    const target = action.location;
+    return {
+      ...state,
+      route: target.route,
+      workspaceId: target.workspaceId,
+      currentSessionId: target.sessionId,
+      overlay: target.settings ? 'settings' : 'none',
+      settingsPane: target.settings?.pane,
+      settingsSection: target.settings?.section,
+      pluginConfig: target.pluginConfig,
+    };
+  }
   if (action.type === 'appearance-commit') {
     return { ...state, appearanceCommitId: action.id };
   }

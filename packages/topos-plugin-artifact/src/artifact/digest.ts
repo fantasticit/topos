@@ -26,7 +26,7 @@ export const ARTIFACT_DIGEST_ALGORITHM = 'SHA-256';
 
 /** 计算内容摘要，返回小写十六进制串。 */
 export async function digestOf(content: Uint8Array): Promise<string> {
-  // Uint8Array 可能是某个更大 buffer 的视图，必须按视图范围切片再交给 subtle，
+  // Uint8Array 可能是某个更大 buffer 的视图，必须按视图范围分段再交给 subtle，
   // 否则整块 buffer 都会被算进去——而那正是「同样内容不同摘要」这类灵异事故的来源。
   const view = content.buffer.slice(
     content.byteOffset,

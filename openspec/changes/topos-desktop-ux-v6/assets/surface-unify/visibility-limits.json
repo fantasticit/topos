@@ -1,0 +1,92 @@
+[
+  {
+    "wallpaper": "morning",
+    "scheme": "light",
+    "maximum": 47,
+    "atMaximum": 4.588633316907371,
+    "atNext": 4.4457034111734215,
+    "sharedMaximum": 46,
+    "atShared": 4.734846153389315
+  },
+  {
+    "wallpaper": "morning",
+    "scheme": "dark",
+    "maximum": 37,
+    "atMaximum": 4.640409960063338,
+    "atNext": 4.487759410747035,
+    "sharedMaximum": 37,
+    "atShared": 4.640409960063338
+  },
+  {
+    "wallpaper": "moon-forest",
+    "scheme": "light",
+    "maximum": 46,
+    "atMaximum": 4.564977978234716,
+    "atNext": 4.419013568395286,
+    "sharedMaximum": 46,
+    "atShared": 4.564977978234716
+  },
+  {
+    "wallpaper": "moon-forest",
+    "scheme": "dark",
+    "maximum": 37,
+    "atMaximum": 4.640409960063338,
+    "atNext": 4.487759410747035,
+    "sharedMaximum": 37,
+    "atShared": 4.640409960063338
+  },
+  {
+    "wallpaper": "afternoon",
+    "scheme": "light",
+    "maximum": 46,
+    "atMaximum": 4.615088742877529,
+    "atNext": 4.469041935903033,
+    "sharedMaximum": 46,
+    "atShared": 4.615088742877529
+  },
+  {
+    "wallpaper": "afternoon",
+    "scheme": "dark",
+    "maximum": 37,
+    "atMaximum": 4.640409960063338,
+    "atNext": 4.487759410747035,
+    "sharedMaximum": 37,
+    "atShared": 4.640409960063338
+  },
+  {
+    "wallpaper": "dusk",
+    "scheme": "light",
+    "maximum": 46,
+    "atMaximum": 4.637659600301741,
+    "atNext": 4.491570707333224,
+    "sharedMaximum": 46,
+    "atShared": 4.637659600301741
+  },
+  {
+    "wallpaper": "dusk",
+    "scheme": "dark",
+    "maximum": 38,
+    "atMaximum": 4.5174304128224305,
+    "atNext": 4.370498302901975,
+    "sharedMaximum": 37,
+    "atShared": 4.670524297685234
+  },
+  {
+    "wallpaper": "rain",
+    "scheme": "light",
+    "maximum": 46,
+    "atMaximum": 4.582077099269545,
+    "atNext": 4.436082167105065,
+    "sharedMaximum": 46,
+    "atShared": 4.582077099269545
+  },
+  {
+    "wallpaper": "rain",
+    "scheme": "dark",
+    "maximum": 38,
+    "atMaximum": 4.502037782145207,
+    "atNext": 4.355342951481547,
+    "sharedMaximum": 37,
+    "atShared": 4.654900214072346
+  }
+]

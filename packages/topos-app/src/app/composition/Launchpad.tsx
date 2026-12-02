@@ -1,5 +1,10 @@
+import { IdentityAvatar } from '@topos/ui/v6.js';
+import avatar from '@/assets/meyli/meyli-portrait-256.png';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from '@/shared/ui/panes.module.css';
+const logo = new URL('../../assets/meyli/logos/meyli-wordmark-ink.svg', import.meta.url).href;
+const darkLogo = new URL('../../assets/meyli/logos/meyli-wordmark-white.svg', import.meta.url).href;
+import local from './launchpad-v6.module.css';
 
 /*
  * 从 `AppPanes.tsx` 搬出来单独成文件：起始页是首屏，而那个文件里还住着插件、扩展能力、
@@ -14,12 +19,18 @@ export function Launchpad(props: { userName?: string | undefined }) {
   const name = (props.userName ?? '').trim();
   return (
     <section data-view="launchpad" data-empty-thread="false" className={styles.launchpad}>
-      <h1 className={styles.title} data-launchpad-greeting={name === '' ? 'none' : name}>
-        {name === '' ? '今天想推进什么？' : `${name}，今天想推进什么？`}
-      </h1>
-      <p className={styles.hint} data-launchpad-description="true">
-        {BRAND_NAME} 会结合当前工作区、文件与能力，持续完成这项工作
-      </p>
+      <div className={local.brand}>
+        <IdentityAvatar src={avatar} name={BRAND_NAME} size={36} />
+        <span className={local.wordmark}>
+          <img src={logo} className={local.light} alt={BRAND_NAME} />
+          <img src={darkLogo} className={local.dark} alt="" aria-hidden="true" />
+        </span>
+      </div>
+      {name === '' ? null : (
+        <p className={local.greeting} data-launchpad-greeting={name}>
+          {name}，今天想完成什么？
+        </p>
+      )}
     </section>
   );
 }

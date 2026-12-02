@@ -5,7 +5,7 @@
   height: 100%;
   min-height: 220px;
   overflow: hidden;
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .player {
@@ -45,10 +45,10 @@
   height: 38px;
   flex: none;
   place-items: center;
-  border: 0;
+  border-color: transparent;
   border-radius: 50%;
-  background: hsl(var(--foreground));
-  color: var(--surface-content);
+  background: var(--surface-control);
+  color: hsl(var(--foreground));
   cursor: pointer;
 }
 
@@ -92,7 +92,7 @@
   margin: 0;
   padding: 24px;
   overflow-y: auto;
-  background: var(--surface-content);
+  background: var(--surface-card);
   color: hsl(var(--foreground) / 0.68);
   text-align: center;
 }

@@ -1,0 +1,198 @@
+{
+  "name": "@topos/plugin-companions",
+  "version": "0.0.1",
+  "description": "唯一梅莉与既有专家对话",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "assets"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test gallery --ext .ts,.tsx --max-warnings=0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "antd": "^6.6.0",
+    "@phosphor-icons/react": "^2.1.10"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@topos/plugin-work": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "vite": "^6.0.3",
+    "@testing-library/react": "^16.2.0",
+    "jsdom": "^26.0.0"
+  },
+  "toposPlugin": {
+    "protocol": "1.11",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "companions",
+      "title": "伙伴",
+      "description": "本机长期伙伴与独立讨论记录。",
+      "icon": {
+        "kind": "symbol",
+        "name": "contact-round"
+      },
+      "defaultEnabled": true,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-team",
+          "range": "^0.0.1",
+          "required": true
+        },
+        {
+          "id": "@topos/plugin-memory",
+          "range": "^0.0.1",
+          "required": false
+        },
+        {
+          "id": "@topos/plugin-automation",
+          "range": "^0.0.1",
+          "required": false
+        },
+        {
+          "id": "@topos/plugin-skill",
+          "range": "^0.0.1",
+          "required": false
+        }
+      ],
+      "requires": [
+        "@topos/plugin-team"
+      ],
+      "modelSlots": []
+    },
+    "declares": {
+      "controls": [
+        "companions.create",
+        "companions.list",
+        "companions.roster",
+        "companions.follow",
+        "companions.get",
+        "companions.update",
+        "companions.ensure-main",
+        "companions.set-status",
+        "companions.resources",
+        "companions.connection",
+        "companions.transfer",
+        "companions.import",
+        "conversations.create",
+        "conversations.list",
+        "conversations.get",
+        "conversations.ensure-thread",
+        "conversations.send",
+        "conversations.read",
+        "conversations.react",
+        "conversations.recover",
+        "conversations.stop",
+        "handoff.accept",
+        "handoff.status",
+        "handoff.cancel",
+        "companions.sidebar",
+        "companions.definitions",
+        "companions.import-availability",
+        "companions.memory.list",
+        "companions.memory.create",
+        "companions.memory.remove",
+        "companions.memory.background.get",
+        "companions.memory.background.update",
+        "companions.memory.update",
+        "companions.tools",
+        "companions.reset",
+        "companions.comment"
+      ],
+      "tools": [],
+      "prompts": [],
+      "surfaces": [
+        {
+          "id": "companions-home",
+          "title": "伙伴",
+          "icon": "users-three",
+          "slot": "route",
+          "layout": "page",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "headingOwner": "surface",
+          "sidebarSection": {
+            "method": "companions.sidebar",
+            "order": 50
+          }
+        }
+      ],
+      "appActions": [],
+      "catalogs": [],
+      "events": [],
+      "interceptors": [],
+      "sessionProjections": [
+        {
+          "id": "companions.sessions"
+        }
+      ],
+      "sessionPolicies": [],
+      "runs": [
+        {
+          "id": "companions.isolation"
+        }
+      ],
+      "backgroundServices": [
+        {
+          "id": "companions.runtime"
+        }
+      ],
+      "summonProviders": [
+        {
+          "id": "companions.snapshots"
+        }
+      ],
+      "providedSlots": [],
+      "consumedSlots": [],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "伙伴与对话记录",
+          "dataDir": "companions"
+        }
+      ],
+      "internalTerms": []
+    }
+  },
+  "optionalDependencies": {
+    "@topos/plugin-memory": "workspace:*"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
+  }
+}

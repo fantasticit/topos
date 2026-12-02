@@ -40,7 +40,7 @@ export const DEFAULT_CONVERT_TIMEOUT_MS = 120_000;
 const VERSION_TIMEOUT_MS = 30_000;
 
 /**
- * 预置进新用户目录的配置：不更新文档里的链接与字段、不执行宏、不启用 OLE / DDE（S3）。
+ * 预置进新用户目录的配置：不更新文档里的链接与字段、不执行宏、不启用 OLE / DDE（文档转换）。
  *
  * 键名与取值逐条对过 LibreOffice 的配置模式（`officecfg/registry/schema/org/openoffice/Office/`
  * 下 `Writer.xcs` / `Calc.xcs` / `Common.xcs`，2026-10-15 取自 LibreOffice/core master）：

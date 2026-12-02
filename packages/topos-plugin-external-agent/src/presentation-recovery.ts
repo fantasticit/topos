@@ -4,6 +4,7 @@ import type { ExternalTask, TaskEvent, TaskJournal } from './task-types.js';
 import { restoreTurnSummaries } from './turn-history.js';
 
 export interface ExternalPresentationRecoveryPort {
+  readonly restoreFooters?: ((task: ExternalTask) => Promise<void>) | undefined;
   readonly restoreVersions: (task: ExternalTask) => Promise<void>;
   readonly restoreFiles: (
     task: ExternalTask,
@@ -42,10 +43,11 @@ export async function recoverExternalPresentation(
 ): Promise<void> {
   await manager.recover();
   for (const task of await manager.repository.list()) {
-    if (!shouldRestore(task)) {
-      continue;
-    }
     try {
+      await presentation.restoreFooters?.(task);
+      if (!shouldRestore(task)) {
+        continue;
+      }
       await restoreTask(manager, presentation, task);
     } catch (error) {
       onFailure(task, error);

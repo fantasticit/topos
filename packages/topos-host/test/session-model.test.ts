@@ -132,7 +132,7 @@ describe('会话级模型', () => {
       // 全局默认是甲，这次点名了乙。
       expect(transport.requests[0]?.model).toBe('乙模型');
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -150,7 +150,7 @@ describe('会话级模型', () => {
 
       expect((await host.listModels()).currentId).toBe('p1');
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -169,7 +169,7 @@ describe('会话级模型', () => {
 
       expect(transport.requests[0]?.model).toBe('甲模型');
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -198,7 +198,7 @@ describe('会话级模型', () => {
       // 退回全局默认的话，第二次会是甲。
       expect(transport.requests.map((one) => one.model)).toEqual(['乙模型', '乙模型']);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -212,7 +212,7 @@ describe('会话级模型', () => {
 
       await expect(host.submit('s1', '干点活', 'workspace-write', '没有这个')).rejects.toThrow();
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 });

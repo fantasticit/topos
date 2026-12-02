@@ -1,0 +1,39 @@
+.back:global(.ant-btn) {
+  align-self: flex-start;
+  justify-content: flex-start;
+  width: max-content;
+  max-width: 100%;
+  padding-inline: 6px;
+  gap: 8px;
+  color: var(--text-readable-secondary);
+  background: transparent;
+}
+.back:global(.ant-btn):hover {
+  color: var(--text-primary);
+  background: var(--surface-row-hover);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.heading h1 {
+  margin: 0;
+  font-size: var(--fs-settings-back);
+  font-weight: 500;
+  line-height: 1.1;
+}
+.arrow:global(.ant-btn) {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
+.back:global(.ant-btn):focus-visible {
+  outline: 2px solid var(--text-readable-secondary);
+  outline-offset: 2px;
+}

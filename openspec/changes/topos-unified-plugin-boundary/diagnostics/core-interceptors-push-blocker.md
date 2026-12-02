@@ -45,7 +45,7 @@ runAgentLoop
 执行：
 
 ```bash
-env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/usr/bin:/bin" \
+env PATH="<home>/.nvm/versions/node/v24.21.0/bin:<home>/.local/bin:/usr/bin:/bin" \
   pnpm --filter @topos/core exec vitest run test/loop/interceptors.test.ts --reporter=verbose
 ```
 
@@ -227,7 +227,7 @@ const brittle: SessionLog = {
 ### 7.1 最小复验
 
 ```bash
-env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/usr/bin:/bin" \
+env PATH="<home>/.nvm/versions/node/v24.21.0/bin:<home>/.local/bin:/usr/bin:/bin" \
   pnpm --filter @topos/core exec vitest run test/loop/interceptors.test.ts --reporter=verbose
 ```
 
@@ -237,7 +237,7 @@ env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/
 ### 7.2 相邻接口回归
 
 ```bash
-env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/usr/bin:/bin" \
+env PATH="<home>/.nvm/versions/node/v24.21.0/bin:<home>/.local/bin:/usr/bin:/bin" \
   pnpm --filter @topos/core exec vitest run \
     test/loop/interceptors.test.ts \
     test/loop/presentation-materialization.test.ts \
@@ -249,10 +249,10 @@ env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/
 ### 7.3 包级门禁
 
 ```bash
-env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/usr/bin:/bin" \
+env PATH="<home>/.nvm/versions/node/v24.21.0/bin:<home>/.local/bin:/usr/bin:/bin" \
   pnpm --filter @topos/core typecheck
 
-env PATH="/Users/custw/.nvm/versions/node/v24.21.0/bin:/Users/custw/.local/bin:/usr/bin:/bin" \
+env PATH="<home>/.nvm/versions/node/v24.21.0/bin:<home>/.local/bin:/usr/bin:/bin" \
   pnpm --filter @topos/core test
 ```
 

@@ -1,2 +1,2 @@
 /** 平台对用户自称的名字（界面里「内置」那一位）；本插件界面只在说明对比时提到它。 */
-export const BRAND_NAME = '小搭';
+export const BRAND_NAME = '梅莉';

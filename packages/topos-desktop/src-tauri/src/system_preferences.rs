@@ -175,7 +175,7 @@ pub(super) async fn request_notification_permission() -> Result<NotificationPerm
     .map_err(|_| "系统没有及时返回通知授权结果。请稍后重试。".to_string())?
     .map_err(|error| format!("系统没有返回通知授权结果：{error}"))?
   {
-    return Err("系统无法处理通知授权请求。请在系统设置中检查小搭的通知权限。".into());
+    return Err("系统无法处理通知授权请求。请在系统设置中检查梅莉的通知权限。".into());
   }
   notification_permission().await
 }
@@ -291,8 +291,8 @@ mod tests {
   #[test]
   fn windows_启动命令为可执行路径加引号() {
     assert_eq!(
-      windows_command(std::path::Path::new(r"C:\Program Files\小搭\topos.exe")),
-      r#""C:\Program Files\小搭\topos.exe" --background"#,
+      windows_command(std::path::Path::new(r"C:\Program Files\梅莉\topos.exe")),
+      r#""C:\Program Files\梅莉\topos.exe" --background"#,
     );
   }
 
@@ -318,7 +318,7 @@ mod tests {
       "/workspace/target/debug/topos-desktop",
     )));
     assert!(is_packaged_macos_executable(std::path::Path::new(
-      "/Applications/小搭.app/Contents/MacOS/topos-desktop",
+      "/Applications/梅莉.app/Contents/MacOS/topos-desktop",
     )));
   }
 
@@ -346,5 +346,24 @@ mod tests {
     );
     assert!(result.is_err());
     assert!(!enabled.get());
+  }
+}
+
+/// 固定目标，页面无法传入任意系统协议或命令。
+pub(super) fn open_notification_settings(app: &AppHandle) -> Result<(), String> {
+  #[cfg(target_os = "macos")]
+  let target = "x-apple.systempreferences:com.apple.Notifications-Settings.extension";
+  #[cfg(target_os = "windows")]
+  let target = "ms-settings:notifications";
+  #[cfg(any(target_os = "macos", target_os = "windows"))]
+  {
+    tauri_plugin_opener::OpenerExt::opener(app)
+      .open_url(target, None::<&str>)
+      .map_err(|_| "无法打开系统通知设置，请从系统设置中打开通知。".to_string())
+  }
+  #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+  {
+    let _ = app;
+    Err("请在系统设置中打开应用通知权限。".to_string())
   }
 }

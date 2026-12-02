@@ -247,7 +247,7 @@ function previewBridge() {
     files: LIBRARY,
     mentions: GROUP_LISTING.members
       .filter((one) => one.lead !== true)
-      .map((one) => ({ id: one.id, label: one.name, detail: `@${one.id} · 小搭内置` })),
+      .map((one) => ({ id: one.id, label: one.name, detail: `@${one.id} · 梅莉内置` })),
   });
   /*
    * 首轮拉取（`bootstrapHost`）问的就是这两条，而它们的答案决定了引导页判不判成

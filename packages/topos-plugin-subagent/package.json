@@ -97,7 +97,7 @@
       "metrics": [
         {
           "key": "expert-dispatch",
-          "title": "Agent · 子代理"
+          "title": "协作任务"
         }
       ],
       "backgroundServices": [],
@@ -117,7 +117,7 @@
       ]
     }
   },
-  "description": "Topos 子代理：上下文防火墙——账本、投递、子会话驱动与三件套工具",
+  "description": "子代理：上下文防火墙——账本、投递、子会话驱动与三件套工具",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

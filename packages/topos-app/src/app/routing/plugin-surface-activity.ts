@@ -10,7 +10,9 @@ export interface SurfaceActivity {
 }
 
 /** 页面切换取消的请求可由首次挂载在返回后重试。 */
-export class SurfaceNotVisibleError extends Error {}
+export class SurfaceNotVisibleError extends Error {
+  override readonly name = 'SurfaceNotVisibleError';
+}
 
 /** 主题请求只更改本地订阅意图；真正连接宿主由主题桥的可见性控制。 */
 export function runSurfaceRequest<T>(
@@ -21,7 +23,7 @@ export function runSurfaceRequest<T>(
   if (capability === 'topic.subscribe' || capability === 'topic.unsubscribe') {
     return operation();
   }
-  if (capability === 'navigation.open') {
+  if (capability === 'navigation.open' || capability === 'navigation.history') {
     // 导航由当前页面主动发起，成功后会隐藏自身；只在执行前核验可见性。
     if (!activity.isVisible()) {
       return Promise.reject(new SurfaceNotVisibleError('界面隐藏期间不可执行此操作。'));

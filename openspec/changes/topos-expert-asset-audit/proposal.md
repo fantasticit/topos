@@ -56,8 +56,8 @@ topos 这一侧的事实（都有唯一真相，不是本文件自造的）：
 
 ## 四、别人机器上的绝对路径（5 处）
 
-`/home/weizhena/AIcoding/aicoding-history/...`（technical-documentation-engineer 的中英两份
-技能）与 `/Users/johanzheng/.workbuddy/plugins/...`（workspace-builder 的 README）。
+`<home>/AIcoding/aicoding-history/...`（technical-documentation-engineer 的中英两份
+技能）与 `<home>/.workbuddy/plugins/...`（workspace-builder 的 README）。
 前者换成 `drafts/aicoding-history/`，后者换成本仓路径。
 
 ## 五、上一轮漏掉的两处自建落点
@@ -85,10 +85,10 @@ topos 这一侧的事实（都有唯一真相，不是本文件自造的）：
 - 不许出现别家宿主的产品名（**逐行判**，协议常量那一行豁免——按整份文件豁免的话，
   一份含协议常量的文件里再混进一句"用某某宿主的内置 Python"也会被一起放行，
   那正是这条第一次跑出来时的形态）；
-- 不许写某人机器上的绝对路径（`/home/x/` 与 `/Users/x/`）。
+- 不许写某人机器上的绝对路径（`<home>/` 与 `<home>/`）。
 
 三条都做过变异检验：把 `TeamCreate`、`WorkBuddy expert plugin`、
-`/Users/johanzheng/...` 分别放回去，对应那条当场变红。
+`<home>/...` 分别放回去，对应那条当场变红。
 
 ## 已知口子
 

@@ -1,4 +1,9 @@
-import { ChatCircleDots, Files, NotePencil, Plug } from '@phosphor-icons/react';
+import {
+  MessageCircleMore as ChatCircleDots,
+  Files,
+  SquarePen as NotePencil,
+  Plug,
+} from '@topos/ui/icons.js';
 import { Button, ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 
@@ -92,7 +97,6 @@ function Preview() {
           <ShellTitlebarTools
             collapsed={sidebarCollapsed}
             shortcuts={DEFAULT_APP_SHORTCUTS}
-            onSearch={() => recordShellAction('search')}
             actions={{
               toggleSidebar: () => recordShellAction('toggle-sidebar'),
               onNew: () => recordShellAction('new-task'),

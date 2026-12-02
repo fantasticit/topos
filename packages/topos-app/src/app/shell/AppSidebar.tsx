@@ -1,31 +1,33 @@
-import { Popover } from 'antd';
-import { Button } from '@topos/ui/controls.js';
-import type { ReactNode } from 'react';
+import { desktopUpdateAdapter } from '@/platform/desktop/desktop-system.js';
+import { useOnlineUpdate } from '@/features/diagnostics/application/index.js';
+import { OnlineUpdateNotice } from '@/features/diagnostics/index.js';
+import { useAppVersion } from '@/shared/lib/use-app-version.js';
+import { Tooltip } from 'antd';
+import { Settings } from '@topos/ui/icons.js';
+import { SidebarTaskFilter } from './SidebarTaskFilter.js';
+import { useTaskManagement } from '@/features/conversation/index.js';
+import { taskViewSessions } from '@/features/conversation/model/index.js';
 import {
-  CaretDown,
-  ChatCircleDots,
-  Check,
-  CheckCircle,
-  CircleNotch,
-  Clock,
-  FunnelSimple,
-  GearSix,
   ListChecks,
-  NotePencil,
+  Search as MagnifyingGlass,
   Plus,
-  SquaresFour,
-  WarningCircle,
-} from '@phosphor-icons/react';
-import { useMemo, useState, type ComponentType } from 'react';
+  CirclePlus as PlusCircle,
+  Plug,
+  UserRound,
+} from '@topos/ui/icons.js';
+import { Button } from '@topos/ui/controls.js';
+import { Popover } from 'antd';
+import type { ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ComponentType } from 'react';
+import { useShellContributions } from './shell-contributions.js';
 
 import { type AppAction, type AppState } from '@/app/composition/app-state.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
 import { shortcutAriaKeys, shortcutLabel } from '@/features/preferences/index.js';
+import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { splitAtOrder } from '@/shared/lib/nav-order.js';
 import { byRecency } from '@/shared/lib/recency.js';
-import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
-import { BrandLockup } from '../../shared/ui/BrandLockup.js';
 import styles from '../../shared/ui/sidebar.module.css';
 import {
   PRIMARY_NAV,
@@ -36,14 +38,13 @@ import {
   type PrimaryNavId,
 } from '../routing/nav.js';
 import nav from './nav-item.module.css';
-import { TaskCountsLabel, TaskListEmpty } from './SidebarTaskLabel.js';
-import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
-import { SidebarTooltip } from './SidebarTooltip.js';
-import { SidebarVersion } from './SidebarVersion.js';
 import { SidebarPluginNavigation } from './SidebarPluginNavigation.js';
+import { TaskListEmpty } from './SidebarTaskLabel.js';
+import { SidebarTooltip } from './SidebarTooltip.js';
+import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 
-const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
-  catalog: SquaresFour,
+const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number; strokeWidth?: number }>> = {
+  catalog: Plug,
 };
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
@@ -51,12 +52,15 @@ const NAV_LABELS: Record<PrimaryNavId, string> = {
 };
 
 export function AppSidebar(props: {
+  readonly displayName?: string | undefined;
   readonly additionalNav?: readonly {
     id: MainRoute;
     title: string;
     icon: ReactNode;
     /** 进侧栏一级；缺省进入动态「更多」菜单。 */
     primary?: boolean;
+    extension?: boolean;
+    collectionPlacement?: 'resources' | undefined;
     /** 一级入口的排位，与平台入口共用一根 order 数轴。 */
     order?: number | undefined;
   }[];
@@ -93,8 +97,17 @@ export function AppSidebar(props: {
   readonly onRevealWorkspace?: (workspaceId: string) => void;
 }) {
   const { state, dispatch } = props;
+  const version = useAppVersion();
+  const [updateAdapter] = useState(desktopUpdateAdapter);
+  const update = useOnlineUpdate(true, updateAdapter);
+  const contributions = useShellContributions();
+  const management = useTaskManagement();
+  const setEntries = management?.setEntries;
+  useEffect(() => {
+    setEntries?.((props.additionalNav ?? []).map((item) => ({ id: item.id, title: item.title })));
+  }, [props.additionalNav, setEntries]);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [showAllSessions, setShowAllSessions] = useState(false);
-  const [tasksCollapsed, setTasksCollapsed] = useState(false);
   const [collapsedTasksOpen, setCollapsedTasksOpen] = useState(false);
   const [phaseFilter, setPhaseFilter] = useState<'all' | UiSession['phase']>('all');
   const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
@@ -106,21 +119,25 @@ export function AppSidebar(props: {
    * 缺省页面（无 primary）仍收进「更多」。平台入口目前只有「插件」一个，枢轴取它的位置。
    */
   const { primaryBefore, primaryAfter, overflowPluginNav } = useMemo(() => {
-    const additional = props.additionalNav ?? [];
-    const split = splitAtOrder(
-      additional.filter((item) => item.primary === true),
-      PRIMARY_NAV_ORDER.catalog,
-    );
+    const preferences = management?.navigation.value?.value;
+    const additional = [...(props.additionalNav ?? [])]
+      .filter((item) => item.collectionPlacement !== 'resources')
+      .filter((item) => !preferences?.hiddenContributionRefs.includes(item.id))
+      .sort((a, b) => {
+        const aIndex = preferences?.orderedContributionRefs.indexOf(a.id) ?? -1;
+        const bIndex = preferences?.orderedContributionRefs.indexOf(b.id) ?? -1;
+        return (aIndex < 0 ? Infinity : aIndex) - (bIndex < 0 ? Infinity : bIndex);
+      });
+    const primary = additional.filter((item) => item.primary === true);
+    const split = preferences?.orderedContributionRefs.length
+      ? { before: [], after: primary }
+      : splitAtOrder(primary, PRIMARY_NAV_ORDER.catalog);
     return {
       primaryBefore: split.before,
       primaryAfter: split.after,
-      overflowPluginNav: additional.filter((item) => item.primary !== true),
+      overflowPluginNav: additional.filter((item) => item.primary !== true && !item.extension),
     };
-  }, [props.additionalNav]);
-  const afterPlatformNav = useMemo(
-    () => [...primaryAfter, ...overflowPluginNav],
-    [primaryAfter, overflowPluginNav],
-  );
+  }, [props.additionalNav, management?.navigation.value]);
   /*
    * **侧栏只按状态筛，按名字找去命令面板。**
    *
@@ -131,7 +148,11 @@ export function AppSidebar(props: {
   // 筛选与排序按清单记住：侧栏随根组件每帧重渲，而清单在绝大多数帧上不换身份。
   const matched = useMemo(
     () =>
-      state.sessions.filter((session) => phaseFilter === 'all' || session.phase === phaseFilter),
+      state.sessions.filter(
+        (session) =>
+          session.presentation?.hidden !== true &&
+          (phaseFilter === 'all' || session.phase === phaseFilter),
+      ),
     [state.sessions, phaseFilter],
   );
   /*
@@ -145,18 +166,24 @@ export function AppSidebar(props: {
    * ——那时协议不带时间，而"内存里的按创建先后、盘上恢复的按 id 字典序"这种
    * 上游顺序一旦被全量重列（归档就会），刚建的任务就掉到了最下面。
    */
-  const newestFirst = useMemo(() => byRecency(matched), [matched]);
+  const newestFirst = useMemo(
+    () =>
+      taskViewSessions(byRecency(matched), management?.view.value?.value, management?.facts ?? []),
+    [matched, management?.view.value, management?.facts],
+  );
   const sessions = useMemo(
-    () => (showAllSessions ? newestFirst : newestFirst.slice(0, SESSION_LIST_LIMIT)),
+    () =>
+      showAllSessions
+        ? newestFirst
+        : newestFirst.filter(
+            (session, index) => session.presentation?.pinned || index < SESSION_LIST_LIMIT,
+          ),
     [showAllSessions, newestFirst],
   );
   return (
     <>
       <>
         <nav data-sidebar="true" data-collapsed={String(collapsed)} className={styles.sider}>
-          <div className={styles.brandHeader} data-sidebar-brand-header="true">
-            {collapsed ? null : <BrandLockup />}
-          </div>
           <div className={styles.nav}>
             <SidebarTooltip
               active={collapsed}
@@ -168,46 +195,74 @@ export function AppSidebar(props: {
                 block={!collapsed}
                 className={nav.item ?? ''}
                 data-nav="new"
-                data-active={String(state.route === 'launchpad')}
+                data-active={String(!moreOpen && state.route === 'launchpad')}
                 data-new-task="true"
                 aria-label="新建任务"
                 aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.newTask)}
-                icon={
-                  <NotePencil size={16} weight={state.route === 'launchpad' ? 'fill' : 'regular'} />
-                }
+                icon={<PlusCircle size={15} strokeWidth={1.8} />}
                 onClick={() => {
                   props.onNew?.();
                   dispatch({ type: 'route', route: 'launchpad' });
                 }}
               >
-                {collapsed ? undefined : '新建任务'}
+                {collapsed ? undefined : '新建'}
               </Button>
             </SidebarTooltip>
             <SidebarPluginNavigation
               items={primaryBefore}
-              activeRoute={state.route}
+              activeRoute={moreOpen ? '' : state.route}
               collapsed={collapsed}
-              onSelect={(route) => dispatch({ type: 'route', route })}
+              onSelect={(route) => dispatch({ type: 'route', route, root: true })}
             />
             {PRIMARY_NAV.map((id) => (
               <NavButton
                 key={id}
                 id={id}
                 collapsed={collapsed}
-                active={navActive(id, state.route)}
+                active={
+                  !moreOpen &&
+                  (navActive(id, state.route) ||
+                    (id === 'catalog' &&
+                      props.additionalNav?.some(
+                        (item) =>
+                          item.id === state.route && item.collectionPlacement === 'resources',
+                      ) === true))
+                }
                 onClick={() => {
                   dispatch({
                     type: 'route',
                     route: routeForNav(id),
+                    root: true,
                   });
                 }}
               />
             ))}
             <SidebarPluginNavigation
-              items={afterPlatformNav}
-              activeRoute={state.route}
+              items={primaryAfter}
+              activeRoute={moreOpen ? '' : state.route}
               collapsed={collapsed}
-              onSelect={(route) => dispatch({ type: 'route', route })}
+              onSelect={(route) => dispatch({ type: 'route', route, root: true })}
+            />
+            <SidebarTooltip active={collapsed} title="搜索">
+              <Button
+                type="text"
+                block={!collapsed}
+                className={nav.item ?? ''}
+                aria-label="搜索"
+                aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.openCommandPalette)}
+                data-global-search="true"
+                icon={<MagnifyingGlass size={15} strokeWidth={1.8} />}
+                onClick={() => dispatch({ type: 'open-palette' })}
+              >
+                {collapsed ? undefined : '搜索'}
+              </Button>
+            </SidebarTooltip>
+            <SidebarPluginNavigation
+              items={overflowPluginNav}
+              onOpenChange={setMoreOpen}
+              activeRoute={moreOpen ? '' : state.route}
+              collapsed={collapsed}
+              onSelect={(route) => dispatch({ type: 'route', route, root: true })}
             />
             {/*
              * **折起来时，任务列表得有个够得着的入口。**
@@ -236,6 +291,7 @@ export function AppSidebar(props: {
                       <TaskListEmpty loading={loading} />
                     ) : (
                       <SidebarWorkspaceGroups
+                        view={management?.view.value?.value}
                         workspaces={props.workspaces}
                         sessions={sessions}
                         currentWorkspaceId={state.workspaceId}
@@ -270,149 +326,104 @@ export function AppSidebar(props: {
            * 「新建任务」、文件页、插件、以及底部的「设置」全都滚出视野。那几样是导航，
            * 滚走等于用户要先滚回去才能换个地方。所以只有里面那一层滚。
            */}
-          <section className={styles.section}>
+          {contributions.beforeTasks}
+          <section
+            className={styles.section}
+            data-task-view-style={management?.view.value?.value?.style}
+            data-show-task-time={management?.view.value?.value?.fields.includes('time') ?? true}
+          >
             {collapsed ? null : (
               <>
                 {/*
                  * **节头在滚动区之外**，所以它既不用吸顶也不用画底（理由见
-                 * `sidebar.module.css` 那一段）：它带着展开/收起、新建工作区、筛选
-                 * 三个控件，滚走等于这三样要先滚回去才够得着。
+                 * `sidebar.module.css` 那一段）：它带着任务筛选与新建工作区
+                 * 两个控件，滚走后需要先回到顶部才能操作。
                  */}
                 <div className={styles.sectionTitle} data-task-section-head="true">
-                  <Button
-                    type="text"
-                    htmlType="button"
-                    className={styles.sectionToggle ?? ''}
-                    data-task-section-toggle="true"
-                    data-loading={String(loading)}
-                    aria-expanded={!tasksCollapsed}
-                    aria-busy={loading}
-                    onClick={() => setTasksCollapsed((current) => !current)}
-                  >
-                    {/* 「还没问过」与「问过了确实是空」为什么必须分开，见 `SidebarTaskLabel`。 */}
-                    <TaskCountsLabel
-                      loading={loading}
-                      workspaces={props.workspaces.length}
-                      matched={matched.length}
-                      total={phaseFilter === 'all' ? undefined : state.sessions.length}
-                    />
-                    <CaretDown
-                      size={14}
-                      className={tasksCollapsed ? styles.sectionChevronCollapsed : undefined}
-                    />
-                  </Button>
+                  <SidebarTaskFilter
+                    phase={phaseFilter}
+                    loading={loading}
+                    onPhase={(phase) => {
+                      setPhaseFilter(phase);
+                      setShowAllSessions(false);
+                    }}
+                  />
                   <WorkspaceCreateButton
                     enabled={props.onCreateWorkspace !== undefined}
                     onClick={() => setCreateWorkspaceOpen(true)}
                   />
-                  <Popover
-                    placement="bottomLeft"
-                    trigger="click"
-                    content={
-                      <div className={styles.taskFilters} data-task-filters="true">
-                        {SESSION_FILTERS.map((filter) => {
-                          const Icon = filter.Icon;
-                          const active = phaseFilter === filter.value;
-                          return (
-                            <Button
-                              key={filter.value}
-                              type="text"
-                              size="small"
-                              block
-                              icon={<Icon size={14} />}
-                              data-task-filter={filter.value}
-                              data-active={String(active)}
-                              data-tone={filter.tone}
-                              aria-pressed={active}
-                              onClick={() => {
-                                setPhaseFilter(filter.value);
-                                setShowAllSessions(false);
-                              }}
-                            >
-                              <span className={styles.filterLabel}>{filter.label}</span>
-                              {active ? <Check className={styles.filterCheck} size={14} /> : null}
-                            </Button>
-                          );
-                        })}
-                      </div>
-                    }
-                  >
-                    <Button
-                      type="text"
-                      size="small"
-                      className={styles.sectionAction ?? ''}
-                      aria-label="筛选任务状态"
-                      title="筛选任务状态"
-                      data-session-filter-toggle="true"
-                      data-filter-active={String(phaseFilter !== 'all')}
-                      icon={<FunnelSimple size={14} />}
-                    />
-                  </Popover>
                 </div>
                 {/* **只有这一层滚**，节头在它外面，所以行盖不到节头。 */}
                 <div className={styles.scroll} data-sidebar-scroll="true">
-                  {tasksCollapsed ? null : (
-                    <div className={styles.taskSectionBody}>
-                      {phaseFilter !== 'all' && sessions.length === 0 ? (
-                        <div className={styles.searchEmpty}>当前筛选条件下没有任务</div>
-                      ) : null}
-                      <SidebarWorkspaceGroups
-                        workspaces={props.workspaces}
-                        sessions={sessions}
-                        currentWorkspaceId={state.workspaceId}
-                        currentSessionId={state.currentSessionId}
-                        hideEmpty={isTaskFilterActive(phaseFilter)}
-                        onSelectWorkspace={props.onSelectWorkspace}
-                        onSelectSession={(session) => {
-                          selectWorkspaceSession(props, state, dispatch, session);
+                  {contributions.taskContent}
+                  <div
+                    className={styles.taskSectionBody}
+                    hidden={management?.mode === 'inbox'}
+                    style={management?.mode === 'inbox' ? { display: 'none' } : undefined}
+                  >
+                    {phaseFilter !== 'all' && sessions.length === 0 ? (
+                      <div className={styles.searchEmpty}>当前筛选条件下没有任务</div>
+                    ) : null}
+                    <SidebarWorkspaceGroups
+                      view={management?.view.value?.value}
+                      workspaces={props.workspaces}
+                      sessions={sessions}
+                      currentWorkspaceId={state.workspaceId}
+                      currentSessionId={state.currentSessionId}
+                      hideEmpty={isTaskFilterActive(phaseFilter)}
+                      onSelectWorkspace={props.onSelectWorkspace}
+                      onSelectSession={(session) => {
+                        selectWorkspaceSession(props, state, dispatch, session);
+                      }}
+                      onNewTask={props.onNewInWorkspace}
+                      onArchiveSession={props.onArchiveSession}
+                      onRevealWorkspace={props.onRevealWorkspace}
+                      onRenameWorkspace={props.onRenameWorkspace}
+                      onRemoveWorkspace={props.onRemoveWorkspace}
+                    />
+                    {matched.length > SESSION_LIST_LIMIT && !showAllSessions ? (
+                      <Button
+                        type="text"
+                        htmlType="button"
+                        block
+                        className={styles.row ?? ''}
+                        data-session-more="true"
+                        onClick={() => {
+                          setShowAllSessions(true);
                         }}
-                        onNewTask={props.onNewInWorkspace}
-                        onArchiveSession={props.onArchiveSession}
-                        onRevealWorkspace={props.onRevealWorkspace}
-                        onRenameWorkspace={props.onRenameWorkspace}
-                        onRemoveWorkspace={props.onRemoveWorkspace}
-                      />
-                      {matched.length > SESSION_LIST_LIMIT && !showAllSessions ? (
-                        <Button
-                          type="text"
-                          htmlType="button"
-                          block
-                          className={styles.row ?? ''}
-                          data-session-more="true"
-                          onClick={() => {
-                            setShowAllSessions(true);
-                          }}
-                        >
-                          查看更多
-                        </Button>
-                      ) : null}
-                    </div>
-                  )}
+                      >
+                        查看更多
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
               </>
             )}
           </section>
+          {contributions.afterTasks}
           <div className={styles.footer}>
-            <SidebarTooltip active={collapsed} title="设置">
-              <Button
-                type="text"
-                htmlType="button"
-                block={!collapsed}
-                className={nav.item ?? ''}
-                data-open-settings="true"
-                data-active={String(state.route === 'settings')}
-                aria-label="设置"
-                icon={
-                  <GearSix size={16} weight={state.route === 'settings' ? 'fill' : 'regular'} />
-                }
-                onClick={() => {
-                  dispatch({ type: 'open-settings' });
-                }}
-              >
-                {collapsed ? undefined : '设置'}
-              </Button>
-            </SidebarTooltip>
-            {collapsed ? null : <SidebarVersion />}
+            <OnlineUpdateNotice state={update.state} execute={update.execute} hidden={collapsed} />
+            {contributions.footer}
+            <div className={styles.identityCard} title={collapsed ? `v${version}` : undefined}>
+              <div className={styles.identityCopy} title={props.displayName?.trim() || '本机用户'}>
+                <UserRound size={15} strokeWidth={1.75} aria-hidden />
+                {collapsed ? null : (
+                  <span>
+                    {props.displayName?.trim() || '本机用户'}
+                    <small>v{version}</small>
+                  </span>
+                )}
+              </div>
+              <Tooltip title="设置">
+                <Button
+                  type="text"
+                  data-sidebar-settings
+                  aria-label="设置"
+                  icon={<Settings size={16} />}
+                  onClick={() => dispatch({ type: 'open-settings' })}
+                />
+              </Tooltip>
+            </div>
           </div>
         </nav>
       </>
@@ -504,7 +515,7 @@ function NavButton(props: {
         data-nav={props.id}
         data-active={String(props.active)}
         aria-label={label}
-        icon={<Icon size={16} />}
+        icon={<Icon size={15} strokeWidth={1.8} />}
         onClick={props.onClick}
       >
         {props.collapsed ? undefined : label}
@@ -512,20 +523,6 @@ function NavButton(props: {
     </SidebarTooltip>
   );
 }
-
-const SESSION_FILTERS: readonly {
-  value: 'all' | UiSession['phase'];
-  label: string;
-  Icon: ComponentType<{ size?: number }>;
-  tone: 'slate' | 'blue' | 'amber' | 'rose' | 'green';
-}[] = [
-  { value: 'all', label: '全部状态', Icon: FunnelSimple, tone: 'slate' },
-  { value: 'running', label: '进行中', Icon: CircleNotch, tone: 'blue' },
-  { value: 'queued', label: '排队中', Icon: Clock, tone: 'blue' },
-  { value: 'needs-input', label: '待确认', Icon: ChatCircleDots, tone: 'amber' },
-  { value: 'error', label: '失败', Icon: WarningCircle, tone: 'rose' },
-  { value: 'idle', label: '可继续', Icon: CheckCircle, tone: 'green' },
-];
 
 /**
  * 一行工作区右端那枚「打开文件夹」。

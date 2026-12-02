@@ -1,0 +1,91 @@
+.frame {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  max-height: min(60dvh, 600px);
+}
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  min-width: 0;
+  overscroll-behavior: contain;
+}
+.footer {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  justify-content: flex-end;
+  padding-top: 8px;
+}
+.danger {
+  color: hsl(var(--danger));
+}
+
+.footer :global(.ant-btn) {
+  height: 40px;
+  min-height: 40px;
+  padding-block: 0;
+}
+
+.scroll {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+/* 提示层覆盖整个滚动视口，而非跟随两列中一列的正文。 */
+.scrollFrame {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.scrollFrame::before,
+.scrollFrame::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 12px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+}
+.scrollFrame::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--surface-overlay), transparent);
+}
+.scrollFrame::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--surface-overlay), transparent);
+}
+.scrollFrame[data-scroll-start='true']::before,
+.scrollFrame[data-scroll-end='true']::after {
+  opacity: 1;
+}
+.sectionNavigation {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 8px;
+}
+.footer {
+  align-items: center;
+}
+.footer :global(.ant-btn) {
+  align-self: center;
+}
+
+.sectionNavigation button {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  font-weight: 500;
+}
+.sectionNavigation button[aria-current='location'] {
+  border-bottom-color: var(--surface-border);
+  color: var(--text-primary);
+}

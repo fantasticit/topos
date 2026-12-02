@@ -1,0 +1,26 @@
+/* 弹窗由公共原语挂到宿主门户，类名保持本插件命名空间。 */
+.skill-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.skill-form p {
+  margin: 0;
+  line-height: 1.7;
+  color: hsl(var(--subtle));
+}
+.skill-form progress {
+  display: block;
+  width: 100%;
+  accent-color: hsl(var(--accent));
+  margin-block: 12px;
+}
+.skill-preview-files {
+  max-height: 180px;
+  overflow: auto;
+  padding-inline-start: 20px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}

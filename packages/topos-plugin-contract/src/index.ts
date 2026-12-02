@@ -6,6 +6,7 @@ export {
   type ParsedPluginEventType,
   type PluginEventType,
 } from './event-type.js';
+export { DECLARATION_KEYS } from './manifest-fields.js';
 export { parseToposPluginManifest } from './manifest.js';
 export { RESERVED_TOOL_NAMES, TOOL_SUBJECT_MAX_FIELDS } from './tool-declaration.js';
 export { DERIVED_SESSION_MARK_GRAMMAR } from './derived-session-declaration.js';
@@ -49,7 +50,12 @@ export {
   type SurfaceInputRequestAction,
   type SurfacePlatformRequest,
 } from './surface-bridge.js';
-export type { SurfaceAppearancePush, SurfaceAppearanceReady } from './surface-appearance.js';
+export { SURFACE_PROPERTIES } from './surface-appearance.js';
+export type {
+  SurfaceAppearancePush,
+  SurfaceAppearanceReady,
+  SurfaceColors,
+} from './surface-appearance.js';
 export {
   PLUGIN_SETTINGS_GROUPS,
   PLUGIN_STATES,
@@ -81,6 +87,7 @@ export {
   type ProcessSha256Digest,
   type ProcessSignalV1,
   type PluginSessionPresentation,
+  type PluginSessionIdentity,
   type PluginSurfaceDeclaration,
   type PluginSettingsGroup,
   type PluginSettingsPlacement,
@@ -96,3 +103,23 @@ export {
   type ToposPluginManifest,
 } from './types.js';
 export { PLATFORM_CATALOG_NAV_ORDER, RESERVED_PRIMARY_NAV_ORDERS } from './types.js';
+export { parseComposerInputTicket, type ComposerInputTicket } from './composer-input.js';
+
+export {
+  sidebarDeclarationOf,
+  parseSidebarSection,
+  type PluginSidebarSectionDeclaration,
+  type PluginSidebarSectionData,
+  type PluginSidebarItem,
+} from './sidebar-section.js';
+export type { DockIconState } from './surface-desktop-appearance.js';
+
+export { sessionIdentityOf } from './session-presentation-parser.js';
+
+export {
+  parseModelProviders,
+  type ModelProviderDeclaration,
+} from './model-provider-declaration.js';
+export * from './connection-declaration.js';
+
+export * from './connection-implementation.js';

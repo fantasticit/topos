@@ -88,6 +88,7 @@ export const IMAGE_RECORD_FAILED_CODE = 'topos.image-generation.record-failed';
  * "工具炸了"分得开。
  */
 export interface GenerateOutlets {
+  readonly signal?: AbortSignal | undefined;
   /** 产出它的那一轮。交付帧落盘时据它归轮，重开会话时帧回到这一轮。 */
   readonly runId?: string | undefined;
   /** 宿主可见事件的出口：结果卡的实时帧、资料库交回的发布帧都从这里上线。 */
@@ -164,6 +165,7 @@ async function land(context: ToolContext, landing: Landing): Promise<ToolResult>
     return guarded.result;
   }
   try {
+    landing.outlets.signal?.throwIfAborted();
     await context.fs.writeBytes(guarded.path, image.bytes);
   } catch (error) {
     return toolFailure(

@@ -12,7 +12,7 @@ import { thinkingForRun, thinkingSnapshotOf } from '@/thinking-snapshot.js';
 const homes: string[] = [];
 const hosts: ToposHost[] = [];
 afterEach(async () => {
-  hosts.splice(0).forEach((host) => host.dispose());
+  await Promise.all(hosts.splice(0).map((host) => host.dispose()));
   await Promise.all(homes.splice(0).map((home) => rm(home, { recursive: true, force: true })));
 });
 

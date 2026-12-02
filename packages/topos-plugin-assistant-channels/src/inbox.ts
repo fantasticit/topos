@@ -21,13 +21,20 @@ export interface InboundMessage {
 export function acceptMessage(
   connection: {
     receive: boolean;
+    requireAllowlist?: boolean;
     allowedSenders: readonly string[];
     allowedGroups: readonly string[];
   },
   message: InboundMessage,
   seen: readonly string[],
 ): boolean {
-  if (!connection.receive || seen.includes(message.id)) {
+  if (
+    !connection.receive ||
+    seen.includes(message.id) ||
+    (connection.requireAllowlist === true &&
+      (connection.allowedSenders.length === 0 ||
+        (message.group && connection.allowedGroups.length === 0)))
+  ) {
     return false;
   }
   const senderAllowed = listAllows(connection.allowedSenders, message.sender);

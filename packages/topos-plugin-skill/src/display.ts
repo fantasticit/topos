@@ -9,6 +9,7 @@ import { createPresetSkills } from './assets.js';
 import type { SkillSource } from './ports.js';
 import { workspaceSkillSource } from './runtime.js';
 import { USER_SKILLS_DIRNAME } from './source.js';
+import { COPY_MARKER } from './document-files.js';
 
 const MEDIA_TYPES = new Map([
   ['.png', 'image/png'],
@@ -28,7 +29,8 @@ async function metadataOf(
   root: string,
   workspace: WorkspaceContext,
 ): Promise<Record<string, unknown>> {
-  for (const filename of ['skill.json', '_skillhub_meta.json']) {
+  let copyDisplayName: string | undefined;
+  for (const filename of [COPY_MARKER, 'skill.json', '_skillhub_meta.json']) {
     try {
       const file = resolveWithinWorkspace(root, filename, workspace.process.pathResolver);
       if ((await stat(file)).size > 64 * 1024) {
@@ -36,13 +38,21 @@ async function metadataOf(
       }
       const parsed: unknown = JSON.parse(await readFile(file, 'utf8'));
       if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
+        const metadata = parsed as Record<string, unknown>;
+        if (filename === COPY_MARKER) {
+          copyDisplayName = nonempty(metadata.displayName);
+          continue;
+        }
+        return {
+          ...metadata,
+          ...(copyDisplayName === undefined ? {} : { displayName: copyDisplayName }),
+        };
       }
     } catch {
       // 展示元数据损坏不影响技能正文。
     }
   }
-  return {};
+  return copyDisplayName === undefined ? {} : { displayName: copyDisplayName };
 }
 
 async function imageOf(root: string, relative: string, workspace: WorkspaceContext) {

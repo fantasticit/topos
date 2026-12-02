@@ -111,7 +111,7 @@ function slice(contents: string, offset: number | undefined, limit: number | und
   const from = (offset ?? 1) - 1;
   const to = limit === undefined ? lines.length : from + limit;
   const picked = lines.slice(from, to);
-  // 切片一律以换行收尾：模型据此看得出「这不是文件末尾」，而不是误以为最后一行没换行。
+  // 分段一律以换行收尾：模型据此看得出「这不是文件末尾」，而不是误以为最后一行没换行。
   return picked.length === 0 ? '' : `${picked.join('\n')}\n`;
 }
 

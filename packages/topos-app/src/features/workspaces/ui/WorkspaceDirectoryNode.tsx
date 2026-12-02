@@ -1,5 +1,12 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
-import { CaretDown, CaretRight, Check, File, Folder, LinkSimple } from '@phosphor-icons/react';
+import {
+  ChevronDown as CaretDown,
+  ChevronRight as CaretRight,
+  Check,
+  File,
+  Folder,
+  Link as LinkSimple,
+} from '@topos/ui/icons.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@topos/ui/controls.js';
 
@@ -154,7 +161,7 @@ export function DirectoryNode(props: {
                 {entry.kind === 'link' ? <LinkSimple size={17} /> : <File size={17} />}
                 <span className={styles.treeLabel}>{entry.name}</span>
                 {props.selected === entry.path ? (
-                  <Check className={styles.selectionMark} size={14} weight="bold" aria-hidden />
+                  <Check className={styles.selectionMark} size={14} aria-hidden />
                 ) : null}
               </Button>
             ),

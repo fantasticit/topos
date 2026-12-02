@@ -10,7 +10,14 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2022"],
     "types": ["node"],
-    "paths": { "@/*": ["./src/*"] },
+    "paths": {
+      "@/*": ["./src/*"],
+      "@topos/core": ["../topos-core/src/index.ts"],
+      "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
+      "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
+      "@topos/core/observability": ["../topos-core/src/observability/index.ts"],
+      "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"]
+    },
     "skipLibCheck": true,
     "isolatedModules": true,
     "noEmit": true,

@@ -1,0 +1,75 @@
+
+ RUN  v2.1.9 packages/topos-plugin-acceptance
+
+ ❯ test/package/platform-neutral-vocabulary.test.ts (8 tests | 2 failed) 4ms
+   × 平台包不含插件的显示名与领域词 > 命中的词要么是登记的通用词，要么是登记在案的存量文件 3ms
+     → expected [ …(15) ] to deeply equal []
+   × 平台包不含插件的显示名与领域词 > 通用词登记每一条都来自 manifest 词表、仍在平台命中、且写了理由 0ms
+     → expected [ '轨迹' ] to deeply equal []
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 6 passed (8)
+   Start at  23:42:32
+   Duration  743ms (transform 105ms, setup 61ms, collect 577ms, tests 4ms, environment 0ms, prepare 28ms)
+
+undefined
+packages/topos-plugin-acceptance:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/package/platform-neutral-vocabulary.test.ts
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/package/platform-neutral-vocabulary.test.ts > 平台包不含插件的显示名与领域词 > 命中的词要么是登记的通用词，要么是登记在案的存量文件
+AssertionError: expected [ …(15) ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "packages/topos-core/test/store/crash-recovery.test.ts -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-host/src/diagnostics/sessions.ts -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-host/src/health/heartbeat.ts -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-host/src/plugin-agent-access.ts -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-host/test/plugin-diagnostics-access.test.ts -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-host/test/usage/source-admission.test.ts -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-app/gallery/q6-data-preview.tsx -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-app/src/features/diagnostics/ui/ReplayCenter.tsx -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-app/test/shell-layout-preview.tsx -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-app/test/trajectory-modal-preview.tsx -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-cli/src/commands/daemon.ts -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-cli/test/commands/daemon-command.test.ts -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-desktop/src-tauri/src/lib.rs -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-desktop/test/daemon-shell.test.ts -> 运行记录（@topos/plugin-trajectory capability.title）",
++   "packages/topos-app/src/assets/providers/LICENSE-APACHE.txt -> work（@topos/plugin-work internalTerms）",
++ ]
+
+ ❯ test/package/platform-neutral-vocabulary.test.ts:69:26
+     67|         );
+     68|     });
+     69|     expect(unregistered).toEqual([]);
+       |                          ^
+     70|   });
+     71| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/package/platform-neutral-vocabulary.test.ts > 平台包不含插件的显示名与领域词 > 通用词登记每一条都来自 manifest 词表、仍在平台命中、且写了理由
+AssertionError: expected [ '轨迹' ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "轨迹",
++ ]
+
+ ❯ test/package/platform-neutral-vocabulary.test.ts:77:19
+     75|       .filter(([term, reason]) => !derived.has(term) || !HITS.has(term…
+     76|       .map(([term]) => term);
+     77|     expect(stale).toEqual([]);
+       |                   ^
+     78|   });
+     79| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

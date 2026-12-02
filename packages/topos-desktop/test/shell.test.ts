@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,6 +28,19 @@ describe('Rust 无领域 invoke', () => {
     ].map((match) => match[1]);
     expect(commands.sort()).toEqual([...INVOKE_ALLOWLIST].sort());
     expect(lib.includes('workspace_create') || lib.includes('session_create')).toBe(false);
+  });
+
+  it('原生壳只创建主窗口、菜单栏摘要与内容窗，能力清单不再授予已删除的任务浮窗', () => {
+    const sources = readdirSync(path.join(root, 'src-tauri/src'))
+      .filter((name) => name.endsWith('.rs'))
+      .map((name) => readFileSync(path.join(root, 'src-tauri/src', name), 'utf8'))
+      .join('\n');
+    const surfaces = [...sources.matchAll(/desktopSurface=([\w-]+)/g)].map((match) => match[1]);
+    expect([...new Set(surfaces)].sort()).toEqual(['content', 'summary']);
+    const capability = JSON.parse(
+      readFileSync(path.join(root, 'src-tauri/capabilities/default.json'), 'utf8'),
+    ) as { windows: string[] };
+    expect([...capability.windows].sort()).toEqual(['content-*', 'desktop-summary', 'main']);
   });
 
   it('按平台×架构切包', () => {

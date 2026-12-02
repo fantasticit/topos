@@ -3,6 +3,7 @@ import type { UploadFeedback } from '@/features/conversation/model/composer/atta
 
 export interface AttachmentUpload {
   readonly id: number;
+  readonly scope?: string | undefined;
   readonly name: string;
   readonly confirmed: number;
   readonly secondsLeft?: number | undefined;
@@ -16,7 +17,7 @@ export interface TrackedUpload {
   readonly finish: () => void;
 }
 
-export function useAttachmentUploads() {
+export function useAttachmentUploads(scope?: string) {
   const [uploads, setUploads] = useState<readonly AttachmentUpload[]>([]);
   const sequence = useRef(0);
   const track = (name: string, total?: number): TrackedUpload => {
@@ -34,6 +35,7 @@ export function useAttachmentUploads() {
       ...current,
       {
         id,
+        scope,
         name,
         total,
         confirmed: 0,
@@ -60,5 +62,5 @@ export function useAttachmentUploads() {
       finish: () => setUploads((current) => current.filter((one) => one.id !== id)),
     };
   };
-  return { uploads, track };
+  return { uploads: uploads.filter((one) => one.scope === scope), track };
 }

@@ -59,7 +59,9 @@ export async function listAppearanceThemePacks(
         '外观主题提供方当前不可用。请重新加载插件后重试。',
       );
     }
-    const result = await provider.read(createPluginPlatformContext(host));
+    const result = await provider.read(
+      createPluginPlatformContext(host, undefined, record.plugin.id),
+    );
     if (!Array.isArray(result)) {
       throw new HostError(
         'APPEARANCE_PROVIDER_INVALID',

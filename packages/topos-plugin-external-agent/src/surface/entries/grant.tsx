@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
+import { useGrantCatalog } from './use-grant-catalog.js';
 import { ExternalGrantRow } from '../composer/ExternalGrantRow.js';
 import type { ComposerRecipients } from '../composer/recipients.js';
 import { SURFACE_IDS } from '../ids.js';
@@ -20,23 +21,25 @@ export function GrantBand(props: {
   const { client } = props;
   const draft = useComposerDraft(client);
   const [project, setProject] = useState('');
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
-  useEffect(() => {
-    void client
-      .callControl('external-agent.list', {})
-      .then(() => setStatus('ready'))
-      .catch(() => setStatus('failed'));
-  }, [client]);
+  const state = useGrantCatalog(client, draft.recipient?.id);
+  const [navigationFailed, setNavigationFailed] = useState(false);
   // 换了一位收件人（或收件人撤掉了）：目录回到缺省，附注一并清掉。
   const recipientId = draft.recipient?.id;
   useEffect(() => {
     setProject('');
+    setNavigationFailed(false);
     annotateProject(client, '');
   }, [client, recipientId]);
   useEffect(() => reportHeight(client, props.root), [client, props.root]);
   const recipients = useMemo<ComposerRecipients>(
     () => ({
-      status,
+      status: state.status,
+      problem: navigationFailed ? 'navigation-failed' : state.problem,
+      errorCode: state.errorCode,
+      onRetry: () => {
+        setNavigationFailed(false);
+        state.retry();
+      },
       options: [],
       project,
       onProjectChange: (next) => {
@@ -44,9 +47,12 @@ export function GrantBand(props: {
         annotateProject(client, next);
       },
       onOpen: () => undefined,
-      onConfigure: () => openOwnRoute(client, SURFACE_IDS.runtimes),
+      onConfigure: () => {
+        setNavigationFailed(false);
+        void openOwnRoute(client, SURFACE_IDS.runtimes).catch(() => setNavigationFailed(true));
+      },
     }),
-    [client, project, status],
+    [client, project, state.status, state.problem, state.errorCode, state.retry, navigationFailed],
   );
   if (draft.recipient === null) {
     return null;

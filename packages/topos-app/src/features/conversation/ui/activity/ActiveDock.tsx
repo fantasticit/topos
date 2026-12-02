@@ -1,5 +1,5 @@
 import { Button } from '@topos/ui/controls.js';
-import { CaretRight, ListChecks } from '@phosphor-icons/react';
+import { ChevronRight as CaretRight, ListChecks } from '@topos/ui/icons.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -291,6 +291,7 @@ function GenericDock(props: {
          * 受同一条判据管（`control/rules/user-facing-copy.md`：读完知不知道下一步该做什么）。
          */
         aria-label={`展开${DOCK_PANEL_NAME}：${pendingCount} 项未完成`}
+        title={`展开${DOCK_PANEL_NAME}：${pendingCount} 项未完成`}
         icon={<ListChecks size={16} />}
         onClick={() => {
           setWideCollapsed(false);

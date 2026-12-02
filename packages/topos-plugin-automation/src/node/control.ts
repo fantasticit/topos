@@ -1,3 +1,6 @@
+import { CONFIGURATION_METHODS, configurationControl } from './configuration-control.js';
+import { cancelScriptRuns, readScriptRun } from './script-runner.js';
+import { automationRunTarget } from './run-target.js';
 import {
   AutomationError,
   deriveMissedRuns,
@@ -33,13 +36,20 @@ import { selectionOf } from './diagnostics/selection.js';
 import type { DiagnosticsContext } from './diagnostics/context.js';
 import { controlContribution, type PluginControlContext } from '@topos/plugin-node-api';
 
-export const AUTOMATION_METHODS = [
+/** 任务调度控制器拥有的方法；配置、执行状态和诊断由各自控制器处理。 */
+export const AUTOMATION_TASK_METHODS = [
   'automation.list',
   'automation.read',
   'automation.save',
   'automation.delete',
   'automation.runs',
   'automation.run',
+] as const;
+export const AUTOMATION_METHODS = [
+  ...CONFIGURATION_METHODS,
+  'automation.execution.read',
+  'automation.execution.cancel',
+  ...AUTOMATION_TASK_METHODS,
   'automation.diagnostics.targets',
   'automation.diagnostics.export',
   'automation.diagnostics.reveal-export',
@@ -313,6 +323,31 @@ async function handleAutomationControl(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if (CONFIGURATION_METHODS.includes(method as (typeof CONFIGURATION_METHODS)[number])) {
+    return configurationControl(context, method, params);
+  }
+  if (method === 'automation.execution.read') {
+    return readScriptRun(context, requiredString(params, 'windowKey'));
+  }
+  if (method === 'automation.execution.cancel') {
+    const owner = ownerOf(context);
+    await cancelScriptRuns(
+      { runtime: owner.process, userId: owner.userId },
+      requiredString(params, 'taskId'),
+    );
+    return { requested: true };
+  }
+  if (
+    method === 'automation.delete' ||
+    (method === 'automation.save' && asRecord(params.task, 'task').enabled === false)
+  ) {
+    const owner = ownerOf(context);
+    const taskId =
+      method === 'automation.delete'
+        ? requiredString(params, 'taskId')
+        : requiredString(asRecord(params.task, 'task'), 'taskId');
+    await cancelScriptRuns({ runtime: owner.process, userId: owner.userId }, taskId);
+  }
   if (method === 'automation.diagnostics.targets') {
     return collectDiagnosticsTargets(diagnosticsHostOf(context));
   }
@@ -322,7 +357,19 @@ async function handleAutomationControl(
   if (method === 'automation.diagnostics.reveal-export') {
     return createDiagnostics(diagnosticsHostOf(context)).reveal();
   }
-  return handleAutomation(ownerOf(context), method, params);
+  const result = await handleAutomation(ownerOf(context), method, params);
+  if ('runs' in result) {
+    return {
+      ...result,
+      runs: await Promise.all(
+        result.runs.map(async (run) => ({
+          ...run,
+          target: await automationRunTarget(context.sessions, run),
+        })),
+      ),
+    };
+  }
+  return result;
 }
 
 export const automationControl = controlContribution(AUTOMATION_METHODS, handleAutomationControl);

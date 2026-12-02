@@ -2,7 +2,8 @@ import type { ToposHost } from './host.js';
 import type { RunBudgetLease } from './budget.js';
 import { enqueueIfBusy, pumpQueuedSessions, requeueIfFull } from './run-queue.js';
 import { noteSandboxGovernance } from './sandbox-audit-driver.js';
-import type { QueuedInput, SessionPhase } from './types.js';
+import type { QueuedInput } from './types.js';
+import { assertRestartAllowed } from './restart-readiness.js';
 
 export interface AuditedRunReservation {
   readonly lease: RunBudgetLease;
@@ -17,9 +18,11 @@ export async function reserveAuditedRun(
   host: ToposHost,
   sessionId: string,
   input: QueuedInput,
-  phase: SessionPhase,
   fromQueue: boolean,
+  prepared?: () => void,
 ): Promise<AuditedRunReservation | undefined> {
+  assertRestartAllowed(host);
+  const phase = host.sessions.require(sessionId).phase;
   if (!fromQueue && enqueueIfBusy(host, sessionId, phase, input)) {
     return undefined;
   }
@@ -38,6 +41,9 @@ export async function reserveAuditedRun(
     return undefined;
   }
   try {
+    // 派发位与预算已保护运行：释放输入准备闸，审计等待期间后继输入仍可排队。
+    // 历史修改继续由派发位拒绝；driver 仍须等待审计成功，不绕过审计。
+    prepared?.();
     await noteSandboxGovernance(host, { ...input, sessionId });
     return {
       lease,

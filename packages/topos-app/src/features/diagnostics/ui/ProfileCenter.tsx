@@ -1,5 +1,4 @@
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
-import { Tooltip } from 'antd';
 import { useEffect, useState } from 'react';
 
 import type { RankEntry } from '@topos/core/observability';
@@ -8,7 +7,7 @@ import { dayKeyOf } from '@topos/core/observability';
 import { type StatsOverview } from '@/features/diagnostics/model/observability-types.js';
 import { timeZoneOffsetMinutes } from '@/shared/lib/time-zone-offset.js';
 import { profileViewOf, type HeatCell, type ProfileView } from '../model/profile-stats.js';
-import { tokenCellTitleOf } from '../model/token-heatmap.js';
+import { TokenActivity } from './TokenActivity.js';
 import styles from './profile-center.module.css';
 
 /**
@@ -74,7 +73,7 @@ export function ProfileCenter(props: {
   if (view === null) {
     return (
       <div className={styles.center}>
-        <WaitSkeleton label="正在汇总会话记录" />
+        <WaitSkeleton label="正在汇总对话记录" />
       </div>
     );
   }
@@ -104,22 +103,19 @@ export function ProfileCenter(props: {
           <span className={styles.scope}>跨全部工作区</span>
         </div>
         <div className={styles.tiles}>
-          <Tile name="conversations" label="对话次数" value={view.conversations} />
-          <Tile name="sessions" label="会话总数（含派生）" value={view.sessions} />
-          <Tile name="turns" label="轮次" value={view.turns} />
+          <Tile name="conversations" label="直接创建的对话" value={view.conversations} />
+          <Tile name="sessions" label="全部对话" value={view.sessions} />
+          <Tile name="turns" label="已记录交互轮次" value={view.turns} />
           <Tile name="current-streak" label="当前连续天数" value={view.currentStreakDays} />
           <Tile name="longest-streak" label="最长连续天数" value={view.longestStreakDays} />
           <Tile
             name="longest-session"
-            label="最长单次会话"
+            label="最长单次对话"
             value={view.longestSessionMs}
             display={durationTextOf(view.longestSessionMs)}
           />
         </div>
-        <p className={styles.hint}>
-          「对话次数」不含派生会话（由其它能力代为发起的会话）；「会话总数」包含它们，因为它们同样消耗
-          token。
-        </p>
+        <p className={styles.hint}>对话数量包含尚未发送消息的对话；交互轮次按已保留记录统计。</p>
       </section>
 
       {view.tokens === undefined ? null : (
@@ -131,7 +127,7 @@ export function ProfileCenter(props: {
           }
         >
           <div className={styles.sectionHead}>
-            <h3 className={styles.heading}>Token 消耗</h3>
+            <h3 className={styles.heading}>用量总览</h3>
           </div>
           <div className={styles.tokenPanel}>
             <span
@@ -154,7 +150,7 @@ export function ProfileCenter(props: {
       )}
 
       {/*
-       * **Token 活动**：这一页上唯一那张方格图。
+       * **每日用量**：这一页上唯一那张方格图。
        *
        * 它画的是"哪天烧得多"，不是"哪天开过工"——旁边曾经还有一张按轮次的，撤了：
        * 一天十轮小问答与一天跑一次长任务，轮次一样而 token 差两个数量级，两张摆在
@@ -168,52 +164,41 @@ export function ProfileCenter(props: {
        * 提示走 `Tooltip` 而不是原生 `title`：后者要停一秒才出来、样式跟着系统走，
        * 而这一格上要说的是"哪天、多少"——那是扫图时随手要看的东西，慢一秒就等于没有。
        */}
-      <section className={styles.section} data-profile-section="tokens">
+      <section className={`${styles.section} ${styles.activityCard}`} data-profile-section="tokens">
         <div className={styles.sectionHead}>
-          <h3 className={styles.heading}>Token 活动</h3>
+          <h3 className={styles.heading}>每日用量</h3>
           <span className={styles.scope} data-token-heatmap-scope="">
             {heatmapScopeTextOf(view.tokenHeatmap)}
           </span>
         </div>
-        <div className={styles.heatmap} data-token-heatmap="">
-          {view.tokenHeatmap.map((cell) => (
-            <Tooltip key={cell.day} title={tokenCellTitleOf(cell)} mouseEnterDelay={0}>
-              <span
-                className={styles.cell}
-                data-heat-level={String(cell.level)}
-                data-token-cell={cell.day}
-              />
-            </Tooltip>
-          ))}
-        </div>
-        <div className={styles.legend}>
-          <span>少</span>
-          {[0, 1, 2, 3, 4].map((level) => (
-            <span key={level} className={styles.cell} data-heat-level={String(level)} />
-          ))}
-          <span>多</span>
-        </div>
+        {view.tokenHeatmap.some((cell) => cell.count > 0) ? (
+          <TokenActivity cells={view.tokenHeatmap} />
+        ) : (
+          <p className={styles.empty}>暂无用量记录。完成模型请求后可查看每日用量。</p>
+        )}
       </section>
 
       <section className={styles.section}>
         <div className={styles.sectionHead}>
-          <h3 className={styles.heading}>用得最多的</h3>
+          <h3 className={styles.heading}>常用项目</h3>
         </div>
         <div className={styles.ranks}>
-          <RankCard
-            group="tools"
-            title={`工具 · 共 ${countTextOf(view.toolCalls)} 次`}
-            entries={view.tools}
-          />
+          <RankCard group="tools" title="工具" count={view.toolCalls} entries={view.tools} />
           {view.metrics.map((metric) => (
             <RankCard
               key={metric.group}
               group={metric.group}
-              title={`${metric.title}共 ${countTextOf(metric.count)} 次`}
+              title={metric.title}
+              count={metric.count}
               entries={metric.entries}
             />
           ))}
-          <RankCard group="models" title="模型 · 按运行次数统计" entries={view.models} />
+          <RankCard
+            group="models"
+            title="模型"
+            count={view.models.reduce((sum, entry) => sum + entry.count, 0)}
+            entries={view.models}
+          />
         </div>
       </section>
     </div>
@@ -239,13 +224,19 @@ function TokenPart(props: { label: string; value: number }) {
 }
 
 /** 一张排行卡。**空表就说空**，不摆一张什么都没有的卡让人以为它坏了。 */
-function RankCard(props: { group: string; title: string; entries: readonly RankEntry[] }) {
+function RankCard(props: {
+  group: string;
+  title: string;
+  count: number;
+  entries: readonly RankEntry[];
+}) {
   const top = props.entries.slice(0, 8);
   const peak = top[0]?.count ?? 0;
   return (
     <div className={styles.rankCard} data-rank-group={props.group}>
       {/* 卡内小标题走 `subheading`：与段标题共用一个样式的话，整页就只剩一个层级。 */}
       <h4 className={styles.subheading}>{props.title}</h4>
+      <p className={styles.scope}>共 {countTextOf(props.count)} 次</p>
       {top.length === 0 ? <p className={styles.empty}>还没有记录。</p> : null}
       {top.map((entry) => (
         <div

@@ -4,7 +4,7 @@
 
 桌面端资料库目前把 Office 文件交给 LibreOffice 转成 PDF。PPTX 因而只能得到分页 PDF，
 丢失了演示文稿的页面比例、切页语义与放映入口；未配置 LibreOffice 时则直接降级为下载。
-`/Users/custw/Documents/code/nslide` 已提供可离线安装的 `@nslide/sdk` 与
+`<home>/Documents/code/nslide` 已提供可离线安装的 `@nslide/sdk` 与
 `@nslide/sdk-react`，能在浏览器内直接导入 PPTX 并以只读模式渲染。
 
 ## 目标

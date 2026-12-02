@@ -36,7 +36,10 @@ export function useConversation(
   return conversation;
 }
 
-export function useWorkspaceId(client: Pick<PluginSurfaceClient, 'call'>): string | undefined {
+export function useWorkspaceId(
+  client: Pick<PluginSurfaceClient, 'call'>,
+  pulse = 0,
+): string | undefined {
   const [workspaceId, setWorkspaceId] = useState<string>();
   useEffect(() => {
     let live = true;
@@ -52,7 +55,7 @@ export function useWorkspaceId(client: Pick<PluginSurfaceClient, 'call'>): strin
     return () => {
       live = false;
     };
-  }, [client]);
+  }, [client, pulse]);
   return workspaceId;
 }
 

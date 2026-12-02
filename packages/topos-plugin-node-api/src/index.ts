@@ -1,4 +1,23 @@
+export * from './connection.js';
+import type { PluginSessionInitializationAccess } from './session-initialization.js';
+export * from './session-initialization.js';
+import type { PluginUserProfileAccess } from './user-profile.js';
+export * from './user-profile.js';
+export { controlContribution, type PluginControlContribution } from './control-contribution.js';
+import type { PluginModelCallAccess } from './model-call-access.js';
+export * from './model-call-access.js';
 import type { PluginModelProfileAccess } from './model-binding-access.js';
+import type { PluginDiagnosticContribution } from './safe-diagnostics.js';
+export type {
+  PluginSafeDiagnosticContribution,
+  PluginDiagnosticContext,
+  PluginDiagnosticResult,
+  PluginDiagnosticContribution,
+  PluginDiagnosticCollectionContext,
+  PluginSafeDiagnosticEntry,
+  PluginComponentVersion,
+  PluginLicenseEntry,
+} from './safe-diagnostics.js';
 import type { PluginSessionPresentation, ToposPluginManifest } from '@topos/plugin-contract';
 import {
   type AgentRequest,
@@ -20,6 +39,7 @@ import type { PluginExtensionSlotAccess } from './extension-slot-access.js';
 import type { PluginCliSessionHost } from './cli-session.js';
 import type { PluginProcessAccess } from './process-supervisor.js';
 import type { PluginPeerAccess } from './peer-access.js';
+import type { PlatformTerminalAccess } from './input-terminals.js';
 
 export type {
   AgentRequest,
@@ -46,6 +66,8 @@ export * from './summon-provider.js';
 export * from './run-contribution.js';
 export * from './cli-session.js';
 export * from './process-supervisor.js';
+export * from './process-tasks.js';
+export * from './scoped-documents.js';
 export * from './user-runtime.js';
 export * from './peer-access.js';
 export * from './process-capability-provider.js';
@@ -125,7 +147,7 @@ export interface PluginMigrationPlan {
   readonly cleanup: readonly PluginMigrationCleanup[];
 }
 
-/** 与行为模块分离；平台只向它提供 manifest 声明过的旧数据切片。 */
+/** 与行为模块分离；平台只向它提供 manifest 声明过的旧数据分段。 */
 export interface ToposPluginMigrationModule {
   migrate(input: PluginMigrationInput): PluginMigrationPlan | Promise<PluginMigrationPlan>;
 }
@@ -276,24 +298,6 @@ export function appActionContribution(
   return Object.freeze(contribution);
 }
 
-export interface PluginDiagnosticContext {
-  readonly runtime: ProcessContext;
-  readonly userId: string;
-  readonly workspaceId: string;
-}
-
-/** 插件自有诊断的闭合结果；平台只负责执行、排序与展示，不解释插件领域字段。 */
-export interface PluginDiagnosticResult {
-  readonly title: string;
-  readonly status: 'ok' | 'warning' | 'failed';
-  readonly detail: string;
-  readonly metadata?: Readonly<Record<string, string | number | boolean>> | undefined;
-}
-
-export interface PluginDiagnosticContribution {
-  probe(context: PluginDiagnosticContext): PluginDiagnosticResult | Promise<PluginDiagnosticResult>;
-}
-
 export function diagnosticContribution(
   contribution: PluginDiagnosticContribution,
 ): PluginDiagnosticContribution {
@@ -369,6 +373,7 @@ export interface PluginClientAppearanceAccess {
 }
 
 export interface PluginBackgroundServiceContext {
+  readonly processTasks?: import('./process-tasks.js').PluginProcessTaskAccess | undefined;
   readonly home: string;
   /** 组合根给定的进程环境，`PATH` 可能在就绪后被回填；插件不得回退读取全局 process.env。 */
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
@@ -388,6 +393,8 @@ export interface PluginBackgroundServiceContext {
 }
 
 export interface PluginBackgroundServiceHandle {
+  /** 通用退出检查与冻结；缺席时宿主不得假定后台服务可安全退出。 */
+  readonly lifecycle?: import('./background-lifecycle.js').BackgroundLifecycleParticipant;
   /** 客户端连接期间的可选占用；返回幂等释放函数。 */
   retain?(): () => void;
   close(): void | Promise<void>;
@@ -470,7 +477,8 @@ export interface PluginAgentEnvelope {
 }
 
 /** 后台插件驱动普通 agent 会话所需的领域无关端口。 */
-export interface PluginAgentAccess {
+export interface PluginAgentAccess
+  extends PlatformTerminalAccess, PluginSessionInitializationAccess {
   session(sessionId: string): PluginAgentSession | undefined;
   createSession(sessionId: string, workspaceId: string): Promise<void>;
   submit(input: {
@@ -522,6 +530,14 @@ export interface PluginHtmlPreviewAccess {
 }
 
 export interface PluginControlContext {
+  readonly network?: import('./network.js').PluginNetworkAccess | undefined;
+  readonly secrets?: import('./network.js').PluginSecretAccess | undefined;
+  /** 宿主认证用户的只读公开资料；未提供时省略称呼。 */
+  readonly userProfile?: PluginUserProfileAccess | undefined;
+  readonly completePrompt?:
+    ((slot: string, prompt: string, signal?: AbortSignal) => Promise<string>) | undefined;
+  readonly processTasks?: import('./process-tasks.js').PluginProcessTaskAccess | undefined;
+  readonly modelCalls?: PluginModelCallAccess | undefined;
   /** 仅由插件间调用执行体注入的来源身份，不从控制方法参数读取。 */
   readonly peerCaller?: PluginIdentity | undefined;
   readonly home: string;
@@ -551,17 +567,6 @@ export interface PluginControlContext {
   readonly signal?: AbortSignal | undefined;
   /** 按调用方 generation 签发的插件间 control 调用端口；宿主不提供时为缺省。 */
   readonly peers?: PluginPeerAccess | undefined;
-}
-
-export interface PluginControlContribution {
-  readonly api: 'topos.platform-control.v1';
-  readonly methods: readonly string[];
-  readonly dataScope?: 'user' | undefined;
-  handle(
-    context: PluginControlContext,
-    method: string,
-    params: Record<string, unknown>,
-  ): Promise<unknown>;
 }
 
 /** 向平台发布一份只读、可跨插件界面消费的目录。 */
@@ -616,16 +621,9 @@ export function backgroundServiceContribution(
   return Object.freeze({ start });
 }
 
-export function controlContribution(
-  methods: readonly string[],
-  handle: PluginControlContribution['handle'],
-  options: Pick<PluginControlContribution, 'dataScope'> = {},
-): PluginControlContribution {
-  return Object.freeze({
-    api: 'topos.platform-control.v1',
-    methods: Object.freeze([...methods]),
-    handle,
-    ...(options.dataScope === undefined ? {} : { dataScope: options.dataScope }),
-  });
-}
 export * from './preview-provider.js';
+export * from './storage-maintenance.js';
+
+export type { BackgroundLifecycleParticipant } from './background-lifecycle.js';
+
+export * from './network.js';

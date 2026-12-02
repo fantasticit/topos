@@ -264,7 +264,7 @@ memory / external-agent` 的 `package.json` 都依赖 `@topos/plugin-work`，单
 ## 7. 关闭判据验证命令（§23.4 四件）
 
 ```bash
-cd /Users/custw/Documents/code/topos-worktrees/<C4|C5 worktree>
+cd <home>/Documents/code/topos-worktrees/<C4|C5 worktree>
 P="packages/topos-core packages/topos-host packages/topos-app packages/topos-cli packages/topos-desktop"
 G="--glob !**/dist/** --glob !**/node_modules/** --glob !**/target/**"
 # ① 平台五包静态引用为零（领域字节，不只扫包名）

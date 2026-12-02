@@ -1647,7 +1647,7 @@ describe('diagnostic contributions', () => {
         workspaceId: 'w1',
       }),
     ).resolves.toEqual([
-      { title: 'broken', status: 'failed', detail: '无法读取' },
+      { title: '扩展检测', status: 'failed', detail: '无法读取' },
       { title: '目录', status: 'ok', detail: 'w1' },
     ]);
   });

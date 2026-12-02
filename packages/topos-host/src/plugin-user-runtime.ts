@@ -7,6 +7,7 @@
  */
 import {
   PLUGIN_USER_RUNTIME_CAPABILITY,
+  PLUGIN_USER_PROFILE_CAPABILITY,
   type PluginUserRuntime,
   type PluginUserRuntimeAccess,
 } from '@topos/plugin-node-api';
@@ -16,6 +17,7 @@ import type { ToposHost } from './host.js';
 function hostUserRuntime(host: ToposHost): PluginUserRuntime {
   const supervisor = host.processSupervisor;
   return Object.freeze({
+    invalidateCatalog: () => host.emitCatalog(),
     runtime: host.process,
     userId: host.userId,
     lifecycleId: host.lifecycleId,
@@ -50,5 +52,10 @@ export function hostUserRuntimeAccess(host: ToposHost): PluginUserRuntimeAccess 
 }
 
 export function hostUserPlatform(host: ToposHost): Readonly<Record<string, object>> {
-  return Object.freeze({ [PLUGIN_USER_RUNTIME_CAPABILITY]: hostUserRuntimeAccess(host) });
+  return Object.freeze({
+    [PLUGIN_USER_RUNTIME_CAPABILITY]: hostUserRuntimeAccess(host),
+    [PLUGIN_USER_PROFILE_CAPABILITY]: {
+      read: async () => Object.freeze({ displayName: (await host.desktopSettings()).displayName }),
+    },
+  });
 }

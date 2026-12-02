@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "mutation": "port",
+      "exit": 1,
+      "failed": 1
+    },
+    {
+      "mutation": "entries",
+      "exit": 1,
+      "failed": 1
+    },
+    {
+      "mutation": "viewport",
+      "exit": 1,
+      "failed": 1
+    }
+  ],
+  "restoredSha256": "00e957f6f64ee3b3170666768250ef5e7d5c3caf316ce7e6cb59e3e7826e966e"
+}

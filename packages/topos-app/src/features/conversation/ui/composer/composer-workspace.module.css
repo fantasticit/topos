@@ -1,0 +1,20 @@
+.trigger:global(.ant-btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 180px;
+  height: 30px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-color: transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-sm);
+}
+.trigger:global(.ant-btn):hover,
+.trigger:global(.ant-btn):focus-visible {
+  background: var(--surface-row-hover);
+  color: hsl(var(--foreground));
+}

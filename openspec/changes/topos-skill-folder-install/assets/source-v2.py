@@ -35,11 +35,11 @@ def render():
     font = ImageFont.truetype(FONT, 24)
     draw.text((40, 18), 'S-01 v2 · 本地文件夹选择器', font=font, fill='#202329')
     panel(draw, 40, 65, '亮色 · 初始', '尚未选择文件夹')
-    panel(draw, 630, 65, '亮色 · 已选择', '已选：/home/user/skills/research')
-    panel(draw, 40, 455, '亮色 · 选择中，保留原路径', '已选：/home/user/skills/research', picking=True)
-    panel(draw, 630, 455, '暗色 · 安装中', '已选：/home/user/skills/research', dark=True, busy=True)
-    panel(draw, 40, 845, '暗色 · 失败后可重试', '已选：/home/user/skills/research', dark=True, error=True)
-    panel(draw, 630, 845, '减少动态效果 · 静态结果', '已选：/home/user/skills/research')
+    panel(draw, 630, 65, '亮色 · 已选择', '已选：<home>/skills/research')
+    panel(draw, 40, 455, '亮色 · 选择中，保留原路径', '已选：<home>/skills/research', picking=True)
+    panel(draw, 630, 455, '暗色 · 安装中', '已选：<home>/skills/research', dark=True, busy=True)
+    panel(draw, 40, 845, '暗色 · 失败后可重试', '已选：<home>/skills/research', dark=True, error=True)
+    panel(draw, 630, 845, '减少动态效果 · 静态结果', '已选：<home>/skills/research')
     image.save(ROOT / 'draft-v2.png')
 
 

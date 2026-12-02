@@ -1,3 +1,6 @@
+import { resolveSession, sessionResolveDeadline } from './session-resolve.js';
+import { authorizePluginNetwork } from './plugin-network.js';
+import { NATIVE_METHODS } from './native/rpc.js';
 import {
   deleteArchivedTask,
   listArchivedTasks,
@@ -9,6 +12,9 @@ import { sessionIsEmpty } from './session-empty.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
 
 import { ASSET_METHODS, handleAsset } from './asset-rpc.js';
+import { STORAGE_METHODS, handleStorage } from './storage/rpc.js';
+import { publishStorageProtection } from './storage/protection.js';
+import { createTaskWithStorageDefaults } from './storage/new-task.js';
 import { listAppearanceThemePacks } from './appearance-theme-packs-rpc.js';
 import { BACKGROUND_METHODS, handleBackground } from './background-rpc.js';
 import { appearancePatchOf } from './control-appearance-params.js';
@@ -36,6 +42,9 @@ import {
   updateQueued,
 } from './run-queue.js';
 import { listPluginRows, setPluginEnabled, setPluginModel } from './plugin-enablement-rpc.js';
+import { pluginManagementMethods } from './plugin-install-rpc.js';
+import { modelFavoriteMethods } from './model-favorites.js';
+import { localCatalogMethods } from './plugin-local-catalog.js';
 import { doctorCheck } from './doctor-check.js';
 import { handleModel, MODEL_METHODS } from './model-rpc.js';
 import { foldOptionsOf, runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
@@ -61,10 +70,13 @@ import { handleSecurity, SECURITY_METHODS } from './security-rpc.js';
 import { pluginsSettledFor } from './plugin-activation-gate.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
+import { SYSTEM_SERVICE_METHODS } from './system-services-rpc.js';
+import { q1TaskMethods } from './q1-task-rpc.js';
+import { taskMethods } from './task-rpc.js';
 
 /**
  * `signal` 是**调用方**的中止信号（控制面连接断开即中止）；目前只有 `plugin.call` 把它
- * 交给插件 control 的上下文，其余方法不读。
+ * 交给插件 control 的上下文；本地插件检查也接收它以取消在途复制。
  */
 export async function dispatchControl(
   host: ToposHost,
@@ -78,8 +90,14 @@ export async function dispatchControl(
     return failure(null, error);
   }
   try {
-    await pluginsSettledFor(host, request.method);
-    const result = await handle(host, request.method, request.params, signal);
+    const execute = async () => {
+      await pluginsSettledFor(host, request.method);
+      return handle(host, request.method, request.params, signal);
+    };
+    const result =
+      request.method === 'session.resolve'
+        ? await sessionResolveDeadline(execute)
+        : await execute();
     return rpcSuccess(request.id, result);
   } catch (error) {
     return failure(request.id, error);
@@ -93,6 +111,15 @@ type MethodHandler = (
 ) => Promise<unknown> | unknown;
 
 const METHODS: Record<string, MethodHandler> = {
+  ...NATIVE_METHODS,
+  ...pluginManagementMethods,
+  ...modelFavoriteMethods,
+  ...localCatalogMethods,
+  ...SYSTEM_SERVICE_METHODS,
+  ...taskMethods,
+  ...q1TaskMethods,
+  'storage.protection.publish': (host, params, signal) =>
+    publishStorageProtection(host, signal, params),
   /*
    * 插件管理面：列出来（受开关管理的行带启用状态与模型指派）、拨一下、给插件声明的模型槽
    * 指派档案。三条都回整张表——拨一个会带着依赖它的那几个一起变。
@@ -103,6 +130,7 @@ const METHODS: Record<string, MethodHandler> = {
   // 插件贡献的斜杠命令：生效的那张表，加上每一条没生效的理由（`plugin-command-rpc.ts`）。
   'plugin.commands': (host) => listPluginCommands(host),
   'plugin.catalog.read': readPluginSharedCatalog,
+  'plugin.network.authorize': authorizePluginNetwork,
   'plugin.call': callPluginControl,
   'plugin.surface.open': (host, params) =>
     openPluginSurface(
@@ -224,6 +252,12 @@ const METHODS: Record<string, MethodHandler> = {
   'desktop.remember-client-notifications': (host, params) =>
     writeBool(host.process.home, 'clientNotifications', requiredBoolean(params, 'enabled')),
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
+  'session.resolve': (host, params) =>
+    resolveSession(
+      host,
+      requiredString(params, 'workspaceId'),
+      requiredString(params, 'sessionId'),
+    ),
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),
   'session.list-all': (host) => host.listAllSessions(),
   'session.holder': (host, params) =>
@@ -239,7 +273,11 @@ const METHODS: Record<string, MethodHandler> = {
       requiredString(params, 'sessionId'),
     ),
   'session.create': (host, params) =>
-    host.createSession(optionalString(params, 'sessionId'), optionalString(params, 'workspaceId')),
+    createTaskWithStorageDefaults(
+      host,
+      optionalString(params, 'sessionId'),
+      optionalString(params, 'workspaceId'),
+    ),
   'session.archive': archiveSessionFrom,
   /*
    * **归档页那四条。** 归档只打标记之后，被标记的那一批需要一个去处：
@@ -314,6 +352,7 @@ const METHODS: Record<string, MethodHandler> = {
   'session.queue.promote': (host, params) =>
     promoteQueued(host, requiredString(params, 'sessionId'), requiredString(params, 'id')),
   ...bindMethods(MODEL_METHODS, handleModel),
+  ...bindMethods(STORAGE_METHODS, handleStorage),
   /*
    * **不留一个半吊子的关停。**
    *

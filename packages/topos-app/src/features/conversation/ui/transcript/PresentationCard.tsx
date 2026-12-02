@@ -1,6 +1,6 @@
 import { Tag } from 'antd';
 import type { ReactNode } from 'react';
-import { CircleNotch } from '@phosphor-icons/react';
+import { LoaderCircle as CircleNotch } from '@topos/ui/icons.js';
 
 import {
   ItemsBlock,

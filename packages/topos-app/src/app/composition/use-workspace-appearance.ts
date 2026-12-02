@@ -1,12 +1,12 @@
 import { illustratedSurface } from '@topos/ui/illustrated/surface.js';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { systemScheme } from '@/shared/theme/scheme-preference.js';
 import type { AppState } from './app-state.js';
 import { useAppearanceSync } from '@/features/preferences/application/index.js';
 import type { PreferenceAction, PreferenceService } from '@/features/preferences/model/index.js';
 import { applyAppearance } from '@/shared/theme/appearance.js';
 import type { Appearance } from '@/shared/theme/appearance-types.js';
-import { NATIVE_SKIN, isIllustratedSkin, surfaceFromSkin } from '@/shared/theme/skin.js';
+import { isIllustratedSkin, surfaceFromSkin, usesDefaultPalette } from '@/shared/theme/skin.js';
 import { surfaceOf, type ColorScheme } from '@/shared/theme/theme.js';
 
 /**
@@ -75,7 +75,7 @@ export function useWorkspaceAppearance(
     fontSmoothing,
     reduceTransparency,
   } = state;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     applyAppearance(
       root,
@@ -95,7 +95,11 @@ export function useWorkspaceAppearance(
     fontSmoothing,
     reduceTransparency,
   ]);
-  const wallpaper = state.skin.origin === 'user' && Boolean(state.skin.hero);
+  const wallpaper = useSyncExternalStore(
+    subscribeWallpaper,
+    effectiveWallpaper,
+    effectiveWallpaper,
+  );
   /*
    * **记住，别每次渲染现算。** 它会一路进到 antd 的 `ConfigProvider`（`AppProviders`），
    * 身份一变全应用的 antd 组件就全部重渲——而根组件每收一帧就渲染一次。
@@ -104,9 +108,21 @@ export function useWorkspaceAppearance(
     if (isIllustratedSkin(skin)) {
       return illustratedSurface(scheme);
     }
-    return skin.origin === 'native' && skin.id === NATIVE_SKIN.id
+    return usesDefaultPalette(skin, scheme)
       ? surfaceOf(scheme)
       : surfaceFromSkin(skin.colors, scheme);
   }, [skin, scheme]);
   return { wallpaper, surface };
+}
+
+function effectiveWallpaper() {
+  return document.documentElement.dataset.bgImage === 'on';
+}
+function subscribeWallpaper(notify: () => void) {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-bg-image'],
+  });
+  return () => observer.disconnect();
 }

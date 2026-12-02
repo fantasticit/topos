@@ -1,0 +1,92 @@
+import { expect, it, vi } from 'vitest';
+import { createTranscriptionFlow } from '@/surface/transcription-flow.js';
+
+const audio = { audioBase64: 'AQID', mediaType: 'audio/wav', language: 'auto' };
+const ticket = { draftId: 'draft', revision: 4, capture: 1, from: 0, to: 0 };
+function fixture() {
+  const call = vi.fn(async (method: string) =>
+    method === 'composer.captureInput' ? { ticket } : { accepted: true },
+  );
+  const callControl = vi.fn(async () => ({ state: 'completed', text: '会议结论' }));
+  const flow = createTranscriptionFlow({ call, callControl }, () => 'request');
+  return { call, callControl, flow };
+}
+it('转写后先审阅，确认才使用原始草稿凭证回填，不发送任务', async () => {
+  const { flow, call, callControl } = fixture();
+  await flow.start(async () => audio);
+  expect(callControl).toHaveBeenCalledWith('voice-input.transcription.start', {
+    ...audio,
+    id: 'request',
+  });
+  expect(call).toHaveBeenCalledTimes(1);
+  expect(flow.read().phase).toBe('review');
+  await flow.apply('修订后的结论');
+  expect(call).toHaveBeenLastCalledWith('composer.applyInput', {
+    ticket,
+    text: '修订后的结论',
+  });
+  expect(flow.read().phase).toBe('applied');
+});
+it('准备期间取消，不上传迟到的文件', async () => {
+  const { flow, callControl } = fixture();
+  let resolve!: (value: typeof audio) => void;
+  const pending = flow.start(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  await vi.waitFor(() => expect(resolve).toBeTypeOf('function'));
+  await flow.cancel();
+  resolve(audio);
+  await pending;
+  expect(callControl).not.toHaveBeenCalledWith(
+    'voice-input.transcription.start',
+    expect.anything(),
+  );
+  expect(flow.read().phase).toBe('cancelled');
+});
+it('取消转写后忽略供应方迟到结果', async () => {
+  const { flow, callControl } = fixture();
+  let finish!: (value: { state: string; text: string }) => void;
+  callControl.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        finish = done;
+      }),
+  );
+  const pending = flow.start(async () => audio);
+  await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+  await flow.cancel();
+  finish({ state: 'completed', text: '迟到结果' });
+  await pending;
+  expect(flow.read()).toMatchObject({ phase: 'cancelled', text: '' });
+  expect(callControl).toHaveBeenLastCalledWith('voice-input.transcription.cancel', {
+    id: 'request',
+  });
+});
+it('草稿发生变化时保留审阅内容，不能误插入另一任务', async () => {
+  const { flow, call } = fixture();
+  await flow.start(async () => audio);
+  call.mockResolvedValueOnce({ accepted: false } as never);
+  await flow.apply('修订内容');
+  expect(flow.read()).toMatchObject({ phase: 'review', text: '修订内容' });
+  expect(call).toHaveBeenCalledTimes(2);
+});
+it('同一次审阅正在回填时，重复确认不会再次提交', async () => {
+  const { flow, call } = fixture();
+  await flow.start(async () => audio);
+  let finish!: (value: { accepted: boolean }) => void;
+  call.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        finish = done as never;
+      }),
+  );
+  const first = flow.apply('结论');
+  await flow.apply('结论');
+  finish({ accepted: true });
+  await first;
+  expect(call).toHaveBeenCalledTimes(2);
+  expect(flow.read().phase).toBe('applied');
+});

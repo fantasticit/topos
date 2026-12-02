@@ -13,6 +13,7 @@ export interface EmbeddedSurfaceClient {
   ): () => void;
   report(summary: SurfaceReport): Promise<void>;
   onInstances(listener: (instances: SurfaceInstancesPush['instances']) => void): () => void;
+  onLocation?(listener: (value: string | null) => void): () => void;
   close(): void;
 }
 
@@ -29,6 +30,7 @@ export interface EmbeddedSurfaceClientHandle {
 
 /** embedded 模块与 iframe 共用上层 request dispatcher；这里只把函数调用适配成同一份 client。 */
 export function createEmbeddedSurfaceClient(input: {
+  readonly location?: import('./plugin-surface-host-types.js').SurfacePlatform['location'];
   readonly topics: SurfaceTopicBridge;
   readonly perform: (
     capability: string,
@@ -36,6 +38,7 @@ export function createEmbeddedSurfaceClient(input: {
   ) => Promise<unknown>;
 }): EmbeddedSurfaceClientHandle {
   const listeners = new Map<string, TopicListener>();
+  const locationSubscriptions = new Set<() => void>();
   const instanceListeners = new Set<(instances: SurfaceInstancesPush['instances']) => void>();
   let latestInstances: SurfaceInstancesPush['instances'] | undefined;
   let sequence = 0;
@@ -66,6 +69,17 @@ export function createEmbeddedSurfaceClient(input: {
     report(summary) {
       return this.call('surface.report', { ...summary }).then(() => undefined);
     },
+    onLocation(listener) {
+      if (closed || input.location === undefined) {
+        return () => undefined;
+      }
+      const stop = input.location.subscribe(() => listener(input.location?.read() ?? null));
+      locationSubscriptions.add(stop);
+      return () => {
+        stop();
+        locationSubscriptions.delete(stop);
+      };
+    },
     onInstances(listener) {
       instanceListeners.add(listener);
       if (latestInstances !== undefined) {
@@ -79,6 +93,8 @@ export function createEmbeddedSurfaceClient(input: {
       }
       closed = true;
       listeners.clear();
+      locationSubscriptions.forEach((stop) => stop());
+      locationSubscriptions.clear();
       instanceListeners.clear();
       input.topics.dispose();
     },

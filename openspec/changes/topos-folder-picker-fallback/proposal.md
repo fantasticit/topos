@@ -8,7 +8,7 @@
 Tauri 的 `pick_path`，和测试/壳注入的 `__TOPOS_PICK_FOLDER`。
 
 于是在浏览器（`pnpm --filter @topos/app dev`）里，那个按钮**根本不出现**，用户
-只能把 `/Users/…/project` 一个字符一个字符敲对。而"这个能力没做"与"按钮没接上"
+只能把 `<home>/project` 一个字符一个字符敲对。而"这个能力没做"与"按钮没接上"
 在屏幕上不可分辨。
 
 同一条判断挡住的还有「新建工作区」的「选择已有目录」与输入框里的「打开本地
@@ -16,7 +16,7 @@ Tauri 的 `pick_path`，和测试/壳注入的 `__TOPOS_PICK_FOLDER`。
 
 ## 为什么不能用浏览器自己的 `showDirectoryPicker`
 
-它只交得出**目录名**（`project`），交不出宿主要的绝对路径（`/Users/me/project`）。
+它只交得出**目录名**（`project`），交不出宿主要的绝对路径（`<home>/project`）。
 把 `handle.name` 当路径交上去，用户会得到一条指不到任何地方的工作目录，而没有
 一处会报错。这条判断写在 `topos-app/src/platform/desktop/pick-folder.ts` 的文件头上，
 **这次不推翻它**。

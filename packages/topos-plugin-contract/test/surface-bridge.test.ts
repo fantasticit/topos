@@ -3,6 +3,36 @@ import { describe, expect, it } from 'vitest';
 import { parseSurfacePlatformRequest, SURFACE_PLATFORM_CAPABILITIES } from '@/index.js';
 
 describe('插件界面平台能力契约', () => {
+  it('界面追加域名只接受地址，不接受伪造批准或其他插件身份', () => {
+    expect(parseSurfacePlatformRequest('network.authorize', { host: 'localhost' })).toMatchObject({
+      input: { host: 'localhost' },
+    });
+    expect(
+      parseSurfacePlatformRequest('network.authorize', { host: 'localhost', approved: true }),
+    ).toBeNull();
+    expect(
+      parseSurfacePlatformRequest('network.authorize', { host: 'localhost', pluginId: 'other' }),
+    ).toBeNull();
+  });
+
+  it('Dock 只接受发行资产标识，不接受路径或额外字段', () => {
+    expect(parseSurfacePlatformRequest('appearance.dockState', {})).toEqual({
+      capability: 'appearance.dockState',
+      input: {},
+    });
+    expect(
+      parseSurfacePlatformRequest('appearance.selectDockIcon', { assetId: 'default' }),
+    ).toEqual({ capability: 'appearance.selectDockIcon', input: { assetId: 'default' } });
+    expect(
+      parseSurfacePlatformRequest('appearance.selectDockIcon', { assetId: '../image.png' }),
+    ).toBeNull();
+    expect(
+      parseSurfacePlatformRequest('appearance.selectDockIcon', {
+        assetId: 'default',
+        path: '/tmp/image.png',
+      }),
+    ).toBeNull();
+  });
   it('能力名是闭合词表，并解析各自的严格参数', () => {
     expect(SURFACE_PLATFORM_CAPABILITIES).toEqual([
       'workspace.current',
@@ -10,12 +40,16 @@ describe('插件界面平台能力契约', () => {
       'workspace.select',
       'composer.insertText',
       'composer.draft',
+      'composer.captureInput',
+      'composer.applyInput',
       'composer.annotate',
       'catalog.read',
       'preference.read',
       'preference.write',
       'navigation.targets',
       'navigation.open',
+      'navigation.location',
+      'navigation.history',
       'conversation.current',
       'conversation.list',
       'conversation.create',
@@ -25,10 +59,13 @@ describe('插件界面平台能力契约', () => {
       'input-request.current',
       'input-request.answer',
       'external.open',
+      'network.authorize',
       'folder.pick',
       'notification.deliver',
       'notification.requestPermission',
       'appearance.tokens',
+      'appearance.dockState',
+      'appearance.selectDockIcon',
       'appearance.installThemePack',
       'appearance.applyTheme',
       'appearance.previewThemePack',
@@ -299,4 +336,26 @@ describe('插件界面平台能力契约', () => {
     });
     expect(parseSurfacePlatformRequest('surface.report', { caption: 'x'.repeat(25) })).toBeNull();
   });
+});
+
+it('位置只接受有界的界面自有状态，历史方向为闭集', () => {
+  expect(parseSurfacePlatformRequest('navigation.location', { value: '{}' })).not.toBeNull();
+  expect(
+    parseSurfacePlatformRequest('navigation.location', { value: 'x'.repeat(16385) }),
+  ).toBeNull();
+  expect(
+    parseSurfacePlatformRequest('navigation.location', { value: '{}', owner: 'other' }),
+  ).toBeNull();
+  expect(parseSurfacePlatformRequest('navigation.history', { direction: 'back' })).not.toBeNull();
+  expect(parseSurfacePlatformRequest('navigation.history', { direction: 'outside' })).toBeNull();
+});
+
+it('编辑检查点只接受明确布尔状态与非负安全整数', () => {
+  const input = { dirty: true, composing: false, pendingWrites: 1 };
+  expect(parseSurfacePlatformRequest('surface.report', input)).toEqual({
+    capability: 'surface.report',
+    input,
+  });
+  expect(parseSurfacePlatformRequest('surface.report', { dirty: 'yes' })).toBeNull();
+  expect(parseSurfacePlatformRequest('surface.report', { pendingWrites: -1 })).toBeNull();
 });

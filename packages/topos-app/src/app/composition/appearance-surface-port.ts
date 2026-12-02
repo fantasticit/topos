@@ -7,6 +7,7 @@ import { applyAppearance } from '@/shared/theme/appearance.js';
 import { NATIVE_STYLES, nativeSkinOf } from '@/shared/theme/skin.js';
 import type { SchemePreference } from '@/shared/theme/scheme-preference.js';
 import type { ColorScheme } from '@/shared/theme/theme.js';
+import { readDockState, selectDockIcon } from '@/platform/desktop/native-settings.js';
 
 type Dispatch = (action: AppAction) => void;
 type Paint = (appearance: Appearance, scheme: ColorScheme, preference: SchemePreference) => void;
@@ -158,6 +159,8 @@ export function appearanceSurfacePortOf(
   getState: () => AppState = () => state,
 ) {
   return Object.freeze({
+    dockState: readDockState,
+    selectDockIcon,
     tokens: async () => {
       const translucencyAvailable = await nativeMaterialAvailable();
       const current = getState();
@@ -227,11 +230,17 @@ export function appearanceSurfacePortOf(
       if (skin === undefined) {
         return Promise.reject(new Error('主题包不符合外观能力契约。'));
       }
-      paint(appearanceOf(state, skin), state.scheme, state.schemePreference ?? state.scheme);
+      const current = getState();
+      paint(
+        appearanceOf(current, skin),
+        current.scheme,
+        current.schemePreference ?? current.scheme,
+      );
       return Promise.resolve({ accepted: true });
     },
     clearPreview: () => {
-      paint(appearanceOf(state), state.scheme, state.schemePreference ?? state.scheme);
+      const current = getState();
+      paint(appearanceOf(current), current.scheme, current.schemePreference ?? current.scheme);
       return Promise.resolve({ accepted: true });
     },
   });

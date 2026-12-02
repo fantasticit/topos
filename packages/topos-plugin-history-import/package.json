@@ -1,0 +1,121 @@
+{
+  "name": "@topos/plugin-history-import",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts --mode embedded",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-contract": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "antd": "^6.6.0",
+    "@topos/ui": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "vite": "^6.0.3",
+    "@vitejs/plugin-react": "^4.3.4",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "@testing-library/react": "^16.2.0",
+    "jsdom": "^26.0.0"
+  },
+  "toposPlugin": {
+    "protocol": "1.8",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "history-import",
+      "title": "历史导入",
+      "description": "扫描并导入本机已有的对话记录",
+      "defaultEnabled": false,
+      "dependencies": [],
+      "modelSlots": [],
+      "icon": {
+        "kind": "symbol",
+        "name": "archive-restore"
+      }
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "surfaces": [
+        {
+          "id": "history-import-settings",
+          "title": "其他工具历史",
+          "icon": "download",
+          "slot": "settings",
+          "layout": "panel",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "settingsPlacement": "pane",
+          "settingsGroup": "data-security",
+          "settingsOrder": 70,
+          "description": "从其他工具导入任务历史，预览后确认写入。"
+        }
+      ],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [],
+      "internalTerms": [],
+      "controls": [
+        "history-import.sources",
+        "history-import.scan",
+        "history-import.preview",
+        "history-import.commit",
+        "history-import.status",
+        "history-import.cancel"
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "历史导入",
+          "dataDir": "history-import"
+        }
+      ]
+    }
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-contract",
+      "@topos/plugin-node-api"
+    ]
+  }
+}

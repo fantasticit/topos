@@ -285,7 +285,7 @@ Windows 先把监督进程加入带 `KILL_ON_JOB_CLOSE` 的 Job Object，再允�
 
 `publishExternalFile` 从前把「可预览」钉死在单个 `directory.cwd` 上，而任务的授权范围由
 `directory.cwd` + `directory.project` + `access.extraDirs` + `access.level` 四格共同决定。
-实测那次任务：`cwd = /Users/zhaoxu/Documents/custw`、`access` 不给（= 最宽档
+实测那次任务：`cwd = <home>/Documents/<user>`、`access` 不给（= 最宽档
 `unrestricted-task`），而用户让这位 Agent 去改的是另一个仓库——90 次工具调用、8 个写目标
 全部在 `cwd` 之外，24 条警告、**0 件产物**。
 

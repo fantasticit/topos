@@ -1,5 +1,6 @@
-import { PuzzlePiece, WarningCircle } from '@phosphor-icons/react';
-import { useMemo } from 'react';
+import { Puzzle as PuzzlePiece, CircleAlert as WarningCircle } from '@topos/ui/icons.js';
+import { CollectionShell } from '@topos/ui/shared/ui/CollectionShell.js';
+import { useMemo, useState } from 'react';
 
 import type { PluginCatalogRow, PluginConfigEntry } from '@/features/capabilities/data/index.js';
 import { PluginConfigButton, RejectedCommands } from '@/features/capabilities/index.js';
@@ -39,9 +40,15 @@ export function PluginCatalogPane(props: {
   /** 提供方无卡可挂的被拒命令。 */
   readonly orphanRejections?: readonly ShownRejection[] | undefined;
 }) {
+  const [query, setQuery] = useState('');
   const plugins = useMemo(
     () => configurableCatalogPlugins(props.catalog, props.knownPackageNames),
     [props.catalog, props.knownPackageNames],
+  );
+  const matched = plugins.filter((plugin) =>
+    `${plugin.capability.title} ${plugin.capability.description}`
+      .toLocaleLowerCase()
+      .includes(query.toLocaleLowerCase()),
   );
   const orphans = props.orphanRejections ?? [];
   if (plugins.length === 0 && orphans.length === 0) {
@@ -49,56 +56,60 @@ export function PluginCatalogPane(props: {
   }
   return (
     <section className={styles.group} data-plugin-catalog-group="true">
-      <header className={styles.groupHead}>
-        <strong>可配置的插件</strong>
-        <span className={styles.groupCount}>{plugins.length}</span>
-        <span className={styles.groupHint}>
-          可在此查看和配置插件。如需启停，请查看下方「插件状态」。
-        </span>
-      </header>
-      <div className={styles.list} role="list" data-plugin-catalog-list="true">
-        {plugins.map((plugin) => {
-          const entry = props.configEntries?.get(plugin.id);
-          const status = statusOf(plugin.state);
-          return (
-            <article
-              key={plugin.id}
-              className={styles.row}
-              role="listitem"
-              data-catalog-plugin={plugin.id}
-            >
-              <span className={styles.icon} aria-hidden="true">
-                <PuzzlePiece size={20} />
+      <CollectionShell
+        title="可配置的插件"
+        description="可在此查看和配置插件。如需启停，请查看下方「插件状态」。"
+        query={query}
+        onQuery={setQuery}
+        layout="rows"
+        status={matched.length === 0 && query !== '' ? 'no-results' : 'ready'}
+      >
+        <div className={styles.list} role="list" data-plugin-catalog-list="true">
+          {matched.map((plugin) => {
+            const entry = props.configEntries?.get(plugin.id);
+            const status = statusOf(plugin.state);
+            return (
+              <article
+                key={plugin.id}
+                className={styles.row}
+                role="listitem"
+                data-catalog-plugin={plugin.id}
+              >
+                <span className={styles.icon} aria-hidden="true">
+                  <PuzzlePiece size={20} />
+                </span>
+                <div className={styles.content}>
+                  <div className={styles.heading}>
+                    <strong>{plugin.capability.title}</strong>
+                    {status === null ? null : (
+                      <span data-plugin-state={plugin.state}>{status}</span>
+                    )}
+                  </div>
+                  <p>{plugin.capability.description}</p>
+                  <RejectedCommands items={props.commandRejections?.get(plugin.id) ?? []} />
+                </div>
+                {entry === undefined || props.onOpenConfig === undefined ? null : (
+                  <PluginConfigButton entry={entry} onOpen={props.onOpenConfig} />
+                )}
+              </article>
+            );
+          })}
+          {orphans.length === 0 ? null : (
+            <article className={styles.row} role="listitem" data-catalog-orphan="true">
+              <span className={styles.orphanIcon} aria-hidden="true">
+                <WarningCircle size={20} />
               </span>
               <div className={styles.content}>
                 <div className={styles.heading}>
-                  <strong>{plugin.capability.title}</strong>
-                  {status === null ? null : <span data-plugin-state={plugin.state}>{status}</span>}
+                  <strong>未归属的命令</strong>
                 </div>
-                <p>{plugin.capability.description}</p>
-                <RejectedCommands items={props.commandRejections?.get(plugin.id) ?? []} />
+                <p>以下命令的提供方未能在当前插件目录中识别，因此无法归入某一插件。</p>
+                <RejectedCommands items={orphans} />
               </div>
-              {entry === undefined || props.onOpenConfig === undefined ? null : (
-                <PluginConfigButton entry={entry} onOpen={props.onOpenConfig} />
-              )}
             </article>
-          );
-        })}
-        {orphans.length === 0 ? null : (
-          <article className={styles.row} role="listitem" data-catalog-orphan="true">
-            <span className={styles.orphanIcon} aria-hidden="true">
-              <WarningCircle size={20} />
-            </span>
-            <div className={styles.content}>
-              <div className={styles.heading}>
-                <strong>未归属的命令</strong>
-              </div>
-              <p>以下命令的提供方未能在当前插件目录中识别，因此无法归入某一插件。</p>
-              <RejectedCommands items={orphans} />
-            </div>
-          </article>
-        )}
-      </div>
+          )}
+        </div>
+      </CollectionShell>
     </section>
   );
 }

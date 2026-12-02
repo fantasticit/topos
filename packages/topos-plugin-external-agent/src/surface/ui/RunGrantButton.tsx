@@ -8,7 +8,7 @@ export function RunGrantButton(props: {
 }) {
   return (
     <WaitButton
-      type="text"
+      type="default"
       disabled={props.disabled && !props.loading}
       waiting={props.loading}
       onClick={props.onClick}

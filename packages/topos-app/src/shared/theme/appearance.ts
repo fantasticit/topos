@@ -1,3 +1,9 @@
+import { installBrandFonts } from './brand-fonts.js';
+import {
+  type BackgroundCompositionInput,
+  applyBackgroundComposition,
+} from './background-composition.js';
+import { backgroundContributionOf } from './background-contribution.js';
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import {
   NATIVE_SKIN,
@@ -6,11 +12,12 @@ import {
   hexToChannel,
   nativeStyleKey,
   skinToChannels,
+  usesDefaultPalette,
+  surfaceFromSkin,
   type SkinComposition,
 } from './skin.js';
 import { applyThemeTokens } from './theme-tokens.js';
-import { THEME_ROLES, type ColorScheme } from './theme.js';
-import { applyOverlay } from './wallpaper-overlay.js';
+import { THEME_ROLES, designRolesOf, type ColorScheme } from './theme.js';
 import type { SchemePreference } from './scheme-preference.js';
 
 /**
@@ -90,6 +97,7 @@ export function applyAppearance(
   scheme: ColorScheme = appearance.skin.appearance,
   preference: SchemePreference = scheme,
 ): void {
+  installBrandFonts();
   clearAliases(root);
   if (isIllustratedSkin(appearance.skin)) {
     root.dataset.controlStyle = 'illustrated';
@@ -100,7 +108,7 @@ export function applyAppearance(
   root.dataset.theme = scheme;
   root.dataset.themeSource = preference;
   root.style.colorScheme = scheme;
-  if (appearance.reduceTransparency === true) {
+  if (mediaMatches('(prefers-reduced-transparency: reduce)')) {
     root.dataset.reducedTransparency = '';
   } else {
     delete root.dataset.reducedTransparency;
@@ -126,21 +134,45 @@ export function applyAppearance(
    * `tokens.css` 里那些缺省永远轮不到生效（内联样式压过一切）。
    */
   applyThemeTokens(root, appearance.skin, appearance);
+  const contribution = backgroundContributionOf(root);
+  const compositionInput: BackgroundCompositionInput = {
+    scheme,
+    visibility: appearance.skin.hero ? 100 : 0,
+    ...contribution,
+    reduceTransparency: mediaMatches('(prefers-reduced-transparency: reduce)'),
+    reduceMotion:
+      appearance.motion === 'reduce' || mediaMatches('(prefers-reduced-motion: reduce)'),
+    platform: root.dataset.platform === 'macos' ? 'macos' : 'browser',
+  };
+  applyBackgroundComposition(root, compositionInput);
+  if (contribution !== undefined) {
+    root.dataset.bgImage = compositionInput.reduceTransparency ? 'off' : 'on';
+    root.dataset.bgMask = 'off';
+    root.style.removeProperty('background-image');
+    clearHeroComposition(root);
+    delete root.dataset.nativeStyle;
+    applySkinChannels(root, appearance, scheme);
+    applyAliases(root, appearance, scheme);
+    return;
+  }
   const hero = appearance.skin.hero;
   if (appearance.skin.origin === 'native' || hero === null || hero === '') {
     root.dataset.bgImage = 'off';
     root.dataset.bgMask = 'off';
     root.style.removeProperty('background-image');
     clearHeroComposition(root);
-    clearOverlay(root);
     if (isIllustratedSkin(appearance.skin)) {
       delete root.dataset.nativeStyle;
       clearChannels(root);
       return;
     }
-    if (appearance.skin.origin === 'native' && appearance.skin.id !== NATIVE_SKIN.id) {
-      root.dataset.nativeStyle = nativeStyleKey(appearance.skin);
-      writeChannels(root, appearance.skin.colors, scheme);
+    if (appearance.skin.origin !== 'native' || appearance.skin.id !== NATIVE_SKIN.id) {
+      if (appearance.skin.origin === 'native') {
+        root.dataset.nativeStyle = nativeStyleKey(appearance.skin);
+      } else {
+        delete root.dataset.nativeStyle;
+      }
+      applySkinChannels(root, appearance, scheme);
       applyAliases(root, appearance, scheme);
       return;
     }
@@ -166,8 +198,7 @@ export function applyAppearance(
    */
   root.style.setProperty('background-image', `url(${JSON.stringify(hero)})`);
   writeHeroComposition(root, appearance.skin.heroComposition);
-  applyOverlay(root, appearance.skin.heroComposition, scheme);
-  writeChannels(root, appearance.skin.colors, scheme);
+  applySkinChannels(root, appearance, scheme);
   applyAliases(root, appearance, scheme);
 }
 
@@ -210,15 +241,13 @@ function clearHeroComposition(root: HTMLElement): void {
   root.style.removeProperty('--hero-focus-y');
 }
 
-/**
- * 壁纸叠加那两格。**缺省落哪一档由传进来的明暗说了算，不是皮肤自己那一格**：
- * 用户可以在一套浅色皮肤上开深色，按皮肤算的话他会拿到一层白遮罩压在一屏暗色上。
- *
- * 写与撤由 `wallpaper-overlay.ts` 那一份负责——「外观 → 壁纸叠加」里拖动期间那条
- * 预览路用的是同一个函数，两份的话拖出来的那一档与松手落下去的那一档会对不上。
- */
-function clearOverlay(root: HTMLElement): void {
-  applyOverlay(root, undefined, 'light');
+/** 媒体贡献只决定合成，不能把默认或另一配色的固定皮肤色写回正文。 */
+function applySkinChannels(root: HTMLElement, appearance: Appearance, scheme: ColorScheme): void {
+  if (usesDefaultPalette(appearance.skin, scheme) || isIllustratedSkin(appearance.skin)) {
+    clearChannels(root);
+    return;
+  }
+  writeChannels(root, appearance.skin.colors, scheme);
 }
 
 function writeChannels(
@@ -227,6 +256,12 @@ function writeChannels(
   scheme: ColorScheme,
 ): void {
   const channels = skinToChannels(colors, scheme);
+  const surface = surfaceFromSkin(colors, scheme);
+  const roles = surface.designRoles;
+  for (const [name, value] of Object.entries(roles ?? {})) {
+    root.style.setProperty(`--${name}`, value);
+  }
+  root.style.setProperty('--surface-solid', surface.solidCard ?? `hsl(${channels.background})`);
   for (const role of THEME_ROLES) {
     root.style.setProperty(`--${role}`, channels[role]);
   }
@@ -234,8 +269,16 @@ function writeChannels(
 }
 
 function clearChannels(root: HTMLElement): void {
+  root.style.removeProperty('--surface-solid');
+  for (const name of Object.keys(designRolesOf('light'))) {
+    root.style.removeProperty(`--${name}`);
+  }
   for (const role of THEME_ROLES) {
     root.style.removeProperty(`--${role}`);
   }
   root.style.removeProperty('--subtle');
+}
+
+function mediaMatches(query: string): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
 }

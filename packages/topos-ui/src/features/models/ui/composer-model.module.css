@@ -1,0 +1,177 @@
+.trigger {
+  height: var(--composer-tool-height, var(--control-h-md));
+  align-self: center;
+  max-width: min(260px, 50vw);
+}
+.trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(560px, 70vh);
+  overflow: hidden;
+  padding: 12px;
+  background: var(--surface-overlay);
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lg);
+}
+.list {
+  position: relative;
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  height: auto;
+}
+.row span {
+  min-width: 0;
+}
+.row small {
+  display: block;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel footer {
+  border-top: 1px solid hsl(var(--border));
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: none;
+}
+@media (max-width: 580px) {
+  .panel {
+    max-height: 60vh;
+  }
+}
+
+.panel > [data-kind='segment'] :global(.ant-segmented) {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--radius-control);
+}
+.panel > [data-kind='segment'] :global(.ant-segmented-group) {
+  width: 100%;
+}
+.panel > [data-kind='segment'] :global(.ant-segmented-item) {
+  flex: 1;
+  font-size: var(--fs-xs);
+}
+.panel :global(.ant-input-affix-wrapper) {
+  border-radius: var(--radius-control);
+  width: 100%;
+}
+.empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: var(--fs-sm);
+}
+.empty strong {
+  font-weight: 500;
+}
+.empty p {
+  margin: 6px 0 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+.panel footer > button {
+  justify-content: flex-start;
+}
+
+/* 内联配置动作按内容定宽，不继承选择触发器的整行宽度。 */
+:global(:root) .configure:global(.ant-btn) {
+  width: auto;
+  flex: none;
+  height: 28px;
+  padding-inline: 12px;
+  font-size: 13px;
+}
+
+.trigger:global(.ant-btn) {
+  height: 32px;
+  min-height: 32px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.trigger[data-model-id=''] {
+  color: var(--text-readable-secondary);
+}
+
+/* 多行条目覆盖标准按钮的单行高度；交互态保持相同盒模型。 */
+:global(:root) .row:global(.ant-btn) {
+  height: auto;
+  min-height: 40px;
+  flex: none;
+  padding: 8px 12px;
+  line-height: 20px;
+  gap: 8px;
+}
+.row > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.row > svg {
+  flex: none;
+}
+.row[aria-pressed='true'] {
+  background: var(--surface-row-selected);
+}
+.list section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.list section + section {
+  margin-top: 8px;
+}
+.list h3 {
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px 4px;
+}
+.panel footer :global(.ant-segmented-group) {
+  flex-wrap: wrap;
+}
+.trigger small {
+  flex: none;
+  color: var(--text-readable-secondary);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 定位根的限制放在样式表，避免 motion 清除 transition 简写时一并清除内联长属性。 */
+:global(:root) .popup {
+  transition-property: none;
+}

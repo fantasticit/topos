@@ -1,12 +1,12 @@
-import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { ActionButton as WaitButton, EditorDialog } from '@topos/ui/v6.js';
 import {
   shortcutFromEvent,
   type AppShortcuts,
 } from '@/features/preferences/model/app-shortcuts.js';
 import { conflictingCommand } from '@/features/preferences/model/shortcut-commands.js';
 import { shortcutLabel } from '@/features/preferences/ui/shortcut-label.js';
-import { Button } from '@topos/ui/controls.js';
-import { Trash } from '@phosphor-icons/react';
+import { ActionButton as Button } from '@topos/ui/v6.js';
+import { Pencil, Trash2 as Trash } from '@topos/ui/icons.js';
 import { useState, type KeyboardEvent } from 'react';
 import { nativeShortcutInvoke } from '../../../platform/desktop/native-shortcuts.js';
 import styles from './app-shortcut-settings.module.css';
@@ -19,6 +19,7 @@ export function ShortcutRecorder(props: {
 }) {
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState('');
+  const [draftBinding, setDraftBinding] = useState('none');
   const [saving, setSaving] = useState(false);
   const { command } = props;
   const value = props.shortcuts[command.id];
@@ -29,7 +30,7 @@ export function ShortcutRecorder(props: {
     const conflict = conflictingCommand(props.shortcuts, command.id, binding);
     if (conflict !== undefined) {
       setError(`该快捷键已用于“${conflict}”，请使用其他组合键。`);
-      return;
+      throw new Error('快捷键存在冲突。');
     }
     setSaving(true);
     setError('');
@@ -37,7 +38,8 @@ export function ShortcutRecorder(props: {
       await props.onChange({ ...props.shortcuts, [command.id]: binding });
       setRecording(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '快捷键未保存，请重试。');
+      setError('快捷键未能保存。请检查组合键是否被系统占用，并确认后台连接后重试。');
+      throw cause;
     } finally {
       setSaving(false);
     }
@@ -54,7 +56,7 @@ export function ShortcutRecorder(props: {
       return;
     }
     if (event.key === 'Backspace' || event.key === 'Delete') {
-      void save('none');
+      setDraftBinding('none');
       return;
     }
     /*
@@ -73,7 +75,7 @@ export function ShortcutRecorder(props: {
       setError('该组合键保留给消息输入，请选择其他按键。');
       return;
     }
-    void save(binding);
+    setDraftBinding(binding);
   };
   return (
     <div className={styles.row} data-shortcut-row={command.id}>
@@ -83,18 +85,17 @@ export function ShortcutRecorder(props: {
       </span>
       <div className={styles.control}>
         <WaitButton
-          waiting={saving}
+          loading={saving}
           disabled={unavailable}
           className={styles.recorder ?? ''}
           data-recording={String(recording)}
           data-shortcut-field={command.id}
           aria-label={`${command.label}：${recording ? '正在录入快捷键' : shortcutLabel(value)}`}
           onClick={() => {
+            setDraftBinding(value);
             setRecording(true);
             setError('');
           }}
-          onBlur={() => setRecording(false)}
-          onKeyDown={onKeyDown}
         >
           {recording ? '请按下快捷键…' : <kbd>{shortcutLabel(value)}</kbd>}
         </WaitButton>
@@ -104,13 +105,40 @@ export function ShortcutRecorder(props: {
           </span>
         ) : null}
       </div>
-      <Button
-        type="text"
-        disabled={value === 'none' || saving || unavailable}
-        aria-label={`清除${command.label}快捷键`}
-        icon={<Trash size={16} />}
-        onClick={() => void save('none')}
-      />
+      <div className={styles.rowActions}>
+        <Button
+          type="text"
+          disabled={unavailable || saving}
+          aria-label={`编辑${command.label}快捷键`}
+          icon={<Pencil size={15} aria-hidden="true" />}
+          onClick={() => {
+            setDraftBinding(value);
+            setRecording(true);
+            setError('');
+          }}
+        />
+        <Button
+          type="text"
+          disabled={value === 'none' || saving || unavailable}
+          title="清除快捷键"
+          aria-label={`清除${command.label}快捷键`}
+          icon={<Trash size={15} aria-hidden="true" />}
+          onClick={() => void save('none').catch(() => undefined)}
+        />
+      </div>
+      <EditorDialog
+        open={recording}
+        title={`编辑快捷键：${command.label}`}
+        onClose={() => setRecording(false)}
+        onSubmit={() => save(draftBinding)}
+        disabled={draftBinding === value}
+      >
+        <p>按下新组合键。Esc 取消录入，Delete 或 Backspace 清除绑定。</p>
+        <Button autoFocus aria-label="录入快捷键" onKeyDown={onKeyDown} data-shortcut-capture="">
+          <kbd>{shortcutLabel(draftBinding)}</kbd>
+        </Button>
+        {error ? <p role="alert">{error}</p> : null}
+      </EditorDialog>
     </div>
   );
 }

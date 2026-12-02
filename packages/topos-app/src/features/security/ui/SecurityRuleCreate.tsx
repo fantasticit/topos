@@ -1,4 +1,4 @@
-import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { ActionButton, EditorDialog, SelectField, TextField } from '@topos/ui/v6.js';
 /**
  * **在安全中心直接建一条规则**（UX-23）。
  *
@@ -23,8 +23,7 @@ import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
  * 工具名在这张表上是用户自己敲进去的自由文本，这里不枚举任何工具名；
  * Windows 上该填 `PowerShell` 的人自己会填。
  */
-import { Alert, Select } from 'antd';
-import { Input } from '@topos/ui/controls.js';
+import { Alert } from 'antd';
 import { useState } from 'react';
 
 import type { ApprovalRule } from '@topos/core/protocol';
@@ -74,11 +73,12 @@ export function SecurityRuleCreate(props: {
   readonly allowHighRisk: boolean;
   readonly onSaved: () => Promise<void> | void;
 }) {
+  const [open, setOpen] = useState(false);
   const [effect, setEffect] = useState<Effect>('allow');
   const [scope, setScope] = useState<Scope>('workspace');
   const [mode, setMode] = useState<SandboxMode>('workspace-write');
   const [tool, setTool] = useState('');
-  const { error, busy, perform } = useSecurityOperation();
+  const { error, perform } = useSecurityOperation();
   if (!props.allowHighRisk) {
     /*
      * **说明写成一段正文，不用 `Alert`。**
@@ -122,58 +122,79 @@ export function SecurityRuleCreate(props: {
    *
    * 其余组合不弹：工作区级的允许与任何拒绝规则，宿主本来就直接收，多一次点击只是噪音。
    */
-  const save = () => {
-    if (tool.trim() === '') {
-      return;
+  const save = async () => {
+    const saved =
+      scope !== 'user' || effect !== 'allow'
+        ? await submit(false)
+        : await new Promise<boolean>((resolve) => {
+            confirmOverlay({
+              title: '建立用户级允许规则？',
+              content: outcomeOf(effect, scope, mode, tool),
+              okText: '确认建立',
+              onCancel: () => resolve(false),
+              onOk: async () => {
+                if (await submit(true)) {
+                  resolve(true);
+                } else {
+                  throw new Error('RULE_SAVE_FAILED');
+                }
+              },
+            });
+          });
+    if (!saved) {
+      throw new Error('RULE_SAVE_CANCELLED');
     }
-    if (scope !== 'user' || effect !== 'allow') {
-      void submit(false);
-      return;
-    }
-    confirmOverlay({
-      title: '建立用户级允许规则？',
-      content: outcomeOf(effect, scope, mode, tool),
-      okText: '确认建立',
-      onOk: () => submit(true),
-    });
   };
   return (
     <section className={styles.ruleCreate} data-rule-create>
-      {error === '' ? null : <Alert type="error" showIcon message={error} />}
-      <div className={styles.ruleCreateRow}>
-        <label>
-          效果
-          <Select aria-label="效果" value={effect} options={[...EFFECTS]} onChange={setEffect} />
-        </label>
-        <label>
-          作用域
-          <Select aria-label="作用域" value={scope} options={[...SCOPES]} onChange={setScope} />
-        </label>
-        <label>
-          沙箱模式
-          <Select aria-label="沙箱模式" value={mode} options={[...MODES]} onChange={setMode} />
-        </label>
-        <label>
-          工具
-          <Input
-            aria-label="工具"
-            value={tool}
-            placeholder="例如 Bash"
-            onChange={(event) => setTool(event.target.value)}
-          />
-        </label>
-      </div>
-      <p className={styles.ruleCreateOutcome} data-rule-outcome>
-        {outcomeOf(effect, scope, mode, tool)}
-      </p>
-      <WaitButton
-        className={styles.ruleCreateSubmit ?? ''}
-        type="primary"
-        waiting={busy}
-        onClick={save}
+      <ActionButton onClick={() => setOpen(true)}>新建规则</ActionButton>
+      <EditorDialog
+        open={open}
+        title="新建权限规则"
+        submitLabel="保存规则"
+        disabled={tool.trim() === ''}
+        onClose={() => setOpen(false)}
+        onSubmit={save}
       >
-        保存规则
-      </WaitButton>
+        {error === '' ? null : <Alert type="error" showIcon title={error} />}
+        <SelectField
+          label="效果"
+          value={effect}
+          onChange={(event) => setEffect(event.target.value as Effect)}
+        >
+          {EFFECTS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="作用域"
+          value={scope}
+          onChange={(event) => setScope(event.target.value as Scope)}
+        >
+          {SCOPES.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="沙箱模式"
+          value={mode}
+          onChange={(event) => setMode(event.target.value as SandboxMode)}
+        >
+          {MODES.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectField>
+        <TextField label="工具" value={tool} onChange={(event) => setTool(event.target.value)} />
+        <p className={styles.ruleCreateOutcome} data-rule-outcome>
+          {outcomeOf(effect, scope, mode, tool)}
+        </p>
+      </EditorDialog>
     </section>
   );
 }

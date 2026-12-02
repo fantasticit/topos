@@ -9,7 +9,7 @@ use windows::Win32::{
     CreateDIBSection, DeleteObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP,
     RGBQUAD,
   },
-  UI::WindowsAndMessaging::{CreateIconIndirect, SendMessageW, ICONINFO, ICON_BIG, WM_SETICON},
+  UI::WindowsAndMessaging::{CreateIconIndirect, SendMessageW, ICONINFO, ICON_BIG, ICON_SMALL, WM_SETICON},
 };
 
 const LIGHT_ICON: Image<'static> = tauri::include_image!("./icons/taskbar-icon-light.png");
@@ -82,10 +82,21 @@ fn taskbar_message(icon: isize) -> TaskbarMessage {
   }
 }
 
+fn icon_messages(icon: isize) -> [TaskbarMessage; 2] {
+  [taskbar_message(icon), TaskbarMessage { icon, message: TASKBAR_ICON_MESSAGE, slot: 0 }]
+}
+fn selection_index(id: &str, theme: Theme) -> usize {
+  match id {
+    "portrait" => 2, "cat" => 3, "wordmark" => 4, "monogram" => 5, "dark" => 6,
+    _ => usize::from(theme == Theme::Dark),
+  }
+}
+
 #[cfg(target_os = "windows")]
 const _: () = {
   assert!(TASKBAR_ICON_MESSAGE == WM_SETICON);
   assert!(TASKBAR_ICON_SLOT == ICON_BIG as usize);
+  assert!(ICON_SMALL == 0);
 };
 
 #[cfg(target_os = "windows")]
@@ -180,37 +191,33 @@ fn create_native_icon(image: Image<'static>) -> Result<NativeIcon, String> {
 }
 
 #[cfg(target_os = "windows")]
-fn native_icon_for_theme(theme: Theme) -> tauri::Result<&'static NativeIcon> {
-  static LIGHT: OnceLock<Result<NativeIcon, String>> = OnceLock::new();
-  static DARK: OnceLock<Result<NativeIcon, String>> = OnceLock::new();
-  let cache = match theme {
-    Theme::Dark => &DARK,
-    _ => &LIGHT,
+fn native_icon_for_selection(id: &str, theme: Theme) -> tauri::Result<&'static NativeIcon> {
+  static CACHE: [OnceLock<Result<NativeIcon, String>>; 7] = [const { OnceLock::new() }; 7];
+  let index = selection_index(id, theme);
+  let image = match index {
+    2 => tauri::include_image!("icons/variants/windows/portrait.png"),
+    3 => tauri::include_image!("icons/variants/windows/cat.png"),
+    4 => tauri::include_image!("icons/variants/windows/wordmark.png"),
+    5 => tauri::include_image!("icons/variants/windows/monogram.png"),
+    6 => tauri::include_image!("icons/variants/windows/dark.png"),
+    _ => image_for_theme(theme),
   };
-  let icon = cache.get_or_init(|| create_native_icon(image_for_theme(theme)));
-  icon
-    .as_ref()
+  CACHE[index].get_or_init(|| create_native_icon(image)).as_ref()
     .map_err(|error| std::io::Error::other(error.clone()).into())
 }
 
 #[cfg(target_os = "windows")]
-fn apply(hwnd: HWND, theme: Theme) -> tauri::Result<()> {
-  let icon = native_icon_for_theme(theme)?;
-  let message = taskbar_message(icon.0);
-  unsafe {
-    SendMessageW(
-      hwnd,
-      message.message,
-      Some(WPARAM(message.slot)),
-      Some(LPARAM(message.icon)),
-    );
+fn apply(hwnd: HWND, id: &str, theme: Theme) -> tauri::Result<()> {
+  let icon = native_icon_for_selection(id, theme)?;
+  for message in icon_messages(icon.0) {
+    unsafe { SendMessageW(hwnd, message.message, Some(WPARAM(message.slot)), Some(LPARAM(message.icon))); }
   }
   Ok(())
 }
 
 #[cfg(target_os = "windows")]
 pub(super) fn install(window: &tauri::WebviewWindow, theme: Theme) -> tauri::Result<()> {
-  apply(window.hwnd()?, theme)
+  apply(window.hwnd()?, crate::dock_icon::current_selection(), theme)
 }
 
 #[cfg(target_os = "windows")]
@@ -219,9 +226,37 @@ pub(super) fn handle_window_event(window: &tauri::Window, event: &tauri::WindowE
     let Some(theme) = theme_for_window(window.label(), *theme) else {
       return;
     };
-    let result = window.hwnd().and_then(|hwnd| apply(hwnd, theme));
+    let result = window.hwnd().and_then(|hwnd| apply(hwnd, crate::dock_icon::current_selection(), theme));
     if let Err(error) = result {
       eprintln!("[topos-desktop] 更新 Windows 任务栏图标失败：{error}");
     }
+  }
+}
+
+/// 自定义资源固定；默认资源立即采用窗口当前主题。两种尺寸共用有效期覆盖进程的句柄。
+#[cfg(target_os = "windows")]
+pub(super) fn apply_selection(app: &tauri::AppHandle, id: &str) -> tauri::Result<()> {
+  use tauri::Manager;
+  for window in app.webview_windows().values() {
+    apply(window.hwnd()?, id, window.theme()?)?;
+  }
+  Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  #[test]
+  fn 窗口与任务栏必须同时使用同一图标() {
+    let messages = icon_messages(123);
+    assert_eq!(messages.map(|message| message.slot), [1, 0]);
+    assert!(icon_messages(123).iter().all(|message| message.icon == 123 && message.message == 0x80));
+  }
+  #[test]
+  fn 自定义图标固定而默认图标跟随主题() {
+    for id in ["portrait", "cat", "wordmark", "monogram", "dark"] {
+      assert_eq!(selection_index(id, Theme::Light), selection_index(id, Theme::Dark));
+    }
+    assert_ne!(selection_index("default", Theme::Light), selection_index("default", Theme::Dark));
   }
 }

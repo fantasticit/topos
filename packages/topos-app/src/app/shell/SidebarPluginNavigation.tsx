@@ -1,17 +1,17 @@
-import { Popover } from 'antd';
+import { Dropdown } from 'antd';
 import { Button } from '@topos/ui/controls.js';
-import { Check, DotsThree } from '@phosphor-icons/react';
+import { Ellipsis as DotsThree } from '@topos/ui/icons.js';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import type { MainRoute } from '@/app/routing/nav.js';
 import nav from './nav-item.module.css';
-import styles from './sidebar-plugin-navigation.module.css';
 import { SidebarTooltip } from './SidebarTooltip.js';
 
 export interface SidebarPluginNavItem {
   readonly id: MainRoute;
   readonly title: string;
   readonly icon: ReactNode;
+  readonly extension?: boolean;
   readonly primary?: boolean;
   readonly order?: number | undefined;
 }
@@ -24,6 +24,7 @@ export function SidebarPluginNavigation(props: {
   readonly items: readonly SidebarPluginNavItem[];
   readonly activeRoute: MainRoute;
   readonly collapsed: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
   readonly onSelect: (route: MainRoute) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -55,40 +56,40 @@ export function SidebarPluginNavigation(props: {
         </SidebarTooltip>
       ))}
       {overflow.length > 0 ? (
-        <Popover
+        <Dropdown
           open={open}
-          onOpenChange={setOpen}
-          placement="rightTop"
-          trigger="click"
+          onOpenChange={(next) => {
+            setOpen(next);
+            props.onOpenChange?.(next);
+          }}
+          placement="bottomLeft"
+          trigger={['click']}
           destroyOnHidden
-          content={
-            <div className={styles.menu} role="menu" aria-label="更多插件页面">
-              {overflow.map((item) => {
-                const active = props.activeRoute === item.id;
-                return (
-                  <Button
-                    key={item.id}
-                    type="text"
-                    htmlType="button"
-                    block
-                    role="menuitem"
-                    className={styles.menuItem ?? ''}
-                    data-nav-route={item.id}
-                    data-active={String(active)}
-                    aria-current={active ? 'page' : undefined}
-                    icon={item.icon}
-                    onClick={() => {
-                      props.onSelect(item.id);
-                      setOpen(false);
-                    }}
-                  >
-                    <span className={styles.menuTitle}>{item.title}</span>
-                    <Check className={styles.check} size={14} aria-hidden />
-                  </Button>
-                );
-              })}
-            </div>
-          }
+          menu={{
+            selectable: true,
+            selectedKeys: [props.activeRoute],
+            items: [
+              ...overflow
+                .filter((item) => !item.extension)
+                .map((item) => ({ key: item.id, label: item.title, icon: item.icon })),
+              ...(overflow.some((item) => item.extension)
+                ? [
+                    {
+                      type: 'group' as const,
+                      label: '扩展',
+                      children: overflow
+                        .filter((item) => item.extension)
+                        .map((item) => ({ key: item.id, label: item.title, icon: item.icon })),
+                    },
+                  ]
+                : []),
+            ],
+            onClick: ({ key }) => {
+              props.onSelect(key);
+              setOpen(false);
+              props.onOpenChange?.(false);
+            },
+          }}
         >
           <Button
             type="text"
@@ -97,16 +98,17 @@ export function SidebarPluginNavigation(props: {
             className={nav.item ?? ''}
             data-nav="more"
             data-nav-more="true"
-            data-active={String(overflowActive)}
+            data-active={String(open || overflowActive)}
             aria-label="更多"
             aria-current={overflowActive ? 'page' : undefined}
+            data-pressed={String(open)}
             aria-haspopup="menu"
             aria-expanded={open}
-            icon={<DotsThree size={18} weight="bold" />}
+            icon={<DotsThree size={15} />}
           >
             {props.collapsed ? undefined : '更多'}
           </Button>
-        </Popover>
+        </Dropdown>
       ) : null}
     </>
   );

@@ -1,0 +1,8 @@
+PASS check#r20261130054216741-29cc08  tier=delta
+边界约定：已确认
+findings（5/5）：
+  info control/rules/core-modules.json  gov/protected-paths: control 变更
+  info packages/topos-app/package.json  gov/protected-paths: control 变更
+  info packages/topos-assistant-channel-dingtalk/package.json  gov/protected-paths: control 变更
+  info packages/topos-assistant-channel-discord/package.json  gov/protected-paths: control 变更
+  info packages/topos-assistant-channel-slack/package.json  gov/protected-paths: control 变更

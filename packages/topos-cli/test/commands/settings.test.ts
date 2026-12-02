@@ -27,6 +27,7 @@ import {
   readBootstrapHome,
   resolveHome,
   resolveSettings,
+  loadSettings,
   writeBootstrapHome,
   writeCliConfig,
 } from '@/commands/settings.js';
@@ -305,4 +306,19 @@ describe('settings：写盘', () => {
     expect(settings.userId).toBe('u1');
     expect(settings.endpoint?.model).toBe('m2');
   });
+});
+
+it('无显式数据根时，后续上下文继续使用已解析的主目录', async () => {
+  const homedir = fakeHomedir();
+  const settings = await loadSettings({}, { homedir });
+  expect(settings.home).toBe(path.join(homedir, '.topos'));
+  const reopened = openProcess({ home: settings.home, env: {} });
+  try {
+    await reopened.docs.write('cli/selection.json', '{"workspaceId":"isolated"}');
+    expect(fs.readFileSync(path.join(homedir, '.topos', 'cli', 'selection.json'), 'utf8')).toBe(
+      '{"workspaceId":"isolated"}',
+    );
+  } finally {
+    reopened.dispose();
+  }
 });

@@ -13,6 +13,7 @@ import {
   type BootstrapHttpResponse,
 } from './bootstrap-credential.js';
 import { dispatchControl } from './control.js';
+import { registerStorageProtectionConnection } from './storage/protection.js';
 import { serveHtmlPreview } from './html-preview.js';
 import { serveMediaPreview } from './media-preview.js';
 import { parseEnvelope } from './envelope.js';
@@ -470,6 +471,7 @@ function wrap(options: WrapOptions): ListeningHost {
 function attachControl(host: ToposHost, socket: Duplex): void {
   // 连接断开即中止：在途 plugin.call 的 control 据此停下有界等待，不在没人收结果的连接上空等。
   const disconnected = new AbortController();
+  registerStorageProtectionConnection(host, disconnected.signal);
   socket.once('close', () => {
     disconnected.abort(new Error('控制面连接已断开'));
   });

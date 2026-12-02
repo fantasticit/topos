@@ -137,6 +137,10 @@ class ActiveProcessRegistry {
       exited: handle.exited,
       write: (data: string) => handle.write(data),
       end: () => handle.end(),
+      ...(handle.resize === undefined
+        ? {}
+        : { resize: (columns: number, rows: number) => handle.resize!(columns, rows) }),
+      ...(handle.interrupt === undefined ? {} : { interrupt: () => handle.interrupt!() }),
       stop: () => this.stop(record),
     });
   }
@@ -172,6 +176,7 @@ export interface NodeProcessPolicy {
 
 function intentOf(launch: PluginProcessLaunch): ProcessLaunchIntentV1 {
   return {
+    ...(launch.pty === undefined ? {} : { pty: true }),
     requestId: launch.requestId,
     executableId: launch.executableId,
     args: launch.args,
@@ -210,6 +215,29 @@ async function resolveLaunchCwd(
       code: invalidated() ? 'scope-expired' : 'cwd-resolution-failed',
     };
   }
+}
+
+function inheritedEnvironment(
+  keys: readonly string[],
+  environment: Readonly<Record<string, string | undefined>>,
+) {
+  return Object.fromEntries(
+    keys.flatMap((key) =>
+      environment[key] === undefined ? [] : [[key, environment[key]!] as const],
+    ),
+  );
+}
+
+function backendFailureCode(error: unknown): string {
+  const code = error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
+  const known = [
+    'PTY_COMPONENT_NOT_EXECUTABLE',
+    'PTY_COMPONENT_MISSING',
+    'PROCESS_CWD_UNAVAILABLE',
+    'PROCESS_EXECUTABLE_UNAVAILABLE',
+    'PROCESS_EXITED',
+  ];
+  return code !== undefined && known.includes(code) ? code : 'backend-launch-failed';
 }
 
 async function launchAuthorized(
@@ -284,16 +312,15 @@ async function launchAuthorized(
     await registry.abort(record);
     return cwd;
   }
-  const environment = Object.fromEntries(
-    decision.authorized.intent.env.inheritKeys.flatMap((key) => {
-      const value = options.environment[key];
-      return value === undefined ? [] : [[key, value] as const];
-    }),
+  const environment = inheritedEnvironment(
+    decision.authorized.intent.env.inheritKeys,
+    options.environment,
   );
   try {
     registry.attach(
       record,
       await options.backend.launch(decision.authorized, {
+        ...(request.launch.pty === undefined ? {} : { pty: request.launch.pty }),
         command: decision.authorized.executable.path,
         args: decision.authorized.intent.args,
         cwd: cwd.cwd,
@@ -302,9 +329,9 @@ async function launchAuthorized(
         stderr: request.launch.stderr,
       }),
     );
-  } catch {
+  } catch (error) {
     await registry.abort(record);
-    return { ok: false, code: 'backend-launch-failed' };
+    return { ok: false, code: backendFailureCode(error) };
   }
   if (record.invalidated) {
     await registry.stop(record).catch(() => undefined);

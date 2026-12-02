@@ -1,4 +1,4 @@
-import { MagnifyingGlass, Sliders } from '@phosphor-icons/react';
+import { Search as MagnifyingGlass, SlidersVertical as Sliders } from '../../../icons.js';
 import { Button, Input } from '../../../illustrated/controls.js';
 import type { ReactNode } from 'react';
 
@@ -67,7 +67,7 @@ export function AssetPicker(props: {
               )}
               <span className={styles.copy}>
                 <span className={styles.name} data-asset-name={asset.id}>
-                  {asset.displayName ?? asset.id}
+                  {asset.displayName?.trim() || '未命名对象'}
                 </span>
                 {asset.summary === undefined ? null : (
                   <span className={styles.summary} data-asset-summary="true">

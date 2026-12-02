@@ -60,7 +60,7 @@
   padding: 12px 14px;
   border: 1px solid hsl(var(--tone-amber) / 0.4);
   border-radius: var(--radius-control);
-  background: hsl(var(--tone-amber) / 0.06);
+  background: var(--surface-card);
 }
 
 .noticeIcon {
@@ -150,8 +150,7 @@
 
 .templateCategory[aria-selected='true'] {
   color: hsl(var(--foreground));
-  background: hsl(var(--foreground) / 0.07);
-  font-weight: 550;
+  background: var(--surface-row-selected);
 }
 
 .templateCategory:focus-visible {
@@ -186,8 +185,8 @@
 }
 
 .templateCard:hover {
-  border-color: hsl(var(--foreground) / 0.28);
-  background: var(--hover-bg);
+  border-color: var(--surface-border);
+  background: var(--surface-card-hover);
 }
 
 .templateCard:focus-visible {
@@ -642,7 +641,7 @@
   padding: 12px 14px;
   border: 1px solid hsl(var(--tone-rose) / 0.45);
   border-radius: var(--radius-control);
-  background: hsl(var(--tone-rose) / 0.08);
+  background: var(--surface-card);
 }
 
 .failureHead {

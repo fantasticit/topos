@@ -1,11 +1,23 @@
-import type { ProcessContext, WorkspaceContext } from '@topos/core';
+import { stopAuxiliaryService } from './auxiliary/service.js';
+import { nativeLifecycleOf } from './native/lifecycle.js';
+import type { WorkspaceContext } from '@topos/core';
+import type { ToposHost } from './host.js';
+import { hostStartupTasks } from './host-wiring.js';
+import { stopStorageService } from './storage/service.js';
 
 export async function finishHostDisposal(
   cleanups: readonly Promise<unknown>[],
   workspaces: Iterable<WorkspaceContext>,
-  processContext: ProcessContext,
+  host: ToposHost,
 ): Promise<void> {
-  const results = await Promise.allSettled(cleanups);
+  nativeLifecycleOf(host).dispose();
+  const processContext = host.process;
+  const results = await Promise.allSettled([
+    ...cleanups,
+    ...hostStartupTasks(host),
+    stopStorageService(processContext),
+    stopAuxiliaryService(host),
+  ]);
   for (const result of results) {
     if (result.status === 'rejected') {
       process.stderr.write(`宿主资源清理失败：${String(result.reason)}\n`);

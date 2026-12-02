@@ -2,7 +2,7 @@
  * 输入框用量入口的**判断那一半**：什么时候重算、手上的数怎么留、上报给平台什么。
  *
  * 它此前住在 App 里（`ContextUsagePopover` + `ComposerDock` 的重算信号）。搬进 owner 之后
- * 平台只认两样东西——插件上报的 `progress`（画圆环）与 `label`（读屏名），以及浮层里
+ * 平台只消费插件上报的 `progress`（画圆环）、`progressTone`（状态）与 `label`（读屏名），以及浮层里
  * 那个 iframe；「上下文」「用量」这些词与它们的算法从此只在本包里。
  *
  * 不依赖 React，也不依赖浏览器：真实的界面（`composer.tsx`）只是把会话轮询、可见性与
@@ -62,13 +62,18 @@ export function usageRatio(usage: Usage): number {
 /** 给平台的上报：圆环的比例与触发钮的读屏名。还没有数时只报读屏名。 */
 export function usageReport(usage: Usage | undefined): {
   readonly progress?: number;
+  readonly progressTone?: 'neutral' | 'warning';
   readonly label: string;
 } {
   if (usage === undefined) {
-    return { label: '查看上下文用量' };
+    return { label: '上下文用量待计算' };
   }
   const ratio = usageRatio(usage);
-  return { progress: ratio, label: `查看上下文用量，已使用 ${(ratio * 100).toFixed(1)}%` };
+  return {
+    progress: ratio,
+    progressTone: ratio >= 0.8 ? 'warning' : 'neutral',
+    label: `上下文用量 ${String(Math.round(ratio * 100))}%${ratio >= 0.8 ? '，占用较高，请查看明细' : ''}`,
+  };
 }
 
 export interface ConversationFacts {

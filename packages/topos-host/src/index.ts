@@ -1,4 +1,10 @@
+export * from './task-capabilities-api.js';
 export { HOST_VERSION } from './version.js';
+export * from './system-services-api.js';
+export { readTaskTitle } from './task-title.js';
+export { readTaskMetadata, renameTask, type TaskMetadata, type TaskRef } from './task-metadata.js';
+export { publishTaskSeed, type TaskSeed } from './task-seed.js';
+export { taskStatusSnapshot, type TaskStatusSnapshot } from './task-status.js';
 export { ToposHost } from './host.js';
 export { startListening } from './listen.js';
 export { mintToken, tokensEqual } from './token.js';
@@ -35,7 +41,26 @@ export {
 export { acquireLock, readLock, releaseLock } from './session-lock.js';
 export { createWriteLockMap, decideWriteLock } from './write-lock.js';
 export { createRunBudget, createSubprocessBudget, quotaToolResult } from './budget.js';
+export {
+  readRestartReadiness,
+  registerRestartParticipant,
+  prepareRestart,
+  type RestartParticipant,
+  type RestartReadiness,
+} from './restart-readiness.js';
+export {
+  readTaskPreferenceSnapshot,
+  freezeTaskPreferences,
+  type TaskPreferenceSnapshot,
+} from './task-preferences-snapshot.js';
 export { listProfiles, hasSecret, currentTransportParts } from './model-doc.js';
+export { modelSourceSnapshot, listModelSources, MANAGED_SOURCE_STATUS } from './model-sources.js';
+export { readModelSettings, type ModelGroup, type ModelSettings } from './model-settings.js';
+export {
+  previewModelGroup,
+  type AcceptedModelSelection,
+  type ModelGroupPick,
+} from './model-groups.js';
 export {
   DEFAULT_MAX_CONCURRENT_RUNS,
   DEFAULT_USER_ID,
@@ -53,3 +78,19 @@ export type {
   SandboxOption,
   SessionPhase,
 } from './types.js';
+
+export { installLocalUpdateTrust } from './update-preparation.js';
+export type { ReleaseTrustPolicy, VerifiedRelease } from './release-manifest.js';
+export {
+  nativeLifecycleOf,
+  type NativeLifecycleHandoff,
+  type LifecycleKind,
+} from './native/lifecycle.js';
+export {
+  readExecutionResources,
+  saveExecutionResources,
+  resourcePreset,
+} from './native/resource-policy.js';
+export { processObservationOf, ProcessObservation } from './native/process-monitor.js';
+export { nativeAttentionOf } from './native/attention.js';
+export { desktopSummary } from './native/summary.js';

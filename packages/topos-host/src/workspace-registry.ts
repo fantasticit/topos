@@ -1,4 +1,8 @@
 import {
+  closeWorkspaceProcessTasks,
+  reopenWorkspaceProcessTasks,
+} from './workspace-process-tasks.js';
+import {
   listWorkspaceIds,
   mutateSystemConfig,
   readSystemConfig,
@@ -78,6 +82,7 @@ export async function rememberVisibleWorkspace(
     }),
     result: undefined,
   }));
+  reopenWorkspaceProcessTasks(host, workspace.workspaceId);
   return { id: workspace.workspaceId, name };
 }
 
@@ -105,6 +110,7 @@ export async function hideWorkspaceListing(
   workspaceId: string,
 ): Promise<{ workspaceId: string }> {
   const workspace = await host.workspaceOf(workspaceId);
+  await closeWorkspaceProcessTasks(host, workspaceId);
   await mutateSystemConfig(host.process.docs, (config) => {
     const current = workspaceEntryOf(config, workspaceId);
     return {

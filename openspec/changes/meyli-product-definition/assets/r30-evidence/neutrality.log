@@ -1,0 +1,11 @@
+
+ RUN  v2.1.9 <repo>/packages/topos-plugin-acceptance
+
+ ✓ test/package/platform-neutral-vocabulary.test.ts (8 tests) 2ms
+ ✓ test/package/plugin-cross-package-boundary.test.ts (20 tests) 1602ms
+
+ Test Files  2 passed (2)
+      Tests  28 passed (28)
+   Start at  20:34:24
+   Duration  2.00s (transform 145ms, setup 160ms, collect 1.05s, tests 1.60s, environment 0ms, prepare 72ms)
+

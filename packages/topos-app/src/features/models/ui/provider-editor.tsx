@@ -1,175 +1,179 @@
-import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { normalizedBaseUrl } from '@/features/models/model/model-channel-url.js';
-import { Alert, Form, Select } from 'antd';
-import { Button, Input } from '@topos/ui/controls.js';
+import { Link } from 'lucide-react';
+import { ProviderLogo } from './ProviderLogo.js';
 import { useState } from 'react';
-import { AppModal } from '../../../shared/ui/AppOverlay.js';
-
-import { type ListedModelChannel } from '@/platform/host/contracts/model-listings.js';
-import { baseUrlProblemOf, providerGroups } from '../model/model-providers.js';
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+import { ActionButton, EditorDialog, SelectField, TextField } from '@topos/ui/v6.js';
+import type { ListedModelChannel } from '@/platform/host/contracts/model-listings.js';
+import { normalizedBaseUrl } from '../model/model-channel-url.js';
+import {
+  baseUrlProblemOf,
+  providerGroups,
+  providerOf,
+  providerShortName,
+  authOfProvider,
+} from '../model/model-providers.js';
+import { errorMessage, objectOf } from '../model/model-management.js';
+import styles from './model-management.module.css';
 
 export function ProviderEditor(props: {
   channels: readonly ListedModelChannel[];
-  editing: ListedModelChannel;
-  onClose: () => void;
-  onSaved: (channelId: string) => void;
-  onSave: (draft: Record<string, unknown>) => Promise<unknown>;
+  excludedProviderIds?: readonly string[];
+  editing?: ListedModelChannel | undefined;
+  initialProviderId?: string | undefined;
+  onBack?: (() => void) | undefined;
+  onClose(): void;
+  onSaved(channelId: string): void;
+  onSave(draft: Record<string, unknown>): Promise<unknown>;
 }) {
-  const [providerId, setProviderId] = useState(providerIdFor(props.editing));
-  const [displayName, setDisplayName] = useState(props.editing.displayName);
-  const [baseUrl, setBaseUrl] = useState(props.editing.baseUrl);
-  const [auth, setAuth] = useState<'bearer' | 'none'>(props.editing.auth);
+  const initial = props.editing;
+  const preset = providerOf(props.initialProviderId ?? 'custom');
+  const [providerId, setProviderId] = useState(initial?.providerId ?? preset.id);
+  const [displayName, setDisplayName] = useState(
+    initial?.displayName ?? (preset.id === 'custom' ? '' : providerShortName(preset)),
+  );
+  const [baseUrl, setBaseUrl] = useState(initial?.baseUrl ?? preset.baseUrl);
+  const [auth, setAuth] = useState<'bearer' | 'none'>(initial?.auth ?? authOfProvider(preset.id));
   const [apiKey, setApiKey] = useState('');
   const [clearApiKey, setClearApiKey] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [saveError, setSaveError] = useState('');
+  const [error, setError] = useState('');
   const duplicate = props.channels.some(
-    (channel) =>
-      channel.id !== props.editing.id && channel.displayName.trim() === displayName.trim(),
+    (one) => one.id !== initial?.id && one.displayName.trim() === displayName.trim(),
   );
   const problem = baseUrlProblemOf(baseUrl);
-  const credentialBoundaryChanged =
-    providerIdFor(props.editing) !== providerId ||
-    normalizedBaseUrl(props.editing.baseUrl) !== normalizedBaseUrl(baseUrl) ||
-    props.editing.auth !== auth;
-  const credentialConfirmationRequired =
-    props.editing.apiKeySet && credentialBoundaryChanged && apiKey.trim() === '' && !clearApiKey;
-  const ready =
-    displayName.trim() !== '' &&
-    problem === undefined &&
-    !duplicate &&
-    !credentialConfirmationRequired;
+  const boundaryChanged =
+    initial !== undefined &&
+    ((initial.providerId ?? 'custom') !== providerId ||
+      normalizedBaseUrl(initial.baseUrl) !== normalizedBaseUrl(baseUrl) ||
+      initial.auth !== auth);
+  const needsCredentialConfirmation =
+    initial?.apiKeySet === true && boundaryChanged && apiKey.trim() === '' && !clearApiKey;
   return (
-    <AppModal
+    <EditorDialog
       open
-      title="修改提供商连接"
-      onCancel={props.onClose}
-      footer={[
-        <Button key="cancel" onClick={props.onClose}>
-          取消
-        </Button>,
-        <WaitButton
-          key="save"
-          type="primary"
-          data-model-channel-save="true"
-          waiting={busy}
-          disabled={busy || !ready}
-          onClick={() => {
-            setBusy(true);
-            setSaveError('');
-            void props
-              .onSave({
-                id: props.editing.id,
-                displayName: displayName.trim(),
-                providerId,
-                protocol: 'openai-compatible',
-                baseUrl: baseUrl.trim(),
-                auth,
-                ...(apiKey.trim() === '' ? {} : { apiKey: apiKey.trim() }),
-                ...(clearApiKey ? { clearApiKey: true } : {}),
-              })
-
-              .then(() => props.onSaved(props.editing.id))
-              .catch((error: unknown) => setSaveError(messageOf(error)))
-              .finally(() => setBusy(false));
-          }}
-        >
-          保存并读取模型
-        </WaitButton>,
-      ]}
+      title={initial === undefined ? '添加模型供应商' : '编辑模型供应商'}
+      onClose={props.onClose}
+      submitLabel="保存供应商"
+      disabled={
+        displayName.trim() === '' ||
+        problem !== undefined ||
+        duplicate ||
+        needsCredentialConfirmation
+      }
+      onSubmit={async () => {
+        setError('');
+        try {
+          const result = objectOf(
+            await props.onSave({
+              ...(initial === undefined ? {} : { id: initial.id }),
+              displayName: displayName.trim(),
+              providerId,
+              protocol: 'openai-compatible',
+              baseUrl: baseUrl.trim(),
+              auth,
+              ...(apiKey.trim() === '' ? {} : { apiKey: apiKey.trim() }),
+              ...(clearApiKey ? { clearApiKey: true } : {}),
+            }),
+          );
+          if (typeof result.id !== 'string') {
+            throw new Error('来源保存响应无法读取，请刷新后检查。');
+          }
+          props.onSaved(result.id);
+        } catch (cause) {
+          setError(errorMessage(cause));
+          throw cause;
+        }
+      }}
     >
-      {saveError === '' ? null : (
-        <Alert
-          type="error"
-          showIcon
-          title="无法保存提供商连接"
-          description={`${saveError} 请检查后重试。`}
-          data-model-channel-save-error="true"
-        />
-      )}
-      <Form layout="vertical">
-        <Form.Item label="提供商">
-          <Select value={providerId} options={[...providerGroups()]} onChange={setProviderId} />
-        </Form.Item>
-        <Form.Item
-          label="提供商名称"
-          required
-          {...(duplicate
-            ? { validateStatus: 'error' as const, help: '已有同名提供商，请换一个名称。' }
-            : {})}
-        >
-          <Input
-            data-model-channel-name="true"
-            value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)}
-          />
-        </Form.Item>
-        <Form.Item
-          label="服务地址"
-          required
-          {...(problem === undefined ? {} : { validateStatus: 'error' as const, help: problem })}
-        >
-          <Input
-            data-model-channel-base-url="true"
-            value={baseUrl}
-            onChange={(event) => setBaseUrl(event.target.value)}
-          />
-        </Form.Item>
-        <Form.Item label="认证方式">
-          <Select
-            value={auth}
-            options={[
-              { value: 'bearer', label: 'API 密钥' },
-              { value: 'none', label: '无需认证' },
-            ]}
-            onChange={setAuth}
-          />
-        </Form.Item>
-        {auth === 'bearer' || props.editing.apiKeySet ? (
-          <Form.Item
-            label={auth === 'bearer' ? 'API 密钥' : '已保存的 API 密钥'}
-            {...(credentialConfirmationRequired
-              ? {
-                  validateStatus: 'error' as const,
-                  help:
-                    auth === 'bearer'
-                      ? '连接信息已变更，请重新填写 API 密钥，或明确清除已保存的密钥。'
-                      : '认证方式已变更，请明确清除已保存的密钥。',
-                }
-              : {
-                  extra: '留空会保留已保存的密钥。',
-                })}
+      <div className={styles.form}>
+        {error === '' ? null : (
+          <div role="alert" className={styles.error}>
+            {error}
+          </div>
+        )}
+        {props.onBack ? (
+          <div className={styles.providerIdentity}>
+            {providerId === 'custom' ? (
+              <Link size={24} aria-hidden="true" />
+            ) : (
+              <ProviderLogo id={providerId} name={displayName} size={24} />
+            )}
+            <strong>
+              {providerId === 'custom' ? '其他兼容服务' : providerShortName(providerOf(providerId))}
+            </strong>
+            <ActionButton emphasis="tool" onClick={props.onBack}>
+              更换
+            </ActionButton>
+          </div>
+        ) : (
+          <SelectField
+            label="提供商"
+            value={providerId}
+            onChange={(event) => setProviderId(event.target.value)}
           >
-            {auth === 'bearer' ? (
-              <Input.Password
-                value={apiKey}
-                disabled={clearApiKey}
-                onChange={(event) => setApiKey(event.target.value)}
-              />
-            ) : null}
-            <Button
-              data-model-channel-clear-key="true"
-              type="link"
-              danger
-              disabled={!props.editing.apiKeySet}
-              onClick={() => {
-                setClearApiKey((value) => !value);
-                setApiKey('');
-              }}
-            >
-              {clearApiKey ? '取消清除密钥' : '清除已保存密钥'}
-            </Button>
-          </Form.Item>
+            {providerGroups().map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.options
+                  .filter((one) => !props.excludedProviderIds?.includes(one.value))
+                  .map((one) => (
+                    <option key={one.value} value={one.value}>
+                      {one.label}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </SelectField>
+        )}
+        <TextField
+          label="供应商名称"
+          value={displayName}
+          onChange={(event) => setDisplayName(event.target.value)}
+          {...(duplicate ? { error: '名称已存在，请设置独立名称。' } : {})}
+        />
+        <TextField
+          label="服务地址"
+          value={baseUrl}
+          onChange={(event) => setBaseUrl(event.target.value)}
+          {...(baseUrl !== '' && problem !== undefined ? { error: problem } : {})}
+        />
+        <SelectField
+          label="认证方式"
+          value={auth}
+          onChange={(event) => setAuth(event.target.value as 'bearer' | 'none')}
+        >
+          <option value="bearer">API 密钥</option>
+          <option value="none">无需认证</option>
+        </SelectField>
+        {auth !== 'bearer' ? null : (
+          <TextField
+            label="API 密钥"
+            type="password"
+            autoComplete="new-password"
+            value={apiKey}
+            disabled={clearApiKey}
+            onChange={(event) => setApiKey(event.target.value)}
+          />
+        )}
+        {initial?.apiKeySet ? (
+          <ActionButton
+            emphasis="tool"
+            danger
+            onClick={() => {
+              setClearApiKey(!clearApiKey);
+              setApiKey('');
+            }}
+          >
+            {clearApiKey ? '取消清除密钥' : '清除已保存密钥'}
+          </ActionButton>
         ) : null}
-      </Form>
-    </AppModal>
+        {needsCredentialConfirmation ? (
+          <p role="alert" className={styles.error}>
+            认证目的地已变化，请重新填写密钥，或明确清除已保存凭据后再保存。
+          </p>
+        ) : (
+          <p className={styles.muted}>
+            密钥只保存到本机。保存后可在供应商详情中读取模型并检查连接。
+          </p>
+        )}
+      </div>
+    </EditorDialog>
   );
-}
-
-function providerIdFor(channel: ListedModelChannel): string {
-  return channel.providerId ?? 'custom';
 }

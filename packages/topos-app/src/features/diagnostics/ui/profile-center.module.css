@@ -9,27 +9,23 @@
 .center {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-settings-section);
 }
 
 .section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-settings-group);
 }
 
-/*
- * 段标题那一行。**底下那条线不是装饰**：没有它，标题只是一行浮在卡片上方的灰字，
- * 与"这一段的名字"读不出区别（与诊断页同一条）。
- */
+/* 分组标题与内容保持 14px 节奏，层次由内容容器表达。 */
 .sectionHead {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 8px;
+  padding-bottom: 0;
   /* --border 在亮色下是 92%，压在 100% 的卡片底上等于没有；分隔线要从前景色派生。 */
-  border-bottom: 1px solid hsl(var(--foreground) / 0.1);
 }
 
 /*
@@ -38,9 +34,8 @@
  */
 .heading {
   margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-size: var(--fs-settings-group);
+  font-weight: 500;
   color: hsl(var(--foreground) / 0.88);
 }
 
@@ -70,22 +65,25 @@
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 10px;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-card);
 }
 
 .tile {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-card);
-  background: var(--surface-content);
+  padding: 10px 12px;
+
+  background: transparent;
 }
 
 .tileValue {
-  font-size: var(--fs-2xl);
-  font-weight: 600;
+  font-size: var(--fs-settings-group);
+  font-weight: 500;
   line-height: 1.15;
   letter-spacing: -0.02em;
   /* 等宽数字：一排卡片里数字不等宽的话，眼睛读到的是"这几格没对齐"。 */
@@ -102,9 +100,9 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .tokenTotal {
@@ -147,11 +145,9 @@
 .heatmap {
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: repeat(7, 11px);
+  grid-template-columns: repeat(var(--activity-weeks), minmax(11px, 1fr));
+  grid-template-rows: repeat(7, auto);
   gap: 3px;
-  padding-bottom: 4px;
-  /* 窄窗口下横着滚，而不是把格子挤成一条线。 */
-  overflow-x: auto;
 }
 
 .cell {
@@ -201,9 +197,9 @@
   flex-direction: column;
   gap: var(--card-content-gap);
   padding: var(--card-padding-compact) var(--card-padding);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
   transition: border-color var(--motion);
 }
 
@@ -275,4 +271,76 @@
   color: hsl(var(--danger));
   font-size: var(--fs-sm);
   line-height: 1.6;
+}
+
+.activityScroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.activity {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 6px;
+  width: 100%;
+  min-width: calc(26px + var(--activity-weeks) * 14px - 3px);
+}
+.activity[data-empty='true'] {
+  opacity: 0.55;
+}
+.months {
+  grid-column: 2;
+  grid-template-columns: repeat(var(--activity-weeks), minmax(11px, 1fr));
+  display: grid;
+  gap: 3px;
+  min-height: 16px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-2xs);
+}
+.months span {
+  white-space: nowrap;
+  width: max-content;
+}
+.weekdays {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  align-items: center;
+  gap: 3px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-2xs);
+  line-height: 11px;
+}
+.activity .legend {
+  grid-column: 2;
+  justify-self: end;
+}
+.cell:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.heatmap .cell {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.activityCard {
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+.activityCard .heading {
+  font-size: var(--fs-settings-label);
+}
+.activityCard .heatmap,
+.activityCard .months {
+  grid-template-columns: repeat(var(--activity-weeks), minmax(11px, 1fr));
+}
+.activityCard .heatmap .cell {
+  aspect-ratio: 1;
+}
+
+.tile:not(:first-child) {
+  border-inline-start: 1px solid var(--border-subtle);
 }

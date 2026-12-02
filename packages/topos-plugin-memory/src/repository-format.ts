@@ -28,7 +28,7 @@ function corrupt(key: DocKey, reason: string, cause?: unknown): MemoryError {
 }
 
 function unsupported(key: DocKey, reason: string): MemoryError {
-  return new MemoryError('unsupported-version', `记忆文档 ${key} ${reason}；请升级 Topos。`);
+  return new MemoryError('unsupported-version', `记忆文档 ${key} ${reason}；请升级应用。`);
 }
 
 export function readObject(raw: string, key: DocKey): Record<string, unknown> {

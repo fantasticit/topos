@@ -12,8 +12,8 @@
   grid-row: 1;
   z-index: 3;
   height: var(--shell-titlebar-height);
-  border-bottom: 1px solid hsl(var(--border));
-  background: hsl(var(--background) / 0.94);
+  border-bottom: 0;
+  background: transparent;
   pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
@@ -33,9 +33,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
   padding: 0;
   color: hsl(var(--foreground) / 0.72);
 }
@@ -57,9 +57,8 @@
  * （topos-windows-titlebar-surface）。原生材质档的侧栏是半透明的，不在此列——那里铺上不透明的
  * 侧栏底会在顶部多出一条实色带。
  */
-:global(html[data-platform='windows'][data-titlebar='overlay']:not([data-translucency='native']))
-  .shellTitlebar {
-  background: hsl(var(--sidebar-surface));
+:global(html[data-platform='windows'][data-titlebar='overlay']) .shellTitlebar {
+  background: var(--wallpaper-sidebar-fill, hsl(var(--sidebar-surface)));
 }
 
 /*
@@ -102,11 +101,10 @@
 
 /*
  * 收起侧栏时导航列仍是零宽，但任务标题必须让出左侧窗口控制组。
- * 使用现有侧栏宽度 token：展开态由真实侧栏让位，收起态只让标题栏，不制造正文窄轨。
+ * 与标题工具共用起点、按钮宽度和尾部间距：只让标题栏，不制造正文窄轨。
  */
-:global(html[data-platform='macos'][data-titlebar='overlay'])
-  .root[data-sidebar-collapsed='true'][data-compact-viewport='false'] {
-  --shell-workbar-left-safe: var(--sidebar-w);
+:global(html:not([data-platform='windows'])) .root[data-sidebar-collapsed='true'] {
+  --shell-workbar-left-safe: calc(var(--shell-titlebar-tools-start, 10px) + 28px + 12px);
   /* 侧栏品牌消失后，独立页面与顶部控制带之间补一档轻量呼吸。 */
   --shell-pane-top-offset: 12px;
 }
@@ -126,21 +124,25 @@
 .root :global(.ant-layout) {
   height: 100%;
   min-height: 0;
-  background: hsl(var(--background));
+  background: var(--surface-page);
 }
 
-:global(html[data-bg-image='on']) .root :global(.ant-layout) {
+:global(html[data-bg-image='on']) .root :global(.ant-layout),
+:global(html[data-background-contribution='on']) .root :global(.ant-layout) {
   background: transparent;
 }
 
 /*
- * 壁纸只透过正文的薄纱；侧栏在原生材质不可用时保持实色。
- * 正文的 `--surface-veil` 和局部文字底 `--text-halo` 维持壁纸上的可读性。
+ * 壁纸由整窗媒体层绘制；导航与内容外壳保持透明。
  * 浮层不在 `.main` 内，不继承这层文字底。
  */
 :global(html[data-bg-image='on']) .main {
-  background: var(--surface-veil);
-  text-shadow: var(--text-halo);
+  background: var(--surface-page);
+  text-shadow: none;
+}
+:global(html[data-background-contribution='on']) .main {
+  background: transparent;
+  text-shadow: none;
 }
 
 /*
@@ -159,67 +161,9 @@
 .root :global(.ant-layout-sider) {
   border: 0;
   overflow: hidden;
-  background: hsl(var(--sidebar-surface));
+  background: var(--wallpaper-sidebar-fill, hsl(var(--sidebar-surface)));
   /* 墨色必须按亮暗两档翻，不能直接写前景色——理由与两档取值见 `tokens.css` 那一格。 */
   box-shadow: var(--sidebar-edge-shadow);
-}
-
-/* 壳确认原生材质后才让侧栏透出系统壁纸；正文由 .main 自己铺工作面。
- * 用户另行选择应用壁纸时，正文按上面的 data-bg-image 规则使用可调薄纱。 */
-:global(html[data-translucency='native']) .root :global(.ant-layout) {
-  background: transparent;
-}
-
-:global(html[data-translucency='native']) .root :global(.ant-layout-sider) {
-  background:
-    linear-gradient(
-      to bottom,
-      color-mix(
-        in srgb,
-        hsl(var(--glass-sidebar-tint-top)) var(--glass-sidebar-top-alpha),
-        transparent
-      ),
-      transparent 35%,
-      transparent 68%,
-      color-mix(
-        in srgb,
-        hsl(var(--glass-sidebar-tint-bottom)) var(--glass-sidebar-bottom-alpha),
-        transparent
-      )
-    ),
-    color-mix(in srgb, hsl(var(--sidebar-surface)) var(--glass-sidebar-fill-strength), transparent);
-  box-shadow: none;
-}
-
-:global(html[data-translucency='native'][data-reduced-transparency])
-  .root
-  :global(.ant-layout-sider) {
-  background: hsl(var(--sidebar-surface));
-}
-
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  :global(html[data-translucency='native']) .root :global(.ant-layout-sider) {
-    background: hsl(var(--sidebar-surface));
-  }
-}
-
-/*
- * Windows 原生材质档降低透明度时，侧栏按上面两条退回实色；标题栏与它同属一层窗口底，跟着
- * 退回同一个 token（topos-windows-titlebar-surface），否则暗色档的黑带原样回来。两条与侧栏
- * 那两条逐一对应：手动开关一条、系统偏好一条。
- */
-:global(
-    html[data-platform='windows'][data-titlebar='overlay'][data-translucency='native'][data-reduced-transparency]
-  )
-  .shellTitlebar {
-  background: hsl(var(--sidebar-surface));
-}
-
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  :global(html[data-platform='windows'][data-titlebar='overlay'][data-translucency='native'])
-    .shellTitlebar {
-    background: hsl(var(--sidebar-surface));
-  }
 }
 
 /* 侧栏本身已从第一层标题栏下沿开始，分隔线覆盖完整导航高度。 */
@@ -230,7 +174,7 @@
   bottom: 0;
   z-index: 1;
   width: 1px;
-  background: hsl(var(--border));
+  background: var(--border-subtle);
   content: '';
   pointer-events: none;
 }
@@ -484,8 +428,8 @@
   height: var(--shell-titlebar-height, 54px);
   min-height: var(--shell-titlebar-height, 54px);
   padding: 7px 9px 7px 12px;
-  border-bottom: 1px solid hsl(var(--border));
-  background: var(--surface-content);
+  border-bottom: 1px solid var(--surface-border);
+  background: var(--surface-card);
 }
 
 /* macOS 单层标题栏中，右栏标题需要与主列工作栏一起浮在透明拖拽层之上。 */
@@ -519,15 +463,14 @@
 }
 
 .inspectorTabs button[aria-selected='true'] {
-  border-color: hsl(var(--foreground) / 0.08);
-  background: hsl(var(--card));
+  border-color: var(--surface-border);
+  background: var(--surface-row-selected);
   color: hsl(var(--foreground));
-  font-weight: 600;
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 .inspectorTabs button:hover {
-  background: hsl(var(--foreground) / 0.06);
+  background: var(--surface-row-hover);
 }
 
 .inspectorClose {
@@ -634,7 +577,7 @@
    * `--material-background`：默认主题下与工作纸同为 `--card`、看不出接缝；图片主题下
    * 仍是实色——理由见 `tokens.css` 的 `--surface-content` 那段。
    */
-  background: var(--material-background);
+  background: var(--surface-overlay);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -737,25 +680,7 @@
    */
   padding: var(--space-title-tabs) var(--space-page-inline) 12px;
 
-  /*
- * **这一层不刷底色**——纸是 `.main` 那一张，它只是纸上的滚动区。
- *
- * 此前这里写着 `background: hsl(var(--workspace-surface))`，与它的祖先 `.main`
- * 逐字相同。平时看不出来（两块同色叠一起还是同一块色），**用户设了桌面背景图时就
- * 露馅**：`html[data-bg-image='on']` 那条把 `.ant-layout` 与 `.main` 都放成透明，
- * 让壁纸透上来，却够不着这一层——它不在那条选择器里。
- *
- * 实测（1440×900、暗色、隔离 Surface、`data-bg-image='on'`）从正文区往上逐层量
- * `background-color`：`.body` = `rgb(26, 26, 30)`（不透明），而它上面的 `.stage`、
- * `.conversationColumn`、`.workArea`、`.main`、两层 `.ant-layout`、`.root`、
- * `#root`、`body` **全是 `rgba(0, 0, 0, 0)`**，壁纸画在 `html` 上。也就是说，
- * 整条链上只有这一层挡着——侧栏能透、正文区不能，用户报的就是这一下。
- *
- * 修法不是再补一条 `[data-bg-image='on']` 的例外（那只会让「别处也要记得加一条」
- * 这类错误再来一次），而是把这层多余的底色去掉：**底色只由 `.main` 画一次**，
- * 而 `.main` 已经带着壁纸那一档的让位规则。卡片、面板那些该有底的东西各画各的
- * （`panes.module.css` 的 `.card`），不受影响。
- */
+  /* 正文滚动区复用 .main 的唯一阅读衬底；壁纸开启时也不重复绘制第二层。 */
 }
 
 .bodyTranscript {
@@ -773,16 +698,18 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding-block: clamp(28px, 6vh, 64px);
+  justify-content: flex-start;
+  padding-block: calc(max(96px, 28vh) + 32px) 32px;
 }
 
 .launchpadAxis {
+  --conversation-max-width: 760px;
   position: relative;
   display: flex;
   width: min(var(--conversation-max-width), 100%);
+  margin-inline: auto;
   flex-direction: column;
-  gap: 32px;
+  gap: 16px;
 }
 
 /* 发不出去的那句话，摆在输入框上方——用户刚动作完，眼睛就在这儿。 */
@@ -802,4 +729,41 @@
  */
 .dockCenter .submitError {
   width: min(var(--conversation-max-width), 100%);
+}
+
+/* 设置壳位于框架之外；覆盖时隐藏旧工作面，原生侧栏只透出系统材质。 */
+.frame[inert] {
+  visibility: hidden;
+}
+
+/* 浏览器预览与原生覆盖式标题栏共用全高侧栏；标题工具悬在侧栏安全带内。 */
+:global(html:not([data-platform='windows'])) .root {
+  grid-template-rows: minmax(0, 1fr);
+}
+:global(html:not([data-platform='windows'])) .shellTitlebar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 5;
+}
+:global(html:not([data-platform='windows'])) .frame {
+  grid-row: 1;
+}
+:global(html:not([data-platform='windows'])) .root :global([data-sidebar='true']) {
+  padding-top: calc(var(--shell-titlebar-height) + 8px);
+}
+
+@media (max-width: 760px) {
+  .bodyCentered {
+    padding-block: calc(max(64px, 18vh) + 18px) 24px;
+  }
+}
+
+.shellTitlebarTools :global(.ant-btn) {
+  border-radius: var(--radius-pill);
+}
+.shellTitlebarTools :global(.ant-btn[data-task-list-mode-toggle]) {
+  margin-inline-start: 12px;
+}
+.shellTitlebarTools :global(.ant-btn[aria-pressed='true']) {
+  background: var(--surface-row-selected);
 }

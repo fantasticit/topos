@@ -1,0 +1,88 @@
+.field {
+  flex: none;
+}
+.trigger:global(.ant-btn) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-control);
+  border: 1px solid var(--surface-border);
+  height: 64px;
+  width: 64px;
+  padding: 4px;
+  border-radius: 50%;
+}
+.camera {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: hsl(var(--popover));
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+}
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: min(260px, 75vw);
+}
+.presets {
+  display: flex;
+  gap: 8px;
+}
+.preset:global(.ant-btn) {
+  width: 56px;
+  height: 56px;
+  padding: 4px;
+}
+.choices small {
+  color: hsl(var(--muted-foreground));
+}
+.preview {
+  display: block;
+  width: min(256px, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0 auto 16px;
+  background: hsl(var(--muted));
+}
+.error {
+  color: hsl(var(--danger));
+  max-width: 260px;
+}
+.dialog :global(.ant-modal-header) {
+  margin-bottom: 20px;
+  padding-block: 0;
+}
+.dialog :global(.ant-modal-title) {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  padding-inline-end: 40px;
+}
+.dialog :global(.ant-modal-close) {
+  top: 20px;
+}
+
+.changeLabel {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-overlay);
+  color: hsl(var(--foreground));
+  font-size: var(--fs-xs);
+  white-space: normal;
+  opacity: 0;
+  pointer-events: none;
+}
+.trigger:is(:hover, :focus-visible) .changeLabel {
+  opacity: 0.9;
+}

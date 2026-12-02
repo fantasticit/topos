@@ -19,7 +19,7 @@
 仓库要求 Node `>=22`，本机系统 Node 20 不可用；以下均直接使用工作区依赖和 bundled Node 24：
 
 ```bash
-NODE24=/Users/custw/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node
+NODE24=<home>/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node
 VITEST=../../node_modules/.pnpm/vitest@2.1.9_@types+node@22.20.1_jsdom@26.1.0/node_modules/vitest/vitest.mjs
 
 cd packages/topos-host

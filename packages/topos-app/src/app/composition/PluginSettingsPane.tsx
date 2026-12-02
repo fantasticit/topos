@@ -1,16 +1,18 @@
 import { Button } from '@topos/ui/controls.js';
 import { useState } from 'react';
 
-import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import { type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import styles from '@/app/composition/plugin-settings-pane.module.css';
 
-type SurfaceHostProps = Parameters<typeof PluginSurfaceHost>[0];
+import { SettingsSurface } from './SettingsSurface.js';
+type SurfaceHostProps = Parameters<typeof SettingsSurface>[0];
 
 /** 设置弹窗里插件那一格要的平台口子：与插件页设置弹窗同一套，不认识任何插件。 */
 export interface PluginSettingsPlatform {
   readonly appearance?: AppearancePlatformPort | undefined;
   readonly bridge?: SurfaceHostProps['bridge'];
+  readonly navigation?: SurfaceHostProps['navigation'];
   readonly workspace?: SurfaceHostProps['workspace'];
   readonly workspaces?: SurfaceHostProps['workspaces'];
   readonly onWorkspace?: SurfaceHostProps['onWorkspace'];
@@ -54,7 +56,7 @@ export function PluginSettingsPane(props: {
   }
   return (
     <div className={styles.surface} data-plugin-settings-pane={props.surface.id}>
-      <PluginSurfaceHost
+      <SettingsSurface
         key={attempt}
         active
         /* 设置弹窗带遮罩盖住工作栏：断连说明由界面自己这一处给出。 */
@@ -63,6 +65,7 @@ export function PluginSettingsPane(props: {
         surface={props.surface}
         appearance={props.platform.appearance}
         bridge={props.platform.bridge}
+        navigation={props.platform.navigation}
         workspace={props.platform.workspace}
         workspaces={props.platform.workspaces}
         onWorkspace={props.platform.onWorkspace}

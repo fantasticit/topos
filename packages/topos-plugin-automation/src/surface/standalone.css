@@ -66,7 +66,7 @@ body,
   height: 100%;
   margin: 0;
   overflow: auto;
-  background: hsl(var(--card));
+  background: var(--surface-page);
   color: hsl(var(--foreground));
 }
 
@@ -93,4 +93,10 @@ body,
   color: hsl(var(--subtle));
   font-size: var(--fs-sm);
   text-align: center;
+}
+
+/* 嵌入模式没有文档级 #root，页面高度仍须从宿主传至内容根。 */
+.automation-surface-root {
+  height: 100%;
+  min-height: 0;
 }

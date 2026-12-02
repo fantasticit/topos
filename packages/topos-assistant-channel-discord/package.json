@@ -1,0 +1,112 @@
+{
+  "name": "@topos/assistant-channel-discord",
+  "version": "0.0.1",
+  "description": "Discord 本机自配消息通道",
+  "toposPlugin": {
+    "protocol": "1.9",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "Discord 消息通道",
+      "description": "通过本机管理的连接接收请求与投递回复。",
+      "defaultEnabled": false,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-assistant-channels",
+          "range": "^0.0.1",
+          "required": true
+        }
+      ],
+      "requires": [
+        "@topos/plugin-assistant-channels"
+      ],
+      "modelSlots": [],
+      "icon": {
+        "kind": "brand",
+        "name": "brand-mark-fde382eb8dba"
+      }
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-assistant-channels.connectors"
+        }
+      ],
+      "internalTerms": [
+        "discord"
+      ],
+      "brandIcons": [
+        {
+          "id": "brand-mark-fde382eb8dba",
+          "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiIGZpbGw9ImN1cnJlbnRDb2xvciIgZmlsbC1ydWxlPSJldmVub2RkIj48cGF0aCBmaWxsPSIjNTg2NUYyIiBkPSJNMzQwLjk5MiAwIDMxNiAzLjAwOFMyMDMuODcyIDE1LjI2NCAxMjEuOTg0IDgxLjAyNGgtLjk2bC0xLjAyNC45NmMtMTguMzY4IDE2Ljg5Ni0yNi4zNjggMzcuNjY0LTM5LjAwOCA2OC4wMzJhOTgyLjA4IDk4Mi4wOCAwIDAgMC0zNy45ODQgMTEyQzE5LjI2NCAzNDcuODcyIDAgNDUxLjg3MiAwIDU0Ny4wMDh2OGw0IDhjMjkuNjMyIDUyIDgyLjI0IDg1LjEyIDEzMS4wMDggMTA4IDQ4LjczNiAyMi44OCA5MC44OCAzNS4wMDggMTIwIDM2bDE5LjAwOC45OTJMMjg0IDY5MS4wMDhsMzUuMDA4LTYyLjAxNmMzNy4xMiA4LjM4NCA3OS44NzIgMTQuMDE2IDEyOC45OTIgMTQuMDE2IDQ5LjEyIDAgOTEuODcyLTUuNjMyIDEyOC45OTItMTQuMDE2TDYxMiA2OTEuMDA4IDYyMi4wMTYgNzA4bDE4Ljk3Ni0uOTkyYzI5LjEyLS45OTIgNzEuMjY0LTEzLjEyIDEyMC0zNiA0OC43NjgtMjIuODggMTAxLjM3Ni01NiAxMzEuMDA4LTEwOGw0LTh2LThjMC05NS4xMzYtMTkuMjY0LTE5OS4xMzYtNDMuMDA4LTI4NC45OTJhOTgyLjA4IDk4Mi4wOCAwIDAgMC0zNy45ODQtMTEyYy0xMi42NC0zMC40LTIwLjY0LTUxLjEzNi0zOS4wMDgtNjhsLS45OTItMS4wMjRoLTEuMDI0QzY5Mi4xNiAxNS4yNjQgNTgwIDMuMDA4IDU4MCAzLjAwOEw1NTUuMDA4IDBsLTkuMDI0IDIzLjAwOHMtOS4yNDggMjMuMzYtMTQuOTc2IDUwLjAxNkE2NDMuMDQgNjQzLjA0IDAgMCAwIDQ0OCA2Ny4wMDhjLTE3LjEyIDAtNDYuNzIgMS4xMi04My4wMDggNi4wMTYtNS43Ni0yNi42NTYtMTUuMDA4LTUwLjAxNi0xNS4wMDgtNTAuMDE2em0tNDQgNzMuMDI0YzEuMzc2IDQuNDggMi43NTIgOC4zNTIgNCAxMi00MS4zNzYgMTAuMjQtODUuNTA0IDI1Ljg1Ni0xMjUuOTg0IDUwLjk3NmwzMy45ODQgNTQuMDE2QzI5MiAxMzguNDk2IDQxMS4yMzIgMTMxLjAwOCA0NDggMTMxLjAwOGMzNi43MzYgMCAxNTYgNy40ODggMjM5LjAwOCA1OS4wMDhMNzIwLjk5MiAxMzZjLTQwLjQ4LTI1LjEyLTg0LjYwOC00MC43MzYtMTI1Ljk4NC01MS4wMDggMS4yNDgtMy42MTYgMi42MjQtNy40ODggNC0xMiAyOS44NTYgNi4wMTYgODYuODggMTkuNzc2IDEzMy45ODQgNTcuMDI0LS4yNTYuMTI4IDEyIDE4LjYyNCAyMy4wMDggNDQuOTkyIDExLjI2NCAyNy4xMzYgMjMuNzQ0IDYzLjI2NCAzNS4wMDggMTA0IDIxLjYzMiA3OC4xMTIgMzguNjI0IDE3My4yNDggNDAgMjU2Ljk5Mi0yMC4xNiAzMC43NTItNTcuNTA0IDU4LjQ5Ni05Ny4wMjQgNzcuMDI0QTMxMS44MDggMzExLjgwOCAwIDAgMSA2NTYgNjM3Ljk4NGwtMTYtMjYuOTc2YzkuNTA0LTMuNTIgMTguODgtNy4zNiAyNy4wMDgtMTEuMDA4IDQ5LjI0OC0yMS42MzIgNzYtNDQuOTkyIDc2LTQ0Ljk5MmwtNDIuMDE2LTQ4cy0xNy45ODQgMTYuNTEyLTYwIDM1LjAwOEM1OTkuMDQgNTYwLjUxMiA1MzQuODggNTc5LjAwOCA0NDggNTc5LjAwOHMtMTUxLjAwOC0xOC40OTYtMTkyLjk5Mi0zNi45OTJjLTQyLjAxNi0xOC40OTYtNjAtMzUuMDA4LTYwLTM1LjAwOGwtNDIuMDE2IDQ4czI2Ljc1MiAyMy4zNiA3NiA0NC45OTJBNDI0LjQ3MyA0MjQuNDczIDAgMCAwIDI1NiA2MTEuMDA4bC0xNiAyNy4wMDhhMzExLjgwOCAzMTEuODA4IDAgMCAxLTc4LjAxNi0yNS4wMjRjLTM5LjQ4OC0xOC40OTYtNzYuODY0LTQ2LjI0LTk2Ljk2LTc2Ljk5MiAxLjM0NC04My43NDQgMTguMzM2LTE3OC44OCA0MC0yNTYuOTkyYTkxNy4yMTYgOTE3LjIxNiAwIDAgMSAzNC45NzYtMTA0YzExLjAwOC0yNi4zNjggMjMuMjY0LTQ0Ljg2NCAyMy4wMDgtNDQuOTkyIDQ3LjEwNC0zNy4yNDggMTA0LjEyOC01MS4wMDggMTMzLjk4NC01Ni45OTJNMzM2IDI5MS4wMDhjLTI0LjczNiAwLTQ2LjYyNCAxNC4xMTItNjAgMzItMTMuMzc2IDE3Ljg4OC0yMCAzOS44NzItMjAgNjRzNi42MjQgNDYuMTEyIDIwIDY0YzEzLjM3NiAxNy44ODggMzUuMjY0IDMyIDYwIDMyIDI0LjczNiAwIDQ2LjYyNC0xNC4xMTIgNjAtMzIgMTMuMzc2LTE3Ljg4OCAyMC0zOS44NzIgMjAtNjRzLTYuNjI0LTQ2LjExMi0yMC02NGMtMTMuMzc2LTE3Ljg4OC0zNS4yNjQtMzItNjAtMzJtMjI0IDBjLTI0LjczNiAwLTQ2LjYyNCAxNC4xMTItNjAgMzItMTMuMzc2IDE3Ljg4OC0yMCAzOS44NzItMjAgNjRzNi42MjQgNDYuMTEyIDIwIDY0YzEzLjM3NiAxNy44ODggMzUuMjY0IDMyIDYwIDMyIDI0LjczNiAwIDQ2LjYyNC0xNC4xMTIgNjAtMzIgMTMuMzc2LTE3Ljg4OCAyMC0zOS44NzIgMjAtNjRzLTYuNjI0LTQ2LjExMi0yMC02NGMtMTMuMzc2LTE3Ljg4OC0zNS4yNjQtMzItNjAtMzJtLTIyNCA2NGMxLjc2IDAgNCAuNjQgOCA2LjAxNiA0IDUuMzQ0IDggMTQuNzIgOCAyNS45ODQgMCAxMS4yNjQtNCAyMC42NC04IDI2LjAxNi00IDUuMzQ0LTYuMjQgNS45ODQtOCA1Ljk4NC0xLjc2IDAtNC0uNjQtOC02LjAxNmE0NC44MzIgNDQuODMyIDAgMCAxLTgtMjUuOTg0YzAtMTEuMjY0IDQtMjAuNjQgOC0yNi4wMTYgNC01LjM0NCA2LjI0LTUuOTg0IDgtNS45ODRtMjI0IDBjMS43NiAwIDQgLjY0IDggNi4wMTYgNCA1LjM0NCA4IDE0LjcyIDggMjUuOTg0IDAgMTEuMjY0LTQgMjAuNjQtOCAyNi4wMTYtNCA1LjM0NC02LjI0IDUuOTg0LTggNS45ODQtMS43NiAwLTQtLjY0LTgtNi4wMTZhNDQuODMyIDQ0LjgzMiAwIDAgMS04LTI1Ljk4NGMwLTExLjI2NCA0LTIwLjY0IDgtMjYuMDE2IDQtNS4zNDQgNi4yNC01Ljk4NCA4LTUuOTg0IiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg2NCAxNTgpIi8+PC9zdmc+Cgo="
+        }
+      ]
+    },
+    "connection": {
+      "kind": "apiKey",
+      "description": "通过本机管理的连接接收请求与投递回复。",
+      "fields": [
+        {
+          "key": "token",
+          "label": "Bot token",
+          "secret": true,
+          "required": true
+        }
+      ]
+    }
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "format": "prettier --write src test"
+  },
+  "dependencies": {
+    "@topos/plugin-assistant-channels": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/plugin-assistant-channels"
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+import { providerAvailability } from './model-provider-rpc.js';
 /** 模型资料相关 RPC：读取候选、保存前探测、补全存量、资料库状态。 */
 import {
   createOpenAITransport,
@@ -236,13 +237,28 @@ export async function knowledgeStatus(host: ToposHost) {
 export async function listModelsWithKnowledge(host: ToposHost) {
   const slots = pluginModelSlots(host);
   const listed = await listModelsFor(host.process.docs, slots);
+  const available = await providerAvailability(host);
   const doc = await readModelDoc(host.process.docs);
   const snapshot = await modelKnowledgeOf(host).snapshot();
   return {
     ...listed,
+    channels: listed.channels.map((channel) => ({
+      ...channel,
+      providerAvailable:
+        channel.provider === undefined ||
+        available.has(`${channel.provider.ownerId}:${channel.provider.kind}`),
+    })),
     knowledge: await knowledgeStatus(host),
     profiles: listed.profiles.map((profile) => {
       const channel = doc.channels.find((one) => one.id === profile.channelId);
+      if (
+        channel?.provider !== undefined &&
+        (!available.has(`${channel.provider.ownerId}:${channel.provider.kind}`) ||
+          (channel.provider.catalog !== undefined &&
+            !channel.provider.catalog.some((one) => one.id === profile.remoteModelId)))
+      ) {
+        return { ...profile, available: false };
+      }
       if (channel?.protocol === 'local-client') {
         return { ...profile, interactiveOnly: true };
       }

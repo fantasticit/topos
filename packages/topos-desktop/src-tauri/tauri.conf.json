@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "小搭",
+  "productName": "梅莉",
   "version": "0.0.4",
   "identifier": "dev.topos.desktop",
   "build": {
@@ -15,16 +15,17 @@
     "windows": [
       {
         "label": "main",
-        "title": "小搭",
+        "create": false,
+        "title": "梅莉",
         "width": 1280,
         "height": 800,
         "dragDropEnabled": false,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "trafficLightPosition": { "x": 9, "y": 27 },
+        "trafficLightPosition": { "x": 12, "y": 16 },
         "decorations": true,
         "transparent": false,
-        "backgroundColor": "#F1F1F3"
+        "backgroundColor": "#F2F2ED"
       }
     ],
     "security": {
@@ -88,7 +89,8 @@
   "plugins": {
     "updater": {
       "pubkey": "",
-      "endpoints": []
+      "endpoints": [],
+      "windows": { "installMode": "passive" }
     }
   }
 }

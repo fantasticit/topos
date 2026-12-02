@@ -1,4 +1,6 @@
 import Placeholder from '@tiptap/extension-placeholder';
+import type { ComposerInputTicket } from '@topos/plugin-contract';
+import { createInputLease } from '@/features/conversation/model/composer/input-lease.js';
 import { EditorContent, useEditor, type Editor, type EditorOptions } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
@@ -29,6 +31,8 @@ import {
 } from '@topos/ui/shared/ui/plain-text-clipboard.js';
 
 export interface ComposerEditorHandle {
+  captureInput(): ComposerInputTicket | null;
+  applyInput(ticket: ComposerInputTicket, text: string): boolean;
   setRecipient(mention?: Mention): void;
   focus(): void;
   noteDraftEdit(): void;
@@ -62,6 +66,7 @@ export interface ComposerEditorHandle {
 
 export function ComposerEditor(props: {
   text: string;
+  scopeKey?: string | undefined;
   placeholder?: string;
   ariaLabel?: string;
   editable?: boolean;
@@ -209,6 +214,7 @@ export function ComposerEditor(props: {
     }),
     [ariaLabel, recall],
   );
+  const [inputLease] = useState(() => createInputLease(crypto.randomUUID()));
   const editor = useEditor({
     immediatelyRender: false,
     content: initialContent,
@@ -220,6 +226,7 @@ export function ComposerEditor(props: {
     extensions,
     editorProps,
     onUpdate: ({ editor: current }) => {
+      inputLease.invalidate();
       recall.noteUpdate();
       props.onChange(current.getText({ blockSeparator: PLAIN_TEXT_BLOCK_SEPARATOR }));
       props.onCursorText?.(
@@ -249,6 +256,22 @@ export function ComposerEditor(props: {
         return null;
       }
       return {
+        captureInput() {
+          if (!editor.isEditable || editor.view.composing) {
+            return null;
+          }
+          return inputLease.capture(editor.state.selection.from, editor.state.selection.to);
+        },
+        applyInput(ticket, text) {
+          if (
+            !inputLease.consume(ticket, !editor.isEditable || editor.view.composing) ||
+            text.length > 32000
+          ) {
+            return false;
+          }
+          editor.view.dispatch(editor.state.tr.insertText(text, ticket.from, ticket.to));
+          return true;
+        },
         setRecipient(mention?: Mention) {
           replaceEditorRecipient(editor, triggerLength(editor), mention);
         },
@@ -298,7 +321,7 @@ export function ComposerEditor(props: {
         },
       };
     },
-    [editor, recall],
+    [editor, recall, inputLease],
   );
 
   // 挂上了就出声一次。**依赖里只有 `editor`**：把回调本身放进去会变成每渲染一次
@@ -311,17 +334,24 @@ export function ComposerEditor(props: {
     }
   }, [editor]);
 
-  useEffect(() => {
+  const previousScope = useRef(props.scopeKey);
+  useLayoutEffect(() => {
     if (editor === null) {
       return;
     }
-    if (
+    const changedScope = previousScope.current !== props.scopeKey;
+    previousScope.current = props.scopeKey;
+    if (changedScope) {
+      inputLease.invalidate();
+      recall.noteUpdate();
+      editor.commands.setContent(composerDocument(props.text, true), { emitUpdate: false });
+    } else if (
       props.text === '' &&
       editor.getText({ blockSeparator: PLAIN_TEXT_BLOCK_SEPARATOR }) !== ''
     ) {
-      editor.commands.clearContent();
+      editor.commands.clearContent(false);
     }
-  }, [editor, props.text]);
+  }, [editor, props.text, props.scopeKey, inputLease, recall]);
 
   useEffect(() => {
     // 编辑权限变化不是正文编辑，不能触发 onChange 覆盖待恢复的接收对象。

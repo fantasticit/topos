@@ -29,13 +29,13 @@
 ### 1.2 命令行组合根，真实主运行（`runCli(['run', …])`，`TOPOS_SANDBOX_MODE=read-only`）
 
 命令行用例夹具把环境里的 `HOME` 指到临时目录，但 `ProcessContext.homedir` 取的是进程真实
-主目录（`/Users/custw`），工作区落在临时目录里——**正好是「工作区不在主目录里」那一格**：
+主目录（`<home>`），工作区落在临时目录里——**正好是「工作区不在主目录里」那一格**：
 
-| 动作                                                            | 结果                                                               |
-| --------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `Bash: printf x > 工作区/ws-probe.txt`                          | 拒                                                                 |
-| `Bash: printf x > /Users/custw/.topos-readonly-probe-<pid>.txt` | **退出码 0，真实主目录里落了文件**（已手动删除）                   |
-| `artifact_publish`                                              | **`path-outside-workspace`：「写得进去的是这几个：/Users/custw」** |
+| 动作                                                      | 结果                                                     |
+| --------------------------------------------------------- | -------------------------------------------------------- |
+| `Bash: printf x > 工作区/ws-probe.txt`                    | 拒                                                       |
+| `Bash: printf x > <home>/.topos-readonly-probe-<pid>.txt` | **退出码 0，真实主目录里落了文件**（已手动删除）         |
+| `artifact_publish`                                        | **`path-outside-workspace`：「写得进去的是这几个：<home> |
 
 这一条同时证明了两件事：只读运行的 shell 能写真实主目录；`artifact_publish` 在 macOS
 交互只读下能用，只是包含关系碰巧成立。

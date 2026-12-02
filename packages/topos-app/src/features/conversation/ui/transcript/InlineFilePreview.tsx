@@ -1,5 +1,5 @@
 import { Button } from '@topos/ui/controls.js';
-import { CaretRight, Sidebar } from '@phosphor-icons/react';
+import { ChevronRight as CaretRight, PanelLeft as Sidebar } from '@topos/ui/icons.js';
 import { useMemo } from 'react';
 
 import {

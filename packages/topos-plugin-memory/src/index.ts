@@ -212,3 +212,13 @@ export function memoryPromptDir(): { readonly dir: string; readonly origin: Sect
 }
 
 export type { MemoryReranker } from './rerank.js';
+
+export {
+  instanceMemoryControl,
+  MEMORY_INSTANCE_METHODS,
+  MEMORY_INSTANCE_CONFIG_KEY,
+  instanceMemoryForSession,
+  createInstanceMemoryRepository,
+  type MemoryInstanceScope,
+  type MemoryInstanceBinding,
+} from './instance-memory.js';

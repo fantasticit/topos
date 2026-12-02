@@ -105,3 +105,36 @@ describe('route 槽 navPlacement', () => {
     }
   });
 });
+
+describe('资源集合成员独立于主导航', () => {
+  it('普通 route 可声明资源集合成员，无需 primary 或 order', () => {
+    const parsed = parseToposPluginManifest(
+      manifestWith({ ...ROUTE, collectionPlacement: 'resources' }),
+    );
+    expect(parsed.declares.surfaces[0]).toMatchObject({ collectionPlacement: 'resources' });
+    expect(parsed.declares.surfaces[0]?.navPlacement).toBeUndefined();
+  });
+  it.each([
+    { ...ROUTE, collectionPlacement: 'unknown' },
+    { ...ROUTE, slot: 'settings', collectionPlacement: 'resources' },
+  ])('拒绝非法集合声明 %j', (surface) => {
+    expect(() => parseToposPluginManifest(manifestWith(surface))).toThrow(PluginManifestError);
+  });
+});
+
+it('整页路由显式声明页头归属，旧路由缺省仍由宿主提供', () => {
+  expect(
+    parseToposPluginManifest(manifestWith(ROUTE)).declares.surfaces[0]?.headingOwner,
+  ).toBeUndefined();
+  expect(
+    parseToposPluginManifest(manifestWith({ ...ROUTE, headingOwner: 'surface' })).declares
+      .surfaces[0]?.headingOwner,
+  ).toBe('surface');
+});
+it.each([
+  { ...ROUTE, headingOwner: 'other' },
+  { ...ROUTE, slot: 'settings', headingOwner: 'surface' },
+  { ...ROUTE, layout: 'panel', headingOwner: 'surface' },
+])('无效页头归属不能越过清单检查 %#', (surface) => {
+  expect(() => parseToposPluginManifest(manifestWith(surface))).toThrow(PluginManifestError);
+});

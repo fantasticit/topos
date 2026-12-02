@@ -1,3 +1,5 @@
+import { useModalViewport } from './use-modal-viewport.js';
+import { useShellContributions } from './shell-contributions.js';
 import styles from '@/shared/ui/layout.module.css';
 import { Layout } from 'antd';
 import { Button } from '@topos/ui/controls.js';
@@ -19,11 +21,12 @@ import {
  * 一个字面量的话，改宽侧栏之后焦点仍按旧宽度让，屏幕上没有任何一处报错——
  * `test/shared/theme/hero-composition.test.ts` 钉着两者相等。
  */
-export const SIDEBAR_WIDTH = 236;
+export const SIDEBAR_WIDTH = 260;
 /** 窗口布局只消费显示状态与插槽，功能数据由应用组合。 */
 export interface AppShellProps {
   readonly scheme: 'light' | 'dark';
   readonly connected: boolean;
+  readonly settingsOpen?: boolean;
   readonly sidebarCollapsed: boolean;
   readonly compactViewport: boolean;
   readonly compactSidebarOpen: boolean;
@@ -34,6 +37,8 @@ export interface AppShellProps {
   readonly overlays: ReactNode;
 }
 export function AppShell(props: AppShellProps) {
+  useModalViewport();
+  const contributions = useShellContributions();
   /* Sider 收的是数值 prop；关闭态由 WindowChrome 统一给出零宽。 */
   const chrome = resolveWindowChrome({
     userAgent: window.navigator.userAgent,
@@ -48,10 +53,23 @@ export function AppShell(props: AppShellProps) {
       data-sidebar-collapsed={String(props.sidebarCollapsed)}
       data-compact-viewport={String(props.compactViewport)}
     >
-      <div className={styles.shellTitlebar} data-shell-titlebar="true" data-tauri-drag-region>
+      <div
+        className={styles.shellTitlebar}
+        data-shell-titlebar="true"
+        data-tauri-drag-region
+        inert={props.settingsOpen === true}
+      >
         {props.titlebarTools}
+        {props.settingsOpen ? null : contributions.titlebar}
       </div>
-      <Layout hasSider className={styles.frame}>
+      <Layout
+        hasSider
+        className={styles.frame}
+        hidden={props.settingsOpen === true}
+        aria-hidden={props.settingsOpen === true}
+        inert={props.settingsOpen === true}
+        style={props.settingsOpen ? { display: 'none' } : undefined}
+      >
         <Layout.Sider
           className={styles.responsiveSider}
           data-compact-viewport={String(props.compactViewport)}
@@ -81,7 +99,13 @@ export function AppShell(props: AppShellProps) {
             onClick={props.onDismissSidebar}
           />
         ) : null}
-        <Layout>{props.children}</Layout>
+        <Layout
+          data-modal-anchor={
+            !props.sidebarCollapsed && !props.compactViewport ? 'content' : undefined
+          }
+        >
+          {props.children}
+        </Layout>
       </Layout>
       {props.overlays}
     </div>

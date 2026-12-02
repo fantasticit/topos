@@ -1,0 +1,67 @@
+摘要；完整输出：/private/tmp/r27c-desktop-all.log
+
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 27.34s
+[增量] 界面产物：输入在构建期间变化或无法计算，本次不写戳，下次照常重建
+[prepare-bundle] 铺 sidecar（aarch64-apple-darwin）
+[prepare-bundle] 就绪（aarch64-apple-darwin）
+
+ RUN  v2.1.9 packages/topos-desktop
+
+ ✓ test/frame-src-csp.test.ts (3 tests) 4ms
+ ✓ test/font-src-csp.test.ts (2 tests) 2ms
+ ✓ test/page-credentials.test.ts (15 tests) 4ms
+ ✓ test/daemon-shell.test.ts (27 tests) 5ms
+ ✓ test/cargo-test-wiring.test.ts (5 tests) 2ms
+ ✓ test/shell.test.ts (5 tests) 2ms
+ ❯ test/dev-frontend.test.ts (7 tests | 1 failed) 9ms
+   × 前端 dev 端口 > 本机端口有人听才算可复用 5ms
+     → listen EPERM: operation not permitted 127.0.0.1
+ ✓ test/updater-release.test.ts (4 tests) 52ms
+ ✓ test/native-binary-gate.test.ts (18 tests) 88ms
+ ✓ test/runtime-dependencies.test.ts (12 tests) 156ms
+[package-portable] 重建 Windows x64 Release
+ ✓ test/portable-archive.test.ts (2 tests) 176ms
+ ✓ test/package-portable.test.ts (19 tests) 363ms
+ ✓ test/incremental-build.test.ts (8 tests) 609ms
+   ✓ 界面与铺包的输入 > 铺包的输入随目标三元组与上游产物变化 305ms
+ ✓ test/stage-native-dependencies.test.ts (5 tests) 1059ms
+   ✓ 本机真实依赖从 0644 铺设后能创建 PTY；封存后再损坏被门禁拒绝 913ms
+Sourcemap for "/private/var/folders/5l/47y8g8l54vldrhnyj3mcwhgc0000gn/T/topos-sidecar-lrcXaf/dist/single-instance.js" points to missing source files
+Sourcemap for "/private/var/folders/5l/47y8g8l54vldrhnyj3mcwhgc0000gn/T/topos-sidecar-lrcXaf/dist/brand.js" points to missing source files
+ ❯ test/sidecar-bundle.test.ts (42 tests | 1 failed) 8194ms
+   ✓ 铺出来的包树 > 铺包后的平台进程监督器能加载原生依赖并运行受管进程 449ms
+   ✓ 铺出来的包树 > 发行策略选择的每个插件入口都能从独立 catalog 解析运行时依赖 1210ms
+   × 铺出来的包树 > 铺出来的那份后台服务真的起得来：写下连接记录、兑得出引导凭据、停得下来 15ms
+     → 测试数据根的单实例端口连续不可用。
+   ✓ 用真 node 铺一遍（vitest 给 worker 注了 NODE_PATH，这一档专治那个） > 生产路径铺出来的树里，koffi 与它的 .node 都在 3041ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/dev-frontend.test.ts > 前端 dev 端口 > 本机端口有人听才算可复用
+Error: listen EPERM: operation not permitted 127.0.0.1
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/sidecar-bundle.test.ts > 铺出来的包树 > 铺出来的那份后台服务真的起得来：写下连接记录、兑得出引导凭据、停得下来
+Error: 测试数据根的单实例端口连续不可用。
+ ❯ availableDaemonHome test/sidecar-bundle.test.ts:89:9
+     87|     await rm(home, { recursive: true, force: true });
+     88|   }
+     89|   throw new Error('测试数据根的单实例端口连续不可用。');
+       |         ^
+     90| }
+     91| 
+ ❯ test/sidecar-bundle.test.ts:524:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  2 failed | 13 passed (15)
+      Tests  2 failed | 172 passed (174)
+   Start at  05:36:24
+   Duration  8.48s (transform 665ms, setup 0ms, collect 1.22s, tests 10.72s, environment 2ms, prepare 946ms)
+
+packages/topos-desktop:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  topos-desktop@0.0.1 test: `node ./scripts/prepare-bundle.mjs && vitest run && node ./scripts/cargo-test.mjs`
+Exit status 1

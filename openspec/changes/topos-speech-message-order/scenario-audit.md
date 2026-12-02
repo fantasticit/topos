@@ -120,12 +120,12 @@
 
 完整诊断源码、配置生成入口和日志归档在本机：
 
-`/Users/custw/.codex/visualizations/2026/11/25/01a2121c-7ac6-7e13-9023-0e4aeab46434/message-lifecycle-audit/`
+`<home>/.codex/visualizations/2026/11/25/01a2121c-7ac6-7e13-9023-0e4aeab46434/message-lifecycle-audit/`
 
 在本工作树运行以下命令会重跑 19 条诊断。当前基线预期退出码 1，因为断言要求正确行为，九条失败正是调查证据；它不代表已修复或普通回归门禁已通过。
 
 ```sh
-node /Users/custw/.codex/visualizations/2026/11/25/01a2121c-7ac6-7e13-9023-0e4aeab46434/message-lifecycle-audit/run-audit.mjs /Users/custw/Documents/code/topos-worktrees/fix-external-message-order
+node <home>/.codex/visualizations/2026/11/25/01a2121c-7ac6-7e13-9023-0e4aeab46434/message-lifecycle-audit/run-audit.mjs <home>/Documents/code/topos-worktrees/fix-external-message-order
 ```
 
 - `wire.audit.ts`：活动/非活动、重建后台、保留转录、重复订阅、跨运行工具进度。

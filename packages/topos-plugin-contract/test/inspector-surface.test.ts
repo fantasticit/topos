@@ -6,12 +6,12 @@ import {
   SURFACE_PLATFORM_CAPABILITIES,
 } from '@/index.js';
 
-function manifestWith(surface: Readonly<Record<string, unknown>>): string {
+function manifestWith(surface: Readonly<Record<string, unknown>>, protocol = '1.0'): string {
   return JSON.stringify({
     name: '@fixture/inspector-owner',
     version: '0.0.1',
     toposPlugin: {
-      protocol: '1.0',
+      protocol,
       runtime: { entry: 'dist/plugin.js' },
       capability: {
         key: 'inspector-owner',
@@ -161,4 +161,63 @@ describe('分区桥：主题订阅与摘要上报的请求契约', () => {
     expect(parseSurfacePlatformRequest('surface.report', { active: 'yes' })).toBeNull();
     expect(parseSurfacePlatformRequest('surface.report', { title: '伪造标题' })).toBeNull();
   });
+});
+
+describe('会话应用菜单声明', () => {
+  it.each(['related', 'other', 'more'])('保留公开分组 %s', (conversationMenu) => {
+    const surface = {
+      id: 'fixture-app',
+      title: '夹具',
+      icon: 'grid',
+      slot: 'conversation-overlay',
+      layout: 'panel',
+      lifecycle: 'runtime',
+      entry: 'dist/panel.html',
+      conversationMenu,
+    };
+    expect(
+      parseToposPluginManifest(manifestWith(surface, '1.12')).declares.surfaces[0],
+    ).toMatchObject({
+      conversationMenu,
+    });
+  });
+  it('拒绝跨槽与未知分组', () => {
+    expect(() =>
+      parseToposPluginManifest(manifestWith({ ...SECTION, conversationMenu: 'related' })),
+    ).toThrow();
+    expect(() =>
+      parseToposPluginManifest(
+        manifestWith({
+          id: 'fixture-app',
+          title: '夹具',
+          icon: 'grid',
+          slot: 'conversation-overlay',
+          layout: 'panel',
+          lifecycle: 'runtime',
+          entry: 'dist/panel.html',
+          conversationMenu: 'unknown',
+        }),
+      ),
+    ).toThrow();
+  });
+});
+
+it('旧协议不能声明新的会话菜单分组', () => {
+  expect(() =>
+    parseToposPluginManifest(
+      manifestWith(
+        {
+          id: 'fixture-app',
+          title: '夹具',
+          icon: 'grid',
+          slot: 'conversation-overlay',
+          layout: 'panel',
+          lifecycle: 'runtime',
+          entry: 'dist/panel.html',
+          conversationMenu: 'related',
+        },
+        '1.11',
+      ),
+    ),
+  ).toThrow(/conversationMenu/);
 });

@@ -34,6 +34,10 @@ beforeAll(async () => {
   );
   await writeFile(path.join(catalogRoot, 'plugin-catalog.json'), `${JSON.stringify(catalog)}\n`);
   pluginHost = await startFilesystemPluginRuntimeHost({ bundledRoot: catalogRoot });
+  const disabled = pluginHost.catalog.filter((entry) => !entry.manifest.capability.defaultEnabled);
+  expect(disabled.length).toBeGreaterThan(0);
+  expect(disabled.every((entry) => entry.state === 'disabled')).toBe(true);
+  await pluginHost.setEnabledPluginIds(new Set(catalog.entries.map((entry) => entry.manifest.id)));
 });
 
 afterAll(async () => {

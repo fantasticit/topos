@@ -112,17 +112,17 @@
   height: 32px;
   padding: 0;
   transform: translateY(-50%);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-pill);
-  background: hsl(var(--card));
+  background: var(--surface-control);
   color: hsl(var(--foreground));
-  box-shadow: var(--shadow-md);
+  box-shadow: none;
 }
 
 /* 选择器写到 antd 那一长串：文字按钮的状态规则特异性更高，会把这层底换成半透明。 */
 .railStep:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover),
 .railStep:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):active) {
-  background: hsl(var(--card));
+  background: var(--surface-row-hover);
   color: hsl(var(--foreground));
 }
 
@@ -134,7 +134,7 @@
   .ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):focus-visible
 ) {
   border-color: hsl(var(--tone-blue));
-  background: hsl(var(--card));
+  background: var(--surface-row-hover);
 }
 
 /* 全局焦点规则清掉投影；这颗浮在图上的按钮在指针点击后仍需保留投影。 */
@@ -231,9 +231,9 @@
   width: 100%;
   height: auto;
   padding: 0;
-  border: var(--ant-btn-border-width, 1px) solid hsl(var(--border));
+  border: var(--ant-btn-border-width, 1px) solid var(--surface-border);
   border-radius: var(--radius-card);
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   cursor: zoom-in;
   overflow: hidden;
   transition: border-color var(--motion);
@@ -246,8 +246,8 @@
  * 选择器要写到 antd 那一长串：它的悬停规则特异性更高，会把描边改回透明。
  */
 .hit:global(.ant-btn:not(:disabled):not(.ant-btn-disabled):hover) {
-  border-color: hsl(var(--foreground) / 0.45);
-  background: hsl(var(--muted));
+  border-color: var(--surface-border);
+  background: var(--surface-row-hover);
 }
 
 .hit:global(.ant-btn:not(:disabled):not(.ant-btn-disabled):focus-visible) {
@@ -337,9 +337,9 @@
   justify-content: center;
   aspect-ratio: 16 / 9;
   padding: 8px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   color: hsl(var(--subtle));
   font-size: var(--fs-2xs);
   text-align: center;

@@ -335,7 +335,7 @@ migration-pending 或配置不完整时完成修复。
 selector 与目标 selector；迁移模块只导出 `migrate(input)`，返回写入与清理计划。平台会在行为插件
 停用时也运行受限迁移，因此迁移代码不得依赖工具、surface、网络或运行级上下文。
 
-迁移入口与 runtime 入口必须是两个文件。迁移只能读 manifest 声明过的数据切片，只能写 manifest
+迁移入口与 runtime 入口必须是两个文件。迁移只能读 manifest 声明过的数据分段，只能写 manifest
 声明过的目标；不要用“先启动插件再顺便修配置”绕过边界。
 
 ## 测试清单

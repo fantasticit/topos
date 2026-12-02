@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-mcp",
   "version": "0.0.1",
-  "description": "Topos MCP 客户端插件：发现并调用用户配置的外部工具",
+  "description": "MCP 客户端插件：发现并调用用户配置的外部工具",
   "toposPlugin": {
     "protocol": "1.8",
     "runtime": {
@@ -9,8 +9,8 @@
     },
     "capability": {
       "key": "mcp",
-      "title": "MCP 工具",
-      "description": "连接用户配置的 MCP 服务器并提供外部工具。",
+      "title": "外部工具集成",
+      "description": "连接你配置的外部工具服务，供对话中的任务使用。",
       "icon": {
         "kind": "symbol",
         "name": "plug"
@@ -45,7 +45,7 @@
       "surfaces": [
         {
           "id": "mcp",
-          "title": "MCP 服务",
+          "title": "工具连接设置",
           "icon": "plugs-connected",
           "slot": "settings",
           "layout": "page",
@@ -56,7 +56,7 @@
         },
         {
           "id": "setup-request",
-          "title": "配置 MCP 服务",
+          "title": "配置外部工具服务",
           "icon": "plug",
           "slot": "input-request",
           "layout": "inline",
@@ -68,8 +68,8 @@
       "cliCommands": [
         {
           "id": "mcp",
-          "title": "MCP 服务",
-          "description": "列出、配置、测试和启停 MCP 服务。"
+          "title": "外部工具服务",
+          "description": "查看、配置、测试和启停外部工具服务。"
         }
       ],
       "events": [],

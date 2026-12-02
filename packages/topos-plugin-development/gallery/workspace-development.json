@@ -1,0 +1,133 @@
+[
+  {
+    "id": "workspace-development",
+    "title": "工作区资料",
+    "placement": "settings",
+    "description": "管理本机项目、隔离目录与安全点。",
+    "blocks": [
+      {
+        "kind": "group",
+        "title": "项目资料",
+        "blocks": [
+          {
+            "kind": "field",
+            "title": "名称",
+            "name": "名称",
+            "control": "input",
+            "value": "产品研发"
+          },
+          {
+            "kind": "field",
+            "title": "目录",
+            "name": "目录",
+            "control": "input",
+            "value": "/workspace/product",
+            "description": "仅为预览样例，不授予目录访问。"
+          }
+        ],
+        "actions": [
+          {
+            "label": "选择目录"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "隔离目录",
+        "blocks": [
+          {
+            "kind": "table",
+            "columns": ["目录", "基准", "任务引用", "状态"],
+            "records": [
+              ["布局检查", "main", "2 个任务", "使用中"],
+              ["文案调整", "main", "无引用", "有未提交改动"]
+            ]
+          }
+        ],
+        "description": "存在任务引用或未提交改动时保留目录。",
+        "actions": [
+          {
+            "label": "创建隔离目录",
+            "dialog": "dialog-1"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "安全点",
+        "blocks": [
+          {
+            "kind": "table",
+            "columns": ["记录", "范围", "状态"],
+            "records": [
+              ["开始调整前", "已跟踪文件", "可预览"],
+              ["更新说明后", "已跟踪文件", "可预览"]
+            ]
+          }
+        ],
+        "description": "未跟踪文件不包含在恢复范围内。",
+        "actions": [
+          {
+            "label": "预览恢复",
+            "dialog": "dialog-2"
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "label": "保存资料",
+        "primary": true
+      }
+    ],
+    "dialogs": {
+      "dialog-1": {
+        "title": "创建隔离目录",
+        "blocks": [
+          {
+            "kind": "field",
+            "title": "名称",
+            "name": "名称",
+            "control": "input",
+            "value": "输入器布局检查"
+          },
+          {
+            "kind": "field",
+            "title": "基准分支",
+            "name": "基准分支",
+            "control": "select",
+            "value": "main",
+            "options": ["main", "release"]
+          }
+        ],
+        "submit": "创建预览目录",
+        "width": 640
+      },
+      "dialog-2": {
+        "title": "恢复安全点",
+        "blocks": [
+          {
+            "kind": "text",
+            "body": "将恢复已跟踪文件，暂存区保持不变。未跟踪文件不受影响。"
+          },
+          {
+            "kind": "diff",
+            "before": "说明：等待补充\n",
+            "after": "说明：已核对布局\n"
+          }
+        ],
+        "submit": "确认预览恢复",
+        "width": 640
+      }
+    },
+    "empty": {
+      "title": "尚未选择项目目录",
+      "description": "选择本机目录后管理资料与开发记录。",
+      "action": {
+        "label": "选择项目目录"
+      }
+    },
+    "previewLabel": "工作区资料",
+    "icon": "folder"
+  }
+]

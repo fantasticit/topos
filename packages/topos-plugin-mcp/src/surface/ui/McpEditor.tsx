@@ -1,7 +1,8 @@
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Select, Space } from 'antd';
 import { Button, Checkbox, Input } from '@topos/ui/controls.js';
-import { ArrowLeft } from '@phosphor-icons/react';
+
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
@@ -90,16 +91,14 @@ export function McpEditor(props: {
     >
       <header className={styles.pageHeader}>
         <div>
-          <Button
-            type="text"
-            icon={<ArrowLeft size={16} />}
+          <BackButton
             aria-label={props.connectOnSave === true ? '返回连接说明' : '返回 MCP 服务列表'}
             disabled={saving}
             data-mcp-editor-back="true"
             onClick={props.onClose}
           >
             返回
-          </Button>
+          </BackButton>
           {props.connectOnSave === true ? null : (
             <h2>{state.existing === undefined ? '添加 MCP 服务' : `编辑 ${state.name}`}</h2>
           )}

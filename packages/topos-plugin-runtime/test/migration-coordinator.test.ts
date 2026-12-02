@@ -639,7 +639,7 @@ describe('插件迁移 coordinator', () => {
     runtime.dispose();
   });
 
-  it('行为停用时仍按声明切片读取旧值、提交目标写并落 receipt', async () => {
+  it('行为停用时仍按声明分段读取旧值、提交目标写并落 receipt', async () => {
     const runtime = await fixture();
     const migrate = vi.fn(() => ({
       writes: [

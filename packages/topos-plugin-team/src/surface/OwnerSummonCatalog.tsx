@@ -1,6 +1,7 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Card, Popconfirm } from 'antd';
-import { Button, Input } from '@topos/ui/controls.js';
+import { Button } from '@topos/ui/controls.js';
+import { ActionButton, CollectionShell } from '@topos/ui/v6.js';
 import { PencilSimple, Sparkle, Trash } from '@phosphor-icons/react';
 import { useMemo, useState, type ReactNode } from 'react';
 
@@ -52,31 +53,31 @@ export function OwnerSummonCatalog(props: {
   }, [cards, query]);
   const [openRef, setOpenRef] = useState<SummonRef>();
   const open = cards.find((card) => card.provider === openRef?.provider && card.id === openRef.id);
+  let status: 'empty' | 'no-results' | 'ready' = 'ready';
   if (cards.length === 0) {
-    return <div className={styles.empty}>还没有可用的智能体。</div>;
+    status = 'empty';
+  } else if (visible.length === 0) {
+    status = 'no-results';
   }
   return (
-    <div className={styles.catalog} data-owner-summon-catalog="true">
-      <Input
-        type="search"
-        allowClear
-        aria-label="搜索智能体"
-        placeholder="搜索名称、角色或能力"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
-      {visible.length === 0 ? (
-        <div className={styles.empty}>
-          <span>没有匹配的智能体</span>
-          <Button onClick={() => setQuery('')}>清除搜索</Button>
-        </div>
-      ) : null}
+    <CollectionShell
+      layout="rows"
+      title="智能体"
+      headingPresentation="hidden"
+      searchPresentation="expandable"
+      query={query}
+      onQuery={setQuery}
+      status={status}
+      empty={{ title: '尚无可用智能体', description: '新建智能体，配置工作指令与权限。' }}
+    >
       <div className={styles.grid}>
         {visible.map((card) => (
           <CatalogCard
             card={card}
             key={`${card.provider}:${card.id}`}
             onOpen={() => setOpenRef(summonRefOfCard(card))}
+            actions={props.actionsOf?.(card)}
+            onSummon={props.onSummon}
           />
         ))}
       </div>
@@ -88,11 +89,16 @@ export function OwnerSummonCatalog(props: {
           onSummon={props.onSummon}
         />
       )}
-    </div>
+    </CollectionShell>
   );
 }
 
-function CatalogCard(props: { readonly card: SummonCard; readonly onOpen: () => void }) {
+function CatalogCard(props: {
+  readonly card: SummonCard;
+  readonly onOpen: () => void;
+  readonly actions?: OwnerCatalogActions | undefined;
+  readonly onSummon?: ((ref: SummonRef, prompt: string) => void) | undefined;
+}) {
   const { card } = props;
   const lines = summonLinesOf(card);
   const tags = summonTagsOf(card);
@@ -102,16 +108,7 @@ function CatalogCard(props: { readonly card: SummonCard; readonly onOpen: () => 
       className={styles.card ?? ''}
       data-summon-card={card.id}
       data-summon-kind={card.kind}
-      role="button"
-      tabIndex={0}
       aria-label={`${lines.title}，打开详情`}
-      onClick={props.onOpen}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          props.onOpen();
-        }
-      }}
     >
       <span className={styles.cardAvatar} data-tone={tone} aria-hidden="true">
         <AgentAvatar
@@ -136,6 +133,17 @@ function CatalogCard(props: { readonly card: SummonCard; readonly onOpen: () => 
           ))}
         </span>
       )}
+      <div className={styles.cardActions}>
+        <span>{props.actions?.onEdit === undefined ? '随应用提供' : '工作区配置'}</span>
+        <ActionButton onClick={props.actions?.onEdit ?? props.onOpen}>配置</ActionButton>
+        <ActionButton
+          emphasis="primary"
+          disabled={props.onSummon === undefined}
+          onClick={() => props.onSummon?.(summonRefOfCard(card), '')}
+        >
+          开始任务
+        </ActionButton>
+      </div>
     </Card>
   );
 }

@@ -97,6 +97,7 @@ describe('plugin.list', () => {
               version: '1.2.3',
               digest: 'sha256:fixture',
               source: 'bundled',
+              connection: { kind: 'none' },
               state: 'active',
               capability: {
                 key: 'catalog-surface',

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pause, Play, SpeakerHigh } from '@phosphor-icons/react';
+import { Pause, Play, Volume2 as SpeakerHigh } from '../../../icons.js';
 import 'xgplayer/dist/index.min.css';
 
 import { bytesFromBase64, mediaFileTypeOf } from '../model/file-preview.js';
@@ -158,7 +158,7 @@ export function MediaPreview(props: {
               }
             }}
           >
-            {playing ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}
+            {playing ? <Pause size={18} /> : <Play size={18} />}
           </button>
           <span className={styles.time}>{clockTime(currentTime)}</span>
           <input

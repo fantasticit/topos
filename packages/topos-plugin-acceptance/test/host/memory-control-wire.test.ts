@@ -1,3 +1,5 @@
+import { createPluginPeerAccess } from '@topos/plugin-runtime';
+import { invokePeerControl } from '@/plugin-call-rpc.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { MEMORY_ORGANIZER_MODEL_SLOT } from '@topos/plugin-memory';
@@ -28,13 +30,26 @@ const METHODS = [
   'memory.proposals.reject',
   'memory.settings.get',
   'memory.settings.update',
+  'memory.instances.bind',
+  'memory.instances.list',
+  'memory.instances.create',
+  'memory.instances.update',
+  'memory.instances.remove',
+  'memory.instances.background.get',
+  'memory.instances.background.update',
 ] as const;
 
 let plugins: OfficialPluginRuntimeFixture;
 
 beforeAll(async () => {
   plugins = await startOfficialPluginRuntimeFixture(
-    new Set(['@topos/plugin-memory', '@topos/plugin-work']),
+    new Set([
+      '@topos/plugin-memory',
+      '@topos/plugin-work',
+      '@topos/plugin-team',
+      '@topos/plugin-subagent',
+      '@topos/plugin-companions',
+    ]),
   );
 });
 
@@ -106,7 +121,7 @@ function proposal(id: string, text: string, at: number): string {
 }
 
 describe('Memory 插件控制面装配', () => {
-  it('十一个控制方法经真实目录和 plugin.call 兑现，旧路由全部拒绝', async () => {
+  it('公开控制经真实目录兑现，旧路由全部拒绝', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
       const workspace = await host.workspaceOf('w1');
@@ -259,12 +274,92 @@ describe('Memory 插件控制面装配', () => {
     );
     await platformWithHost(
       async (host) => {
-        expect(await pluginCall(host, 'memory.list', { scope: 'user' }, 'disabled')).toMatchObject({
-          error: { data: { code: 'PLUGIN_DISABLED' } },
-        });
+        for (const method of METHODS) {
+          expect(
+            await pluginCall(host, method, { scope: 'user' }, `disabled-${method}`),
+          ).toMatchObject({
+            error: { data: { code: 'PLUGIN_DISABLED' } },
+          });
+        }
       },
       { pluginCatalog: disabledCatalog, pluginContributions: plugins.host.registry },
     );
+  });
+
+  it('实例控制只经认证 peer 兑现，界面伪造来源被拒绝且实例互相隔离', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const registry = plugins.host.registry;
+      const caller = registry.activePlugins().find((one) => one.id === '@topos/plugin-companions')!;
+      expect(caller).toBeDefined();
+      const peers = createPluginPeerAccess({
+        registry,
+        caller,
+        invoke: (record, method, params, signal, identity) =>
+          invokePeerControl(host, record, method, params, signal, identity),
+      });
+      const scope = { kind: 'instance', owner: caller.id, instanceId: 'wire-a' };
+      const call = (method: string, params: Record<string, unknown> = {}) =>
+        peers.call(ownerId(), method, { workspaceId: 'w1', scope, ...params });
+      for (const method of METHODS.filter((one) => one.startsWith('memory.instances.'))) {
+        expect(
+          await pluginCall(host, method, { workspaceId: 'w1', scope, peerCaller: caller }, method),
+        ).toMatchObject({
+          error: { code: -32601, data: { code: 'PLUGIN_CONTROL_PEER_ONLY' } },
+        });
+        await expect(
+          call(method, { scope: { ...scope, owner: 'other-owner' } }),
+        ).rejects.toMatchObject({
+          code: 'INSTANCE_SCOPE_FORBIDDEN',
+        });
+      }
+      expect(await call('memory.instances.bind', { sessionId: 'wire-a-session' })).toEqual({
+        scope,
+        sessionId: 'wire-a-session',
+      });
+      await expect(
+        call('memory.instances.bind', {
+          scope: { ...scope, instanceId: 'wire-b' },
+          sessionId: 'wire-a-session',
+        }),
+      ).rejects.toMatchObject({ code: 'INSTANCE_SCOPE_CONFLICT' });
+      const created = (await call('memory.instances.create', { text: '实例独立约定' })) as {
+        id: string;
+        revision: number;
+      };
+      expect(created).toMatchObject({ revision: 1 });
+      const updated = await call('memory.instances.update', {
+        id: created.id,
+        expectedRevision: 1,
+        text: '修订后的实例约定',
+      });
+      expect(updated).toMatchObject({ id: created.id, revision: 2, text: '修订后的实例约定' });
+      expect(await call('memory.instances.list')).toEqual([updated]);
+      expect(
+        await call('memory.instances.list', { scope: { ...scope, instanceId: 'wire-b' } }),
+      ).toEqual([]);
+      expect(
+        await call('memory.instances.update', {
+          scope: { ...scope, instanceId: 'wire-b' },
+          id: created.id,
+          expectedRevision: 2,
+          text: '跨实例覆盖',
+        }),
+      ).toBeNull();
+      await expect(
+        call('memory.instances.remove', { id: created.id, expectedRevision: 1 }),
+      ).rejects.toMatchObject({ code: 'revision-conflict' });
+      expect(await call('memory.instances.list')).toEqual([updated]);
+      expect(await call('memory.instances.background.get')).toEqual({ text: '' });
+      expect(await call('memory.instances.background.update', { text: '用户共享背景' })).toEqual({
+        saved: true,
+      });
+      expect(await call('memory.instances.background.get')).toMatchObject({ text: '用户共享背景' });
+      expect(
+        await call('memory.instances.remove', { id: created.id, expectedRevision: 2 }),
+      ).toEqual({ removed: true });
+      expect(await call('memory.instances.list')).toEqual([]);
+    });
   });
 
   it('模型缺失时拒绝启用，绑定后可启用，解绑后提示缺口且仍可关闭', async () => {

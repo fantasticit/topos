@@ -300,7 +300,7 @@ export const AUTOMATION_CREATE_SCHEMA: ToolInputSchema = {
  * 的任务条数没有任何结构性上界，而这份回执是原样进模型上下文的。
  *
  * 常量住在 schema 这一侧，因为**参数说明里要写出这个数**：写在别处再抄一份，抄的那份
- * 与真正的切片漂开时不会有任何一处报错，模型据说明以为自己拿到了全部。
+ * 与真正的分段漂开时不会有任何一处报错，模型据说明以为自己拿到了全部。
  */
 export const AUTOMATION_LIST_PAGE_SIZE = 20;
 

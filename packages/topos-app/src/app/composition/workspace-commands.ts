@@ -87,15 +87,7 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
     void interruptTurn(bridge, state.currentSessionId);
   };
   const handleAnswer = (payload: RequestAnswer) => submitRequestAnswer(input, payload);
-  const handleModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown> = (
-    method,
-    params,
-  ) => {
-    if (bridge === undefined) {
-      return Promise.reject(new Error('后台服务未连接，无法修改模型配置。'));
-    }
-    return runModelAction(bridge, method, params, dispatchLive);
-  };
+  const handleModelAction = createModelAction(bridge, dispatchLive);
   const handleSaveName = async (displayName: string): Promise<void> => {
     if (bridge === undefined) {
       throw new Error('后台服务尚未连接，请稍后重试。');
@@ -195,4 +187,17 @@ async function submitRequestAnswer(
       reportTo(dispatchLive)(error);
       return false;
     });
+}
+
+/** 模型设置端口只依赖连接与状态接收者，供工作台保持稳定读取生命周期。 */
+export function createModelAction(
+  bridge: HostBridge | undefined,
+  dispatchLive: (action: LiveAction) => void,
+) {
+  return (method: string, params: Record<string, unknown>): Promise<unknown> => {
+    if (bridge === undefined) {
+      return Promise.reject(new Error('后台服务未连接，无法修改模型配置。'));
+    }
+    return runModelAction(bridge, method, params, dispatchLive);
+  };
 }

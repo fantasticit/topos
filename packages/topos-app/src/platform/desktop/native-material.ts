@@ -66,7 +66,9 @@ export function connectNativeMaterial(win: Window): () => void {
     }
   };
   const sync = () => {
-    const source = root.dataset.themeSource;
+    // 跟随系统时保留原生继承，否则 macOS 应用级强制外观会反过来污染系统媒体查询。
+    // 显式偏好只消费有效档位，材质与正文不再各自解释 light/dark。
+    const source = root.dataset.themeSource === 'system' ? 'system' : root.dataset.scheme;
     if (source !== 'light' && source !== 'dark' && source !== 'system') {
       return;
     }
@@ -77,7 +79,10 @@ export function connectNativeMaterial(win: Window): () => void {
     void flush();
   };
   const observer = new MutationObserver(sync);
-  observer.observe(root, { attributes: true, attributeFilter: ['data-theme-source'] });
+  observer.observe(root, {
+    attributes: true,
+    attributeFilter: ['data-scheme', 'data-theme-source'],
+  });
   sync();
   return () => {
     disposed = true;

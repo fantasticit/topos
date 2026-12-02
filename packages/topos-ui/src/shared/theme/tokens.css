@@ -3,3 +3,14 @@
  * 插件隔离界面经本包引同一份（硬切 C3c），不复制。dist 与 src 同深度，相对路径两边都成立。
  */
 @import '../../../../topos-app/src/shared/theme/tokens.css';
+
+/* 隔离文档只消费主题通道，背景媒体和遮罩只属于应用窗口。 */
+html::before,
+html::after {
+  content: none !important;
+}
+html,
+body,
+#root {
+  background: transparent;
+}

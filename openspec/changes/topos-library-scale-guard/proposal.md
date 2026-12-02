@@ -6,7 +6,7 @@
 
 ## 根因（实测，非推断）
 
-工作区 `custw` 的资料库索引 `~/.topos/users/local/workspaces/custw/library/index/events-00000.jsonl`
+工作区 `<user>` 的资料库索引 `~/.topos/users/local/workspaces/<user>/library/index/events-00000.jsonl`
 是 **40 MB / 61,162 条**。其中：
 
 - **61,094 条属于同一条会话** `a8f03b84-9856-40ef-b9f6-b88f1f907212`；

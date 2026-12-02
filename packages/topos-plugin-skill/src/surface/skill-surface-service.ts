@@ -49,7 +49,7 @@ function stateOf(value: unknown): SkillStateReply {
   };
 }
 
-interface ArchiveUploadOptions {
+export interface ArchiveUploadOptions {
   readonly signal: AbortSignal;
   readonly onProgress: (uploadedBytes: number) => void;
   readonly onInstalling: () => void;
@@ -97,7 +97,7 @@ function uploadIdOf(value: unknown): string {
   return uploadId;
 }
 
-async function sendArchiveChunks(
+export async function sendArchiveChunks(
   client: PluginSurfaceClient,
   uploadId: string,
   file: File,
@@ -119,6 +119,41 @@ async function sendArchiveChunks(
       options?.onProgress(end);
     }
     index += 1;
+  }
+}
+
+/** 上传只生成待确认预览，确认前不安装任何副本。 */
+export async function previewSkillArchive(
+  client: PluginSurfaceClient,
+  file: File,
+  options: ArchiveUploadOptions,
+) {
+  options.signal.throwIfAborted();
+  if (file.size < 1 || file.size > MAX_SKILL_ARCHIVE_BYTES) {
+    throw new Error('压缩包大小无效或超过 256 MB 上限。');
+  }
+  const uploadId = uploadIdOf(
+    await client.callControl('skill.archive-upload.begin', {
+      name: file.name,
+      size: file.size,
+      force: false,
+    }),
+  );
+  try {
+    await sendArchiveChunks(client, uploadId, file, options);
+    options.signal.throwIfAborted();
+    options.onInstalling();
+    const preview = (await client.callControl('skill.archive-upload.preview', {
+      uploadId,
+    })) as import('./library-client.js').ImportPreview;
+    if (options.signal.aborted) {
+      await client.callControl('skill.import.discard', { previewId: preview.previewId });
+      options.signal.throwIfAborted();
+    }
+    return preview;
+  } catch (error) {
+    await client.callControl('skill.archive-upload.abort', { uploadId }).catch(() => undefined);
+    throw error;
   }
 }
 

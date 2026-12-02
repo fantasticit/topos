@@ -8,7 +8,7 @@ import { type TranscriptState } from '@/features/conversation/model/transcript/t
  *  2. 转录里**第一句用户话**——后台服务还没给出标题时靠它（刚建的那条会话就是这样：
  *     列表还没重新拉过，或者日志里还没有 `user.message`）；
  *  3. 本地 `preview`——还没发出去的那句草稿，只够垫一下；
- *  4. 占位「新建任务」。
+ *  4. 占位「新任务」。
  *
  * ## 为什么两档都取**第一句**
  *
@@ -34,7 +34,7 @@ import { type TranscriptState } from '@/features/conversation/model/transcript/t
  *
  * 会话标识对用户没有意义（那是 UUID），**四档走完也绝不露出 id**。
  */
-export const UNTITLED_SESSION = '新建任务';
+export const UNTITLED_SESSION = '新任务';
 
 export function sessionTitleOf(
   session: Pick<UiSession, 'sessionId' | 'preview' | 'title' | 'presentation'>,

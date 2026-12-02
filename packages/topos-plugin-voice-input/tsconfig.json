@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@topos/ui/*": ["../topos-ui/src/*"],
+      "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
+      "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
+      "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"],
+      "@topos/core/observability": ["../topos-core/src/observability/index.ts"],
+      "@topos/core/plugin-control": ["../topos-core/src/plugin/control.ts"],
+      "@topos/core": ["../topos-core/src/index.ts"],
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
+      "@topos/plugin-ui-api": ["../topos-plugin-ui-api/src/index.ts"]
+    },
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "noEmit": true,
+    "jsx": "react-jsx"
+  },
+  "include": ["src", "test", "../topos-ui/src/styles.d.ts"]
+}

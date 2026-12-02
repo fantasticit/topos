@@ -88,6 +88,60 @@ function provider(send = vi.fn(async () => undefined)): ConnectorProvider {
 }
 
 describe('消息通道 activation 运行时', () => {
+  it('摘要 control 经过真实后台实例观察公开终态并投递到受控适配器', async () => {
+    const send = vi.fn(async () => undefined);
+    const runtime = context(provider(send));
+    const cursor = { version: 1 as const, workspaceId: 'w1', positions: {} };
+    const readTerminals = vi.fn(async () => ({
+      terminals: [] as {
+        workspaceId: string;
+        sessionId: string;
+        runId: string;
+        inputId: string;
+        seq: number;
+        status: string;
+      }[],
+      cursor,
+      hasMore: false,
+    }));
+    Object.assign(runtime.agent, { readTerminals });
+    const store = createConnectorStore(runtime.runtime.docs, 'u1');
+    await store.update((state) => {
+      state.connections.push(connection('fixture'));
+      state.bindings.push(binding('b1', 'c1', 'u1'));
+    });
+    await store.writeSecret('c1', { token: 'credential' });
+    const contributions = createAssistantChannelRuntimeContributions();
+    const service = await contributions.background.start(runtime as never);
+    try {
+      await contributions.control.handle({ home: '' }, 'connector.summary.save', {
+        id: 'p1',
+        expectedRevision: 0,
+        workspaceId: 'w1',
+        bindingId: 'b1',
+        enabled: true,
+        events: ['completed'],
+      });
+      readTerminals.mockResolvedValue({
+        terminals: [
+          { workspaceId: 'w1', sessionId: 's1', inputId: 'i1', runId: 'r1', seq: 5, status: 'ok' },
+        ],
+        cursor,
+        hasMore: false,
+      });
+      await waitFor(async () => send.mock.calls.length === 1, 1000);
+      expect(
+        await contributions.control.handle({ home: '' }, 'connector.summary.list', {}),
+      ).toMatchObject({ policies: [{ id: 'p1', enabled: true, revision: 1 }] });
+      expect((await store.read()).deliveries[0]).toMatchObject({
+        summary: { policyId: 'p1', source: { inputId: 'i1' } },
+        state: 'accepted',
+      });
+    } finally {
+      await service.close();
+    }
+  });
+
   it('后台、控制与运行贡献共享同一实例，关闭后失效且可重新启动', async () => {
     const contributions = createAssistantChannelRuntimeContributions();
     const first = await contributions.background.start(context() as never);

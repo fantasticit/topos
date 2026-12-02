@@ -224,6 +224,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         focus={focusAfterRetry.current}
       >
         <PluginSurfaceEmbedded
+          location={platform.current.location}
           exportName={session.exportName}
           fallback={
             <SurfaceState
@@ -235,7 +236,20 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
           instances={props.instances}
           loadModule={props.loadModule ?? defaultModuleLoader}
           onDismiss={props.onDismiss}
-          onFailure={() => setFailure('resource')}
+          onFailure={(error, stage) => {
+            // 仅在本机事件中保留原始异常，供开发者工具取证，不写入产品文案或遥测。
+            window.dispatchEvent(
+              new CustomEvent('topos-surface-startup-failure', {
+                detail: {
+                  pluginId: props.surface.pluginId,
+                  surfaceId: props.surface.id,
+                  stage,
+                  error,
+                },
+              }),
+            );
+            setFailure('resource');
+          }}
           onReady={() => {
             setReadyState({ nonce: session.nonce, appearance: 'legacy' });
           }}

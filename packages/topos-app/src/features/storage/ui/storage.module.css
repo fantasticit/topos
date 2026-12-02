@@ -1,0 +1,295 @@
+.page {
+  display: grid;
+  gap: var(--space-settings-section);
+  min-width: 0;
+  align-content: start;
+  color: hsl(var(--foreground));
+}
+.page p {
+  margin: 0;
+  line-height: 1.6;
+  color: hsl(var(--subtle));
+}
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.path {
+  display: block;
+  max-width: 65ch;
+  overflow-wrap: anywhere;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+.notice {
+  padding: 14px 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-card);
+  overflow-wrap: anywhere;
+}
+.candidates {
+  padding: 18px 22px;
+  display: grid;
+  gap: 12px;
+}
+.candidate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.candidate strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.candidate small {
+  display: block;
+  margin-top: 6px;
+  color: hsl(var(--subtle));
+}
+.confirmation {
+  display: grid;
+  gap: 18px;
+  line-height: 1.6;
+}
+.confirmation ul {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+.confirmation label {
+  display: block;
+}
+.candidate {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 620px) {
+  .page {
+    gap: var(--space-settings-section);
+  }
+  .candidates {
+    padding: 16px;
+  }
+  .candidate {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .candidate > :last-child {
+    grid-column: 2;
+  }
+}
+
+.path svg {
+  vertical-align: -2px;
+}
+
+.directories {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.directoryCard,
+.usageCard {
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-card);
+  min-width: 0;
+}
+.directoryMain {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.directoryCopy {
+  min-width: 0;
+}
+.directoryCopy h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-settings-label);
+  line-height: 1.5;
+  font-weight: 500;
+}
+.directoryCopy :global(.ant-tag) {
+  margin: 0;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-2xs);
+  line-height: 18px;
+  color: var(--text-readable-secondary);
+}
+.directoryPath,
+.pathParts,
+.pathParts > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.directoryPath {
+  margin-top: 4px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-settings-hint);
+  line-height: 1.4;
+}
+.directoryPath svg {
+  flex: none;
+}
+.pathParts > span > span {
+  max-width: 180px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.directoryCard .directoryHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--fs-settings-hint);
+  line-height: 1.4;
+}
+.directoryHint svg {
+  flex: none;
+  margin-top: 2px;
+}
+.directoryMain .actions {
+  flex: none;
+  gap: 8px;
+}
+.directoryMain :global(.ant-btn) {
+  height: 32px;
+  gap: 6px;
+}
+@media (max-width: 760px) {
+  .directoryMain {
+    flex-wrap: wrap;
+  }
+  .directoryMain .actions {
+    justify-content: flex-start;
+  }
+}
+
+.archiveLoading {
+  min-height: 220px;
+}
+
+.usageCard {
+  display: grid;
+  gap: 16px;
+  color: var(--text-primary);
+}
+.usageHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+.usageHeader h3,
+.amount {
+  margin: 0;
+  font-size: var(--fs-settings-label);
+  line-height: 1.5;
+  font-weight: 500;
+}
+.amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.amount[data-measured='false'] {
+  color: var(--text-readable-secondary);
+}
+.usageHeader p,
+.usageCard > p {
+  font-size: var(--fs-settings-hint);
+  color: var(--text-readable-secondary);
+}
+.refresh {
+  grid-column: 2;
+  grid-row: 2 / 4;
+  justify-self: end;
+  align-self: start;
+  min-width: 140px;
+  height: 32px;
+}
+.refresh[aria-busy='true'] svg {
+  animation: storage-refresh 1s linear infinite;
+}
+@keyframes storage-refresh {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.breakdown {
+  display: grid;
+  gap: 12px;
+  font-size: var(--fs-settings-label);
+}
+.usageRow {
+  display: grid;
+  grid-template-columns: 6em minmax(40px, 1fr) 6em 7em;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.usageRow > :last-child {
+  justify-self: end;
+}
+.partAmount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.partHint,
+.checkedAt {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-settings-hint);
+  line-height: 1.5;
+}
+@media (max-width: 620px) {
+  .refresh {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .usageHeader p {
+    grid-column: 1 / -1;
+  }
+  .usageRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .usageRow > :global(.ant-progress) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .partAmount {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .usageRow > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .refresh[aria-busy='true'] svg {
+    animation: none;
+  }
+}
+
+.page > [data-settings-section]:not(.usageCard) {
+  padding-block-start: 0;
+}
+
+.directoryCard {
+  min-height: 124px;
+  box-sizing: border-box;
+}

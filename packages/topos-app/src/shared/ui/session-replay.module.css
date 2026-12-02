@@ -86,7 +86,7 @@
   padding: 12px 14px;
   border: 1px solid hsl(var(--subtle) / 0.32);
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .run[data-status='ok'] {
@@ -222,7 +222,7 @@
   gap: 2px;
   margin-left: 6px;
   padding-left: 12px;
-  border-left: 1px solid hsl(var(--foreground) / 0.12);
+  border-left: 1px solid var(--surface-border);
 }
 
 .entry {
@@ -288,7 +288,7 @@
   gap: 2px;
   margin-left: 36px;
   padding-left: 10px;
-  border-left: 1px solid hsl(var(--foreground) / 0.1);
+  border-left: 1px solid var(--surface-border);
 }
 
 .call {
@@ -357,7 +357,7 @@
 
 .inputToggle:hover,
 .bodyToggle:hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
   color: hsl(var(--foreground) / 0.8);
 }
 
@@ -378,7 +378,7 @@
   max-height: 220px;
   overflow: auto;
   border-radius: var(--radius-chip);
-  background: hsl(var(--foreground) / 0.05);
+  background: var(--surface-control);
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   line-height: 1.55;

@@ -1,0 +1,20 @@
+
+ RUN  v2.1.9 packages/topos-app
+
+stderr | ../../openspec/changes/topos-desktop-ux-v6/assets/r27d/trajectory-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
+flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.
+
+stderr | ../../openspec/changes/topos-desktop-ux-v6/assets/r27d/trajectory-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
+flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.
+
+stderr | ../../openspec/changes/topos-desktop-ux-v6/assets/r27d/trajectory-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
+Attempted to synchronously unmount a root while React was already rendering. React cannot finish unmounting the root until the current render has completed, which may lead to a race condition.
+
+ ✓ ../../openspec/changes/topos-desktop-ux-v6/assets/r27d/trajectory-entry.test.tsx (3 tests) 350ms
+   ✓ 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口 315ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  03:48:56
+   Duration  9.08s (transform 2.83s, setup 49ms, collect 8.40s, tests 350ms, environment 155ms, prepare 31ms)
+

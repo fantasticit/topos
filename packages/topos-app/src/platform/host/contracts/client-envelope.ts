@@ -26,6 +26,16 @@ import { sessionPresentationOf } from './session-presentation.js';
 export type SessionPhase = 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
 
 export type AgentEnvelope =
+  | {
+      readonly type: 'task.history.changed';
+      readonly ref: { workspaceId: string; sessionId: string };
+      readonly historyRevision: number;
+      readonly ownerEpoch: string;
+      readonly operationId?: string;
+      readonly kind?: string;
+      readonly invalidatedSeqs?: readonly number[];
+      readonly derivedRef?: { workspaceId: string; sessionId: string };
+    }
   /**
    * **这条会话此刻排着哪些还没执行的话**，全量快照（形状与理由见 `session-queue.ts`）。
    *
@@ -159,10 +169,50 @@ function previewEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undef
   return { type: 'preview', sessionId, url };
 }
 
+function historyChangeDetailsOf(body: Record<string, unknown>) {
+  const derived = body.derivedRef as { workspaceId?: unknown; sessionId?: unknown } | undefined;
+  return {
+    ...(typeof body.operationId === 'string' ? { operationId: body.operationId } : {}),
+    ...(typeof body.kind === 'string' ? { kind: body.kind } : {}),
+    ...(Array.isArray(body.invalidatedSeqs) &&
+    body.invalidatedSeqs.length <= 100000 &&
+    body.invalidatedSeqs.every((value) => Number.isSafeInteger(value) && value >= 0)
+      ? { invalidatedSeqs: body.invalidatedSeqs as number[] }
+      : {}),
+    ...(derived && typeof derived.workspaceId === 'string' && typeof derived.sessionId === 'string'
+      ? { derivedRef: { workspaceId: derived.workspaceId, sessionId: derived.sessionId } }
+      : {}),
+  };
+}
+function historyChangedEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undefined {
+  const ref = body.ref as { workspaceId?: unknown; sessionId?: unknown } | undefined;
+  if (
+    !ref ||
+    typeof ref.workspaceId !== 'string' ||
+    typeof ref.sessionId !== 'string' ||
+    typeof body.historyRevision !== 'number' ||
+    !Number.isSafeInteger(body.historyRevision) ||
+    body.historyRevision < 0 ||
+    typeof body.ownerEpoch !== 'string'
+  ) {
+    return undefined;
+  }
+  return {
+    type: 'task.history.changed',
+    ...historyChangeDetailsOf(body),
+    ref: { workspaceId: ref.workspaceId, sessionId: ref.sessionId },
+    historyRevision: body.historyRevision,
+    ownerEpoch: body.ownerEpoch,
+  };
+}
+
 const notificationParsers = new Map<
   unknown,
   (body: Record<string, unknown>) => AgentEnvelope | undefined
->([['catalog', catalogEnvelopeOf]]);
+>([
+  ['catalog', catalogEnvelopeOf],
+  ['task.history.changed', historyChangedEnvelopeOf],
+]);
 
 export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   if (typeof raw !== 'object' || raw === null) {

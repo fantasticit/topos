@@ -1,11 +1,13 @@
-import { Button } from '@topos/ui/controls.js';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 
-import { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import type { PluginSurfaceHost } from '@/app/routing/PluginSurfaceHost.js';
+import { SettingsSurface } from './SettingsSurface.js';
 import type { PluginConfigEntry } from '@/features/capabilities/data/index.js';
 import { PluginModelSection } from '@/features/capabilities/index.js';
 import type { ListedModel } from '@/platform/host/contracts/model-listings.js';
 import styles from './plugin-config-page.module.css';
+import { PluginSettingsShell } from './PluginSettingsShell.js';
+import { ActionButton, SettingsGroup } from '@topos/ui/v6.js';
 
 type HostProps = Omit<
   ComponentProps<typeof PluginSurfaceHost>,
@@ -13,14 +15,8 @@ type HostProps = Omit<
 >;
 
 /**
- * 插件页里的配置二级页（topos-plugin-config-subpage 裁决 2、3、5）：
- * `[平台「模型」一节（仅有模型槽）] + [插件自己的 settings 界面（仅有声明）]`，模型在前。
- *
- * 不弹窗：它就是插件页正文的一个状态。返回由工作栏的返回按钮、面包屑与侧栏负责，本组件不画标题
- * （页标题只有工作栏一个主人）。插件界面经 `PluginSurfaceHost` 挂载，embedded 与 isolated 同一条路径。
- *
- * **Esc 不返回**：界面里的 Esc 先属于输入框与插件自己的弹层。界面经 `surface.dismiss` 请求收起时，
- * 这里明确回答「没有可收的浮层」，不借机把用户踢回列表而丢掉编辑。
+ * 平台通过注册页承载模型槽与插件声明的设置界面，沿用相同的公开界面宿主。
+ * 设置壳负责栏目、返回与最上层 Esc；隐藏时保留输入并暂停插件活动。
  */
 export function PluginConfigPage(props: {
   readonly entry: PluginConfigEntry;
@@ -31,6 +27,7 @@ export function PluginConfigPage(props: {
   readonly host: HostProps;
   /** 由保留层隐藏时为假：界面保留会话与状态，但暂停活动；重新显示时焦点回到页首。 */
   readonly visible?: boolean | undefined;
+  readonly onBack?: (() => void) | undefined;
 }) {
   const { entry } = props;
   const visible = props.visible !== false;
@@ -41,34 +38,46 @@ export function PluginConfigPage(props: {
     }
   }, [entry.pluginId, visible]);
   return (
-    <section
-      ref={root}
-      tabIndex={-1}
-      className={styles.page}
-      aria-label={`${entry.title}配置`}
-      data-plugin-config-page={entry.pluginId}
+    <PluginSettingsShell
+      title={entry.settings?.title ?? entry.title}
+      visible={visible}
+      onBack={props.onBack}
     >
-      {entry.models.length === 0 ? null : (
-        <PluginModelSection
-          key={entry.pluginId}
-          pluginId={entry.pluginId}
-          slots={entry.models}
-          models={props.models}
-          onSetModel={props.onSetModel}
-        />
-      )}
-      {entry.settings === null ? null : (
-        <div className={styles.surface} data-plugin-config-surface="true">
-          {entry.active ? (
-            <ConfigSurface surface={entry.settings} host={props.host} visible={visible} />
-          ) : (
-            <p className={styles.state} role="status" data-plugin-config-state="inactive">
-              启用该插件后才能配置。
-            </p>
-          )}
-        </div>
-      )}
-    </section>
+      <section
+        ref={root}
+        tabIndex={-1}
+        className={styles.page}
+        aria-label={`${entry.title}配置`}
+        data-plugin-config-page={entry.pluginId}
+      >
+        {entry.models.length === 0 ? null : (
+          <SettingsGroup title="模型配置">
+            <PluginModelSection
+              key={entry.pluginId}
+              pluginId={entry.pluginId}
+              slots={entry.models}
+              models={props.models}
+              onSetModel={props.onSetModel}
+            />
+          </SettingsGroup>
+        )}
+        {[
+          ...(entry.settings === null ? [] : [entry.settings]),
+          ...(entry.additionalSettings ?? []),
+        ].map((surface) => (
+          <section key={surface.id} className={styles.surface} data-plugin-config-surface="true">
+            {surface.id === entry.settings?.id ? null : <h2>{surface.title}</h2>}
+            {entry.active ? (
+              <ConfigSurface surface={surface} host={props.host} visible={visible} />
+            ) : (
+              <p className={styles.state} role="status" data-plugin-config-state="inactive">
+                启用该插件后才能配置。
+              </p>
+            )}
+          </section>
+        ))}
+      </section>
+    </PluginSettingsShell>
   );
 }
 
@@ -83,7 +92,7 @@ function ConfigSurface(props: {
     return (
       <div className={styles.state} role="alert" data-plugin-config-state="failed">
         <p>插件配置界面未能打开。请重试；仍不能打开时，返回插件列表检查该插件的状态。</p>
-        <Button
+        <ActionButton
           data-plugin-config-retry="true"
           onClick={() => {
             setFailed(false);
@@ -91,12 +100,12 @@ function ConfigSurface(props: {
           }}
         >
           重试
-        </Button>
+        </ActionButton>
       </div>
     );
   }
   return (
-    <PluginSurfaceHost
+    <SettingsSurface
       key={attempt}
       {...props.host}
       active

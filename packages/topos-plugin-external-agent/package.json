@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-external-agent",
   "version": "0.0.1",
-  "description": "Topos 外部 Agent：委派执行、持续会话与隔离开发",
+  "description": "外部 Agent：委派执行、持续对话与隔离开发",
   "toposPlugin": {
     "protocol": "1.10",
     "runtime": {
@@ -634,11 +634,11 @@
     },
     "capability": {
       "key": "external-agent",
-      "title": "Agent 运行时",
-      "description": "将任务委派给本机的 Agent 运行时，并管理持续会话与隔离开发。",
+      "title": "外部执行服务",
+      "description": "把任务交给本机已安装的其他助手执行，并保留它们的进度。",
       "icon": {
         "kind": "symbol",
-        "name": "robot"
+        "name": "bot-message-square"
       },
       "defaultEnabled": true,
       "dependencies": [
@@ -668,7 +668,7 @@
       "tools": [
         {
           "id": "external_agent_list",
-          "title": "查看 Agent 运行时",
+          "title": "查看外部执行服务",
           "icon": {
             "kind": "symbol",
             "name": "bot"
@@ -783,7 +783,7 @@
       "surfaces": [
         {
           "id": "agent-runtimes",
-          "title": "Agent 运行时",
+          "title": "外部执行服务设置",
           "icon": "bot",
           "slot": "settings",
           "layout": "page",
@@ -802,14 +802,14 @@
           "entry": "dist/surface-app/settings.html",
           "settingsPlacement": "pane",
           "settingsGroup": "work-mode",
-          "description": "上下文发送、自动摘要与会话续接"
+          "description": "上下文发送、自动摘要与对话续接"
         },
         {
           "id": "agent-runs",
           "title": "Agent 运行",
           "icon": "list-checks",
-          "slot": "conversation-inspector",
-          "layout": "inline",
+          "slot": "conversation-tab",
+          "layout": "page",
           "lifecycle": "runtime",
           "entry": "dist/surface-app/runs.html",
           "order": 150,
@@ -870,7 +870,7 @@
       "mentionSources": [
         {
           "id": "local-runtimes",
-          "title": "本机 Agent 运行时",
+          "title": "本机外部执行服务",
           "list": "external-agent.mentions.list",
           "insert": "recipient"
         }
@@ -888,6 +888,10 @@
         {
           "id": "gemini",
           "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIj48cGF0aCBkPSJNMjAuNjE2IDEwLjgzNWExNC4xNDcgMTQuMTQ3IDAgMDEtNC40NS0zLjAwMSAxNC4xMTEgMTQuMTExIDAgMDEtMy42NzgtNi40NTIuNTAzLjUwMyAwIDAwLS45NzUgMCAxNC4xMzQgMTQuMTM0IDAgMDEtMy42NzkgNi40NTIgMTQuMTU1IDE0LjE1NSAwIDAxLTQuNDUgMy4wMDFjLS42NS4yOC0xLjMxOC41MDUtMi4wMDIuNjc4YS41MDIuNTAyIDAgMDAwIC45NzVjLjY4NC4xNzIgMS4zNS4zOTcgMi4wMDIuNjc3YTE0LjE0NyAxNC4xNDcgMCAwMTQuNDUgMy4wMDEgMTQuMTEyIDE0LjExMiAwIDAxMy42NzkgNi40NTMuNTAyLjUwMiAwIDAwLjk3NSAwYy4xNzItLjY4NS4zOTctMS4zNTEuNjc3LTIuMDAzYTE0LjE0NSAxNC4xNDUgMCAwMTMuMDAxLTQuNDUgMTQuMTEzIDE0LjExMyAwIDAxNi40NTMtMy42NzguNTAzLjUwMyAwIDAwMC0uOTc1IDEzLjI0NSAxMy4yNDUgMCAwMS0yLjAwMy0uNjc4eiIgZmlsbD0iIzMxODZGRiI+PC9wYXRoPjxwYXRoIGQ9Ik0yMC42MTYgMTAuODM1YTE0LjE0NyAxNC4xNDcgMCAwMS00LjQ1LTMuMDAxIDE0LjExMSAxNC4xMTEgMCAwMS0zLjY3OC02LjQ1Mi41MDMuNTAzIDAgMDAtLjk3NSAwIDE0LjEzNCAxNC4xMzQgMCAwMS0zLjY3OSA2LjQ1MiAxNC4xNTUgMTQuMTU1IDAgMDEtNC40NSAzLjAwMWMtLjY1LjI4LTEuMzE4LjUwNS0yLjAwMi42NzhhLjUwMi41MDIgMCAwMDAgLjk3NWMuNjg0LjE3MiAxLjM1LjM5NyAyLjAwMi42NzdhMTQuMTQ3IDE0LjE0NyAwIDAxNC40NSAzLjAwMSAxNC4xMTIgMTQuMTEyIDAgMDEzLjY3OSA2LjQ1My41MDIuNTAyIDAgMDAuOTc1IDBjLjE3Mi0uNjg1LjM5Ny0xLjM1MS42NzctMi4wMDNhMTQuMTQ1IDE0LjE0NSAwIDAxMy4wMDEtNC40NSAxNC4xMTMgMTQuMTEzIDAgMDE2LjQ1My0zLjY3OC41MDMuNTAzIDAgMDAwLS45NzUgMTMuMjQ1IDEzLjI0NSAwIDAxLTIuMDAzLS42Nzh6IiBmaWxsPSJ1cmwoI2dlbWluaV9SXzFfLTApIj48L3BhdGg+PHBhdGggZD0iTTIwLjYxNiAxMC44MzVhMTQuMTQ3IDE0LjE0NyAwIDAxLTQuNDUtMy4wMDEgMTQuMTExIDE0LjExMSAwIDAxLTMuNjc4LTYuNDUyLjUwMy41MDMgMCAwMC0uOTc1IDAgMTQuMTM0IDE0LjEzNCAwIDAxLTMuNjc5IDYuNDUyIDE0LjE1NSAxNC4xNTUgMCAwMS00LjQ1IDMuMDAxYy0uNjUuMjgtMS4zMTguNTA1LTIuMDAyLjY3OGEuNTAyLjUwMiAwIDAwMCAuOTc1Yy42ODQuMTcyIDEuMzUuMzk3IDIuMDAyLjY3N2ExNC4xNDcgMTQuMTQ3IDAgMDE0LjQ1IDMuMDAxIDE0LjExMiAxNC4xMTIgMCAwMTMuNjc5IDYuNDUzLjUwMi41MDIgMCAwMC45NzUgMGMuMTcyLS42ODUuMzk3LTEuMzUxLjY3Ny0yLjAwM2ExNC4xNDUgMTQuMTQ1IDAgMDEzLjAwMS00LjQ1IDE0LjExMyAxNC4xMTMgMCAwMTYuNDUzLTMuNjc4LjUwMy41MDMgMCAwMDAtLjk3NSAxMy4yNDUgMTMuMjQ1IDAgMDEtMi4wMDMtLjY3OHoiIGZpbGw9InVybCgjZ2VtaW5pX1JfMV8tMSkiPjwvcGF0aD48cGF0aCBkPSJNMjAuNjE2IDEwLjgzNWExNC4xNDcgMTQuMTQ3IDAgMDEtNC40NS0zLjAwMSAxNC4xMTEgMTQuMTExIDAgMDEtMy42NzgtNi40NTIuNTAzLjUwMyAwIDAwLS45NzUgMCAxNC4xMzQgMTQuMTM0IDAgMDEtMy42NzkgNi40NTIgMTQuMTU1IDE0LjE1NSAwIDAxLTQuNDUgMy4wMDFjLS42NS4yOC0xLjMxOC41MDUtMi4wMDIuNjc4YS41MDIuNTAyIDAgMDAwIC45NzVjLjY4NC4xNzIgMS4zNS4zOTcgMi4wMDIuNjc3YTE0LjE0NyAxNC4xNDcgMCAwMTQuNDUgMy4wMDEgMTQuMTEyIDE0LjExMiAwIDAxMy42NzkgNi40NTMuNTAyLjUwMiAwIDAwLjk3NSAwYy4xNzItLjY4NS4zOTctMS4zNTEuNjc3LTIuMDAzYTE0LjE0NSAxNC4xNDUgMCAwMTMuMDAxLTQuNDUgMTQuMTEzIDE0LjExMyAwIDAxNi40NTMtMy42NzguNTAzLjUwMyAwIDAwMC0uOTc1IDEzLjI0NSAxMy4yNDUgMCAwMS0yLjAwMy0uNjc4eiIgZmlsbD0idXJsKCNnZW1pbmlfUl8xXy0yKSI+PC9wYXRoPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgaWQ9ImdlbWluaV9SXzFfLTAiIHgxPSI3IiB4Mj0iMTEiIHkxPSIxNS41IiB5Mj0iMTIiPjxzdG9wIHN0b3AtY29sb3I9IiMwOEI5NjIiPjwvc3RvcD48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwOEI5NjIiIHN0b3Atb3BhY2l0eT0iMCI+PC9zdG9wPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiBpZD0iZ2VtaW5pX1JfMV8tMSIgeDE9IjgiIHgyPSIxMS41IiB5MT0iNS41IiB5Mj0iMTEiPjxzdG9wIHN0b3AtY29sb3I9IiNGOTQ1NDMiPjwvc3RvcD48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGOTQ1NDMiIHN0b3Atb3BhY2l0eT0iMCI+PC9zdG9wPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiBpZD0iZ2VtaW5pX1JfMV8tMiIgeDE9IjMuNSIgeDI9IjE3LjUiIHkxPSIxMy41IiB5Mj0iMTIiPjxzdG9wIHN0b3AtY29sb3I9IiNGQUJDMTIiPjwvc3RvcD48c3RvcCBvZmZzZXQ9Ii40NiIgc3RvcC1jb2xvcj0iI0ZBQkMxMiIgc3RvcC1vcGFjaXR5PSIwIj48L3N0b3A+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PC9zdmc+"
+        },
+        {
+          "id": "antigravity",
+          "src": "data:image/png;base64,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"
         }
       ],
       "appActions": [],
@@ -951,9 +955,7 @@
         }
       ],
       "internalTerms": [
-        "外部 Agent",
-        "本机发现",
-        "扫描本机"
+        "外部 Agent"
       ],
       "deferred": [
         {

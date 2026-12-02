@@ -46,6 +46,7 @@ export async function setCatalogPluginsEnabled(
 export type PluginCatalogSurfaceRow = Omit<PluginSurfaceDeclaration, 'entry'>;
 
 export interface PluginCatalogRow {
+  readonly connection?: import('@topos/plugin-contract').PluginConnectionDeclaration;
   readonly id: string;
   readonly version: string;
   readonly digest: string;
@@ -82,6 +83,7 @@ export function listPluginCatalog(host: ToposHost): readonly PluginCatalogRow[] 
   return Object.freeze(
     pluginCatalogOf(host).map((entry) =>
       Object.freeze({
+        connection: entry.manifest.connection ?? { kind: 'none' as const },
         id: entry.manifest.id,
         version: entry.manifest.version,
         digest: entry.digest,

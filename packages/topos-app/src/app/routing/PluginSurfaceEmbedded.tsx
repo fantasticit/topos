@@ -8,12 +8,13 @@ import type { SurfaceChannel } from './plugin-surface-port.js';
 import type { SurfaceTopicSource } from './plugin-surface-topics.js';
 
 interface PluginSurfaceEmbeddedProps {
+  readonly location?: import('./plugin-surface-host-types.js').SurfacePlatform['location'];
   readonly exportName?: string | undefined;
   readonly fallback: ReactNode;
   readonly instances?: readonly { readonly key: string; readonly payload: unknown }[] | undefined;
   readonly loadModule: (url: string) => Promise<EmbeddedSurfaceModule>;
   readonly onDismiss?: (() => boolean) | undefined;
-  readonly onFailure: () => void;
+  readonly onFailure: (error: unknown, stage: 'import' | 'mount') => void;
   readonly onReady: () => void;
   readonly onReport?: ((report: SurfaceReport) => void) | undefined;
   readonly perform: (
@@ -33,6 +34,7 @@ export function PluginSurfaceEmbedded(props: PluginSurfaceEmbeddedProps) {
     props.fallback
   ) : (
     <EmbeddedPluginSurface
+      location={props.location}
       exportName={props.exportName}
       instances={props.instances}
       loadModule={props.loadModule}

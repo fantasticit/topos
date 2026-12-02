@@ -21,10 +21,10 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 18px;
-  border: 1px solid hsl(var(--border));
+  padding: 16px;
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .heroIcon {
@@ -52,7 +52,7 @@
 
 .heroCopy > strong,
 .metrics strong {
-  font-size: var(--fs-xl);
+  font-size: var(--fs-md);
 }
 
 .metrics {
@@ -65,9 +65,9 @@
 .card {
   display: flex;
   flex-direction: column;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .metrics article {
@@ -214,6 +214,11 @@
 }
 
 .auditRow {
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  border-bottom: 1px solid var(--surface-border);
   transition: background-color var(--motion);
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr) 120px;
@@ -222,9 +227,9 @@
   height: auto;
   min-width: 0;
   padding: 16px;
-  border-bottom-color: hsl(var(--border));
+  border-bottom-color: var(--surface-border);
   border-radius: 0;
-  background: var(--surface-content);
+  background: var(--surface-card);
   color: hsl(var(--foreground));
   text-align: left;
   white-space: normal;
@@ -235,9 +240,14 @@
   border-bottom-color: transparent;
 }
 
+.auditRow:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
 .auditRow:hover,
 .auditRow:focus-visible {
-  background: hsl(var(--muted) / 0.55);
+  background: var(--surface-row-hover);
 }
 
 .auditSummary,
@@ -420,4 +430,12 @@
   .actions > :global(.ant-btn) {
     min-height: 44px;
   }
+}
+
+.modeField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
 }

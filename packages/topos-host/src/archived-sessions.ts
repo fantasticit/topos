@@ -1,6 +1,7 @@
 import path from 'node:path';
 
 import type { WorkspaceContext } from '@topos/core';
+import { rememberHistoryRestoration } from './storage/restored-history.js';
 
 /**
  * 一条会话**归过档**这件事，落在盘上就是这份标记。
@@ -65,6 +66,21 @@ export async function archivedAtOf(
 export async function clearSessionArchived(
   workspace: WorkspaceContext,
   sessionId: string,
+  beforeRestore?: () => Promise<void>,
 ): Promise<boolean> {
-  return workspace.process.docs.delete(archivedSessionKey(workspace, sessionId));
+  const key = archivedSessionKey(workspace, sessionId);
+  if (!(await workspace.process.docs.exists(key))) {
+    return false;
+  }
+  const restore = async () => {
+    if (!(await workspace.process.docs.exists(key))) {
+      return false;
+    }
+    await beforeRestore?.();
+    await rememberHistoryRestoration(workspace, sessionId);
+    return workspace.process.docs.delete(key);
+  };
+  return workspace.process.docs.runExclusive
+    ? workspace.process.docs.runExclusive(key, restore)
+    : restore();
 }

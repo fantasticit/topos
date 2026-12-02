@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@topos/core/testing": ["../topos-core/src/testing/index.ts"],
+      "@topos/core/rate-limit": ["../topos-core/src/model/rate-limit.ts"],
+      "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
+      "@topos/core/observability": ["../topos-core/src/observability/index.ts"],
+      "@topos/core/plugin-control": ["../topos-core/src/plugin/control.ts"],
+      "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
+      "@topos/core": ["../topos-core/src/index.ts"],
+      "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
+      "@topos/plugin-contract": ["../topos-plugin-contract/src/index.ts"],
+      "@topos/plugin-memory": ["../topos-plugin-memory/src/index.ts"],
+      "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"]
+    },
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "jsx": "react-jsx"
+  },
+  "include": ["src", "test", "gallery"]
+}

@@ -180,7 +180,12 @@ function toolRecord(runKey: string, call: ReplayToolCall): TrajectoryRecord {
     lane: 'tool',
     kind: 'tool',
     title: call.name,
-    summary: toolSummaryOf(call),
+    summary: [
+      call.input === undefined ? '' : JSON.stringify(call.input).slice(0, 160),
+      snippet(call.outputPreview, toolSummaryOf(call)).slice(0, 240),
+    ]
+      .filter(Boolean)
+      .join(' · '),
     status: toolStatusOf(call),
     sourceSeq: call.seq,
     ...(call.at === undefined ? {} : { startedAt: call.at }),

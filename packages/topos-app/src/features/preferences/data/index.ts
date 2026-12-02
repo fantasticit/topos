@@ -5,3 +5,9 @@ export {
   saveAppShortcuts,
 } from '@/features/preferences/data/shortcut-storage.js';
 export { appearanceSkinOf } from '@/features/preferences/data/appearance-sync.js';
+
+export { pullAppearance, adoptAppearance } from './appearance-sync.js';
+
+export { saveDesktopBindings } from './desktop-shortcuts.js';
+
+export { migrateDesktopBindings } from './desktop-shortcuts.js';

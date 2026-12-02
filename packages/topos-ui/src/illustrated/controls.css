@@ -128,9 +128,9 @@
   opacity: 0;
 }
 .illustrated-button.ant-btn {
-  height: auto;
-  min-height: 56px;
-  padding-block: 4px;
+  height: var(--control-h-md, 32px);
+  min-height: var(--control-h-md, 32px);
+  padding-block: 0;
 }
 .illustrated-button .illustrated-art {
   width: 68px;
@@ -141,14 +141,14 @@
   gap: 4px;
 }
 .illustrated-button-compact.ant-btn {
-  min-height: 36px;
-  padding-block: 2px;
+  min-height: var(--control-h-md, 32px);
+  padding-block: 0;
 }
 .illustrated-button-compact .illustrated-art {
   width: 40px;
 }
 .illustrated-button-compact.ant-btn-sm {
-  min-height: 32px;
+  min-height: var(--control-h-sm, 28px);
 }
 .illustrated-control-toggle:has(.ant-switch-small):has([data-ready='true']),
 .illustrated-control-toggle:has(.ant-switch-small) .illustrated-art {
@@ -164,4 +164,33 @@
     width: 105px;
     height: 74px;
   }
+}
+
+/* 原生禁用按钮不参与焦点；外层只解释原因，不允许执行操作。 */
+.disabled-action-hint {
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: var(--radius-control);
+}
+.disabled-action-hint > span {
+  display: inline-flex;
+  border-radius: inherit;
+}
+.disabled-action-hint[data-block='true'],
+.disabled-action-hint[data-block='true'] > span {
+  display: flex;
+  width: 100%;
+}
+.disabled-action-hint > span:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.disabled-action-reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -15,7 +15,7 @@ async function bundledPrimaryRoutes(): Promise<readonly PrimaryRoute[]> {
   const directories = await readdir(packagesRoot, { withFileTypes: true });
   const routes: PrimaryRoute[] = [];
   for (const directory of directories) {
-    if (!directory.isDirectory() || !directory.name.startsWith('topos-plugin-')) {
+    if (!directory.isDirectory() || !directory.name.startsWith('topos-')) {
       continue;
     }
     const manifestPath = path.join(packagesRoot, directory.name, 'package.json');
@@ -57,14 +57,7 @@ describe('随应用发布的一级插件导航顺序', () => {
     ]
       .sort((a, b) => a.order - b.order)
       .map((one) => one.key);
-    expect(sequence).toEqual([
-      'library',
-      'personal-calendar',
-      '<platform:catalog>',
-      'skills',
-      'agent-collaboration',
-      'automation',
-    ]);
+    expect(sequence).toEqual(['automation', '<platform:catalog>']);
   });
 
   it('没有插件声明占用平台入口的位置', async () => {

@@ -63,3 +63,33 @@ export function memberOf<const T extends readonly string[]>(
   }
   return text as T[number];
 }
+
+export function openObject(
+  value: unknown,
+  name: string,
+): Readonly<Record<string, unknown>> | undefined {
+  return value === undefined ? undefined : Object.freeze({ ...objectOf(value, name) });
+}
+
+export function extensionsOf(
+  value: unknown,
+): Readonly<{ metadata?: Readonly<Record<string, unknown>> }> | undefined {
+  const extensions = openObject(value, 'toposPlugin.extensions');
+  if (extensions === undefined) {
+    return undefined;
+  }
+  rejectUnknown(extensions, ['metadata'], 'toposPlugin.extensions');
+  const metadata = openObject(extensions.metadata, 'toposPlugin.extensions.metadata');
+  return Object.freeze(metadata === undefined ? {} : { metadata });
+}
+export const DECLARATION_KEYS = [
+  'network',
+  'connection',
+  'protocol',
+  'runtime',
+  'migration',
+  'capability',
+  'declares',
+  'annotations',
+  'extensions',
+] as const;

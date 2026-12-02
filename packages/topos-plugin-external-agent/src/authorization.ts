@@ -16,8 +16,8 @@ export function externalAuthorizationRequest(request: TaskAuthorization): InputR
       : `Git 基线：${git.head}\n任务分支：${git.taskBranch}\n不复制源目录未提交修改。`;
   const access =
     task.access?.level === 'workspace-write'
-      ? '允许代码代理修改工作目录。各代理按自身的权限模式执行，Topos 不逐项审批内部调用。'
-      : '本任务完全访问。外部 CLI 使用内置工具执行操作，Topos 不逐项审批内部调用。工作目录与工作树不构成强制沙箱。';
+      ? '允许代码代理修改工作目录。各代理按自身的权限模式执行，本应用不逐项审批内部调用。'
+      : '本任务完全访问。外部 CLI 使用内置工具执行操作，本应用不逐项审批内部调用。工作目录与工作树不构成强制沙箱。';
   const network = task.access?.allowNetwork ? ' 本任务允许联网下载依赖和运行验证。' : '';
   const fence = '`'.repeat(
     Math.max(3, ...[...taskText.matchAll(/`+/gu)].map((match) => match[0].length + 1)),

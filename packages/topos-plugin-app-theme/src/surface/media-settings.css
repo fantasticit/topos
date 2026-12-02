@@ -1,0 +1,222 @@
+.media-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.media-section {
+  min-width: 0;
+}
+.media-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  align-items: start;
+  gap: 8px;
+  padding: 16px;
+}
+.media-choice.ant-btn,
+.media-choice.ant-btn:hover,
+.media-choice.ant-btn:active {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  text-align: start;
+}
+.media-tile {
+  display: grid;
+  grid-template-rows: auto 20px;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.media-thumbnail {
+  display: block;
+  min-width: 0;
+  aspect-ratio: 16 / 10;
+}
+.media-choice img,
+.media-blank {
+  display: grid;
+  place-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  background: var(--surface-control);
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+}
+.media-caption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.media-name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 20px;
+  color: hsl(var(--foreground));
+}
+.media-choice[aria-pressed='true'] .media-name {
+}
+.media-caption .media-name {
+  flex: 1;
+}
+.media-import-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0 16px 16px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.media-import-row p {
+  flex: 1 0 100%;
+  text-align: start;
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--text-readable-secondary);
+}
+@container appearance-page (max-width: 640px) {
+  .media-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 按钮不绘制整卡外框，所有状态保持同一盒模型。 */
+.media-grid .media-choice.ant-btn {
+  border-width: 1px;
+  border-color: transparent;
+  box-shadow: none;
+}
+.media-grid .media-choice.ant-btn:not(:disabled):is(:hover, :active) {
+  background: transparent;
+  color: inherit;
+}
+.media-thumbnail {
+  position: relative;
+  border-radius: 8px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+.media-choice:hover .media-thumbnail {
+  outline-color: var(--surface-border);
+}
+.media-choice[aria-pressed='true'] .media-thumbnail {
+  outline-color: hsl(var(--brand));
+}
+:root .media-grid .media-choice.ant-btn:focus-visible {
+  outline: none;
+}
+.media-choice:focus-visible .media-thumbnail {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+.media-choice .media-name {
+  letter-spacing: normal;
+  text-align: start;
+}
+.media-kind {
+  position: absolute;
+  inset-inline-start: 6px;
+  bottom: 6px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: hsl(var(--foreground));
+  background: var(--surface-card);
+  font-size: var(--fs-2xs);
+}
+.media-add-preview {
+  border-style: dashed;
+  background: transparent;
+}
+
+/* 公共按钮的悬停抬升不适用于预览选择器，所有状态共用同一盒模型。 */
+:root .media-grid .media-choice.ant-btn:not(:disabled):is(:hover, :active, :focus-visible),
+:root .media-grid .media-choice.ant-btn {
+  transform: none;
+  transition: none;
+  border: 1px solid transparent;
+  --ant-btn-border-width: 1px;
+  --ant-btn-border-style: solid;
+  --ant-btn-border-color-hover: transparent;
+  --ant-btn-border-color-active: transparent;
+}
+
+.dock-icon-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dock-icon-choices button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+.dock-icon-choices img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.dock-icon-choices button[aria-checked='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--text-secondary);
+}
+.dock-icon-choices button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.wallpaper-visibility {
+  display: grid;
+  grid-template-columns: minmax(120px, 240px) 4ch;
+  gap: 12px;
+  align-items: center;
+}
+
+.wallpaper-visibility .ant-slider-rail {
+  background: var(--surface-border);
+}
+
+.wallpaper-visibility output {
+  width: 4ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 隐藏内容仍参与换行计算，窄窗与异步取样切换保持相同高度。 */
+.wallpaper-visibility-note[aria-hidden='true'],
+.media-remove-action[aria-hidden='true'] {
+  visibility: hidden;
+}
+
+.media-blank {
+  border: 1px solid var(--surface-border);
+}
+
+.media-remove-action[hidden] {
+  display: none;
+}

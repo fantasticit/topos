@@ -31,14 +31,14 @@
 import { Tooltip } from 'antd';
 import { Button } from '../../illustrated/controls.js';
 import {
-  ArrowClockwise,
-  ArrowCounterClockwise,
-  CaretLeft,
-  CaretRight,
-  MagnifyingGlassMinus,
-  MagnifyingGlassPlus,
+  RotateCw as ArrowClockwise,
+  RotateCcw as ArrowCounterClockwise,
+  ChevronLeft as CaretLeft,
+  ChevronRight as CaretRight,
+  ZoomOut as MagnifyingGlassMinus,
+  ZoomIn as MagnifyingGlassPlus,
   X,
-} from '@phosphor-icons/react';
+} from '../../icons.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 

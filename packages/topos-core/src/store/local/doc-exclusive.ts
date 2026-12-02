@@ -42,6 +42,7 @@ export function runFileDocExclusive<T>(
   root: string,
   file: string,
   task: () => Promise<T>,
+  observe?: (phase: string, lockfilePath: string) => Promise<void>,
 ): Promise<T> {
   return canonicalDocIdentity(root, file).then((identity) => {
     const comparable = comparableDocIdentity(identity);
@@ -52,6 +53,7 @@ export function runFileDocExclusive<T>(
     return locallyExclusive(comparable, async () => {
       await mkdir(lockRoot, { recursive: true });
       let release: () => Promise<void>;
+      await observe?.('acquire.start', lockfilePath);
       try {
         release = await lock(target, {
           realpath: false,
@@ -61,6 +63,7 @@ export function runFileDocExclusive<T>(
           retries: { retries: 1_200, factor: 1, minTimeout: 25, maxTimeout: 25 },
         });
       } catch (error) {
+        await observe?.('acquire.failed', lockfilePath);
         if (isLocked(error)) {
           throw new StoreError('WRITE_CONFLICT', '文档正在由另一个进程更新，请稍后重试。', {
             cause: error,
@@ -68,10 +71,16 @@ export function runFileDocExclusive<T>(
         }
         throw error;
       }
+      await observe?.('acquire.end', lockfilePath);
       try {
         return await task();
       } finally {
-        await release();
+        await observe?.('release.start', lockfilePath);
+        try {
+          await release();
+        } finally {
+          await observe?.('release.end', lockfilePath);
+        }
       }
     });
   });

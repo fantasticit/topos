@@ -12,7 +12,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton :global(.ant-skeleton-paragraph) > li {
+  .skeleton:global(.ant-skeleton) :global(.ant-skeleton-content .ant-skeleton-paragraph) > li {
     animation: none;
   }
 }
@@ -57,4 +57,8 @@
   .refreshIcon {
     transform: none !important;
   }
+}
+
+.skeleton:global(.ant-skeleton) :global(.ant-skeleton-content .ant-skeleton-paragraph) > li {
+  background: color-mix(in srgb, var(--text-primary) 18%, var(--surface-overlay));
 }

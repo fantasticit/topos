@@ -1,7 +1,11 @@
 import { RefreshIcon } from '@topos/ui/shared/ui/RefreshIcon.js';
 import { Alert, Dropdown } from 'antd';
 import { Button, Switch } from '@topos/ui/controls.js';
-import { ArrowsClockwise, DotsThree, WarningCircle } from '@phosphor-icons/react';
+import {
+  RefreshCw as ArrowsClockwise,
+  Ellipsis as DotsThree,
+  CircleAlert as WarningCircle,
+} from '@topos/ui/icons.js';
 import { useEffect, useState } from 'react';
 
 import {
@@ -147,7 +151,7 @@ function ProviderRow(props: {
           className={styles.rowMore ?? ''}
           aria-label={`${channel.displayName} 的更多操作`}
           data-model-channel-more={channel.id}
-          icon={<DotsThree size={16} weight="bold" aria-hidden="true" />}
+          icon={<DotsThree size={16} aria-hidden="true" />}
         />
       </Dropdown>
     </article>

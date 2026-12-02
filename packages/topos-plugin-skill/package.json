@@ -2,7 +2,7 @@
   "name": "@topos/plugin-skill",
   "version": "0.0.1",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.11",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -15,7 +15,13 @@
         "name": "sparkle"
       },
       "defaultEnabled": true,
-      "dependencies": [],
+      "dependencies": [
+        {
+          "id": "@topos/plugin-team",
+          "range": "^0.0.1",
+          "required": false
+        }
+      ],
       "requires": [],
       "pinnedReason": "「技能」页、技能安装与模型对技能的装载依赖此项，停用后这几处将同时失效。",
       "modelSlots": []
@@ -55,11 +61,13 @@
         }
       ],
       "controls": [
+        "skill.hub.categories",
         "skill.install-archive",
         "skill.install-dir",
         "skill.archive-upload.begin",
         "skill.archive-upload.append",
         "skill.archive-upload.finish",
+        "skill.archive-upload.preview",
         "skill.archive-upload.abort",
         "skill.list",
         "skill.composer.list",
@@ -69,7 +77,65 @@
         "skill.remove",
         "skill.dormant",
         "skill.set-enabled",
-        "skill.state"
+        "skill.state",
+        "skill.catalog.list",
+        "skill.local.list",
+        "skill.import.preview",
+        "skill.import.discard",
+        "skill.catalog.import",
+        "skill.copy.create",
+        "skill.operation.status",
+        "skill.operation.list",
+        "skill.document.list",
+        "skill.document.read",
+        "skill.document.write",
+        "skill.reader.get",
+        "skill.reader.put",
+        "skill.reader.discard",
+        "skill.reference.targets",
+        "skill.reference.read",
+        "skill.reference.add",
+        "skill.reference.remove",
+        "skill.reference.resolve",
+        "skill.proposal.snapshot",
+        "skill.proposal.preview",
+        "skill.proposal.apply",
+        "skill.hub.sources",
+        "skill.hub.sources.save",
+        "skill.hub.secret",
+        "skill.hub.list",
+        "skill.hub.detail",
+        "skill.hub.versions",
+        "skill.hub.preview",
+        "skill.hub.install",
+        "skill.hub.installed",
+        "skill.hub.uninstall",
+        "skill.hub.test"
+      ],
+      "peerOnlyControls": [
+        "skill.reference.resolve"
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "技能资料",
+          "dataDir": "skills"
+        },
+        {
+          "scope": "workspace",
+          "purpose": "工作区技能副本",
+          "dataDir": "skills"
+        },
+        {
+          "scope": "user",
+          "purpose": "技能目录快照",
+          "dataDir": "skill-catalog"
+        },
+        {
+          "scope": "user",
+          "purpose": "技能提案事务与恢复",
+          "dataDir": "skill-proposals"
+        }
       ],
       "mentionSources": [
         {
@@ -89,11 +155,11 @@
           "icon": "sparkle",
           "slot": "route",
           "layout": "page",
+          "headingOwner": "surface",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
           "lifecycle": "runtime",
-          "navPlacement": "primary",
-          "order": 100
+          "collectionPlacement": "resources"
         }
       ],
       "appActions": [
@@ -139,10 +205,22 @@
       "backgroundServices": [],
       "providedSlots": [],
       "consumedSlots": [],
-      "internalTerms": []
+      "internalTerms": [],
+      "lifecycles": [
+        {
+          "id": "skill-proposal-recovery"
+        }
+      ]
+    },
+    "network": {
+      "hosts": [
+        "api.skillhub.cn",
+        "skillhub-1388575217.cos.accelerate.myqcloud.com",
+        "clawhub.ai"
+      ]
     }
   },
-  "description": "Topos 技能：按名加载的做法说明与它的脚本目录，含 Skill 工具、三层来源与技能安装",
+  "description": "技能：按名加载的做法说明与它的脚本目录，含 Skill 工具、三层来源与技能安装",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -154,6 +232,10 @@
     "./plugin": {
       "types": "./dist/plugin.d.ts",
       "import": "./dist/plugin.js"
+    },
+    "./library-types": {
+      "types": "./dist/library-types.d.ts",
+      "import": "./dist/library-types.js"
     },
     "./package.json": "./package.json"
   },

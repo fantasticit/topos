@@ -1,10 +1,18 @@
+import { JsonFileReaderProvider } from '@/shared/ui/JsonFileInput.js';
+import { NavigationGuardDialog } from '@/shared/ui/NavigationGuard.js';
+import { chooseJsonFile, fileDialogInvoke } from '@/platform/desktop/desktop-system.js';
+const readJsonFile = () => chooseJsonFile(window);
 import { SurfaceContextsProvider, type SurfaceContexts } from '@/app/routing/surface-retention.js';
 import { desktopOpenerOf, openDesktopLink } from '@/platform/desktop/open-link.js';
 import { folderPickerOf } from '@/platform/desktop/pick-folder.js';
 import { createAvatarSource } from '@/platform/host/avatar-source.js';
 import type { AvatarRef } from '@/shared/lib/avatar-source.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
-import { antdTheme } from '@/shared/theme/antd-theme.js';
+import {
+  useSurfaceAntdTheme,
+  themePopupContainer,
+} from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
+import type { antdTheme } from '@/shared/theme/antd-theme.js';
 import { brandIconMapOf, type PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import { BrandIconProvider } from '@topos/ui/shared/ui/BrandIcon.js';
 import { AgentAvatarProvider } from '@/shared/ui/AgentAvatar.js';
@@ -17,6 +25,7 @@ import { SurfaceAppearanceIntentProvider } from '@/app/routing/surface-appearanc
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, type ReactNode } from 'react';
+import { ModelRuntimeProvider } from '@/features/models/application/index.js';
 import { useFolderBrowser } from '@/features/workspaces/application/index.js';
 import { FolderBrowserModal } from '@/features/workspaces/index.js';
 import type { WorkspaceService } from '@/features/workspaces/model/index.js';
@@ -32,6 +41,8 @@ import type { WorkspaceService } from '@/features/workspaces/model/index.js';
 const BUTTON_CONFIG = { autoInsertSpace: false } as const;
 
 export function AppProviders(props: {
+  readonly modelChannels?:
+    readonly import('@/platform/host/contracts/model-listings.js').ListedModelChannel[] | undefined;
   readonly scheme: 'light' | 'dark';
   readonly typeSize: number;
   readonly wallpaper: boolean;
@@ -89,13 +100,15 @@ export function AppProviders(props: {
     () => folderPickerOf(window, pick, { onFailure: 'throw' }),
     [pick],
   );
-  const theme = useMemo(
-    () => antdTheme(props.scheme, props.typeSize, props.wallpaper, props.surface),
-    [props.scheme, props.typeSize, props.wallpaper, props.surface],
-  );
+  const theme = useSurfaceAntdTheme(props.scheme, props.typeSize, props.surface, props.wallpaper);
   return (
     <ExternalLinkProvider open={openLink}>
-      <ConfigProvider locale={zhCN} theme={theme} button={BUTTON_CONFIG}>
+      <ConfigProvider
+        getPopupContainer={themePopupContainer}
+        locale={zhCN}
+        theme={theme}
+        button={BUTTON_CONFIG}
+      >
         {/*
          * **命令式浮层的 holder 挂在这里**，紧贴 `ConfigProvider` 之内。
          *
@@ -105,6 +118,7 @@ export function AppProviders(props: {
          * 主题（含用户自定义配色）自动跟上。论证在 `@topos/ui` 的 `app-statics.tsx`。
          */}
         <AppStatics>
+          <NavigationGuardDialog />
           <FolderPickerProvider pick={folderPicker} pickWithError={folderPickerWithError}>
             <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
               <BrandIconProvider icons={brandIcons}>
@@ -116,7 +130,13 @@ export function AppProviders(props: {
                     }}
                   >
                     <SurfaceContextsProvider value={props.surfaceContexts ?? null}>
-                      {props.children}
+                      <JsonFileReaderProvider
+                        read={fileDialogInvoke(window) ? readJsonFile : undefined}
+                      >
+                        <ModelRuntimeProvider bridge={bridge} channels={props.modelChannels}>
+                          {props.children}
+                        </ModelRuntimeProvider>
+                      </JsonFileReaderProvider>
                     </SurfaceContextsProvider>
                   </SurfaceAppearanceIntentProvider>
                 </FilePageTitleProvider>

@@ -1,0 +1,201 @@
+.section {
+  padding: 0 0 8px;
+}
+.section header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 0 0 12px;
+}
+.section header > :global(.ant-btn) {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-sm);
+}
+.section p {
+  padding: 8px;
+  margin: 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+}
+.item {
+  width: 100%;
+  display: flex;
+  height: 64px;
+  border-radius: 8px;
+  padding: 8px 10px;
+  gap: 6px;
+  text-align: left;
+  color: hsl(var(--foreground));
+}
+/* 原生卡片独立拥有布局，不参与 antd 按钮间距的样式顺序竞争。 */
+.item {
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: flex-start;
+  border: 1px solid transparent;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.itemRow,
+.itemRow * {
+  transition-property: color, background-color, border-color, opacity !important;
+  transition-duration: var(--motion);
+}
+@media (prefers-reduced-motion: reduce) {
+  .itemRow,
+  .itemRow * {
+    transition: none !important;
+  }
+}
+:global(html[data-motion='reduce']) .itemRow,
+:global(html[data-motion='reduce']) .itemRow * {
+  transition: none !important;
+}
+.avatars {
+  display: inline-block;
+  position: relative;
+  flex: 0 0 48px;
+  height: 48px;
+}
+.avatars > :global(.ant-avatar) {
+  color: hsl(var(--foreground));
+  background: hsl(var(--muted));
+  border: 1px solid hsl(var(--border));
+}
+.avatars > :first-child {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.avatars > :last-child:not(:first-child) {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+}
+.text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.text strong {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.text small {
+  line-height: 16px;
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion);
+}
+.actions > :global(.ant-btn) {
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--text-readable-secondary);
+}
+.section header:hover .actions,
+.section header:focus-within .actions,
+.actions:has([aria-expanded='true']),
+.actions:has(:global(.ant-dropdown-open)) {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none), (pointer: coarse) {
+  .actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.identity {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.identity strong {
+  flex: 1;
+  min-width: 0;
+}
+.identity time {
+  flex-shrink: 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-2xs);
+}
+
+.sectionTitle {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.itemRow {
+  display: flex;
+  align-items: center;
+  position: relative;
+  border-radius: 8px;
+  height: 64px;
+  min-height: 64px;
+}
+.feedback {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+}
+.text small {
+  padding-inline-end: 48px;
+}
+.itemRow:has(.feedback button) .itemMenu {
+  visibility: hidden;
+}
+.itemRow[data-selected='true'] {
+  background: var(--surface-row-selected);
+}
+.itemRow:hover {
+  background: var(--surface-row-hover);
+}
+.itemMenu:global(.ant-btn) {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  opacity: 0;
+}
+.itemRow:hover .itemMenu,
+.itemRow:focus-within .itemMenu {
+  opacity: 1;
+}
+@media (hover: none) {
+  .itemMenu:global(.ant-btn) {
+    opacity: 1;
+  }
+}
+
+.skeleton {
+  margin: 8px 10px;
+  width: 100%;
+  height: 48px;
+  border-radius: 8px;
+  background: var(--surface-control);
+}

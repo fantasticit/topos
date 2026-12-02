@@ -1,0 +1,23 @@
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.field small {
+  color: var(--text-readable-secondary);
+  overflow-wrap: anywhere;
+}
+.field [role='alert'] {
+  color: hsl(var(--danger));
+}
+.selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.selection span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

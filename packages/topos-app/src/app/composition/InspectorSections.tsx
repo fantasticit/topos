@@ -1,4 +1,4 @@
-import { Warning } from '@phosphor-icons/react';
+import { TriangleAlert as Warning } from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { SurfaceReport } from '@topos/plugin-contract';
@@ -134,7 +134,7 @@ export function InspectorSections(props: {
 
   return (
     <>
-      {/* 整组只一条，措辞与页面型界面的断连说明同源（UX S3b）。 */}
+      {/* 整组只一条，措辞与页面型界面的断连说明同源（UX 断连保留）。 */}
       {frozen && hasSections ? (
         <FrozenNotice
           className={styles.degraded}
@@ -258,7 +258,7 @@ function InspectorSection(props: {
     setMountedDigest(props.digest);
   }
   const outdated = mountedDigest !== props.digest;
-  // 自带占位同样延迟 300 ms（UX S4）：很快就绪的分区不闪一下骨架。
+  // 自带占位同样延迟 300 ms（加载状态）：很快就绪的分区不闪一下骨架。
   const placeholder = useDelayedSurfaceFeedback(status.phase !== 'loading', true);
   const reload = () => {
     focusAfterReload.current = true;

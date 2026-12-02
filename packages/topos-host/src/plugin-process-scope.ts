@@ -27,6 +27,10 @@ export function createPluginProcessScope(access: PluginProcessAccess): PluginPro
         exited: launched.exited,
         write: (data) => launched.write(data),
         end: () => launched.end(),
+        ...(launched.resize === undefined
+          ? {}
+          : { resize: (columns: number, rows: number) => launched.resize!(columns, rows) }),
+        ...(launched.interrupt === undefined ? {} : { interrupt: () => launched.interrupt!() }),
         stop() {
           stopping ??= Promise.resolve().then(() => launched.stop());
           return stopping;

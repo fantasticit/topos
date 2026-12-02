@@ -50,6 +50,7 @@ export interface FirstPaintHint {
 }
 
 export interface FirstPaintSurfaceHint {
+  readonly collectionPlacement?: 'resources' | undefined;
   readonly id: string;
   readonly title: string;
   readonly icon: string;
@@ -85,6 +86,9 @@ function surfacesOf(value: unknown): readonly FirstPaintSurfaceHint[] {
             id: row.id,
             title: row.title,
             icon: row.icon,
+            ...(row.collectionPlacement === 'resources'
+              ? { collectionPlacement: 'resources' as const }
+              : {}),
             ...(row.navPlacement === 'primary' && typeof row.order === 'number'
               ? { navPlacement: 'primary' as const, order: row.order }
               : {}),

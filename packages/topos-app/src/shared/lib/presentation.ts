@@ -167,7 +167,7 @@ export interface Presentation {
   /** 卡级状态（S-APP-18）：只管卡头状态字的色调档，不进活动面板；缺席时回落到活动摘要的状态。 */
   readonly status?: DisplayMark | undefined;
   /** `activity` 即只喂活动面板、不在转录里画卡。 */
-  readonly placement?: 'activity' | undefined;
+  readonly placement?: 'activity' | 'footer' | undefined;
   /** 卡的表面：`card` 即画成独立卡面（与插件界面里同一类实时卡同一套表面）；缺席即一行过程。 */
   readonly surface?: 'card' | undefined;
   /**

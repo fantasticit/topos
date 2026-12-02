@@ -1,0 +1,79 @@
+[
+  {
+    "check": "host-typecheck",
+    "command": "pnpm --filter @topos/host typecheck",
+    "exit": 0
+  },
+  {
+    "check": "app-typecheck",
+    "command": "pnpm --filter @topos/app typecheck",
+    "exit": 0
+  },
+  {
+    "check": "identity-typecheck",
+    "command": "pnpm --filter @topos/plugin-companions typecheck",
+    "exit": 0
+  },
+  {
+    "check": "host-lint",
+    "command": "pnpm --filter @topos/host lint",
+    "exit": 0
+  },
+  {
+    "check": "app-lint",
+    "command": "pnpm --filter @topos/app lint",
+    "exit": 0
+  },
+  {
+    "check": "identity-lint",
+    "command": "pnpm --filter @topos/plugin-companions lint",
+    "exit": 0
+  },
+  {
+    "check": "host-targeted",
+    "command": "pnpm --filter @topos/host exec vitest run test/briefing.test.ts test/system-services-rpc.test.ts test/about/components.test.ts",
+    "exit": 0
+  },
+  {
+    "check": "ui-targeted",
+    "command": "pnpm --filter @topos/app exec vitest run test/app/composition/use-briefing.test.tsx test/app/composition/settings-registration.test.tsx test/package/module-boundaries.test.ts test/integration/onboarding-session-navigation.test.tsx",
+    "exit": 0
+  },
+  {
+    "check": "companions-tests",
+    "command": "pnpm --filter @topos/plugin-companions exec vitest run",
+    "exit": 0
+  },
+  {
+    "check": "neutrality",
+    "command": "pnpm --filter @topos/plugin-acceptance exec vitest run test/package/platform-neutral-vocabulary.test.ts test/package/plugin-cross-package-boundary.test.ts",
+    "exit": 0
+  },
+  {
+    "check": "privacy",
+    "command": "node --test tools/r30-privacy.test.mjs",
+    "exit": 0
+  },
+  {
+    "check": "surfaces",
+    "command": "node tools/check-surface-backgrounds.mjs",
+    "exit": 0
+  },
+  {
+    "check": "tools-lint",
+    "command": "pnpm exec eslint tools/r30-browser.test.mjs tools/r30-privacy.test.mjs tools/r30-surface.fixture.tsx",
+    "exit": 0
+  },
+  {
+    "check": "browser-syntax",
+    "command": "node --check tools/r30-browser.test.mjs",
+    "exit": 0
+  },
+  {
+    "check": "fixture-typecheck",
+    "command": "pnpm --filter @topos/app exec tsc -p /tmp/r30-fixture-tsconfig.json",
+    "exit": 0,
+    "initialExit": 1,
+    "note": "临时检查配置补齐 Vite 类型与依赖路径后复验；未修改项目配置。"
+  }
+]

@@ -1,6 +1,6 @@
 import { Alert, Form, InputNumber, Select } from 'antd';
 import { Button, Checkbox, Input } from '@topos/ui/controls.js';
-import { ArrowCounterClockwise, CaretRight } from '@phosphor-icons/react';
+import { RotateCcw as ArrowCounterClockwise, ChevronRight as CaretRight } from '@topos/ui/icons.js';
 import { useId, useState, type ReactNode } from 'react';
 import { validateThinking, type ThinkingConfig } from '@topos/core/thinking';
 import { ModelThinkingFields } from './ModelThinkingFields.js';

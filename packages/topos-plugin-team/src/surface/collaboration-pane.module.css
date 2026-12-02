@@ -19,6 +19,8 @@
 .workbench {
   display: flex;
   width: 100%;
+  max-width: 920px;
+  margin-inline: auto;
   min-height: 100%;
   flex-direction: column;
   overflow: visible;
@@ -332,7 +334,7 @@
   padding: 14px;
   border: 1px solid hsl(var(--tone-green) / 0.34);
   border-radius: var(--radius-card);
-  background: hsl(var(--tone-green) / 0.07);
+  background: var(--surface-card);
 }
 
 .remoteCard div {
@@ -429,7 +431,7 @@
 }
 
 .teamRow:hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
 }
 
 .teamOpen {
@@ -782,7 +784,7 @@
   align-items: center;
   justify-content: center;
   padding: 0 2px;
-  border: 0;
+  border-color: transparent;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -906,4 +908,30 @@
   grid-template-columns: minmax(0, 1fr) 32px;
   align-items: center;
   gap: 6px;
+}
+
+/* v6 表单保留完整运行配置，单列阅读；权限直接排列在指令之后。 */
+.editorGrid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: var(--space-tab-body);
+}
+.pageHeader h1 {
+  margin: 0;
+  font-size: var(--fs-settings-title);
+  font-weight: 500;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }

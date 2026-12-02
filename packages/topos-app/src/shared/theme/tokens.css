@@ -1,3 +1,5 @@
+@import './wallpaper-surfaces.css';
+/* v6 的现行角色与合成策略在本文件末尾；此前的低浓度推导仅保留历史背景，已由 DESIGN.md 替代。 */
 @import './palette.generated.css';
 @import '../../../../topos-ui/src/illustrated/palette.css';
 
@@ -33,30 +35,14 @@
    * 消费者，而 `workspace-backdrop.test.ts` 钉着「赢的那条必须引用它」。
    */
   --sidebar-surface: var(--background);
-  --glass-sidebar-tint-top: 222 80% 72%;
-  --glass-sidebar-tint-bottom: 259 25% 62%;
-  /*
-   * **侧栏右缘那道方向性投影。唯一的消费者是 `layout.module.css`。**
-   *
-   * 它不能用 `--shadow-*` 那道阶梯：那三档是四向均匀铺开的，而这里要的是"光从侧栏
-   * 打向工作纸"——偏移 14px、扩散 −24px，只在右边留一条窄边。
-   *
-   * 但**墨色必须跟着档位翻**，这正是它此前写坏的地方：原先直接写
-   * `hsl(var(--foreground) / 0.42)`，而前景色在暗色档是近白（`240 6% 96%`），
-   * 于是那条"投影"在暗色档实测成了 `rgba(244, 244, 245, 0.42)`——一圈沿着侧栏右沿
-   * 的**白光**。`--shadow-*` 自己是按亮暗两档各写一次墨色才躲开这个坑的，手写的这条
-   * 没有。两档各写一次墨色的形态、以及"亮档淡、暗档狠"（黑底上的黑影等于没有影）
-   * 这个浓度比例，都逐字照 `--shadow-*` 那道阶梯来：亮档仍旧跟着前景走，
-   * 暗档换成纯黑。**亮档的像素与改前逐位相同**，改的只是暗档那一边。
-   */
-  --sidebar-edge-shadow: 14px 0 32px -24px hsl(var(--foreground) / 0.42);
+  --sidebar-edge-shadow: none;
   /*
    * **展开态侧栏有多宽。** 唯一的消费者是壁纸的左侧安全区那条 `calc()`（下面「壁纸
    * 怎么铺」一节）——窗口里那条侧栏自己的宽度由 `AppShell` 的 `SIDEBAR_WIDTH` 给，
    * antd 的 `Sider` 收的是一个数不是一条 CSS 声明。两处必须是同一个数，
    * 有用例钉着（`hero-composition.test.ts`）。
    */
-  --sidebar-w: 236px;
+  --sidebar-w: 260px;
   /*
    * ── 内容层的面 ───────────────────────────────────────────────────
    *
@@ -122,49 +108,6 @@
    * 没有这条声明逐字节相同。判据钉在 `test/shared/theme/text-halo.test.ts`。
    */
   --text-halo: none;
-  /*
-   * **工作纸在壁纸档的那层薄纱。唯一的消费者是 `layout.module.css`。**
-   *
-   * **缺省是 40%。下面那段 52% 的论证仍然成立，但它不再是缺省——别照它写代码。**
-   * 52% 是按对比度算出来的边界值；用户看过实机之后要求退回上一版那一档
-   * （原话「图片背景的主题预设值没有之前的效果好了，如果改了算法，回滚吧，用之前的」），
-   * 于是值退回 40% 而这段论证留着。**论证没跟着退，害过一次**：
-   * 主题包生产方的 schema 曾抄了 52%，
-   * 等于告诉模型一个不存在的缺省值（独立评审挖出来的）。
-   * 真值只有两处：这一格与 `wallpaper-overlay.ts` 的 `panelOpacity`，两处都是 0.4。
-   *
-   * ── 以下是 52% 当初怎么算出来的，留作将来要调这一档时的依据 ──
-   *
-   * 52% 是算出来的，不是挑的。链条：壁纸 → 遮罩（`--bg-mask`）→ 这层纱 → 文字。
-   * 壁纸是任意一张图，所以两端都算过：纯黑与纯白。两条判据取更严的那条——
-   *
-   *  1. **正文不低于 AA**：下界只有 0.09（亮）/ 0.11（暗）。遮罩已经把两端拉向中间灰，
-   *     所以这一条根本不是瓶颈；照它取边界会得到一块没有面的屏幕，正文以下每一档都会
-   *     塌到 2.x。
-   *  2. **不得比上一版的读区更淡**：上一版这里刷的是 `--background` 的 40%，而它不透明
-   *     时该是 `--card`——暗色档那两者差着一整级（纯黑 vs 11% 灰），亮壁纸下读区因此被
-   *     顶到中灰，用户报的「对话区文字太浅」就是它。下界 0.515，由**暗色档配纯白壁纸**
-   *     给出。
-   *
-   * 取 0.52，也就是**边界而不是保守值**：用户要的是看得见壁纸。数与判据钉在
-   * `wallpaper-surfaces.test.ts`。
-   *
-   * 写 `color-mix` 而不是 `hsl(var(--card) / 52%)`：面板色收得下用户主题给的 alpha，
-   * 通道串自己会带上一格，再套一层会拼出 `hsl(H S% L% / A / 52%)`，**整条声明作废**
-   * 而且不报错（`skin.ts` 里那段裁决）。
-   *
-   * **浓度单独一格（`--surface-veil-opacity`），式子仍旧只有这一条。** 用户可以在
-   * 「外观 → 壁纸叠加」里改这一档（原话：「你在外观里加个设置 mask 和不透明度的控件，
-   * 我来实时调整」），改的办法是把那一格写到根节点的内联样式上。把整条式子搬去界面
-   * 拼的话，`color-mix` 就有了两份，而写错成 `hsl(var(--card) / N%)` 的那一份会整条
-   * 作废且不报错——正是上一段刚讲过的那个坑。
-   */
-  --surface-veil-opacity: 40%;
-  --surface-veil: color-mix(
-    in srgb,
-    hsl(var(--background)) var(--surface-veil-opacity),
-    transparent
-  );
   /*
    * **侧栏里那些次要文字的颜色。**
    *
@@ -297,9 +240,9 @@
    * 圆角「太挤」（内角被压成直角）或「太张」（内外弧不共心）都会在嵌套处读出张力。
    */
   --radius-chip: 8px;
-  --radius-control: 10px;
-  --radius-card: 14px;
-  --radius-panel: 18px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 12px;
   --radius-modal: 20px;
   --radius-pill: 999px;
 
@@ -309,7 +252,6 @@
    */
   --control-h-mini: 22px;
   --control-h-sm: 28px;
-  --control-h-md: 32px;
   --control-h-lg: 40px;
   --control-h-xl: 48px;
 
@@ -317,20 +259,7 @@
   --hit-pointer: 32px;
   --hit-touch: 44px;
 
-  /*
-   * **图标的权重不是 CSS token。**
-   *
-   * 苹果平台上图标是**字的一部分**：SF Symbols 与 SF 字体同源，九档字重、三种尺寸。
-   * **SF Symbols 本身不能用**——它的许可只允许用于 Apple 平台的 App 界面，不得嵌入
-   * 其他平台分发，而本产品跑在 webview 里、还要出 Windows 包。
-   *
-   * 选用 Phosphor 正是因为它在结构上最接近：六档字重加 `fill` 变体。
-   * 而权重由组件的 `weight` 属性给，不是 CSS——这里曾经有过两个 `--icon-stroke*`
-   * token，配合 `stroke-width` 规则调 lucide 的描边；Phosphor 是 fill-based，
-   * 那套东西一行都不生效，所以连 token 一起撤掉，不留误导。
-   *
-   * 全局默认在 `App.tsx` 的 `IconContext.Provider`。
-   */
+  /* 图标由 @topos/ui/icons.js 统一尺寸与描边。 */
 
   /*
    * **浮层的表面**：底、边、影，外加三档尺寸。
@@ -508,14 +437,12 @@
   --icon-card-box: 32px;
 
   /* hover 只提示可交互，选中态必须在静止时仍能一眼识别。 */
-  --hover-bg: hsl(var(--foreground) / 0.04);
   /*
    * **选中比 hover 深一档，靠的是明度差不是色相差。**
    *
    * 0.11 与 hover 的 0.04 之间差了近三倍，指针扫过一列时分得出「这是路过」与
    * 「这是当前」。换色相试过，被否了（理由记在 `--accent` 那条）。
    */
-  --active-bg: hsl(var(--foreground) / 0.11);
 
   /*
    * 目录卡片统一用外轮廓表达 hover，不改卡片底色。整卡变灰会同时压低标题、描述、
@@ -531,7 +458,7 @@
    * 各写一个的话夹紧会算错，而屏幕上只表现为拖到头时差几个像素。
    */
   --pane-resize-handle-width: 8px;
-  --focus-accent: var(--brand);
+  --focus-accent: var(--tone-blue);
   --focus-ring: 2px solid hsl(var(--focus-accent) / 0.8);
   --focus-offset: 2px;
 
@@ -566,7 +493,7 @@
   --z-image-viewer: 1200;
   /* 系统标题栏关闭后，这是退出窗口的唯一鼠标入口，必须高于所有业务浮层。 */
   --z-window-controls: 2147483647;
-  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', ui-sans-serif, system-ui, sans-serif;
+  --font: Inter, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   /* 标题更粗、更紧、左对齐——三件一起才是 HIG 的那一档，只做字距会显得细。 */
   --tracking-title: -0.022em;
   --weight-title: 640;
@@ -634,6 +561,11 @@
   --fs-3xl: 1.8667rem;
   --fs-4xl: 2.4rem;
   /* 同一职责共用角色；密集过程、阅读正文与页面定位保留层级。 */
+  /* 设置字号以默认 14px 为基准，跟随用户文字大小同比缩放。 */
+  --fs-settings-title: calc(10rem / 7);
+  --fs-settings-group: calc(8rem / 7);
+  --fs-settings-label: calc(13rem / 14);
+  --fs-settings-hint: calc(6rem / 7);
   --text-page-title: var(--fs-2xl);
   --text-section-title: var(--fs-md);
   --text-item-title: var(--fs-sm);
@@ -740,7 +672,7 @@
 
 /* 用户皮肤的主色可以与表面同色，焦点使用有对比度的前景通道。 */
 :root[data-skin]:not([data-skin='native']) {
-  --focus-accent: var(--foreground);
+  --focus-accent: var(--tone-blue);
 }
 
 :root[data-scheme='dark'] {
@@ -756,7 +688,7 @@
   /* 暗色档侧栏与正文同一张纸：这一档的底已经够深，再压一级会读成「侧栏塌下去了」。 */
   --sidebar-surface: var(--card);
   /* 暗色档的投影墨色是纯黑，与 `--shadow-*` 那道阶梯同源；浓度跟着它的 lg 档走。 */
-  --sidebar-edge-shadow: 14px 0 32px -24px hsl(0 0% 0% / 0.62);
+  --sidebar-edge-shadow: none;
   /*
    * 暗色档按选中行那种最坏的底反推；0.52 在那里只有 4.07，0.58 才跨过 AA。
    * 缺省底更深不是放宽理由：同一枚次要文字会落在缺省、悬停、选中与徽章四种底上。
@@ -780,8 +712,6 @@
    * 背景上几乎无感。这两组不是"同一套值换个通道"，必须各调一遍；选中态再提高一档，
    * 保证它在没有鼠标悬停时仍然清楚。
    */
-  --hover-bg: hsl(0 0% 100% / 0.06);
-  --active-bg: hsl(0 0% 100% / 0.14);
   /* 「这天没有活动」那一档：黑底上 7% 的黑等于没有，与 hover 底同一条理由。 */
   --heat-0: hsl(0 0% 100% / 0.08);
   /* 暗色的琥珀本身是亮的（38 92% 62%），18% 会偏黄偏亮，压到 14% 才是"暖色的深底"。 */
@@ -992,18 +922,12 @@ html[data-bg-image='on'] #root {
   background-color: transparent;
 }
 
-html[data-translucency='native'],
-html[data-translucency='native'] body,
-html[data-translucency='native'] #root {
-  background-color: transparent;
-}
-
 /*
  * **内容层的面跟着让开。**
  *
  * 上面那三层让开之后，壁纸只能从"没有任何面的地方"露出来——而工作区里几乎每一寸都被
  * 卡片、表格、面板刷过一层不透明的 `--card`，用户点名的五处全是这个形态。底由工作纸
- * 画一次就够（`layout.module.css` 的 `.main`，那层纱是 `--surface-veil`），
+ * 画一次就够（`layout.module.css` 的 `.main`，壁纸由独立媒体层绘制），
  * 面再刷一遍只会把浓度乘起来。
  *
  * **浮层不在这条里**：`--material-*` 留在实色，理由见 `--surface-content` 那段。
@@ -1011,19 +935,19 @@ html[data-translucency='native'] #root {
 html[data-bg-image='on'] {
   --surface-content: transparent;
   /* 输入坞是图片主题下的局部例外：只让背景图轮廓透过，菜单等浮层仍保持实底。 */
-  --composer-background: color-mix(in srgb, hsl(var(--card)) 70%, transparent);
+  --composer-background: color-mix(in srgb, hsl(var(--card)) 100%, transparent);
   /*
    * **文字这一层跟着补一块局部底。** 取值与它为什么在任意底色上都成立，见上面
    * `--text-halo` 那一格；消费者与薄纱那两处一一对应（`layout.module.css`）。
    */
-  --text-halo: 0 0 2px hsl(var(--background) / 0.85), 0 0 5px hsl(var(--background) / 0.85);
+  --text-halo: none;
 }
 
 html[data-bg-image='on'][data-scheme='dark'] {
-  --composer-background: color-mix(in srgb, hsl(var(--card)) 42%, transparent);
+  --composer-background: color-mix(in srgb, hsl(var(--card)) 100%, transparent);
 }
 
-html[data-bg-mask='on']::before {
+html[data-bg-mask='on']:not([data-bg-image='on'])::before {
   content: '';
   position: fixed;
   inset: 0;
@@ -1032,7 +956,7 @@ html[data-bg-mask='on']::before {
   background: hsl(var(--bg-mask));
 }
 
-html[data-bg-mask='on'] #root {
+html:is([data-bg-mask='on'], [data-bg-image='on']) #root {
   position: relative;
   z-index: 1;
 }
@@ -1060,4 +984,122 @@ html[data-bg-mask='on'] #root {
     --subtle: 240 6% 78%;
     --material-edge: hsl(0 0% 100% / 0.5);
   }
+}
+
+/* v6：稳定表面实底；背景可见度与内容填充分开。 */
+:root {
+  --radius-input: 18px;
+  --focus-ring: hsl(var(--tone-blue) / 0.7);
+  --on-accent: 0 0% 100%;
+  --surface-solid: hsl(var(--card));
+  --surface-dialog: var(--surface-solid);
+  --surface-menu: var(--surface-solid);
+  --surface-code: var(--surface-solid);
+  --surface-reader: var(--surface-solid);
+  --sidebar-surface: var(--background);
+  --composer-background: var(--surface-dialog);
+}
+:root[data-scheme='dark'] {
+  --focus-ring: hsl(var(--tone-blue) / 0.7);
+  --on-accent: 0 0% 10%;
+  --sidebar-surface: var(--card);
+}
+html[data-reduced-transparency] {
+  --settings-card-surface: var(--surface-solid);
+  --background-visibility: 0 !important;
+  --background-blur: 0px !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --background-visibility: 0 !important;
+    --background-blur: 0px !important;
+  }
+}
+
+/* 旧皮肤只叠可见度遮罩；动态媒体的可见度与模糊由媒体层消费。 */
+html[data-bg-image='on']::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--wallpaper-veil-color);
+  opacity: calc(1 - var(--background-preview-visibility, var(--background-visibility, 0.37)));
+  will-change: opacity;
+  /* 媒体在自身元素上模糊；整窗不再创建采样正文的合成层。 */
+}
+
+:root {
+  --material-background: var(--surface-dialog);
+  --material-thin-background: var(--surface-menu);
+  --material-thick-background: var(--surface-dialog);
+  --danger: 5 52% 41%;
+  --tone-rose: 5 52% 41%;
+  --tone-blue: 211 45% 37%;
+  --tone-green: 145 32% 30%;
+  --tone-amber: 38 65% 28%;
+}
+:root[data-scheme='dark'] {
+  --danger: 6 75% 78%;
+  --tone-rose: 6 75% 78%;
+  --tone-blue: 212 49% 75%;
+  --tone-green: 116 26% 73%;
+  --tone-amber: 36 66% 72%;
+}
+
+/* 设置卡片与工作面分层；缩略图使用固定的配色语义，不随当前档位反转。 */
+:root {
+  --fs-settings-back: calc(12rem / 7);
+  --settings-card-surface: hsl(var(--card));
+  --preview-light-canvas: hsl(0 0% 97%);
+  --preview-light-sidebar: hsl(0 0% 91%);
+  --preview-light-ink: hsl(0 0% 18%);
+  --preview-light-field: hsl(0 0% 100%);
+  --preview-light-line: hsl(0 0% 84%);
+  --preview-dark-canvas: hsl(0 0% 9%);
+  --preview-dark-sidebar: hsl(0 0% 14%);
+  --preview-dark-ink: hsl(0 0% 78%);
+  --preview-dark-field: hsl(0 0% 12%);
+  --preview-dark-line: hsl(0 0% 23%);
+}
+
+/* 设计语言角色按用户字号等比缩放；页面间距不借用标签正文间距。 */
+:root {
+  --fs-meta-small: calc(11rem / 14);
+  --fs-catalog-name: 1rem;
+  --fs-navigation: 1rem;
+  --fs-catalog-title: 2rem;
+  --space-settings-header: 24px;
+  --space-settings-section: 32px;
+  --space-settings-group: 14px;
+  --control-h-regular: 36px;
+  --input-h-small: 32px;
+}
+
+:root {
+  --settings-page-surface: hsl(var(--background));
+}
+html[data-bg-image='on']:not([data-reduced-transparency]) {
+  --settings-page-surface: transparent;
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-bg-image='on'] {
+    --settings-page-surface: hsl(var(--background));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --settings-card-surface: var(--surface-solid);
+  }
+}
+
+/* R9：工作区与导航各有稳定实底，不再透出系统桌面。 */
+:root[data-control-style='illustrated'][data-scheme='dark'] {
+  --sidebar-surface: var(--card);
+}
+
+/* 旧图片皮肤预览由独立合成遮罩承载，避免根 style 每帧广播主题。 */
+:root[data-background-preview='on']::after {
+  opacity: 0;
 }

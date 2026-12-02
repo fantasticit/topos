@@ -119,7 +119,7 @@ async function plantAbandoned(home: string, sessionId: string, pid: number): Pro
     ] as never);
     await acquireLock(host.process.docs, sessionId, pid);
   } finally {
-    host.dispose();
+    await host.dispose();
   }
 }
 
@@ -152,7 +152,7 @@ describe('持有者已经死了的会话锁', () => {
       const lock = await readLock(host.process.docs, 'old');
       expect(lock?.pid).toBe(host.pid);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -169,7 +169,7 @@ describe('持有者已经死了的会话锁', () => {
       await settled;
       expect((await readLock(host.process.docs, 'mine'))?.pid).toBe(process.pid);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -186,7 +186,7 @@ describe('持有者已经死了的会话锁', () => {
        */
       await expect(host.submit('busy', '喂', 'workspace-write')).rejects.toThrow(/占用/);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 });

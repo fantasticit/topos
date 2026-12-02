@@ -1,4 +1,4 @@
-import { X } from '@phosphor-icons/react';
+import { X } from '@topos/ui/icons.js';
 import {
   createContext,
   useCallback,
@@ -44,6 +44,9 @@ export function RetainedConversationOverlays(props: {
   readonly workspaceId?: string | undefined;
   /** 此刻打开的那一个；只有停在对话页时才显示。 */
   readonly open: PluginCatalogSurface | undefined;
+  readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
+  readonly onCompose?: ((text: string) => void) | undefined;
+  readonly onOpenConversationById?: ((workspaceId: string, sessionId: string) => void) | undefined;
   readonly onClose: () => void;
 }) {
   const catalog = props.catalog ?? [];
@@ -56,7 +59,7 @@ export function RetainedConversationOverlays(props: {
           return {
             key: surfaceKey(identity, undefined, conversation.sessionId),
             identity,
-            value: { surface, conversation },
+            value: { surface, conversation, workspace: props.workspace },
             context: { workspaceId: props.workspaceId, sessionId: conversation.sessionId },
           };
         });
@@ -82,6 +85,9 @@ export function RetainedConversationOverlays(props: {
       appearance={props.appearance}
       bridge={props.bridge}
       conversation={entry.value.conversation}
+      workspace={entry.value.workspace}
+      onCompose={props.onCompose}
+      onOpenConversationById={props.onOpenConversationById}
       surface={entry.value.surface}
       onClose={props.onClose}
     />
@@ -105,6 +111,9 @@ export function ConversationOverlayDialog(props: {
   readonly bridge?: HostBridge | undefined;
   readonly conversation: OverlayConversation;
   readonly surface: PluginCatalogSurface;
+  readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
+  readonly onCompose?: ((text: string) => void) | undefined;
+  readonly onOpenConversationById?: ((workspaceId: string, sessionId: string) => void) | undefined;
   readonly onClose: () => void;
 }) {
   const [reportedHeight, setReportedHeight] = useState<number>();
@@ -125,6 +134,9 @@ export function ConversationOverlayDialog(props: {
         appearance={props.appearance}
         bridge={props.bridge}
         conversation={props.conversation}
+        workspace={props.workspace}
+        onCompose={props.onCompose}
+        onOpenConversationById={props.onOpenConversationById}
         onReport={reportHeight}
         onDismiss={() => {
           // 焦点在界面里按 Esc（界面自己的层没认领）：收起这一层，焦点由弹窗按惯例还给入口。
@@ -144,7 +156,7 @@ export function ConversationOverlayDialog(props: {
         centered
         className={styles.dialog ?? ''}
         closable={{ 'aria-label': `关闭${title}`, closeIcon: <X size={18} /> }}
-        /* 关闭不销毁：界面留在文档里，重开直接显示原状态（UX S1）。 */
+        /* 关闭不销毁：界面留在文档里，重开直接显示原状态（保留状态）。 */
         destroyOnHidden={false}
         footer={null}
         keyboard

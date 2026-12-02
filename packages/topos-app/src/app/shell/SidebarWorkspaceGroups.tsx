@@ -1,19 +1,29 @@
+import type { TaskViewPreference } from '@/features/conversation/model/index.js';
+import {
+  Ellipsis as DotsThree,
+  Folder,
+  FolderOpen,
+  Pencil,
+  Plus,
+  Trash2 as Trash,
+} from '@topos/ui/icons.js';
+import { Button, Input } from '@topos/ui/controls.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { Dropdown } from 'antd';
-import { Button, Input } from '@topos/ui/controls.js';
-import { DotsThree, Folder, FolderOpen, Pencil, Plus, Trash } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
+import { SidebarTaskGroups } from './SidebarTaskGroups.js';
 
 import { SidebarSessionRow } from '@/features/conversation/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
-import { AppModal } from '@/shared/ui/AppOverlay.js';
-import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
-import { useMinuteNow } from '@/shared/lib/use-minute-now.js';
 import { messageOf } from '@/shared/lib/report-error.js';
+import { useMinuteNow } from '@/shared/lib/use-minute-now.js';
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
+import { AppModal } from '@/shared/ui/AppOverlay.js';
 import styles from '@/shared/ui/sidebar.module.css';
 
 interface WorkspaceGroupsProps {
+  readonly view?: TaskViewPreference | undefined;
   readonly workspaces: readonly ListedWorkspace[];
   readonly sessions: readonly UiSession[];
   readonly currentWorkspaceId: string;
@@ -53,107 +63,125 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
     props.onArchiveSession?.(sessionId),
   );
   const onArchiveSession = props.onArchiveSession === undefined ? undefined : archiveSession;
+  const visibleSessions = useMemo(
+    () => props.sessions.filter((one) => one.presentation?.hidden !== true),
+    [props.sessions],
+  );
   const groups = useMemo(
     () =>
-      workspaceGroupsOf(props.workspaces, props.sessions).filter(
+      workspaceGroupsOf(props.workspaces, visibleSessions).filter(
         (group) => !props.hideEmpty || group.sessions.length > 0,
       ),
-    [props.workspaces, props.sessions, props.hideEmpty],
+    [props.workspaces, visibleSessions, props.hideEmpty],
   );
   return (
     <>
-      <div className={styles.workspaceGroups} data-workspace-groups="true">
-        {groups.map(({ workspace, sessions }) => {
-          const isCollapsed = collapsed[workspace.id] === true;
-          return (
-            <section
-              key={workspace.id}
-              className={styles.workspaceGroup}
-              data-workspace-group={workspace.id}
-              data-current={String(workspace.id === props.currentWorkspaceId)}
-            >
-              <div className={styles.workspaceRow}>
-                <Button
-                  type="text"
-                  className={styles.workspaceButton ?? ''}
-                  data-select-workspace={workspace.id}
-                  aria-expanded={!isCollapsed}
-                  onClick={() => {
-                    setCollapsed((current) => ({ ...current, [workspace.id]: !isCollapsed }));
-                    props.onSelectWorkspace?.(workspace.id);
-                  }}
-                >
-                  <span
-                    className={styles.workspaceFolderIndicator}
-                    data-workspace-folder-state={isCollapsed ? 'closed' : 'open'}
-                    aria-hidden="true"
-                  >
-                    {isCollapsed ? <Folder size={13} /> : <FolderOpen size={13} />}
-                  </span>
-                  <span className={styles.workspaceName}>{workspace.name}</span>
-                  <span className={styles.workspaceCount}>{sessions.length}</span>
-                </Button>
-                {props.onNewTask === undefined ? null : (
+      {props.view && props.view.groupBy !== 'workspace' ? (
+        <SidebarTaskGroups
+          sessions={visibleSessions}
+          view={props.view}
+          workspaces={props.workspaces}
+          currentSessionId={props.currentSessionId}
+          onSelect={onSelectSession}
+          onArchive={onArchiveSession}
+        />
+      ) : null}
+      {props.view && props.view.groupBy !== 'workspace' ? null : (
+        <div className={styles.workspaceGroups} data-workspace-groups="true">
+          {groups.map(({ workspace, sessions }) => {
+            const isCollapsed = collapsed[workspace.id] === true;
+            return (
+              <section
+                key={workspace.id}
+                className={styles.workspaceGroup}
+                data-workspace-group={workspace.id}
+                data-current={String(workspace.id === props.currentWorkspaceId)}
+              >
+                <div className={styles.workspaceRow}>
                   <Button
                     type="text"
-                    size="small"
-                    className={styles.workspaceAction ?? ''}
-                    data-new-task-workspace={workspace.id}
-                    aria-label="在此工作区新建任务"
-                    icon={<Plus size={14} />}
-                    onClick={() => props.onNewTask?.(workspace.id)}
-                  />
-                )}
-                {hasWorkspaceActions(props) ? (
-                  <Dropdown
-                    trigger={['click']}
-                    menu={{
-                      items: workspaceMenuItems(props),
-                      onClick: ({ key }) => {
-                        if (key === 'reveal') {
-                          props.onRevealWorkspace?.(workspace.id);
-                        }
-                        if (key === 'rename') {
-                          setDraftName(workspace.name);
-                          setDialogError('');
-                          setRenaming(workspace);
-                        }
-                        if (key === 'remove') {
-                          setDialogError('');
-                          setRemoving(workspace);
-                        }
-                      },
+                    className={styles.workspaceButton ?? ''}
+                    data-select-workspace={workspace.id}
+                    aria-expanded={!isCollapsed}
+                    onClick={() => {
+                      setCollapsed((current) => ({ ...current, [workspace.id]: !isCollapsed }));
+                      props.onSelectWorkspace?.(workspace.id);
                     }}
                   >
+                    <span
+                      className={styles.workspaceFolderIndicator}
+                      data-workspace-folder-state={isCollapsed ? 'closed' : 'open'}
+                      aria-hidden="true"
+                    >
+                      {isCollapsed ? <Folder size={13} /> : <FolderOpen size={13} />}
+                    </span>
+                    <span className={styles.workspaceName}>{workspace.name}</span>
+                    {sessions.length > 0 ? (
+                      <span className={styles.workspaceCount}>{sessions.length}</span>
+                    ) : null}
+                  </Button>
+                  {props.onNewTask === undefined ? null : (
                     <Button
                       type="text"
                       size="small"
                       className={styles.workspaceAction ?? ''}
-                      data-sidebar-workspace-menu={workspace.id}
-                      aria-label="更多工作区操作"
-                      icon={<DotsThree size={14} />}
+                      data-new-task-workspace={workspace.id}
+                      aria-label="在此工作区新建任务"
+                      icon={<Plus size={14} />}
+                      onClick={() => props.onNewTask?.(workspace.id)}
                     />
-                  </Dropdown>
-                ) : null}
-              </div>
-              {isCollapsed ? null : (
-                <div className={styles.workspaceTasks}>
-                  {sessions.map((session) => (
-                    <SidebarSessionRow
-                      key={session.sessionId}
-                      session={session}
-                      current={session.sessionId === props.currentSessionId}
-                      onSelect={onSelectSession}
-                      now={now}
-                      onArchive={onArchiveSession}
-                    />
-                  ))}
+                  )}
+                  {hasWorkspaceActions(props) ? (
+                    <Dropdown
+                      trigger={['click']}
+                      menu={{
+                        items: workspaceMenuItems(props),
+                        onClick: ({ key }) => {
+                          if (key === 'reveal') {
+                            props.onRevealWorkspace?.(workspace.id);
+                          }
+                          if (key === 'rename') {
+                            setDraftName(workspace.name);
+                            setDialogError('');
+                            setRenaming(workspace);
+                          }
+                          if (key === 'remove') {
+                            setDialogError('');
+                            setRemoving(workspace);
+                          }
+                        },
+                      }}
+                    >
+                      <Button
+                        type="text"
+                        size="small"
+                        className={styles.workspaceAction ?? ''}
+                        data-sidebar-workspace-menu={workspace.id}
+                        aria-label="更多工作区操作"
+                        icon={<DotsThree size={14} />}
+                      />
+                    </Dropdown>
+                  ) : null}
                 </div>
-              )}
-            </section>
-          );
-        })}
-      </div>
+                {isCollapsed ? null : (
+                  <div className={styles.workspaceTasks}>
+                    {sessions.map((session) => (
+                      <SidebarSessionRow
+                        key={session.sessionId}
+                        session={session}
+                        current={session.sessionId === props.currentSessionId}
+                        onSelect={onSelectSession}
+                        now={now}
+                        onArchive={onArchiveSession}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
       <AppModal
         open={renaming !== null}
         footer={
@@ -165,6 +193,9 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
               type="primary"
               data-workspace-rename-confirm="true"
               disabled={draftName.trim() === '' || pending === 'rename'}
+              disabledReason={
+                pending === 'rename' ? '正在保存名称，请稍候。' : '请先输入工作区名称。'
+              }
               aria-busy={pending === 'rename'}
               loading={renameIndicator}
               onClick={async () => {

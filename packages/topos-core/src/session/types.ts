@@ -183,6 +183,8 @@ export interface SessionStartedEvent extends SessionEventBase {
  * **记账事件，不进模型历史**：模型不需要知道自己叫什么。
  */
 export interface RunModelEvent extends SessionEventBase {
+  /** 运行开始时的来源身份；不含端点和凭据，旧记录缺席即未知。 */
+  readonly source?: { readonly sourceKey: string; readonly sourceTitle: string };
   readonly thinking?: import('../protocol/thinking.js').ThinkingRequest;
   readonly type: 'run.model';
   readonly runId: string;

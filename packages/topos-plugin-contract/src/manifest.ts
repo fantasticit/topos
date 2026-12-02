@@ -1,6 +1,11 @@
+import { catalogsOf } from './catalog-declaration.js';
+import { networkOf } from './network-declaration.js';
+import {
+  parseConnectionDeclaration,
+  assertConnectionControlOwnership,
+} from './connection-declaration.js';
 import {
   type PluginCapabilityDeclaration,
-  type PluginCatalogDeclaration,
   type PluginCliCommandDeclaration,
   type PluginContributionDeclarations,
   type PluginDependencyDeclaration,
@@ -17,31 +22,26 @@ import { parseReadinessDeclaration } from './readiness-declaration.js';
 import { parseMetricDeclarations } from './metric-declaration.js';
 import { parsePeerOnlyControls } from './peer-only-control-declaration.js';
 import {
+  DECLARATION_KEYS,
   arrayOf,
   fail,
   memberOf,
   objectOf,
+  openObject,
+  extensionsOf,
   packagePathOf,
   rejectUnknown,
   stringOf,
 } from './manifest-fields.js';
 import { parseDeferredDeclarations } from './deferred-declaration.js';
 import { parseInternalTermsDeclarations } from './internal-terms-declaration.js';
-import { parseStorageDeclarations } from './storage-declaration.js';
+import { storageDeclarationsOf } from './storage-maintenance-declaration.js';
+import { modelProviderDeclarations } from './model-provider-declaration.js';
 import { surfacesOf } from './surface-declaration.js';
 import { parsePluginMigrationDeclaration } from './migration-declaration.js';
 import { parseProcessCapabilityRequests } from './process-capability.js';
 import { parseToolDeclarations } from './tool-declaration.js';
 
-const DECLARATION_KEYS = [
-  'protocol',
-  'runtime',
-  'migration',
-  'capability',
-  'declares',
-  'annotations',
-  'extensions',
-] as const;
 const CAPABILITY_KEYS = [
   'key',
   'title',
@@ -57,6 +57,7 @@ const CAPABILITY_KEYS = [
   'pinnedReason',
 ] as const;
 const CONTRIBUTION_KEYS = [
+  'modelProviders',
   'tools',
   'prompts',
   'controls',
@@ -90,11 +91,11 @@ const CONTRIBUTION_KEYS = [
   'providedSlots',
   'consumedSlots',
   'storage',
+  'storageMaintenance',
   'internalTerms',
   'deferred',
 ] as const;
 const CLI_COMMAND_KEYS = ['id', 'title', 'description'] as const;
-const CATALOG_KEYS = ['id', 'projectionTarget'] as const;
 const EXPERT_KEYS = ['id'] as const;
 const EXPERT_PACKAGE_MIGRATION_KEYS = ['id', 'entry'] as const;
 
@@ -173,6 +174,12 @@ function assertProtocolCoversDeclares(
   protocol: PluginProtocolVersion,
   declares: PluginContributionDeclarations,
 ): void {
+  if (
+    declares.surfaces.some((surface) => surface.conversationMenu !== undefined) &&
+    below(protocol, { major: 1, minor: 12 })
+  ) {
+    fail('toposPlugin.declares.surfaces.conversationMenu 需要协议至少为 1.12。');
+  }
   const used = declares.storage !== undefined || declares.internalTerms !== undefined;
   const { major, minor } = DECLARED_INTERNALS_MIN_PROTOCOL;
   if (used && (protocol.major < major || (protocol.major === major && protocol.minor < minor))) {
@@ -293,6 +300,7 @@ function contributionsOf(value: unknown): PluginContributionDeclarations {
 
 function sourceDeclarationsOf(raw: Record<string, unknown>): PluginContributionDeclarations {
   return Object.freeze({
+    ...modelProviderDeclarations(raw),
     tools: parseToolDeclarations(raw.tools),
     prompts: arrayOf(raw.prompts, 'toposPlugin.declares.prompts'),
     controls: stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
@@ -355,7 +363,7 @@ function sourceDeclarationsOf(raw: Record<string, unknown>): PluginContributionD
       ? {}
       : { derivedSessions: parseDerivedSessionDeclarations(raw.derivedSessions) }),
     ...(raw.metrics === undefined ? {} : { metrics: parseMetricDeclarations(raw.metrics) }),
-    ...(raw.storage === undefined ? {} : { storage: parseStorageDeclarations(raw.storage) }),
+    ...storageDeclarationsOf(raw),
     ...(raw.internalTerms === undefined
       ? {}
       : { internalTerms: parseInternalTermsDeclarations(raw.internalTerms) }),
@@ -449,27 +457,6 @@ function expertPackageMigrationsOf(
   return Object.freeze(migrations);
 }
 
-function catalogsOf(value: unknown): readonly PluginCatalogDeclaration[] {
-  if (value === undefined) {
-    return Object.freeze([]);
-  }
-  const catalogs = arrayOf(value, 'toposPlugin.declares.catalogs').map((item, index) => {
-    const name = `toposPlugin.declares.catalogs[${index}]`;
-    const raw = objectOf(item, name);
-    rejectUnknown(raw, CATALOG_KEYS, name);
-    return Object.freeze({
-      id: stringOf(raw.id, `${name}.id`),
-      ...(raw.projectionTarget === undefined
-        ? {}
-        : { projectionTarget: stringOf(raw.projectionTarget, `${name}.projectionTarget`) }),
-    });
-  });
-  if (new Set(catalogs.map(({ id }) => id)).size !== catalogs.length) {
-    return fail('toposPlugin.declares.catalogs 的 id 不得重复。');
-  }
-  return Object.freeze(catalogs);
-}
-
 function cliCommandOf(value: unknown, index: number): PluginCliCommandDeclaration {
   const name = `toposPlugin.declares.cliCommands[${index}]`;
   const raw = objectOf(value, name);
@@ -479,10 +466,6 @@ function cliCommandOf(value: unknown, index: number): PluginCliCommandDeclaratio
     title: stringOf(raw.title, `${name}.title`),
     description: stringOf(raw.description, `${name}.description`),
   });
-}
-
-function openObject(value: unknown, name: string): Readonly<Record<string, unknown>> | undefined {
-  return value === undefined ? undefined : Object.freeze({ ...objectOf(value, name) });
 }
 
 /** 解析 package.json 文本；解析阶段不读取文件，也不执行任何插件入口。 */
@@ -502,20 +485,19 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
   const runtime = objectOf(raw.runtime, 'toposPlugin.runtime');
   rejectUnknown(runtime, ['entry', 'nativeCapabilities'], 'toposPlugin.runtime');
   const annotations = openObject(raw.annotations, 'toposPlugin.annotations');
-  const extensions = openObject(raw.extensions, 'toposPlugin.extensions');
-  if (extensions !== undefined) {
-    rejectUnknown(extensions, ['metadata'], 'toposPlugin.extensions');
-  }
-  const metadata = openObject(extensions?.metadata, 'toposPlugin.extensions.metadata');
+  const extensions = extensionsOf(raw.extensions);
   const protocol = protocolOf(raw.protocol);
   const declares = contributionsOf(raw.declares);
+  assertConnectionControlOwnership(declares.controls);
   assertProtocolCoversDeclares(protocol, declares);
   const migration = parsePluginMigrationDeclaration(raw.migration);
   const nativeCapabilities = parseProcessCapabilityRequests(runtime.nativeCapabilities);
   return Object.freeze({
+    connection: parseConnectionDeclaration(raw.connection),
     id: stringOf(pkg.name, 'name'),
     version: stringOf(pkg.version, 'version'),
     protocol,
+    ...(raw.network === undefined ? {} : { network: networkOf(raw.network, protocol) }),
     runtime: Object.freeze({
       entry: packagePathOf(runtime.entry, 'toposPlugin.runtime.entry'),
       ...(runtime.nativeCapabilities === undefined ? {} : { nativeCapabilities }),
@@ -524,8 +506,6 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
     capability: capabilityOf(raw.capability, stringOf(pkg.name, 'name')),
     declares,
     ...(annotations === undefined ? {} : { annotations }),
-    ...(extensions === undefined
-      ? {}
-      : { extensions: Object.freeze(metadata === undefined ? {} : { metadata }) }),
+    ...(extensions === undefined ? {} : { extensions }),
   });
 }

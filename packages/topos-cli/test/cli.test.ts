@@ -4,7 +4,19 @@
  * 退出码在这个阶段就上锁，是因为**它是对外契约**：评测脚本靠码 3 与码 0 的区分
  * 来判负。哪怕命令面还没接上，这张表的形状也不该等到那时候才定。
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { makeHome, type TempHome } from '@test/fixtures/agent-home.js';
+
+let isolatedHome: TempHome;
+beforeEach(() => {
+  isolatedHome = makeHome();
+});
+afterEach(async () => {
+  await isolatedHome.cleanup();
+});
+function cliDeps() {
+  return { env: isolatedHome.env(), homedir: isolatedHome.home };
+}
 
 import { runCli } from '@/cli.js';
 import { EXIT_CODES, isSuccessExit } from '@/exit-codes.js';
@@ -51,14 +63,14 @@ describe('退出码表', () => {
 describe('命令行入口', () => {
   it('--version 打印版本并以 0 结束', async () => {
     const { io, out } = capture();
-    await expect(runCli(['--version'], io)).resolves.toBe(EXIT_CODES.OK);
+    await expect(runCli(['--version'], io, cliDeps())).resolves.toBe(EXIT_CODES.OK);
     expect(out).toEqual([CLI_VERSION]);
   });
 
   it('--help 打印用法，且用法里含退出码表', async () => {
     const { io, out } = capture();
 
-    await expect(runCli(['--help'], io)).resolves.toBe(EXIT_CODES.OK);
+    await expect(runCli(['--help'], io, cliDeps())).resolves.toBe(EXIT_CODES.OK);
 
     expect(out).toHaveLength(1);
     // 码 3 与码 0 的区分是对外契约，用法里必须写着它。
@@ -76,7 +88,11 @@ describe('命令行入口', () => {
   it('裸 topos 没有交互终端时以非零码收场，并说清缺的是什么', async () => {
     const { io, out, err } = capture();
 
-    const code = await runCli([], io, { env: ENDPOINT_ENV, isTty: false });
+    const code = await runCli([], io, {
+      ...cliDeps(),
+      env: isolatedHome.env(ENDPOINT_ENV),
+      isTty: false,
+    });
 
     expect(code).not.toBe(EXIT_CODES.OK);
     expect(out).toEqual([]);
@@ -85,13 +101,15 @@ describe('命令行入口', () => {
 
   it('未知参数返回码 2（参数错误），且提示走标准错误而不是标准输出', async () => {
     const { io, out, err } = capture();
-    await expect(runCli(['--nope'], io)).resolves.toBe(EXIT_CODES.USAGE);
+    await expect(runCli(['--nope'], io, cliDeps())).resolves.toBe(EXIT_CODES.USAGE);
     expect(out).toEqual([]);
     expect(err.join('')).toContain('--nope');
   });
 
   it('未知子命令不冒充成功——它走的是参数错误这条路', async () => {
     const { io } = capture();
-    await expect(runCli(['definitely-not-a-command'], io)).resolves.toBe(EXIT_CODES.USAGE);
+    await expect(runCli(['definitely-not-a-command'], io, cliDeps())).resolves.toBe(
+      EXIT_CODES.USAGE,
+    );
   });
 });

@@ -1,4 +1,4 @@
-import { File, FilmStrip, Image as ImageIcon, X } from '@phosphor-icons/react';
+import { File, Film as FilmStrip, Image as ImageIcon, X } from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
 import { useContext, useEffect, useRef, useState, type SyntheticEvent } from 'react';
 

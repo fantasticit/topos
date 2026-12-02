@@ -346,7 +346,7 @@ Claude Code 成员，成员一件都没做成，黑板留言原文——
 随后团长自己去读同一目录，两次审批**在时限内无人应答、按拒绝处理**（审计里
 `decision: denied`，会话里两条 `权限审批在时限内没有得到应答`）。
 
-**边界定在了错的地方**：工作区根是资料目录（`~/Documents/custw`），编码任务在代码仓里，
+**边界定在了错的地方**：工作区根是资料目录（`~/Documents/<user>`），编码任务在代码仓里，
 而 Agent 档案上没有任何一格说得出"这个 Agent 在哪儿干活"。
 
 ### 为什么这条修得动、且不依赖审批
@@ -506,7 +506,7 @@ S18 引入 `tool` 匹配器时把它**限死在会话作用域**，理由是「�
 
 - [x] `SurfaceContext.onPickFolder`：宿主给不出绝对路径时**不给这一格**——浏览器的
       `showDirectoryPicker` 只拿得到目录名，交上来的会是 `project` 而不是
-      `/Users/me/project`。界面据"给没给"决定摆不摆那个按钮。
+      `<home>/project`。界面据"给没给"决定摆不摆那个按钮。
 - [x] 表单在工作目录输入框的 addon 位加一个选择按钮；取消选择时**保留原值**
       （取消不是清空，那是两件事）。
 - [x] Wire：`WorkspaceRoutes` 按 `canPickFolderPath(window)` 交出 `pickFolderPath`，

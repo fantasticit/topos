@@ -53,6 +53,10 @@ async function startProfile(profile: string): Promise<PluginRuntimeHost> {
 describe('发行清单 desktop 的 control 贡献', () => {
   it('清单声明的每个 control 方法都注册成平台契约形状', async () => {
     const host = await startProfile('desktop');
+    const disabled = host.catalog.filter((entry) => !entry.manifest.capability.defaultEnabled);
+    expect(disabled.length).toBeGreaterThan(0);
+    expect(disabled.every((entry) => entry.state === 'disabled')).toBe(true);
+    await host.setEnabledPluginIds(new Set(host.catalog.map((entry) => entry.manifest.id)));
     const declared = host.catalog.flatMap((entry) =>
       entry.manifest.declares.controls.map((method) => `${entry.manifest.id}#${method}`),
     );

@@ -1,20 +1,23 @@
+import { pageLocationPort } from '@/app/routing/surface-location-store.js';
+const collectionLocation = pageLocationPort('platform:catalog');
 import { useMemo } from 'react';
 
-import { CapabilityPane, PluginCommandsAlert } from '@/features/capabilities/index.js';
+import { PluginCollectionPage } from '@/features/capabilities/index.js';
+import type { HostBridge } from '@topos/ui/rpc.js';
 import {
   type PluginCommandsRead,
   type RejectedSlashCommand,
 } from '@/features/capabilities/model/index.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
-import { pluginConfigEntries, type PluginCatalogRow } from '@/features/capabilities/data/index.js';
-import styles from '../../shared/ui/panes.module.css';
-import { PluginCatalogPane } from './PluginCatalogPane.js';
+import { type PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import { placeRejections } from './plugin-command-placement.js';
-import { useRestoreConfigFocus } from './use-restore-focus.js';
 
 // eslint-disable-next-line complexity -- 插件页按能力来源渐进展示，可选端口均需独立降级。
 export function PluginsPane(props: {
+  readonly bridge?: HostBridge | undefined;
+  readonly modes?: readonly { readonly id: string; readonly label: string }[] | undefined;
+  readonly onMode?: ((id: string) => void) | undefined;
   /** 各个能力块（「内置插件」一组）。 */
   capabilities?: readonly CapabilityRow[];
   pluginCatalog?: readonly PluginCatalogRow[];
@@ -40,17 +43,6 @@ export function PluginsPane(props: {
   /** 刚从这个插件的配置二级页返回：挂载后把焦点还给它卡片上的「配置」按钮。 */
   restoreFocusTo?: string | undefined;
 }) {
-  const rootRef = useRestoreConfigFocus<HTMLElement>(props.restoreFocusTo);
-  const configEntries = useMemo(
-    () =>
-      new Map(
-        pluginConfigEntries(props.pluginCatalog ?? [], props.capabilities ?? []).map((entry) => [
-          entry.pluginId,
-          entry,
-        ]),
-      ),
-    [props.pluginCatalog, props.capabilities],
-  );
   const canToggle = props.onSetCapabilityEnabled !== undefined;
   const placed = useMemo(
     () =>
@@ -62,40 +54,21 @@ export function PluginsPane(props: {
       }),
     [props.commandRejections, props.pluginCatalog, props.capabilities, canToggle],
   );
-  const readFailed = props.pluginCommandsRead === 'failed' || props.pluginCommandsRead === 'stale';
+  const rejections = useMemo(() => new Map([...placed.catalog, ...placed.capability]), [placed]);
   return (
-    <section ref={rootRef} data-view="plugins" className={styles.pluginPage}>
-      {/*
-       * 页面本身已经由侧边栏「插件」确定位置，单一「插件」页签不再重复导航。
-       * 正文仍是一个单列栈：错误提示 → 可配置插件 → 内置插件。
-       */}
-      <div className={styles.pluginContent ?? ''} data-plugin-page-content="true">
-        {readFailed ? (
-          <PluginCommandsAlert
-            stale={props.pluginCommandsRead === 'stale'}
-            onRetry={props.onRetryPluginCommands}
-          />
-        ) : null}
-        <PluginCatalogPane
-          catalog={props.pluginCatalog ?? []}
-          knownPackageNames={(props.capabilities ?? []).map((capability) => capability.packageName)}
-          configEntries={configEntries}
-          onOpenConfig={props.onOpenPluginConfig}
-          commandRejections={placed.catalog}
-          orphanRejections={placed.orphan}
-        />
-        <CapabilityPane
-          capabilities={props.capabilities ?? []}
-          models={props.models ?? []}
-          commandRejections={placed.capability}
-          configEntries={configEntries}
-          onOpenConfig={props.onOpenPluginConfig}
-          {...(props.onSetCapabilityEnabled === undefined
-            ? {}
-            : { onSetEnabled: props.onSetCapabilityEnabled })}
-        />
-      </div>
-      <div data-store="false" data-remote-catalog="false" hidden />
-    </section>
+    <PluginCollectionPage
+      location={collectionLocation}
+      bridge={props.bridge}
+      catalog={props.pluginCatalog ?? []}
+      capabilities={props.capabilities ?? []}
+      onConfigure={props.onOpenPluginConfig}
+      onSetEnabled={props.onSetCapabilityEnabled}
+      read={props.pluginCommandsRead}
+      onRetryCommands={props.onRetryPluginCommands}
+      rejections={rejections}
+      orphans={placed.orphan}
+      modes={props.modes}
+      onMode={props.onMode}
+    />
   );
 }

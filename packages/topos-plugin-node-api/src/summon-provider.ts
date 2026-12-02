@@ -31,6 +31,8 @@ export interface PluginSummonProviderContext {
 
 /** 提供方对一个 id 的解释。 */
 export interface PluginSummonResolution {
+  /** 本次运行可用工具子集；缺省跟随宿主，空集合禁用全部工具。 */
+  readonly availableToolNames?: readonly string[] | undefined;
   /** 这一段对话换成谁的人格；不给即不换（例如一组：由提供方自己的运行贡献物化）。 */
   readonly persona?: AgentDefinition | undefined;
   /**

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { PluginManifestError, parseToposPluginManifest, pluginIdOf, pluginKeyOf } from '@/index.js';
+import {
+  CONNECTION_METHODS,
+  PluginManifestError,
+  parseToposPluginManifest,
+  pluginIdOf,
+  pluginKeyOf,
+} from '@/index.js';
 
 function manifest(overrides: Readonly<Record<string, unknown>> = {}): string {
   return JSON.stringify({
@@ -39,6 +45,30 @@ function manifest(overrides: Readonly<Record<string, unknown>> = {}): string {
 }
 
 describe('统一插件清单', () => {
+  it('网络清单只接受精确域名，不接受通配符、路径或附带凭证的地址', () => {
+    expect(
+      parseToposPluginManifest(
+        manifest({ protocol: '1.11', network: { hosts: ['localhost', '127.0.0.1:4801'] } }),
+      ).network?.hosts,
+    ).toEqual(['localhost', '127.0.0.1:4801']);
+    for (const host of ['*.localhost', 'localhost/path', 'user:pass@localhost']) {
+      expect(() =>
+        parseToposPluginManifest(manifest({ protocol: '1.11', network: { hosts: [host] } })),
+      ).toThrow();
+    }
+  });
+
+  it('维护贡献声明接受唯一标识并拒绝重复或越界标识', () => {
+    const source = JSON.parse(manifest()) as { toposPlugin: { declares: Record<string, unknown> } };
+    source.toposPlugin.declares.storageMaintenance = [{ id: 'sample-cache-entries' }];
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.storageMaintenance).toEqual([
+      { id: 'sample-cache-entries' },
+    ]);
+    source.toposPlugin.declares.storageMaintenance = [{ id: '../unsafe' }];
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+    source.toposPlugin.declares.storageMaintenance = [{ id: 'cache' }, { id: 'cache' }];
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+  });
   it('预览提供方声明需使用唯一的稳定标识', () => {
     const source = JSON.parse(manifest()) as { toposPlugin: { declares: Record<string, unknown> } };
     source.toposPlugin.declares.previewProviders = [{ id: 'local-preview' }];
@@ -753,4 +783,13 @@ it('运行期反馈界面可以独立于当前路由声明', () => {
   ];
   const parsed = parseToposPluginManifest(JSON.stringify(source));
   expect(parsed.declares.surfaces).toMatchObject([{ id: 'feedback', slot: 'app-feedback' }]);
+});
+
+it('连接协议方法保留给通用贡献，清单不得将其声明为插件 control', () => {
+  const raw = JSON.parse(manifest());
+  raw.toposPlugin.connection = { kind: 'apiKey' };
+  raw.toposPlugin.declares.controls = [...CONNECTION_METHODS];
+  expect(() => parseToposPluginManifest(JSON.stringify(raw))).toThrow(PluginManifestError);
+  raw.toposPlugin.declares.controls = [];
+  expect(parseToposPluginManifest(JSON.stringify(raw)).connection).toEqual({ kind: 'apiKey' });
 });

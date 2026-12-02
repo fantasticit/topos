@@ -107,7 +107,7 @@ async function runWith(
     await settled;
     return transport.requests;
   } finally {
-    host.dispose();
+    await host.dispose();
   }
 }
 

@@ -1,0 +1,86 @@
+.card {
+  position: relative;
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  /* 公开卡片表面角色：普通主题为卡片实底，图片主题随壁纸可见度取半透明，边框与次要文字同步切换。 */
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+  color: hsl(var(--foreground));
+  animation: enter 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+.card[data-leaving='true'] {
+  animation: leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.card strong {
+  margin-top: 4px;
+  padding-right: 12px;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.card p {
+  margin: 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+}
+.card .close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+}
+.card .notes {
+  height: auto;
+  min-height: 32px;
+  padding: 0;
+  appearance: none;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: hsl(var(--brand));
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: normal;
+}
+.card button:focus-visible {
+  outline: 2px solid hsl(var(--foreground));
+  outline-offset: 2px;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .card[data-leaving='true'] {
+    animation: none;
+  }
+  .card[data-leaving='true'] {
+    display: none;
+  }
+}

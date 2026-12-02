@@ -1,6 +1,6 @@
 import { stopAfterStartup } from './process-shutdown.js';
 import os from 'node:os';
-import path, { resolve } from 'node:path';
+import { resolve } from 'node:path';
 
 import { readBootstrap, settleCleanup, type BootstrapDeps } from '@topos/core';
 import { createNodeProcessRunner } from '@topos/core/deploy';
@@ -31,6 +31,7 @@ import { daemonHeartbeatPath } from '@topos/core/health';
 import {
   captureStderr,
   createRotatingLog,
+  daemonLogPath,
   startHeartbeat,
   supervisionFromArgv,
   type HeartbeatController,
@@ -49,6 +50,9 @@ import { createPhaseLog, type PhaseMark } from './startup-timeline.js';
 import { scheduleCompileCacheFlush } from './compile-cache.js';
 import { mintToken } from './token.js';
 import { DEFAULT_USER_ID } from './types.js';
+import { createLocalHistoryMaintenance } from '@topos/core/deploy';
+import { runPendingStorageMaintenance } from './storage/history-startup.js';
+import { closeStorageAndBackgroundServices } from './storage/service.js';
 
 export interface StartupTarget {
   /** 数据根。 */
@@ -302,9 +306,7 @@ export function createDesktopHost(
  * 排障日志的落点。**在数据根之下**——用户备份数据根时它跟着走，而系统临时目录
  * 会在重启时被清掉，恰好清掉的是"上一次它是怎么没的"。
  */
-export function daemonLogPath(home: string): string {
-  return path.join(home, 'logs', 'daemon.log');
-}
+export { daemonLogPath } from './health/index.js';
 
 /**
  * 调度主循环多久推进一次。
@@ -457,11 +459,12 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     unwind.push(restoreRoot);
     const catalogRoot =
       options.pluginCatalogRoot ?? nonBlank(options.env?.TOPOS_PLUGIN_CATALOG_ROOT);
+    await createLocalHistoryMaintenance(target.home).recover();
     const plugins = await startDaemonPlugins({ options, target, catalogRoot, mark, stderr, log });
     mark('startup.plugins', { plugins: plugins.catalog.length });
     const hostRef: { current?: ToposHost } = {};
     unwind.push(async () => {
-      await hostRef.current?.closePluginBackgroundServices();
+      await closeStorageAndBackgroundServices(hostRef.current);
       await plugins.revoke();
       await hostRef.current?.dispose();
     });
@@ -475,6 +478,7 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
         options.processPolicy ?? createLocalProcessPolicy(options.pluginCatalog ?? plugins.catalog),
     });
     hostRef.current = host;
+    await runPendingStorageMaintenance(host);
     const settling = createPluginSettling(host, {
       deferred: options.deferPluginActivation === true,
       activate: async () => {
@@ -692,7 +696,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
   mark('startup.ready');
   const stop = createDaemonStop(
     {
-      closeBackgroundServices: () => host.closePluginBackgroundServices(),
+      closeBackgroundServices: () => closeStorageAndBackgroundServices(host),
       revokePlugins: () => plugins.revoke(),
       sealBook: () => book.seal(),
       shutdownHost: () =>

@@ -17,6 +17,21 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
      */
     alias: {
+      '@topos/core/session-history': path.resolve(
+        __dirname,
+        '../topos-core/src/session-history.ts',
+      ),
+      '@topos/plugin-node-api/node': path.resolve(
+        __dirname,
+        '../topos-plugin-node-api/src/node/index.ts',
+      ),
+      '@topos/plugin-node-api': path.resolve(__dirname, '../topos-plugin-node-api/src/index.ts'),
+      // 跨包窗口协议回归读取公开源码，避免测试依赖过期构建产物。
+      '@topos/plugin-ui-api/surface-lifecycle': path.resolve(
+        __dirname,
+        '../topos-plugin-ui-api/src/surface-lifecycle.ts',
+      ),
+      '@topos/core/testing': path.resolve(__dirname, '../topos-core/src/testing/index.ts'),
       '@topos/plugin-contract': path.resolve(__dirname, '../topos-plugin-contract/src/index.ts'),
       '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
       '@test': path.resolve(__dirname, './test'),

@@ -1,7 +1,7 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Card } from 'antd';
 import { Button } from '@topos/ui/controls.js';
-import { PencilSimple } from '@phosphor-icons/react';
+import { PenLine as PencilSimple } from '@topos/ui/icons.js';
 import { useMemo, useState } from 'react';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
@@ -208,7 +208,7 @@ function SummonCardTile(props: {
 }) {
   const { card } = props;
   const tone = toneOfName(card.id);
-  const lines = summonLinesOf(card);
+  const lines = summonLinesOf({ ...card, displayName: card.displayName?.trim() || '未命名对象' });
   const blurb = summonBlurbOf(card);
   const tags = summonTagsOf(card);
   return (
@@ -261,7 +261,7 @@ function SummonCardTile(props: {
             htmlType="button"
             className={styles.cardEditBtn ?? ''}
             aria-label={`编辑 ${card.kind === 'group' ? 'Agent 小队' : 'Agent'} ${
-              card.displayName ?? card.id
+              card.displayName?.trim() || '未命名对象'
             }`}
             data-summon-edit={card.id}
             icon={<PencilSimple size={15} />}
@@ -272,7 +272,7 @@ function SummonCardTile(props: {
       {card.removable === true && props.onRemove !== undefined ? (
         <RemoveControl
           id={card.id}
-          label={`${card.kind === 'expert' ? 'Agent' : 'Agent 小队'} ${card.id}`}
+          label={`${card.kind === 'expert' ? 'Agent' : 'Agent 小队'} ${lines.title}`}
           scope="summon"
           message={
             card.kind === 'group'

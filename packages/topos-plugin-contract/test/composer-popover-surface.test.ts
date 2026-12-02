@@ -105,3 +105,26 @@ describe('输入框工具条浮层的收起请求', () => {
     expect(parseSurfacePlatformRequest('surface.dismiss', null)).toBeNull();
   });
 });
+
+it('浮层扩展声明入口位置，拒收跨槽与跨布局字段', () => {
+  const addon = {
+    id: 'status-pane',
+    title: '状态',
+    icon: 'circle',
+    slot: 'composer-addon',
+    layout: 'popover',
+    entry: 'dist/surface.js',
+    lifecycle: 'runtime',
+  };
+  for (const composerTrigger of ['status', 'menu']) {
+    const parsed = parseToposPluginManifest(manifestWith({ ...addon, composerTrigger }));
+    expect(parsed.declares.surfaces[0]).toMatchObject({ composerTrigger });
+  }
+  for (const invalid of [
+    { composerTrigger: 'other' },
+    { composerTrigger: 'status', layout: 'inline' },
+    { composerTrigger: 'status', slot: 'route', layout: 'page' },
+  ]) {
+    expect(() => parseToposPluginManifest(manifestWith({ ...addon, ...invalid }))).toThrow();
+  }
+});

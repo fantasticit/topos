@@ -1,0 +1,33 @@
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  min-width: 0;
+}
+.title > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  line-height: 24px;
+}
+
+.lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lockup > :first-child {
+  flex: none;
+}
+
+.title:global(.ant-btn) {
+  margin-inline-start: -1px;
+}

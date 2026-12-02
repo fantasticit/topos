@@ -36,40 +36,46 @@ export async function startDaemonPlugins(parts: DaemonPluginParts): Promise<Plug
   // 随发行物目录不逐字节重算：理由与判据见 `topos-bundled-catalog-trust`。判错会退回冷启动
   // 几十秒的旧行为而没有任何一处会说，所以这次走的是哪一种要进日志。
   const verification = await catalogVerificationOf(options, catalogRoot, mark);
-  const plugins = await startFilesystemPluginRuntimeHost({
-    ...(catalogRoot === undefined || verification === undefined
-      ? {}
-      : { bundledRoot: catalogRoot, bundledContentVerification: verification }),
-    localRoot: path.join(target.home, 'plugins'),
-    // 本地包等宿主读到用户启停偏好后再载入，覆盖同步与延后两种启动模式。
-    enabled: (manifest, source) =>
-      source === 'local'
-        ? options.deferPluginActivation === true
-        : manifest.capability.defaultEnabled,
-    // 插件伪造投影被守卫丢弃时留一行痕（经 stderr 捕获进 sidecar 日志），不带事件载荷。
-    onProjectionDropped: (notice) => {
-      stderr.write(projectionDroppedLogLine(notice));
-    },
-    // 只进日志，不走 stderr：28 行耗时不该出现在 `topos daemon start` 的终端里。
-    onStartupTrace: (line) => {
-      log.write(`[topos-host] plugin-trace ${line}`);
-    },
-    ...(options.deferPluginActivation === true ? { deferActivation: true } : {}),
-    beforeActivation: async (catalog) => {
-      const migrationContext = createProcessContext({ home: target.home });
-      try {
-        return migrationBlocksOf(await runPluginMigrations(migrationContext.docs, catalog));
-      } finally {
-        migrationContext.dispose();
+  const installationContext = createProcessContext({ home: target.home });
+  try {
+    const plugins = await startFilesystemPluginRuntimeHost({
+      ...(catalogRoot === undefined || verification === undefined
+        ? {}
+        : { bundledRoot: catalogRoot, bundledContentVerification: verification }),
+      localRoot: path.join(target.home, 'plugins'),
+      installationDocs: installationContext.docs,
+      // 本地包等宿主读到用户启停偏好后再载入，覆盖同步与延后两种启动模式。
+      enabled: (manifest, source) =>
+        source === 'local'
+          ? options.deferPluginActivation === true
+          : manifest.capability.defaultEnabled,
+      // 插件伪造投影被守卫丢弃时留一行痕（经 stderr 捕获进 sidecar 日志），不带事件载荷。
+      onProjectionDropped: (notice) => {
+        stderr.write(projectionDroppedLogLine(notice));
+      },
+      // 只进日志，不走 stderr：28 行耗时不该出现在 `topos daemon start` 的终端里。
+      onStartupTrace: (line) => {
+        log.write(`[topos-host] plugin-trace ${line}`);
+      },
+      ...(options.deferPluginActivation === true ? { deferActivation: true } : {}),
+      beforeActivation: async (catalog) => {
+        const migrationContext = createProcessContext({ home: target.home });
+        try {
+          return migrationBlocksOf(await runPluginMigrations(migrationContext.docs, catalog));
+        } finally {
+          migrationContext.dispose();
+        }
+      },
+    });
+    for (const diagnostic of plugins.diagnostics) {
+      if (diagnostic.source === 'local') {
+        log.write(`[topos-host] plugin-local ${diagnostic.packageRoot}：${diagnostic.reason}`);
       }
-    },
-  });
-  for (const diagnostic of plugins.diagnostics) {
-    if (diagnostic.source === 'local') {
-      log.write(`[topos-host] plugin-local ${diagnostic.packageRoot}：${diagnostic.reason}`);
     }
+    return plugins;
+  } finally {
+    installationContext.dispose();
   }
-  return plugins;
 }
 
 /**

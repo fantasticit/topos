@@ -1,0 +1,4 @@
+变异命令：pnpm --filter @topos/app exec vitest run test/app/composition/module-root-navigation.test.tsx
+将 platform:catalog 的 null 重置改为保留原值：1 failed | 1 passed（2 条），退出码 1。
+恢复原始字节，SHA-256：908cecc780ec8a2c0323e88f8ab91cdc775805d5b5f16a68329711f3d422bef6。
+之后受影响应用用例重新通过；变异文件未留在工作区。

@@ -1,0 +1,6 @@
+.notice {
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-settings-hint);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}

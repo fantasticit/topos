@@ -5,6 +5,21 @@ import { emptyLive, reduceLive } from '@/app/composition/live-state.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 describe('模型管理动作', () => {
+  it.each([
+    'model.presentation.get',
+    'model.group.history',
+    'model.group.upsert',
+    'model.exchange.preview',
+    'model.local-import.scan',
+    'model.managed.status',
+  ])('%s 不读取全局模型目录或重置其他工作区状态', async (method) => {
+    const result = { revision: 1 };
+    const bridge = { call: vi.fn(async () => result) } as unknown as HostBridge;
+    const dispatch = vi.fn();
+    await expect(runModelAction(bridge, method, {}, dispatch)).resolves.toBe(result);
+    expect(bridge.call).toHaveBeenCalledTimes(1);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
   it('写入后刷新模型与能力状态，但不自行切换全局默认模型', async () => {
     const calls: string[] = [];
     const bridge = {

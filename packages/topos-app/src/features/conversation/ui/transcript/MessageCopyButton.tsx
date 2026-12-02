@@ -1,5 +1,8 @@
+import { MessageSpeechAction } from '@topos/ui/shared/ui/MessageSpeechAction.js';
+import { Check, Copy, TriangleAlert } from '@topos/ui/icons.js';
+import { MessageCommentAction } from './MessageCommentAction.js';
+import { MessageHistoryActions } from './MessageHistoryActions.js';
 import { Button } from '@topos/ui/controls.js';
-import { Check, Copy, Warning } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
@@ -42,6 +45,8 @@ export function MessageCopyButton(props: {
    */
   readonly text: string | (() => string);
   readonly label: string;
+  readonly messageId?: string;
+  readonly allowComment?: boolean;
   readonly copiedLabel: string;
   /** 这一侧自己的钉子（`data-copy-row` / `data-copy-user-message`），原样铺到按钮上。 */
   readonly marker: Readonly<Record<string, string>>;
@@ -94,6 +99,15 @@ export function MessageCopyButton(props: {
           );
         }}
       />
+      {props.messageId && props.allowComment !== false ? (
+        <MessageCommentAction text={props.text} messageId={props.messageId} />
+      ) : null}
+      {'data-copy-row' in props.marker ? <MessageSpeechAction text={props.text} /> : null}
+      {'data-copy-row' in props.marker || 'data-copy-user-message' in props.marker ? (
+        <MessageHistoryActions
+          role={'data-copy-user-message' in props.marker ? 'user' : 'assistant'}
+        />
+      ) : null}
       <span className={styles.copyStatus} role="status">
         {copy === undefined ? null : (
           <span key={attempts.current}>{copy.ok ? props.copiedLabel : '未能复制，请重试。'}</span>
@@ -107,5 +121,5 @@ function CopyResult(props: { readonly ok: boolean | undefined }) {
   if (props.ok === true) {
     return <Check size={14} className={styles.copiedIcon} />;
   }
-  return props.ok === false ? <Warning size={14} /> : <Copy size={14} />;
+  return props.ok === false ? <TriangleAlert size={14} /> : <Copy size={14} />;
 }

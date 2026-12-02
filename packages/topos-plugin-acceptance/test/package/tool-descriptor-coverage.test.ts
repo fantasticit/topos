@@ -36,8 +36,8 @@ describe('插件工具展示描述迁移棘轮', () => {
         (count, { manifest }) => count + manifest.declares.tools.length,
         0,
       ),
-      // 新增历史检索工具已完整声明展示描述，存量缺失名单保持不变。
-    ).toBe(54);
+      // 合并历史检索工具与已撤销能力的移除，完整描述欠账保持为零。
+    ).toBe(55);
     expect(Object.keys(ALLOWED_MISSING_TOOL_DESCRIPTORS)).toHaveLength(0);
     expect(Object.values(ALLOWED_MISSING_TOOL_DESCRIPTORS).flat()).toHaveLength(0);
   });

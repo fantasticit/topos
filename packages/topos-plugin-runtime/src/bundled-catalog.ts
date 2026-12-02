@@ -1,6 +1,7 @@
 import path from 'node:path';
 
 import {
+  DECLARATION_KEYS,
   parseToposPluginManifest,
   pluginKeyOf,
   type ToposPluginManifest,
@@ -26,18 +27,7 @@ const CATALOG_ENTRY_KEYS = [
   'policy',
   'dependencyClosure',
 ] as const;
-const MANIFEST_KEYS = [
-  'id',
-  'version',
-  'protocol',
-  'runtime',
-  'compat',
-  'migration',
-  'capability',
-  'declares',
-  'annotations',
-  'extensions',
-] as const;
+const MANIFEST_KEYS = ['id', 'version', 'compat', ...DECLARATION_KEYS] as const;
 
 export interface PluginDistributionSelection {
   readonly package: string;
@@ -327,13 +317,12 @@ function manifestOf(value: unknown, name: string): ToposPluginManifest {
       version: stringOf(raw.version, `${name}.version`),
       toposPlugin: {
         protocol: `${String(protocol.major)}.${String(protocol.minor)}`,
-        runtime: raw.runtime,
+        ...Object.fromEntries(
+          DECLARATION_KEYS.filter((key) => key !== 'protocol' && raw[key] !== undefined).map(
+            (key) => [key, raw[key]],
+          ),
+        ),
         ...(raw.compat === undefined ? {} : { compat: raw.compat }),
-        ...(raw.migration === undefined ? {} : { migration: raw.migration }),
-        capability: raw.capability,
-        declares: raw.declares,
-        ...(raw.annotations === undefined ? {} : { annotations: raw.annotations }),
-        ...(raw.extensions === undefined ? {} : { extensions: raw.extensions }),
       },
     }),
   );

@@ -1,6 +1,11 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { SURFACE_PROPERTIES } from '@topos/plugin-contract';
 
 import { pushSurfaceAppearance } from '@/app/routing/plugin-surface-appearance-push.js';
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 it('仅控件风格或动效改变也推送新序号，切回后显式发送默认值', async () => {
   const root = document.createElement('div');
@@ -27,4 +32,69 @@ it('仅控件风格或动效改变也推送新序号，切回后显式发送默�
   root.dataset.motion = 'system';
   await Promise.resolve();
   expect(postMessage).toHaveBeenCalledTimes(4);
+});
+
+it('表面闭集随根样式变化重新解析，停用后撤销观察', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  let snapshot = 'rgb(10, 20, 30)';
+  vi.stubGlobal('getComputedStyle', () => ({
+    getPropertyValue: () => 'var(--base)',
+    backgroundColor: snapshot,
+  }));
+  const postMessage = vi.fn();
+  const stop = pushSurfaceAppearance({ postMessage } as unknown as MessagePort, root, vi.fn());
+  const before = postMessage.mock.lastCall?.[0].surfaces;
+  snapshot = 'rgb(30, 20, 10)';
+  root.style.setProperty('--base', snapshot);
+  await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2));
+  expect(postMessage.mock.lastCall?.[0].surfaces).not.toEqual(before);
+  stop();
+  root.style.setProperty('--base', 'initial');
+  await Promise.resolve();
+  expect(postMessage).toHaveBeenCalledTimes(2);
+  root.remove();
+});
+
+it('仅系统材质偏好变化时也更新表面，关闭端口撤销媒体监听', () => {
+  let snapshot = 'rgb(10, 20, 30)';
+  const listeners = new Set<() => void>();
+  const remove = vi.fn((_: string, listener: () => void) => listeners.delete(listener));
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    () =>
+      ({
+        addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+        removeEventListener: remove,
+      }) as unknown as MediaQueryList,
+  );
+  vi.stubGlobal('getComputedStyle', () => ({
+    getPropertyValue: (name: string) => (name === '--surface-card' ? 'var(--base)' : ''),
+    backgroundColor: snapshot,
+  }));
+  const postMessage = vi.fn();
+  const root = document.createElement('div');
+  const stop = pushSurfaceAppearance({ postMessage } as unknown as MessagePort, root, vi.fn());
+  snapshot = 'rgb(30, 20, 10)';
+  listeners.forEach((listener) => listener());
+  expect(postMessage.mock.lastCall?.[0].surfaces['--surface-card']).toBe(snapshot);
+  stop();
+  expect(remove).toHaveBeenCalledTimes(3);
+  expect(listeners.size).toBe(0);
+});
+
+it('跨文档表面先通过实际颜色属性解析，消息不携带变量依赖', () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const postMessage = vi.fn();
+  vi.stubGlobal('getComputedStyle', (element: HTMLElement) => ({
+    getPropertyValue: () => 'hsl(var(--background) / 0.98)',
+    backgroundColor: element === root ? '' : 'rgba(240, 240, 235, 0.98)',
+  }));
+  const stop = pushSurfaceAppearance({ postMessage } as unknown as MessagePort, root, vi.fn());
+  const values = Object.values(postMessage.mock.lastCall?.[0].surfaces ?? {});
+  expect(values.length).toBe(SURFACE_PROPERTIES.length);
+  expect(values.every((value) => typeof value === 'string' && !value.includes('var('))).toBe(true);
+  expect(root.childElementCount).toBe(0);
+  stop();
+  root.remove();
 });

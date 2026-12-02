@@ -28,7 +28,7 @@
 .center select {
   padding: 10px;
   color: hsl(var(--foreground));
-  background: hsl(var(--card));
+  background: var(--surface-input);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-control);
 }
@@ -56,9 +56,9 @@
   flex-direction: column;
   gap: 14px;
   padding: var(--card-padding);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
   min-width: 0;
 }
 .actions {
@@ -158,7 +158,7 @@ dl.details {
   padding: 16px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-input);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -249,7 +249,7 @@ dl.details {
   padding: 20px;
 }
 .center > .grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
 }
 .catalogSkeleton {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -262,7 +262,7 @@ dl.details {
 }
 .skeletonCard > span {
   border-radius: var(--radius-control);
-  background: hsl(var(--muted));
+  background: var(--surface-card);
 }
 .skeletonCard > span:first-child {
   width: 44%;
@@ -272,8 +272,8 @@ dl.details {
   height: 32px;
   align-self: end;
 }
-@media (max-width: 720px) {
-  .catalogSkeleton {
+@media (max-width: 900px) {
+  .center > .grid {
     grid-template-columns: 1fr;
   }
 }
@@ -349,7 +349,7 @@ dl.details {
   padding: 0;
   height: auto;
   min-width: 0;
-  border: none;
+  border-color: transparent;
   background: transparent;
   font: inherit;
   color: inherit;
@@ -389,22 +389,38 @@ dl.details {
 .profileFooter {
   display: flex;
   align-items: center;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: auto;
+  min-width: 0;
+}
+.profileSecondaryActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+/* 插画控件包装使用 display:contents，保存按钮仍参与底栏布局。 */
+:is(.profileFooter, .profileFooter > :global(.illustrated-control)) > :global(.ant-btn) {
+  flex: none;
+  margin-inline-start: auto;
 }
 .iconButton {
   width: 32px;
+  min-width: 32px;
   height: 32px;
+  padding: 0;
   flex-shrink: 0;
   color: hsl(var(--foreground) / 0.65);
 }
 .saveFeedback {
-  flex: 1;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 4px;
-  margin-right: 8px;
+  min-width: 0;
   font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.65);
 }

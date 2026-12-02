@@ -71,7 +71,7 @@ describe('列出已归档任务', () => {
       expect(page.tasks[0]?.title).toBe('重做插件卡片');
       expect(page.tasks[0]?.archivedAt).toBeTypeOf('number');
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -93,7 +93,7 @@ describe('列出已归档任务', () => {
 
       expect(page.tasks.map((one) => one.sessionId)).toEqual(['newer', 'older']);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -114,7 +114,7 @@ describe('列出已归档任务', () => {
       expect(page.tasks.map((one) => one.sessionId)).toEqual(['dated', 'old-mark']);
       expect(page.tasks[1]?.archivedAt).toBeUndefined();
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -139,7 +139,7 @@ describe('列出已归档任务', () => {
       expect(page.tasks.map((one) => one.sessionId)).toEqual(['s1']);
     } finally {
       vi.restoreAllMocks();
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -151,7 +151,7 @@ describe('列出已归档任务', () => {
 
       expect((await listArchivedTasks(host, 'w1')).tasks).toEqual([]);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -168,7 +168,7 @@ describe('列出已归档任务', () => {
 
       expect(page.tasks.map((one) => one.workspaceId).sort()).toEqual(['w1', 'w2']);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 });
@@ -186,7 +186,7 @@ describe('恢复已归档任务', () => {
       expect((await host.listSessions('w1')).map((one) => one.sessionId)).toContain('s1');
       expect((await listArchivedTasks(host, 'w1')).tasks).toEqual([]);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 });
@@ -205,7 +205,7 @@ describe('永久删除已归档任务', () => {
       expect((await listArchivedTasks(host, 'w1')).tasks).toEqual([]);
       expect((await host.listSessions('w1')).map((one) => one.sessionId)).not.toContain('s1');
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -221,7 +221,7 @@ describe('永久删除已归档任务', () => {
 
       expect(await readdir(dir)).not.toEqual([]);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 });
@@ -242,7 +242,7 @@ describe('归档之后又被用起来', () => {
       expect((await listArchivedTasks(host, 'w1')).tasks).toEqual([]);
       expect((await host.listSessions('w1')).map((one) => one.sessionId)).toContain('s1');
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -271,7 +271,7 @@ describe('归档之后又被用起来', () => {
       ]);
       expect((await host.listSessions('w1')).map((one) => one.sessionId)).not.toContain('s1');
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -290,7 +290,7 @@ describe('归档之后又被用起来', () => {
         await readdir(path.join((await host.workspaceOf('w1')).scope.paths.sessions, 's1')),
       ).not.toEqual([]);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 });
@@ -314,7 +314,7 @@ describe('清空已归档任务', () => {
         's3',
       ]);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -347,7 +347,7 @@ describe('清空已归档任务', () => {
         's2',
       ]);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 
@@ -364,7 +364,7 @@ describe('清空已归档任务', () => {
 
       expect((await listArchivedTasks(host)).tasks).toEqual([]);
     } finally {
-      host.dispose();
+      await host.dispose();
     }
   });
 });

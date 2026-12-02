@@ -1,4 +1,4 @@
-import type { ToposPluginManifest } from '@topos/plugin-contract';
+import { parseToposPluginManifest, type ToposPluginManifest } from '@topos/plugin-contract';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -14,6 +14,7 @@ function manifest(
 ): ToposPluginManifest {
   return {
     id,
+    connection: { kind: 'none' },
     version: '1.0.0',
     protocol: { major: 1, minor: 0 },
     runtime: { entry: 'dist/plugin.js' },
@@ -47,6 +48,50 @@ function manifest(
 }
 
 describe('bundled plugin catalog', () => {
+  it('契约清单经发行目录往返后保留全部声明，未知字段仍被拒绝', () => {
+    const base = manifest('@fixture/catalog');
+    const { id, version, ...declaration } = base;
+    const one = parseToposPluginManifest(
+      JSON.stringify({
+        name: id,
+        version,
+        toposPlugin: {
+          ...declaration,
+          protocol: '1.11',
+          network: { hosts: ['127.0.0.1:8080'] },
+          connection: {
+            kind: 'apiKey',
+            fields: [{ key: 'token', label: '访问凭据', secret: true }],
+          },
+          declares: {
+            ...base.declares,
+            controls: ['fixture.detect', 'fixture.listModels'],
+            modelProviders: [
+              { kind: 'fixture', displayName: '本机模型', icon: 'cpu', local: true },
+            ],
+          },
+        },
+      }),
+    );
+    const catalog = {
+      version: 1,
+      profile: 'fixture',
+      entries: [
+        {
+          manifest: one,
+          pluginKey: 'p_QGZpeHR1cmUvY2F0YWxvZw',
+          packageRoot: 'packages/fixture',
+          digest: `sha256:${'a'.repeat(64)}`,
+          policy: { trusted: true, removable: false, nativeCapabilities: [] },
+          dependencyClosure: [],
+        },
+      ],
+    };
+    expect(parseBundledPluginCatalog(JSON.stringify(catalog)).entries[0]?.manifest).toEqual(one);
+    catalog.entries[0]!.manifest = { ...one, unexpected: true } as ToposPluginManifest;
+    expect(() => parseBundledPluginCatalog(JSON.stringify(catalog))).toThrow(PluginCatalogError);
+  });
+
   it('策略只选包和安全政策，目录贡献事实来自 manifest 且输出确定', () => {
     const base = manifest('@scope/base');
     const consumer = manifest('@scope/consumer', [

@@ -17,6 +17,7 @@ export interface ConnectorDefinition {
     }[];
     verificationCodeLabel?: string;
     senderMode: 'authenticated-account' | 'allowlist';
+    requireAllowlist?: boolean;
   };
   capabilities: {
     receiveTasks: boolean;

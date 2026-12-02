@@ -153,6 +153,8 @@ export interface StageWorkspaceBundledPluginCatalogOptions {
    * 由它裁决，**不由构建机决定**；不给即按本机，只适用于本机自用的目录。
    */
   readonly target?: RuntimeDependencyTarget | undefined;
+  /** 复制完成后、封存摘要前整备生产依赖；参数是暂存 catalog 根。 */
+  readonly prepareRuntimeDependencies?: ((catalogRoot: string) => void | Promise<void>) | undefined;
 }
 
 export async function stageWorkspaceBundledPluginCatalog(
@@ -227,6 +229,7 @@ export async function stageWorkspaceBundledPluginCatalog(
     copy: (dependencySource, target) =>
       copyRuntimePackage(dependencySource, path.join(resolvedCatalog, target)),
   });
+  await options.prepareRuntimeDependencies?.(resolvedCatalog);
   const runtimeDependencies = Object.freeze({
     root: 'node_modules',
     digest: await pluginPackageDigest(runtimeDependenciesRoot),

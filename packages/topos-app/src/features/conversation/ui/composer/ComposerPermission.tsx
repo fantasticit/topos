@@ -1,5 +1,10 @@
 import { Button } from '@topos/ui/controls.js';
-import { CaretDown, CaretUp, Shield, ShieldWarning } from '@phosphor-icons/react';
+import {
+  ChevronDown as CaretDown,
+  ChevronUp as CaretUp,
+  Shield,
+  ShieldAlert as ShieldWarning,
+} from '@topos/ui/icons.js';
 import { useState } from 'react';
 
 import type { ComposerState } from '@/features/conversation/model/composer/composer-state.js';
@@ -45,6 +50,7 @@ export function ComposerPermission(props: {
         data-permission-pick="true"
         title={`权限：${sandboxModeLabelOf(props.sandboxMode)}`}
         data-sandbox-mode={props.sandboxMode}
+        data-sandbox-danger={props.sandboxMode === UNRESTRICTED}
         aria-expanded={open}
         onClick={() => {
           if (open) {

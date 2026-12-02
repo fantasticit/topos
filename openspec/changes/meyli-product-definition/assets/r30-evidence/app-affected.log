@@ -1,0 +1,14 @@
+
+ RUN  v2.1.9 <repo>/packages/topos-app
+
+ ✓ test/app/composition/use-briefing.test.tsx (4 tests) 278ms
+ ✓ test/package/module-boundaries.test.ts (16 tests) 56ms
+ ✓ test/app/composition/settings-registration.test.tsx (7 tests) 192ms
+ ✓ test/integration/onboarding-session-navigation.test.tsx (2 tests) 550ms
+   ✓ 退出引导后无模型的普通任务切换仍保持会话视图 550ms
+
+ Test Files  4 passed (4)
+      Tests  29 passed (29)
+   Start at  20:34:21
+   Duration  5.60s (transform 2.65s, setup 309ms, collect 7.97s, tests 1.08s, environment 836ms, prepare 145ms)
+

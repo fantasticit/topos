@@ -34,6 +34,11 @@
       "modelSlots": []
     },
     "declares": {
+      "diagnostics": [
+        {
+          "id": "team.definition-references"
+        }
+      ],
       "tools": [
         {
           "id": "blackboard_write",
@@ -128,7 +133,12 @@
         "team.cards.board",
         "team.cards.collapse.read",
         "team.cards.collapse.write",
-        "team.activity.read"
+        "team.activity.read",
+        "team.references.targets",
+        "team.references.read",
+        "team.references.add",
+        "team.references.remove",
+        "team.definitions.snapshot"
       ],
       "mentionSources": [
         {
@@ -145,11 +155,10 @@
           "icon": "users-round",
           "slot": "route",
           "layout": "page",
+          "headingOwner": "surface",
           "lifecycle": "runtime",
           "entry": "dist/surface-app/embedded.js",
-          "execution": "embedded",
-          "navPlacement": "primary",
-          "order": 200
+          "execution": "embedded"
         },
         {
           "id": "member-cards",
@@ -164,8 +173,8 @@
           "id": "team-activity",
           "title": "团队",
           "icon": "users-round",
-          "slot": "conversation-inspector",
-          "layout": "inline",
+          "slot": "conversation-tab",
+          "layout": "page",
           "lifecycle": "runtime",
           "order": 300,
           "visibleWhen": "when-active",
@@ -199,7 +208,11 @@
           "id": "workspace-roster"
         }
       ],
-      "backgroundServices": [],
+      "backgroundServices": [
+        {
+          "id": "team.definition-references"
+        }
+      ],
       "lifecycles": [
         {
           "id": "team-session"
@@ -246,10 +259,13 @@
             "team-admin"
           ]
         }
+      ],
+      "peerOnlyControls": [
+        "team.references.add"
       ]
     }
   },
-  "description": "Topos 专家团：编排权、黑板、成员执行体与在飞名册，含团队两套工具",
+  "description": "专家团：编排权、黑板、成员执行体与在飞名册，含团队两套工具",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -278,7 +294,11 @@
       "types": "./dist/member-ref.d.ts",
       "import": "./dist/member-ref.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./definition-reference": {
+      "types": "./dist/definition-reference.d.ts",
+      "import": "./dist/definition-reference.js"
+    }
   },
   "files": [
     "dist",

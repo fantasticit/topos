@@ -23,14 +23,20 @@ export function useSurfaceNavigation(input: {
     const routeHandles = Object.fromEntries(
       routes.map((surface) => [surface.id, `plugin-route:${surface.pluginId}:${surface.id}`]),
     );
+    const targets: Readonly<Record<string, string>> = {
+      configureModel: 'platform-route:model-settings',
+      resources: 'platform-route:resources',
+      workspaces: 'platform-route:workspaces',
+      ...routeHandles,
+      ...pluginConfigTargets(configEntries),
+    };
     return {
-      targets: {
-        configureModel: 'platform-route:model-settings',
-        workspaces: 'platform-route:workspaces',
-        ...routeHandles,
-        ...pluginConfigTargets(configEntries),
-      },
+      targets,
       open(handle: string) {
+        if (handle === 'platform-route:resources') {
+          dispatch({ type: 'route', route: 'plugins' });
+          return;
+        }
         if (handle === 'platform-route:model-settings') {
           dispatch({ type: 'open-settings', pane: 'model' });
           return;

@@ -1,11 +1,5 @@
-import {
-  DotsThree,
-  GearSix,
-  MagnifyingGlass,
-  NotePencil,
-  SidebarSimple,
-} from '@phosphor-icons/react';
-import { Dropdown } from 'antd';
+import { ArrowLeft, ArrowRight, ListChecks, PanelLeft as SidebarSimple } from '@topos/ui/icons.js';
+import { useTaskManagement } from '@/features/conversation/index.js';
 import { Button } from '@topos/ui/controls.js';
 
 import type { AppShortcuts } from '@/features/preferences/model/index.js';
@@ -16,7 +10,7 @@ import styles from '@/shared/ui/layout.module.css';
 export function ShellTitlebarTools(props: {
   readonly collapsed: boolean;
   readonly shortcuts: AppShortcuts;
-  readonly onSearch: () => void;
+  readonly history?: { canBack: boolean; canForward: boolean; goBack(): void; goForward(): void };
   readonly actions: {
     readonly toggleSidebar: () => void;
     readonly onNew: () => void;
@@ -24,8 +18,13 @@ export function ShellTitlebarTools(props: {
   };
 }) {
   const sidebarShortcut = shortcutLabel(props.shortcuts.toggleSidebar);
-  const paletteShortcut = shortcutLabel(props.shortcuts.openCommandPalette);
-  const newTaskShortcut = shortcutLabel(props.shortcuts.newTask);
+  const management = useTaskManagement();
+  const inbox = management?.mode === 'inbox';
+  const modifier = /Mac/i.test(window.navigator.platform || window.navigator.userAgent)
+    ? '⌘'
+    : 'Ctrl+';
+  const backLabel = `后退（${modifier}[）`,
+    forwardLabel = `前进（${modifier}]）`;
   const sidebarLabel = props.collapsed ? '展开侧边栏' : '收起侧边栏';
 
   return (
@@ -37,51 +36,42 @@ export function ShellTitlebarTools(props: {
         aria-label={sidebarLabel}
         aria-keyshortcuts={shortcutAriaKeys(props.shortcuts.toggleSidebar)}
         title={`${sidebarLabel}${sidebarShortcut === '' ? '' : `（${sidebarShortcut}）`}`}
-        icon={<SidebarSimple size={17} />}
+        icon={<SidebarSimple size={15} />}
         onClick={props.actions.toggleSidebar}
       />
-      <Button
-        type="text"
-        htmlType="button"
-        data-session-search-toggle="true"
-        aria-label="搜索任务、文件与命令"
-        aria-keyshortcuts={shortcutAriaKeys(props.shortcuts.openCommandPalette)}
-        title={`搜索任务、文件与命令${paletteShortcut === '' ? '' : `（${paletteShortcut}）`}`}
-        icon={<MagnifyingGlass size={17} />}
-        onClick={props.onSearch}
-      />
-      {props.collapsed ? (
-        <Button
-          type="text"
-          htmlType="button"
-          data-titlebar-new-task="true"
-          aria-label="新建任务"
-          aria-keyshortcuts={shortcutAriaKeys(props.shortcuts.newTask)}
-          title={`新建任务${newTaskShortcut === '' ? '' : `（${newTaskShortcut}）`}`}
-          icon={<NotePencil size={17} />}
-          onClick={props.actions.onNew}
-        />
-      ) : null}
-      <Dropdown
-        trigger={['click']}
-        menu={{
-          items: [{ key: 'settings', label: '设置', icon: <GearSix size={16} /> }],
-          onClick: ({ key }) => {
-            if (key === 'settings') {
-              props.actions.onOpenSettings();
-            }
-          },
-        }}
-      >
-        <Button
-          type="text"
-          htmlType="button"
-          data-shell-more-toggle="true"
-          aria-label="更多操作"
-          title="更多操作"
-          icon={<DotsThree size={18} />}
-        />
-      </Dropdown>
+      {props.collapsed ? null : (
+        <>
+          <Button
+            type="text"
+            aria-label="后退"
+            title={backLabel}
+            icon={<ArrowLeft size={15} />}
+            disabled={!props.history?.canBack}
+            disabledReason={`${backLabel}：没有可返回的页面`}
+            onClick={props.history?.goBack}
+          />
+          <Button
+            type="text"
+            aria-label="前进"
+            title={forwardLabel}
+            icon={<ArrowRight size={15} />}
+            disabled={!props.history?.canForward}
+            disabledReason={`${forwardLabel}：没有可前往的页面`}
+            onClick={props.history?.goForward}
+          />
+          {management ? (
+            <Button
+              type="text"
+              aria-label={inbox ? '离开收件箱' : '进入收件箱'}
+              title={inbox ? '离开收件箱' : '进入收件箱'}
+              aria-pressed={inbox}
+              icon={<ListChecks size={15} />}
+              data-task-list-mode-toggle
+              onClick={() => management.setMode(inbox ? 'list' : 'inbox')}
+            />
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

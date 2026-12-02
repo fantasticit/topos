@@ -25,7 +25,7 @@
   position: relative;
   width: 100%;
   max-width: var(--conversation-max-width);
-  padding-inline: var(--conversation-text-inset);
+  padding-inline: 0;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -93,7 +93,7 @@
 .actions > :global(.ant-btn):focus-visible,
 .userActions > :global(.ant-btn):hover,
 .userActions > :global(.ant-btn):focus-visible {
-  background: hsl(var(--foreground) / 0.06);
+  background: var(--surface-row-hover);
   color: hsl(var(--foreground) / 0.75);
 }
 
@@ -136,7 +136,7 @@
 
 .userBubble {
   max-width: 72%;
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   color: hsl(var(--foreground));
   border-radius: var(--radius-panel);
   padding: 10px 14px;
@@ -182,7 +182,7 @@
   height: 28px;
   border-radius: 999px;
   overflow: hidden;
-  border: 1px solid hsl(var(--foreground) / 0.12);
+  border: 1px solid var(--surface-border);
   background: hsl(var(--card));
 }
 
@@ -191,14 +191,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-/*
- * 品牌图的透明画布居中，但耳朵、脸和左侧数据粒子的像素重心落在右下方。
- * 这里只校正任务消息头像，避免为了一个 28px 场景改动侧边栏和应用图标的构图。
- */
-.avatar img.brandAvatar {
-  transform: translate(-1.5px, -1px);
 }
 
 .meta {
@@ -295,8 +287,8 @@
   font-size: var(--fs-xs);
   line-height: 1.55;
   color: hsl(var(--foreground) / 0.72);
-  background: hsl(var(--muted));
-  border: 1px solid hsl(var(--foreground) / 0.08);
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-chip);
   padding: 10px 12px;
   overflow-wrap: anywhere;
@@ -333,10 +325,10 @@
   max-width: 720px;
   margin: 0 auto;
   padding: 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-panel);
-  background: hsl(var(--card));
-  box-shadow: var(--shadow-md);
+  background: var(--surface-card);
+  box-shadow: none;
   text-align: left;
 }
 
@@ -347,16 +339,16 @@
   width: 100%;
   min-height: 44px;
   padding: 10px 14px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   color: inherit;
   cursor: pointer;
   text-align: left;
 }
 
 .approvalChoice:hover {
-  background: hsl(var(--muted));
+  background: var(--surface-row-hover);
 }
 
 /*
@@ -407,9 +399,9 @@
   width: 100%;
   min-height: 70px;
   padding: 10px 12px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-card);
-  background: var(--surface-content);
+  background: var(--surface-card);
   color: hsl(var(--foreground));
   cursor: pointer;
   font: inherit;
@@ -419,8 +411,8 @@
 }
 
 .fileCard:hover {
-  border-color: hsl(var(--foreground) / 0.18);
-  background: hsl(var(--muted) / 0.45);
+  border-color: var(--surface-border);
+  background: var(--surface-row-hover);
 }
 
 .fileCard:focus-visible {
@@ -554,17 +546,7 @@
   line-height: 0;
 }
 
-/*
- * **不要在这里做光学补偿。**
- *
- * 这里原先有一条 `transform: translateY(-1px)`，是照着 lucide 的 24×24 viewBox 调出来的
- * ——那套图形在画布里偏下，靠上提 1px 才和文字看齐。换成 Phosphor（256×256、图形本身
- * 视觉居中）之后，同一条补偿把图标顶偏了一像素，屏幕上就是「图标和文字没对齐」。
- *
- * 图标与文字的垂直关系由 `.noticeIcon` 的 `height: 1.5em` + `align-items: center` 负责，
- * 那是与行高挂钩的、换图标库也成立的做法。逐像素的补偿只对某一套图形成立，
- * 换一套就成了错的，而且没有任何东西会报错。
- */
+/* 图标按行高居中，与共享视框对齐，不在页面添加逐像素位移。 */
 .noticeIcon :global(svg) {
   display: block;
   width: var(--icon-glyph-sm);
@@ -765,4 +747,60 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.assistant[data-agent-identity='true'] {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 10px;
+}
+.assistant[data-agent-identity='true'] .head {
+  display: contents;
+}
+.assistant[data-agent-identity='true'] .avatar {
+  grid-column: 1;
+  grid-row: 1;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+}
+.assistant[data-agent-identity='true'] .meta {
+  display: none;
+}
+.assistant[data-agent-identity='true'][data-compact-message='true'] .body {
+  grid-column: 2;
+  grid-row: 1;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--surface-border);
+  border-radius: 12px;
+  background: var(--surface-card);
+  padding: 12px 14px;
+}
+.assistant[data-agent-identity='true'] .actions {
+  grid-column: 2;
+}
+
+.timeSeparator {
+  display: block;
+  text-align: center;
+  margin: 0 0 20px;
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+}
+
+.assistant[data-agent-identity='true'] .body {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  line-height: var(--leading-message);
+}
+
+@media (hover: hover) {
+  .assistant:not(:hover):not(:focus-within) .actions,
+  .userTurn:not(:hover):not(:focus-within) .userActions {
+    opacity: 0;
+  }
 }

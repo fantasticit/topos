@@ -1,9 +1,13 @@
+import { closeHostPluginConnections } from './plugin-connection-rpc.js';
+import { assertSessionArchivable } from './persistent-sessions.js';
+import { clearTaskSnooze } from './task-organization.js';
+import { submitSessionOperation } from './session-operation-gate.js';
 import { answerRequestWithStatus } from './request-status.js';
 import { createPluginPlatform } from './plugin-platform.js';
 import { withPluginSessionPresentation } from './plugin-session-presentation.js';
 import { stopPluginRunPreparations } from './plugin-run-preparation.js';
 import { requireBackgroundModel } from './local-model-provider.js';
-import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
+import type { SubmitInputArgs } from './input-idempotency.js';
 import { createHostWorkspace } from './workspace-creation.js';
 import { listHostSessions } from './session-list.js';
 import { finishHostDisposal } from './host-disposal.js';
@@ -50,10 +54,10 @@ import { failWorkspace, HostError } from './errors.js';
 import {
   listModelsFor,
   selectModelFor,
-  transportPartsFor,
   upsertModelFor,
   type LegacyHostModelProfile,
 } from './model-doc.js';
+import { selectedTransportParts, type ModelSelectionArgs } from './model-selection.js';
 import { defaultDriver } from './run-driver.js';
 import { reserveAuditedRun } from './run-dispatch.js';
 import { cancelQueuedInput, drainAfterRun, pumpQueuedSessions } from './run-queue.js';
@@ -135,7 +139,7 @@ export class ToposHost {
   private readonly attached = new Map<FrameListener, Set<string>>();
   private readonly presentationRecovery = createHostPresentationRecovery(this);
   private readonly adoptIfOnDisk = createSessionAdopter((sessionId, force) =>
-    this.adoptIfOnDiskOnce(sessionId, force),
+    this.ensureTaskSession(sessionId, undefined, force),
   );
   /** 宿主持有的会话级长驻进程。 */
   private readonly pools = createSessionPools();
@@ -179,7 +183,7 @@ export class ToposHost {
   constructor(options: HostOptions) {
     this.processSupervisor = options.processSupervisor;
     this.userId = options.userId ?? DEFAULT_USER_ID;
-    this.process = createHostProcessContext(options);
+    this.process = createHostProcessContext(options, () => this);
     this.security = createHostSecurity(this.process, this.userId);
     this.runBudget = createRunBudget(options.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS);
     this.subprocessBudget = createSubprocessBudget(
@@ -209,14 +213,14 @@ export class ToposHost {
     this.stopPumping = this.runBudget.onRelease(() => {
       pumpQueuedSessions(this);
     });
-    wireHostServices(this);
+    wireHostServices(this, this.pluginBackgroundServices);
   }
 
-  onEnvelope(listener: FrameListener): () => void {
+  onEnvelope(listener: FrameListener, retainServices = true): () => void {
     this.listeners.add(listener);
-    const release = this.pluginBackgroundServices.retain();
+    const release = retainServices ? this.pluginBackgroundServices.retain() : undefined;
     return () => {
-      release();
+      release?.();
       this.presentationRecovery.detachAll(this.attached.get(listener) ?? [], listener);
       this.listeners.delete(listener);
       this.attached.delete(listener);
@@ -227,6 +231,7 @@ export class ToposHost {
     if (this.disposing !== undefined) {
       return this.disposing;
     }
+    closeHostPluginConnections(this);
     disposeUploads(this);
     stopSummonProviderDrain(this);
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
@@ -244,7 +249,7 @@ export class ToposHost {
     this.disposing = finishHostDisposal(
       [this.presentationRecovery.dispose(), closeHostPluginDataScopes(this), closePluginProcesses],
       this.workspaces.values(),
-      this.process,
+      this,
     );
     return this.disposing;
   }
@@ -614,11 +619,11 @@ export class ToposHost {
    * **盘上也没有就什么都不做**，让后面的 `require` 照常抛：那是真的不存在，
    * 凭空造一个只会让一个拼错的标识悄悄变成一个新会话。
    */
-  private async adoptIfOnDiskOnce(sessionId: string, force: boolean): Promise<void> {
+  async ensureTaskSession(sessionId: string, explicitWorkspaceId?: string, force = false) {
     if (!force && this.sessions.get(sessionId) !== undefined) {
       return;
     }
-    const workspaceId = this.selectedWorkspaceId;
+    const workspaceId = explicitWorkspaceId ?? this.selectedWorkspaceId;
     if (workspaceId === null) {
       failWorkspace();
     }
@@ -708,8 +713,8 @@ export class ToposHost {
   }
 
   async archiveSession(sessionId: string): Promise<void> {
-    const held = this.sessions.get(sessionId);
-    const workspaceId = held?.workspaceId ?? this.selectedWorkspaceId;
+    const workspaceId = this.sessions.get(sessionId)?.workspaceId ?? this.selectedWorkspaceId;
+    await assertSessionArchivable(this, workspaceId, sessionId);
     this.sessions.interrupt(sessionId, '该会话已归档');
     // 会话是这两样的作用域：作用域没了，挂在它下面的人与进程都不该继续跑。
     dropSessionPools(this.pools, sessionId, '该会话已归档');
@@ -732,6 +737,7 @@ export class ToposHost {
        * 要求目标已经归档，并且由用户在确认框里点头。
        */
       await markSessionArchived(await this.workspaceOf(workspaceId), sessionId);
+      await clearTaskSnooze(this, { workspaceId, sessionId });
     }
   }
 
@@ -799,16 +805,12 @@ export class ToposHost {
   }
 
   /** 这次运行该用哪个端点。**点名了不改写全局默认**，理由见 `transportPartsFor`。 */
-  async requireModel(profileId?: string) {
-    return transportPartsFor(this.process.docs, profileId);
+  async requireModel(...args: ModelSelectionArgs) {
+    return selectedTransportParts(this.process.docs, ...args);
   }
 
-  async submit(...args: SubmitInputArgs): Promise<HostSession> {
-    await this.adoptIfOnDisk(args[0]);
-    return submitHostInput(this, args, (sessionId, input) =>
-      this.dispatchInput(sessionId, input, false),
-    );
-  }
+  readonly submit = (...args: SubmitInputArgs): Promise<HostSession> =>
+    submitSessionOperation(this, args, this.adoptIfOnDisk, this.dispatchInput.bind(this));
 
   /**
    * **把队里那一句放行**。只有队列泵调它（`run-queue.ts`）。
@@ -832,6 +834,7 @@ export class ToposHost {
     sessionId: string,
     input: QueuedInput,
     fromQueue: boolean,
+    prepared?: () => void,
   ): Promise<HostSession> {
     // 先解析一次：档案不存在时**在派活之前**就报错，而不是让 run 起来再炸。
     await this.adoptIfOnDisk(sessionId);
@@ -842,16 +845,14 @@ export class ToposHost {
     if (fromQueue && (await claimSessionInput(this, sessionId, input, true))) {
       return this.sessions.require(sessionId);
     }
-    const { profile } = await this.requireModel(input.modelProfileId);
+    const { profile } = await this.requireModel(input.modelProfileId, input.selectedModel);
     if (input.pluginSubmission === true) {
       requireBackgroundModel(profile);
     }
-    const session = this.sessions.require(sessionId);
-    const reservation = await reserveAuditedRun(this, sessionId, input, session.phase, fromQueue);
+    const reservation = await reserveAuditedRun(this, sessionId, input, fromQueue, prepared);
     if (reservation === undefined) {
       return this.sessions.get(sessionId) as HostSession;
     }
-    const budgetLease = reservation.lease;
     /*
      * **这一轮真的要跑了，把用户说的这一句记进帧表并发出去**（`emitFrame` 一次做完两件
      * 事；从前是「记而不发」，改动的原委见 `session-frames.ts` 的规矩一）。
@@ -860,18 +861,17 @@ export class ToposHost {
      * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
      * 同一句话并排出现两次。
      */
-    const userFrame =
-      input.pluginPreparationComplete === true ? undefined : userTurnFrame(input.text, input.at);
-    if (userFrame !== undefined) {
-      this.emitFrame(sessionId, userFrame);
+    const frame = input.pluginPreparationComplete ? undefined : userTurnFrame(input.text, input.at);
+    if (frame !== undefined) {
+      this.emitFrame(sessionId, frame);
     }
     this.sessions.setActiveInput(sessionId, input.inputId);
     try {
       await this.driver(this, {
         ...input,
         sessionId,
-        budgetLease,
-        userFrameId: userFrame?.runId ?? input.userFrameId,
+        budgetLease: reservation.lease,
+        userFrameId: frame?.runId ?? input.userFrameId,
       });
     } catch (error: unknown) {
       /*
@@ -883,13 +883,13 @@ export class ToposHost {
        */
       this.sessions.setActiveInput(sessionId, undefined);
       reservation.releaseDispatch();
-      this.runBudget.cancelReservation(budgetLease);
-      this.runBudget.release(budgetLease);
+      this.runBudget.cancelReservation(reservation.lease);
+      this.runBudget.release(reservation.lease);
       drainAfterRun(this, sessionId);
       throw error;
     } finally {
       reservation.releaseDispatch();
-      this.runBudget.cancelReservation(budgetLease);
+      this.runBudget.cancelReservation(reservation.lease);
     }
     return this.sessions.get(sessionId) as HostSession;
   }

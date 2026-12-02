@@ -115,10 +115,12 @@ function timelineModelOf(records: readonly TrajectoryRecord[], mode: TimelineMod
 
 function markStyle(mark: TimelineMark): CSSProperties {
   return {
-    insetInlineStart: `${String(mark.startRatio * 100)}%`,
+    insetInlineStart: `clamp(0px, ${String(mark.startRatio * 100)}%, calc(100% - 4px))`,
     ...(mark.durationRatio === undefined
       ? {}
-      : { inlineSize: `max(3px, ${String(mark.durationRatio * 100)}%)` }),
+      : {
+          inlineSize: `min(max(3px, ${String(mark.durationRatio * 100)}%), calc(100% - ${String(mark.startRatio * 100)}%))`,
+        }),
   };
 }
 

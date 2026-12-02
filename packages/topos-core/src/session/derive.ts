@@ -15,6 +15,7 @@
  * **出身戳仍然只在这里盖**（D2）：投影器交出的是纯数据 `Projection`，`PROVENANCE`
  * 一步都没往外走。扩展因此造不出合法的 `ModelMessage`。
  */
+import { filterHistoryRecords } from './history-revision.js';
 import type { StoredRecord } from '../store/types.js';
 import { applyViewCommit, type ViewDraft } from './apply-view.js';
 import { validateViewCommit, isInheritedView } from './view-commit.js';
@@ -283,7 +284,7 @@ export function deriveMessages(
   };
   let throughSeq = 0;
   const receipts = new Map<number, ToolOutputReceipt>();
-  const visibleRecords = records.filter((record) => record.seq <= limit);
+  const visibleRecords = filterHistoryRecords(records.filter((record) => record.seq <= limit));
   const materialized = inspectProjectionMaterialization(visibleRecords);
   let viewSeq = 0;
   const legacyBarrier = legacyViewBarrierOf(visibleRecords, options);

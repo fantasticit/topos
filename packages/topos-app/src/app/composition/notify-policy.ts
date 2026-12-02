@@ -50,13 +50,16 @@ const TITLES: Readonly<Record<NotifyKind, string>> = {
 
 /** 会话在这一刻属于哪一档；`undefined` 表示这一档不值得通知。 */
 function kindOf(session: UiSession): NotifyKind | undefined {
+  if (session.phase === 'idle' && session.runOutcome === 'stopped') {
+    return undefined;
+  }
   if (session.presentation?.notifyNeedsInput === false && session.phase === 'needs-input') {
     return undefined;
   }
   if (session.phase === 'needs-input') {
     return 'needs-input';
   }
-  if (session.phase === 'error') {
+  if (session.phase === 'error' || (session.phase === 'idle' && session.runOutcome === 'failed')) {
     return 'failed';
   }
   return session.phase === 'idle' ? 'finished' : undefined;
@@ -74,7 +77,7 @@ const ACTIVE = new Set<UiSession['phase']>(['running', 'queued', 'needs-input'])
 function labelOf(session: UiSession): string {
   // 通知正文只吃字符串，画不出芯片——`session.preview` 就是用户那句话，里面可能挂着
   // 引用。不收的话用户会在通知中心读到内部 mention 文法（独立评审点名）。
-  const preview = mentionPlainText((session.preview ?? '').trim());
+  const preview = mentionPlainText((session.title ?? session.preview ?? '').trim());
   return preview === '' ? `打开${BRAND_NAME}查看任务状态。` : preview;
 }
 

@@ -2,7 +2,7 @@ import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Select } from 'antd';
 import { Button, Checkbox, Input } from '@topos/ui/controls.js';
-import { ArrowsClockwise, MagnifyingGlass } from '@phosphor-icons/react';
+import { RefreshCw as ArrowsClockwise, Search as MagnifyingGlass } from '@topos/ui/icons.js';
 import { useMemo, useState } from 'react';
 
 import {
@@ -243,7 +243,7 @@ export function ModelPickStep(props: {
             {[{ key: ALL_KEY, label: '全部', entries }, ...groups].map((group) => (
               <Button
                 key={group.key}
-                size="small"
+                size="middle"
                 shape="round"
                 type={category === group.key ? 'primary' : 'default'}
                 aria-pressed={category === group.key}

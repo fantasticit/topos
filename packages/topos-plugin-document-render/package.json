@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-document-render",
   "version": "0.0.1",
-  "description": "Topos 文档渲染插件：把工作区里的 PDF 与 Office 文档逐页渲染成图片（render_document）",
+  "description": "文档渲染插件：把工作区里的 PDF 与 Office 文档逐页渲染成图片（render_document）",
   "toposPlugin": {
     "protocol": "1.8",
     "runtime": {
@@ -10,10 +10,10 @@
     "capability": {
       "key": "document-render",
       "title": "文档渲染",
-      "description": "把工作区中的 PDF 与 Office 文档逐页渲染成图片，用于核对版面。转换由本机 LibreOffice 在受限环境中完成：可读取本机文件、不能写入；文档中的外部链接与字段不会被更新。",
+      "description": "将工作区文档逐页转换为图片，便于核对版面。转换在本机受限环境中完成，不修改原文件，也不更新文档中的外部链接与字段。",
       "icon": {
         "kind": "symbol",
-        "name": "stack-simple"
+        "name": "file-image"
       },
       "defaultEnabled": true,
       "dependencies": [],
@@ -78,6 +78,11 @@
         }
       ],
       "providedSlots": [],
+      "storageMaintenance": [
+        {
+          "id": "local-cache"
+        }
+      ],
       "consumedSlots": [],
       "internalTerms": []
     }

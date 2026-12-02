@@ -1,11 +1,15 @@
-import type { ReactNode } from 'react';
-import { CaretLeft, SidebarSimple, WifiSlash } from '@phosphor-icons/react';
-import { Tooltip } from 'antd';
+import { useConversationHeader } from '@/features/conversation/index.js';
+import { PanelRight as SidebarSimple } from 'lucide-react';
+import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
+import { TaskHeaderTools } from '@/features/conversation/index.js';
+import { WifiOff as WifiSlash, MessageSquare } from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
+import { Tooltip } from 'antd';
+import type { ReactNode } from 'react';
 
+import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import { MentionText } from '../../shared/ui/MentionText.js';
 import type { MainRoute } from '../routing/nav.js';
-import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 import styles from './app-workbar.module.css';
 
 /** 工作栏只呈现对当前工作有用的上下文。 */
@@ -23,6 +27,9 @@ export interface WorkbarOverlayAction {
   readonly icon: string;
   readonly open: boolean;
   readonly onToggle: () => void;
+  readonly label?: string;
+  readonly disabled?: boolean;
+  readonly disabledReason?: string;
 }
 
 /**
@@ -44,6 +51,7 @@ export function AppWorkbar(props: {
   readonly threadId?: string;
   readonly threadTitle?: string;
   readonly leading?: ReactNode;
+  readonly hideTaskTools?: boolean;
   readonly inspectorOpen?: boolean;
   readonly onToggleInspector?: () => void;
   readonly overlayActions?: readonly WorkbarOverlayAction[] | undefined;
@@ -62,13 +70,16 @@ export function AppWorkbar(props: {
    * 真正需要固定内层框架的插件使用；智能体页已经回到普通页面布局，与插件页共用正文
    * 页边距和滚动范围。无论正文采用哪种布局，**标题都只由这里负责**。
    */
+  const header = useConversationHeader();
   const title = ROUTE_TITLES[props.route] ?? props.routeTitle;
   const subpage = props.subpage;
-  const hasRouteTitle = title !== undefined || props.leading !== undefined || subpage !== undefined;
+  const hasRouteTitle = title !== undefined || subpage !== undefined;
   const workbarSurface = PLUGIN_PAGE_ROUTES.has(props.route) ? 'plugins' : undefined;
   const inspectorLabel = props.inspectorOpen ? '收起侧边栏' : '打开侧边栏';
   const hasActions =
-    (props.overlayActions?.length ?? 0) > 0 || props.onToggleInspector !== undefined;
+    props.threadId !== undefined ||
+    (props.overlayActions?.length ?? 0) > 0 ||
+    props.onToggleInspector !== undefined;
   return (
     <header
       data-testid="workbar"
@@ -114,7 +125,7 @@ export function AppWorkbar(props: {
           )}
           {/*
            * 读屏状态区域常驻（连上时为空）：读屏只播报已有区域里的变化。非页面型插件界面断连时
-           * 不各自出说明，靠这里统一表达（UX S3b 裁决 2）。
+           * 不各自出说明，靠这里统一表达（UX 断连保留 裁决 2）。
            */}
           <span role="status" className={styles.statusRegion} data-tauri-drag-region>
             {props.connected ? null : (
@@ -141,6 +152,7 @@ export function AppWorkbar(props: {
           >
             {props.leading === undefined ? (
               <span className={styles.threadTitle}>
+                <MessageSquare size={18} aria-hidden="true" />
                 <MentionText text={props.threadTitle ?? ''} />
               </span>
             ) : null}
@@ -148,10 +160,17 @@ export function AppWorkbar(props: {
         )}
         {hasActions ? (
           <div className={styles.actions} data-workbar-actions="true">
-            {props.overlayActions?.map((action) => {
-              const label = `${action.open ? '关闭' : '打开'}${action.title}`;
+            {props.hideTaskTools ? null : <TaskHeaderTools />}
+            <div ref={header.attach} className={styles.actions} />
+            {(props.hideTaskTools ? [] : props.overlayActions)?.map((action) => {
+              const label = action.label ?? `${action.open ? '关闭' : '打开'}${action.title}`;
               return (
-                <Tooltip key={action.id} title={label} placement="bottom">
+                <Tooltip
+                  key={action.id}
+                  title={label}
+                  placement="bottom"
+                  trigger={['hover', 'focus']}
+                >
                   <Button
                     type="text"
                     htmlType="button"
@@ -159,6 +178,8 @@ export function AppWorkbar(props: {
                     data-conversation-overlay-toggle={action.id}
                     aria-label={label}
                     aria-pressed={action.open}
+                    disabled={action.disabled ?? false}
+                    disabledReason={action.disabledReason}
                     onClick={action.onToggle}
                   >
                     <PluginSurfaceIcon name={action.icon} size={18} />
@@ -167,7 +188,7 @@ export function AppWorkbar(props: {
               );
             })}
             {props.onToggleInspector === undefined ? null : (
-              <Tooltip title={inspectorLabel} placement="bottom">
+              <Tooltip title={inspectorLabel} placement="bottom" trigger={['hover', 'focus']}>
                 <Button
                   type="text"
                   htmlType="button"
@@ -194,19 +215,14 @@ function WorkbarBack(props: {
   readonly label?: string | undefined;
 }) {
   return (
-    <Button
-      type="default"
-      htmlType="button"
+    <BackButton
       className={styles.back ?? ''}
       data-workbar-back="true"
       aria-label={props.label ?? `返回${props.parentTitle}列表`}
       onClick={props.onBack}
     >
-      <CaretLeft size={14} aria-hidden />
-      <span className={styles.backLabel}>
-        {props.label === undefined ? props.parentTitle : '返回设置'}
-      </span>
-    </Button>
+      <span className={styles.backLabel}>{props.label ?? props.parentTitle}</span>
+    </BackButton>
   );
 }
 
@@ -222,15 +238,14 @@ function WorkbarCrumbs(props: {
       data-tauri-drag-region
       className={styles.crumbs}
     >
-      <Button
-        type="link"
+      <BackButton
         htmlType="button"
         className={styles.crumbParent ?? ''}
         data-workbar-crumb-parent="true"
         onClick={props.subpage.onBack}
       >
         {props.parentTitle}
-      </Button>
+      </BackButton>
       <span className={styles.crumbSeparator} aria-hidden>
         /
       </span>

@@ -22,7 +22,7 @@
   justify-content: center;
   flex-direction: column;
   padding: var(--space-panel);
-  background: hsl(var(--muted));
+  background: var(--surface-card);
 }
 
 .loading {

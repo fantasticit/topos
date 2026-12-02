@@ -1,5 +1,6 @@
+import { resumeContentFollow } from '@/features/conversation/ui/transcript/scroll-reading-anchor.js';
 import { Button } from '@topos/ui/controls.js';
-import { CaretDown } from '@phosphor-icons/react';
+import { ChevronDown as CaretDown } from '@topos/ui/icons.js';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -43,6 +44,7 @@ export function ScrollToLatest(props: {
     if (pane === null) {
       return;
     }
+    resumeContentFollow(pane);
     const next = followPinned(pane, pinnedRef.current);
     pinnedRef.current = next;
     setPinned(next);

@@ -1,7 +1,6 @@
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
-import { Tooltip } from 'antd';
-import { Switch } from '@topos/ui/controls.js';
-import { Lock } from '@phosphor-icons/react';
+import { Switch, Tooltip } from '@topos/ui/v6.js';
+import { LockKeyhole as Lock } from '@topos/ui/icons.js';
 import { useState } from 'react';
 
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
@@ -154,7 +153,10 @@ function CapabilityListRow(props: {
  * 配置入口决定，因此它排在最前——一行写着"已启用"、模型手里却一件工具都没有，是这一页上
  * 最容易让人以为坏掉的状态。
  */
-function CapabilityReason(props: { block: CapabilityRow; capabilities: readonly CapabilityRow[] }) {
+export function CapabilityReason(props: {
+  block: CapabilityRow;
+  capabilities: readonly CapabilityRow[];
+}) {
   const { block } = props;
   if (block.needsConfig !== undefined) {
     return (
@@ -182,7 +184,7 @@ function CapabilityReason(props: { block: CapabilityRow; capabilities: readonly 
   }
   if (block.blockedBy !== undefined) {
     const dependency = props.capabilities.find((candidate) => candidate.id === block.blockedBy);
-    const dependencyTitle = dependency?.title ?? dependency?.packageName ?? '所依赖的插件';
+    const dependencyTitle = dependency?.title ?? '所依赖的插件';
     return (
       <p className={styles.summary}>
         此项依赖「<code>{dependencyTitle}</code>
@@ -253,7 +255,16 @@ function CapabilityModelSummary(props: { block: CapabilityRow; models: readonly 
  * 开关。**三种情况下根本不摆**：钉死的、被环境变量锁住的、被地基带着关掉的。
  * 摆一个点了必然失败的开关，比不摆更糟——用户会以为是自己点错了。
  */
-function CapabilityEnableAction(props: {
+export function capabilityToggleAvailable(block: CapabilityRow): boolean {
+  return (
+    block.pinned === undefined &&
+    block.requiredBy === undefined &&
+    block.lockedBy === undefined &&
+    block.blockedBy === undefined
+  );
+}
+
+export function CapabilityEnableAction(props: {
   block: CapabilityRow;
   capabilities: readonly CapabilityRow[];
   onSetEnabled?: SetCapabilityEnabled | undefined;
@@ -261,12 +272,10 @@ function CapabilityEnableAction(props: {
   const { block, onSetEnabled } = props;
   const [pending, setPending] = useState(false);
   const showPending = useWaitIndicator(pending);
-  const fixed =
-    block.pinned !== undefined || block.requiredBy !== undefined || block.lockedBy !== undefined;
   if (onSetEnabled === undefined || block.blockedBy !== undefined) {
     return null;
   }
-  if (fixed) {
+  if (!capabilityToggleAvailable(block)) {
     const pinnedLike = block.pinned !== undefined || block.requiredBy !== undefined;
     return (
       <Tooltip

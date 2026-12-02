@@ -1,6 +1,6 @@
 {
   "startedAt": "2026-09-07T02:05:20.487Z",
-  "root": "C:\\Users\\16545\\AppData\\Local\\Temp\\topos-real-acceptance-qr4H2P",
+  "root": "<home>\\AppData\\Local\\Temp\\topos-real-acceptance-qr4H2P",
   "version": {
     "baseCommit": "012479e5698bc08a7e0806d48f85787d2857ef8d",
     "note": "工作树增量；源码及实际加载的构建产物以 SHA-256 绑定，不宣称基线提交已包含增量。",

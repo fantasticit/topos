@@ -1,0 +1,4 @@
+
+> @topos/app@0.0.1 typecheck packages/topos-app
+> tsc --noEmit
+

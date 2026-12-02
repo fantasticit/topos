@@ -1,0 +1,122 @@
+摘要；完整输出：/private/tmp/r27c-cargo.log
+
+tests::自己拉起的那个用句柄判活_不起外部进程查询 --- FAILED
+tests::拉起来的后台服务自成一个进程组 --- FAILED
+tests::记录不是自己拉起的那个写的_仍按进程号核实 --- FAILED
+.............kill: 2113: No such process
+.. 132/138
+tests::收养着的挂住服务被结束后回收_不被僵尸拖住 --- FAILED
+daemon::tests::无_locale_的环境里中文路径的身份认得出入口 --- FAILED
+tests::不理_sigterm_的挂住服务升级硬杀后被结束 --- FAILED
+. 136/138
+tests::重新启动时停掉挂住的后台服务 --- FAILED
+tests::挂住的后台服务被结束_无关进程不被碰 --- FAILED
+
+failures:
+
+---- background_notifications::tests::状态补取挂起超时后仍能处理下一次补取 stdout ----
+
+thread 'background_notifications::tests::状态补取挂起超时后仍能处理下一次补取' (156634217) panicked at src/background_notifications.rs:450:63:
+called `Result::unwrap()` on an `Err` value: Os { code: 1, kind: PermissionDenied, message: "Operation not permitted" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- daemon::tests::本机客户端不经过环境里的代理 stdout ----
+
+thread 'daemon::tests::本机客户端不经过环境里的代理' (156634260) panicked at src/daemon.rs:861:63:
+called `Result::unwrap()` on an `Err` value: Os { code: 1, kind: PermissionDenied, message: "Operation not permitted" }
+
+---- daemon::tests::端口探测认得出有人听和没人听 stdout ----
+
+thread 'daemon::tests::端口探测认得出有人听和没人听' (156634265) panicked at src/daemon.rs:1098:63:
+绑一个回环端口: Os { code: 1, kind: PermissionDenied, message: "Operation not permitted" }
+
+---- daemon::tests::读得到真实进程的身份 stdout ----
+
+thread 'daemon::tests::读得到真实进程的身份' (156634282) panicked at src/daemon.rs:1188:57:
+读得到测试进程自己的身份
+
+---- tests::closed_ticket_port_clears_session_and_starts_reconnect stdout ----
+
+thread 'tests::closed_ticket_port_clears_session_and_starts_reconnect' (156634356) panicked at src/lib.rs:2949:63:
+called `Result::unwrap()` on an `Err` value: Os { code: 1, kind: PermissionDenied, message: "Operation not permitted" }
+
+---- tests::truncated_ticket_body_clears_session_and_starts_reconnect stdout ----
+
+thread 'tests::truncated_ticket_body_clears_session_and_starts_reconnect' (156634367) panicked at src/lib.rs:2978:63:
+called `Result::unwrap()` on an `Err` value: Os { code: 1, kind: PermissionDenied, message: "Operation not permitted" }
+
+---- tests::自己拉起的那个用句柄判活_不起外部进程查询 stdout ----
+
+thread 'tests::自己拉起的那个用句柄判活_不起外部进程查询' (156634530) panicked at src/lib.rs:3118:63:
+绑端口: Os { code: 1, kind: PermissionDenied, message: "Operation not permitted" }
+
+---- tests::拉起来的后台服务自成一个进程组 stdout ----
+
+thread 'tests::拉起来的后台服务自成一个进程组' (156634417) panicked at src/lib.rs:2895:10:
+跑不了 ps: Os { code: 1, kind: PermissionDenied, message: "Operation not permitted" }
+
+---- tests::记录不是自己拉起的那个写的_仍按进程号核实 stdout ----
+
+thread 'tests::记录不是自己拉起的那个写的_仍按进程号核实' (156634559) panicked at src/lib.rs:3134:63:
+绑端口: Os { code: 1, kind: PermissionDenied, message: "Operation not permitted" }
+
+---- tests::收养着的挂住服务被结束后回收_不被僵尸拖住 stdout ----
+
+thread 'tests::收养着的挂住服务被结束后回收_不被僵尸拖住' (156634422) panicked at src/lib.rs:2456:5:
+结束之后应当回收收养着的子进程
+
+---- daemon::tests::无_locale_的环境里中文路径的身份认得出入口 stdout ----
+
+thread 'daemon::tests::无_locale_的环境里中文路径的身份认得出入口' (156634257) panicked at src/daemon.rs:1217:5:
+子进程失败：
+running 1 test
+test daemon::tests::子进程里无_locale_读中文路径的身份 ... FAILED
+
+failures:
+
+failures:
+    daemon::tests::子进程里无_locale_读中文路径的身份
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 137 filtered out; finished in 5.02s
+
+
+thread 'daemon::tests::子进程里无_locale_读中文路径的身份' (156634490) panicked at src/daemon.rs:1265:29:
+读得到替身的身份
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+---- tests::不理_sigterm_的挂住服务升级硬杀后被结束 stdout ----
+
+thread 'tests::不理_sigterm_的挂住服务升级硬杀后被结束' (156634373) panicked at src/lib.rs:2343:5:
+不理 SIGTERM 的挂住服务应当被硬杀结束
+
+---- tests::重新启动时停掉挂住的后台服务 stdout ----
+
+thread 'tests::重新启动时停掉挂住的后台服务' (156634603) panicked at src/lib.rs:2419:5:
+挂住的后台服务应当被停掉
+
+---- tests::挂住的后台服务被结束_无关进程不被碰 stdout ----
+
+thread 'tests::挂住的后台服务被结束_无关进程不被碰' (156634421) panicked at src/lib.rs:2318:5:
+挂住的后台服务应当被结束
+
+
+failures:
+    background_notifications::tests::状态补取挂起超时后仍能处理下一次补取
+    daemon::tests::无_locale_的环境里中文路径的身份认得出入口
+    daemon::tests::本机客户端不经过环境里的代理
+    daemon::tests::端口探测认得出有人听和没人听
+    daemon::tests::读得到真实进程的身份
+    tests::closed_ticket_port_clears_session_and_starts_reconnect
+    tests::truncated_ticket_body_clears_session_and_starts_reconnect
+    tests::不理_sigterm_的挂住服务升级硬杀后被结束
+    tests::拉起来的后台服务自成一个进程组
+    tests::挂住的后台服务被结束_无关进程不被碰
+    tests::收养着的挂住服务被结束后回收_不被僵尸拖住
+    tests::自己拉起的那个用句柄判活_不起外部进程查询
+    tests::记录不是自己拉起的那个写的_仍按进程号核实
+    tests::重新启动时停掉挂住的后台服务
+
+test result: FAILED. 121 passed; 14 failed; 3 ignored; 0 measured; 0 filtered out; finished in 10.05s
+
+error: test failed, to rerun pass `--lib`

@@ -26,7 +26,7 @@ function teamRuntimeText(runtime?: string): string {
   if (runtime === 'a2a') {
     return '远程服务';
   }
-  return 'Topos 内置';
+  return '内置运行时';
 }
 
 export function AgentCatalogView(props: {
@@ -192,7 +192,7 @@ export function TeamCatalogView(props: {
                     </Tag>
                     <span data-team-member-count>{team.members.length + 1} 名成员</span>
                     <div className={styles.teamAvatars} data-team-avatar-stack>
-                      <Tooltip title="主协调 Agent · Topos 内置" mouseEnterDelay={0}>
+                      <Tooltip title="主协调 Agent · 内置运行时" mouseEnterDelay={0}>
                         <span className={styles.teamAvatarItem} data-team-agent-role="coordinator">
                           <AgentBadge name="主协调 Agent" runtime="topos" />
                         </span>

@@ -68,6 +68,7 @@ export { readHealth, type HostReadHealthOptions } from './probe.js';
 export { isProcessAlive } from '../process-alive.js';
 export {
   HEALTH_LOG_MAX_BYTES,
+  daemonLogPath,
   captureStderr,
   createRotatingLog,
   type CaptureStderrOptions,

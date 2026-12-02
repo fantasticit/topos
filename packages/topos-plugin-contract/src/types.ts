@@ -1,3 +1,4 @@
+import type { PluginConnectionDeclaration } from './connection-declaration.js';
 import type { PluginReadinessDeclaration } from './readiness-declaration.js';
 
 export interface PluginProtocolVersion {
@@ -17,6 +18,8 @@ export type ProcessHealthV1 = 'none' | 'process' | 'owner-probe';
 export type ProcessSha256Digest = `sha256:${string}`;
 
 export interface ProcessPermissionsV1 {
+  /** 缺省拒绝交互设备；声明、发行上限与用户授权必须同时允许。 */
+  readonly pty?: boolean | undefined;
   readonly args: {
     readonly fixedPrefixes: readonly (readonly string[])[];
     readonly allowTrailing: boolean;
@@ -131,18 +134,21 @@ export type PluginSurfaceExecution = 'embedded' | 'isolated';
 export type PluginSettingsPlacement = 'plugin' | 'diagnostics' | 'pane';
 /**
  * 设置弹窗左栏的平台分组（U16）。**平台闭集、不含任何能力名**：插件只能选组，不能起组名；
- * 组标题由平台定。「已归档」不在其中——那一组放的是内容，不是设置。
+ * 组标题由平台定。preferences 表示核心偏好，可进入一级导航；model 并入模型供应商，其他分组由插件设置目录承载。「已归档」不在其中——那一组放的是内容，不是设置。
  */
 export const PLUGIN_SETTINGS_GROUPS = [
   'work-mode',
   'preferences',
   'model',
   'data-security',
+  'extensions',
 ] as const;
 export type PluginSettingsGroup = (typeof PLUGIN_SETTINGS_GROUPS)[number];
 
 /** 插件自有的静态界面声明；实现入口始终相对插件包根。 */
 export interface PluginSurfaceDeclaration {
+  readonly sidebarSection?:
+    import('./sidebar-section.js').PluginSidebarSectionDeclaration | undefined;
   readonly id: string;
   readonly title: string;
   readonly icon: string;
@@ -154,6 +160,8 @@ export interface PluginSurfaceDeclaration {
   readonly lifecycle: PluginSurfaceLifecycle;
   /** 会话观察面是否只在固定展示会话出现；其他槽不得声明。 */
   readonly conversationVisibility?: 'all' | 'pinned' | undefined;
+  /** 会话应用菜单分组；只用于 conversation-overlay，缺省 other。 */
+  readonly conversationMenu?: 'related' | 'other' | 'more' | undefined;
   /**
    * 会话观察面怎么打开（仅 conversation-overlay 槽，design §23.15 v2 修订·裁决 ⑦）：缺省由工作栏按钮
    * 打开；`surface` 只由本插件自己的界面经 `surface.openPanel` 打开，工作栏不出按钮。
@@ -161,16 +169,24 @@ export interface PluginSurfaceDeclaration {
   readonly launch?: 'surface' | undefined;
   /** 设置界面进入插件详情或平台诊断区；其他槽不得声明。 */
   readonly settingsPlacement?: PluginSettingsPlacement | undefined;
-  /** `settingsPlacement: 'pane'` 时必填：这一格进左栏的哪个平台分组；其它放置不得声明。 */
+  /** pane 所属的平台分组；缺省 extensions，其它放置不得声明。 */
   readonly settingsGroup?: PluginSettingsGroup | undefined;
+  /** pane 设置在所属分组中的非负整数顺序；缺省排在显式声明之后。 */
+  readonly settingsOrder?: number | undefined;
   /** `settingsPlacement: 'pane'` 时必填：左栏这一格与右栏表头下的一行说明；其它放置不得声明。 */
   readonly description?: string | undefined;
-  /** 排序键（升序）：conversation-inspector 槽必填；route 槽声明 navPlacement 时必填。 */
+  /** 排序键（升序）：conversation-inspector 槽必填；conversation-tab 槽可选；route 槽声明 navPlacement 时必填。 */
   readonly order?: number | undefined;
-  /** 会话检视分区何时占位；仅 conversation-inspector 槽声明且必填。 */
+  /** 会话检视分区何时占位；conversation-inspector 槽必填，conversation-tab 槽可选。 */
   readonly visibleWhen?: PluginSurfaceVisibility | undefined;
   /** 侧栏入口放置（闭集，仅 route 槽）：`primary` 即进一级导航，此时 `order` 必填。 */
   readonly navPlacement?: 'primary' | undefined;
+  /** route 槽加入资源集合分段，与侧栏位置互相独立。 */
+  readonly collectionPlacement?: 'resources' | undefined;
+  /** 只限整页路由：页面自行绘制唯一页头，宿主不重复标题。 */
+  readonly headingOwner?: 'surface' | undefined;
+  /** route 贡献在指定设置页提供导航入口，缺席时不追加。 */
+  readonly settingsEntry?: string | undefined;
   /**
    * 输入框扩展画在哪（仅 composer-addon 槽的 inline 布局，design §23.15 v2 修订·偏差 2）：`above` 输入框
    * 上方（缺省）、`top` 框内顶部一行、`bottom` 框内底部一行。
@@ -181,6 +197,8 @@ export interface PluginSurfaceDeclaration {
    * 草稿开头的收件人来自本插件的 `@` 来源，或这条会话归本插件处理；`held` 只在这条会话归本插件处理时。
    */
   readonly composerVisibility?: PluginComposerVisibility | undefined;
+  /** 浮层入口放置：menu（缺省）放入添加菜单，status 在工具栏显示状态环。 */
+  readonly composerTrigger?: 'status' | 'menu' | undefined;
 }
 
 export type PluginComposerPlacement = 'above' | 'top' | 'bottom';
@@ -324,6 +342,7 @@ export interface PluginDeferredDeclaration {
 }
 
 export interface PluginContributionDeclarations {
+  readonly modelProviders?: readonly import('./model-provider-declaration.js').ModelProviderDeclaration[];
   readonly tools: readonly PluginToolDeclaration[];
   readonly prompts: readonly unknown[];
   readonly controls: readonly string[];
@@ -374,13 +393,40 @@ export interface PluginContributionDeclarations {
   readonly summonProviders?: readonly unknown[] | undefined;
   readonly backgroundServices: readonly unknown[];
   readonly providedSlots: readonly unknown[];
+  /** owner 自有数据的保留说明、缓存计量和安全维护。 */
+  readonly storageMaintenance?: readonly { readonly id: string }[] | undefined;
   readonly consumedSlots: readonly unknown[];
 }
 
 /** 插件可投影的闭合会话展示字段；平台负责合并、传输与呈现，不解释插件领域。 */
+export interface PluginSessionIdentity {
+  readonly messageAction?:
+    | {
+        readonly pluginId: string;
+        readonly method: string;
+        readonly title: string;
+        readonly input: Readonly<Record<string, unknown>>;
+      }
+    | undefined;
+  readonly name: string;
+  readonly avatar?: string | undefined;
+  readonly settings?:
+    | {
+        readonly pluginId: string;
+        readonly surfaceId: string;
+        readonly title: string;
+        readonly input: Readonly<Record<string, unknown>>;
+      }
+    | undefined;
+}
+
 export interface PluginSessionPresentation {
+  /** 与 hidden: true、reusable: false 同时存在时声明为贡献方维护的持续会话，不参与普通任务归档。 */
+  readonly identity?: PluginSessionIdentity | undefined;
   readonly title?: string | undefined;
   readonly icon?: string | undefined;
+  /** 实际执行者的图像；与会话来源分开，避免两个贡献方争用来源字段。 */
+  readonly executorIcon?: string | undefined;
   readonly pinned?: boolean | undefined;
   readonly notifyNeedsInput?: boolean | undefined;
   /**
@@ -395,6 +441,8 @@ export interface PluginSessionPresentation {
 }
 
 export interface ToposPluginManifest {
+  readonly network?: { readonly hosts: readonly string[] } | undefined;
+  readonly connection?: PluginConnectionDeclaration;
   readonly id: string;
   readonly version: string;
   readonly protocol: PluginProtocolVersion;

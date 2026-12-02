@@ -17,6 +17,7 @@ import type { ExternalFileLibrary } from '../../file-library.js';
 import type { ExternalHostFacade } from '../host-runtime.js';
 
 export interface ExternalSessionInputPorts {
+  readonly onSessionSourceChanged?: (() => void) | undefined;
   readonly userId: string;
   readonly docs: DocStore;
   readonly control: PluginSessionControl;

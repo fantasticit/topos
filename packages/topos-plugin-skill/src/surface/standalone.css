@@ -66,9 +66,8 @@ body,
 }
 
 .skill-tab[aria-selected='true'] {
-  background: hsl(var(--foreground));
-  color: hsl(var(--background));
-  font-weight: 650;
+  background: var(--surface-row-selected);
+  color: hsl(var(--foreground));
 }
 
 .skill-tab:focus-visible,
@@ -93,7 +92,7 @@ body,
 }
 
 .skill-card:hover {
-  background: var(--hover-bg);
+  background: var(--surface-card-hover);
 }
 
 .skill-card[data-state='off'] {

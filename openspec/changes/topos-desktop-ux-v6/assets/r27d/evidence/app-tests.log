@@ -1,0 +1,597 @@
+
+> @topos/app@0.0.1 test packages/topos-app
+> vitest run && pnpm run test:browser
+
+
+ RUN  v2.1.9 packages/topos-app
+
+[topos-host] 界面将处于未连上状态。等待宿主写出连接信息超时
+[topos-host] 界面将处于未连上状态。连不上
+ ✓ test/integration/vite-plugin-host.test.ts (37 tests) 47ms
+ ✓ test/app/routing/plugin-surface-renewal.test.tsx (15 tests) 565ms
+ ✓ test/app/composition/sidebar-sections.test.tsx (9 tests) 700ms
+   ✓ 会话卡片准备目标后经统一导航进入会话，失败可重试且不打开管理页 518ms
+ ✓ test/package/dependency-audit.test.ts (5 tests) 123ms
+ ✓ test/features/conversation/ui/tasks/task-management-wire.test.tsx (7 tests) 561ms
+ ✓ test/app/composition/navigation-placement.test.tsx (7 tests) 222ms
+ ✓ test/features/security/ui/security-rule-create.test.tsx (9 tests) 2244ms
+   ✓ 安全中心 · 新建规则 > 确认之后才保存，且带着那次确认交下去 328ms
+   ✓ 安全中心 · 新建规则 > 工作区级的允许 不弹确认，直接保存 312ms
+   ✓ 安全中心 · 新建规则 > 用户级的拒绝 不弹确认，直接保存 368ms
+   ✓ 安全中心 · 新建规则 > 选得了拒绝、用户级与另一个沙箱模式 468ms
+ ✓ test/features/models/ui/contributed-provider.test.tsx (4 tests) 1952ms
+   ✓ 供应商选择接入同一密钥表单，并把实际输入交给来源保存接口 614ms
+   ✓ 返回选择后切换兼容服务，重新填写地址与凭据，不继承上一供应商密钥 856ms
+ ✓ test/integration/model-add-flow.test.tsx (16 tests) 6944ms
+   ✓ 添加模型 > 既有 API 渠道同名时仍可连接本机提供商并保存模型 492ms
+   ✓ 添加模型 > 选提供商、填密钥、勾选模型，资料随模型一次写入 379ms
+   ✓ 添加模型 > 探测之后取消，什么都不写 376ms
+   ✓ 添加模型 > 用途未识别的模型选定用途之前不能添加 566ms
+   ✓ 添加模型 > 没有功能使用的类型可以添加，用途保持原类型而不落到对话 344ms
+   ✓ 添加模型 > 没有默认模型时必须选定一个对话模型 558ms
+   ✓ 添加模型 > 添加名称推断的模型时保留用途及其资料来源 443ms
+   ✓ 添加模型 > 探测失败仍可手动输入模型 ID 继续 456ms
+   ✓ 添加模型 > 手动输入的 ID 带回资料库的资料，用途不必再选 348ms
+   ✓ 添加模型 > 端点失败但资料库收录时列出候选并说明未经确认 327ms
+   ✓ 添加模型 > 写入模型失败后保留选择；重试不重复创建连接 548ms
+   ✓ 添加模型 > 自定义服务要求名称与合法地址 1293ms
+ ✓ test/app/bootstrap/bootstrap-recovery.test.ts (7 tests) 7ms
+ ✓ test/features/security/ui/security-center.test.tsx (17 tests) 4819ms
+   ✓ 安全中心 > 原文导出取消不提交，最终确认期间不重复请求 337ms
+   ✓ 安全中心 > 审批模式可明确修改用户默认或当前工作区覆盖 318ms
+   ✓ 安全中心 > 审批规则页可以筛选、停用并撤销规则 322ms
+   ✓ 安全中心 > 审计筛选会把工作区、任务、工具和时间范围一并交给宿主查询 734ms
+   ✓ 安全治理结果与归属 > 审计规则只创建到记录所属工作区：main 511ms
+   ✓ 审批规则页的新建入口（UX-23） > 开了高风险长期授权时，规则页上建得出一条放开整个工具的规则 400ms
+ ✓ test/app/shell/use-navigation-history.test.tsx (5 tests) 15ms
+ ✓ test/shared/ui/markdown-cjk-emphasis.test.tsx (29 tests) 197ms
+ ✓ test/features/capabilities/ui/plugin-connection.test.tsx (7 tests) 346ms
+ ✓ test/features/models/ui/auxiliary-models-page.test.tsx (4 tests) 401ms
+stderr | test/app/composition/conversation-overlay-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
+flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.
+
+stderr | test/app/composition/conversation-overlay-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
+flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.
+
+stderr | test/app/composition/conversation-overlay-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
+flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.
+
+stderr | test/app/composition/conversation-overlay-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
+flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.
+
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 快照到了条子就出现；撤下那一项时宿主收到的是它的身份
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+
+stderr | test/app/composition/conversation-overlay-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
+flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.
+
+stderr | test/app/composition/conversation-overlay-entry.test.tsx > 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口
+flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.
+
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 快照到了条子就出现；撤下那一项时宿主收到的是它的身份
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+ ✓ test/features/capabilities/model/plugin-install-flow.test.ts (6 tests) 4ms
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 快照到了条子就出现；撤下那一项时宿主收到的是它的身份
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+stderr | test/app/composition/conversation-overlay-entry.test.tsx > 键盘可从头部打开并通过关闭按钮返回同一入口
+flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.
+
+stderr | test/app/composition/conversation-overlay-entry.test.tsx > 键盘可从头部打开并通过关闭按钮返回同一入口
+flushSync was called from inside a lifecycle method. React cannot flush when React is already rendering. Consider moving this call to a scheduler task or micro task.
+
+ ✓ test/app/composition/conversation-overlay-entry.test.tsx (4 tests) 723ms
+   ✓ 每个公开观察面从头部直接打开，按当前会话开通，关闭归焦入口 592ms
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 拖拽送出去的是全量身份顺序，与宿主那条 RPC 同一种表达
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 拖拽送出去的是全量身份顺序，与宿主那条 RPC 同一种表达
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 拖拽送出去的是全量身份顺序，与宿主那条 RPC 同一种表达
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+ ✓ test/features/conversation/model/composer/composer-activity.test.ts (9 tests) 4ms
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 编辑保留队列项，提交后原地更新内容
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 编辑保留队列项，提交后原地更新内容
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 编辑保留队列项，提交后原地更新内容
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 编辑保留队列项，提交后原地更新内容
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 编辑保留队列项，提交后原地更新内容
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+ ✓ test/shared/ui/collection-interactions.test.tsx (6 tests) 616ms
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 编辑保留队列项，提交后原地更新内容
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+ ✓ test/package/host-graph-weight.test.ts (4 tests) 306ms
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 开始编辑被拒时不回灌，避免编辑一个已经执行的项目
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file://node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 开始编辑被拒时不回灌，避免编辑一个已经执行的项目
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 开始编辑被拒时不回灌，避免编辑一个已经执行的项目
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 开始编辑被拒时不回灌，避免编辑一个已经执行的项目
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+stderr | test/integration/session-queue-wire.test.tsx > 排队条与宿主之间那条线 > 开始编辑被拒时不回灌，避免编辑一个已经执行的项目
+Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead.
+
+ ✓ test/integration/session-queue-wire.test.tsx (6 tests) 3903ms
+   ✓ 排队条与宿主之间那条线 > 快照到了条子就出现；撤下那一项时宿主收到的是它的身份 1107ms
+   ✓ 排队条与宿主之间那条线 > 拖拽送出去的是全量身份顺序，与宿主那条 RPC 同一种表达 755ms
+   ✓ 排队条与宿主之间那条线 > 编辑保留队列项，提交后原地更新内容 1334ms
+   ✓ 排队条与宿主之间那条线 > 开始编辑被拒时不回灌，避免编辑一个已经执行的项目 704ms
+ ✓ test/features/capabilities/ui/plugin-management-wire.test.tsx (3 tests) 467ms
+ ✓ test/platform/desktop/window-lifecycle.test.ts (5 tests) 5ms
+ ✓ test/app/composition/settings-registration.test.tsx (6 tests) 229ms
+ ✓ test/features/models/ui/models-settings-page.test.tsx (3 tests) 651ms
+ ✓ test/app/composition/media-effective-appearance.test.tsx (2 tests) 155ms
+ ✓ test/features/models/ui/auxiliary-navigation.test.tsx (7 tests) 845ms
+   ✓ 无模型的收藏深链仍读取已有收藏，禁用编辑与移除 348ms
+ ✓ test/integration/sandbox-full-access.test.tsx (8 tests) 521ms
+   ✓ 完全访问这一档 > 确认了才真的换到完全访问 304ms
+ ✓ test/package/module-boundaries.test.ts (16 tests) 44ms
+ ✓ test/shared/ui/navigation-guard.test.tsx (4 tests) 222ms
+ ✓ test/app/composition/guarded-workspace-commands.test.tsx (2 tests) 142ms
+stderr | test/app/composition/storage-usage.test.tsx > 宿主输入每轮更新时保留计量请求，结果能退出等待并展示分项
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+
+stderr | test/app/composition/storage-usage.test.tsx > 宿主输入每轮更新时保留计量请求，结果能退出等待并展示分项
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+
+stderr | test/app/composition/storage-usage.test.tsx > 宿主输入每轮更新时保留计量请求，结果能退出等待并展示分项
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+
+stderr | test/app/composition/storage-usage.test.tsx > 宿主输入每轮更新时保留计量请求，结果能退出等待并展示分项
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+
+stderr | test/app/composition/storage-usage.test.tsx > 宿主输入每轮更新时保留计量请求，结果能退出等待并展示分项
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+
+stderr | test/app/composition/storage-usage.test.tsx > 宿主输入每轮更新时保留计量请求，结果能退出等待并展示分项
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+
+stderr | test/app/composition/storage-usage.test.tsx > 宿主输入每轮更新时保留计量请求，结果能退出等待并展示分项
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+
+stderr | test/app/composition/storage-usage.test.tsx > 请求失败释放等待，重试可成功，不自动重复扫描
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+
+stderr | test/app/composition/storage-usage.test.tsx > 挂起请求在上限后退出等待，重试后迟到结果不能覆盖新计量
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+
+stderr | test/app/composition/storage-usage.test.tsx > 分项管理复用历史确认入口和备份目录端口
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+
+stderr | test/app/composition/storage-usage.test.tsx > 分项管理复用历史确认入口和备份目录端口
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+Warning: [antd: Tag] `bordered={false}` is deprecated. Please use `variant="filled"` instead.
+
+ ✓ test/app/composition/storage-usage.test.tsx (4 tests) 527ms
+ ✓ test/features/capabilities/ui/installed-plugin-card.test.tsx (9 tests) 177ms
+ ✓ test/features/conversation/ui/composer/model-required.test.tsx (2 tests) 376ms
+   ✓ 无模型时保留草稿和配置入口，配置后正常发送 375ms
+ ✓ test/features/models/ui/model-exchange-dialog.test.tsx (3 tests) 439ms
+ ✓ test/features/models/ui/task-model-picker.test.tsx (2 tests) 348ms
+ ✓ test/integration/model-action-refresh.test.ts (12 tests) 3ms
+ ✓ test/app/composition/plugin-config-navigation.test.tsx (2 tests) 271ms
+ ✓ test/features/capabilities/ui/local-plugin-catalog.test.tsx (2 tests) 654ms
+   ✓ 打开本机安装不能继承发布草稿的候选身份 448ms
+ ✓ test/app/shell/sidebar-geometry.test.tsx (1 test) 441ms
+   ✓ 侧栏用户入口、图标和其他按钮的交互状态不改变盒模型 441ms
+ ✓ test/app/shell/shell-settings-toolbar.test.tsx (3 tests) 230ms
+ ✓ test/app/shell/sidebar-visibility.test.tsx (5 tests) 274ms
+ ✓ test/features/preferences/ui/background-media.test.tsx (3 tests) 72ms
+ ✓ test/app/routing/plugin-surface-appearance-push.test.ts (4 tests) 226ms
+ ✓ test/features/preferences/ui/preferences-wire.test.tsx (3 tests) 390ms
+stderr | test/shared/ui/markdown-link.test.tsx > 残缺的链接不吐 a > href 为空即退成纯文本
+An empty string ("") was passed to the href attribute. To fix this, either do not render the element at all or pass null to href instead of an empty string.
+
+ ✓ test/shared/ui/markdown-link.test.tsx (6 tests) 40ms
+ ✓ test/app/composition/effective-appearance.test.tsx (6 tests) 123ms
+ ✓ test/app/composition/module-root-navigation.test.tsx (2 tests) 730ms
+   ✓ 详情页再次点击侧栏模块入口回列表，后退恢复原详情 435ms
+ ✓ test/package/kernel-track-removed.test.ts (3 tests) 128ms
+ ✓ test/features/preferences/application/home-suggestions.test.tsx (3 tests) 149ms
+ ✓ test/shared/ui/popup-interaction.test.ts (6 tests) 580ms
+ ✓ test/shared/ui/design-language-behavior.test.tsx (8 tests) 242ms
+ ✓ test/features/conversation/model/history-actions.test.ts (5 tests) 2ms
+ ✓ test/features/conversation/ui/composer/toolbar-retention.test.tsx (2 tests) 139ms
+ ✓ test/features/models/ui/provider-selection.test.tsx (3 tests) 954ms
+   ✓ 更换供应商清空密钥，自定义连接使用自己的名称、地址和认证提交 947ms
+ ✓ test/app/routing/plugin-surface-token.test.ts (5 tests) 10ms
+ ✓ test/app/composition/task-status-window.test.tsx (1 test) 96ms
+ ✓ test/features/native-desktop/application/surface-ownership.test.ts (4 tests) 3ms
+ ✓ test/package/core-from-src.test.ts (2 tests) 1ms
+ ✓ test/integration/use-security.test.tsx (3 tests) 9ms
+ ✓ test/features/conversation/ui/transcript/conversation-outline.test.tsx (2 tests) 115ms
+ ✓ test/features/diagnostics/ui/remote-draft.test.tsx (2 tests) 180ms
+ ✓ test/features/conversation/ui/composer/composer-beam.test.tsx (3 tests) 52ms
+ ✓ test/features/models/ui/model-groups-page.test.tsx (2 tests) 205ms
+ ✓ test/app/shell/inbox-row-actions.test.tsx (1 test) 76ms
+ ✓ test/app/routing/surface-location-store.test.tsx (3 tests) 11ms
+ ✓ test/features/diagnostics/data/system-port.test.ts (3 tests) 6ms
+ ✓ test/platform/desktop/use-window-lifecycle.test.tsx (2 tests) 10ms
+ ✓ test/app/shell/sidebar-task-mode.test.tsx (1 test) 150ms
+ ✓ test/features/diagnostics/ui/settings-wire.test.tsx (1 test) 743ms
+   ✓ 设置真实注册页读取能力，切换范围不改模型，打开帮助和关于不触发自检 742ms
+ ✓ test/integration/onboarding-session-navigation.test.tsx (2 tests) 825ms
+   ✓ 退出引导后无模型的普通任务切换仍保持会话视图 824ms
+ ✓ test/features/native-desktop/ui/native-settings.test.tsx (2 tests) 258ms
+ ✓ test/app/composition/settings-section-scroll.test.tsx (2 tests) 263ms
+ ✓ test/features/preferences/ui/background-layer.test.tsx (1 test) 171ms
+ ✓ test/features/diagnostics/ui/diagnostics-export.test.tsx (1 test) 194ms
+ ✓ test/app/composition/appearance-theme-identity.test.ts (3 tests) 14ms
+ ✓ test/package/sidecar-home.test.ts (3 tests) 1ms
+ ✓ test/features/conversation/ui/tasks/task-actions-export.test.tsx (3 tests) 358ms
+ ✓ test/features/diagnostics/application/use-online-update.test.tsx (2 tests) 12ms
+ ✓ test/features/storage/ui/storage-loading.test.tsx (2 tests) 209ms
+ ✓ test/app/composition/v6-dialog-behavior.test.tsx (2 tests) 137ms
+ ✓ test/platform/desktop/json-file-input.test.tsx (2 tests) 110ms
+ ✓ test/app/composition/conversation-tool-menu.test.tsx (3 tests) 141ms
+ ✓ test/shared/ui/collection-scroll-chain.test.tsx (1 test) 92ms
+ ✓ test/shared/theme/interaction-geometry.test.ts (2 tests) 3ms
+ ✓ test/features/preferences/ui/preference-runtime.test.tsx (1 test) 61ms
+ ✓ test/shared/ui/navigation-edit-state.test.ts (3 tests) 2ms
+ ✓ test/features/models/ui/provider-source-logo.test.tsx (2 tests) 124ms
+ ✓ test/features/native-desktop/application/use-desktop-layout.test.tsx (2 tests) 271ms
+ ✓ test/features/conversation/model/stop-for-history.test.ts (3 tests) 3ms
+ ✓ test/app/shell/shell-titlebar-tools.test.tsx (1 test) 72ms
+ ✓ test/features/diagnostics/ui/online-update-dialog.test.tsx (2 tests) 130ms
+ ✓ test/package/dev-watch-ignores.test.ts (1 test) 1ms
+ ✓ test/shared/theme/background-composition.test.ts (5 tests) 3ms
+ ✓ test/features/native-desktop/ui/process-monitor.test.tsx (2 tests) 266ms
+ ✓ test/package/nslide-sdk-assets.test.ts (3 tests) 69ms
+ ✓ test/features/preferences/model/background-resource.test.ts (3 tests) 2ms
+ ✓ test/features/storage/ui/history-maintenance-section.test.tsx (1 test) 289ms
+ ✓ test/app/routing/plugin-network-authorization.test.ts (2 tests) 3ms
+stderr | test/gallery/surface-draft-preview.test.tsx > 每个声明的初稿都可挂载交互内容，且亮暗主题均可销毁
+`NaN` is an invalid value for the `height` css style property.
+
+ ✓ test/app/composition/task-settings-archive.test.tsx (2 tests) 325ms
+ ✓ test/features/diagnostics/ui/brand-repository-link.test.tsx (3 tests) 134ms
+ ✓ test/gallery/surface-draft-preview.test.tsx (2 tests) 2921ms
+   ✓ 初稿通过真实壳挂载，不因缺少宿主偏好响应而崩溃 371ms
+   ✓ 每个声明的初稿都可挂载交互内容，且亮暗主题均可销毁 2550ms
+ ✓ test/app/routing/plugin-surface-dock.test.ts (1 test) 5ms
+ ✓ test/features/native-desktop/ui/task-attention.test.tsx (2 tests) 170ms
+ ✓ test/features/models/ui/provider-logo.test.tsx (11 tests) 45ms
+ ✓ test/features/conversation/ui/transcript-preview-resize.test.tsx (1 test) 56ms
+ ✓ test/shared/theme/hotfix-wallpaper.test.ts (3 tests) 3ms
+ ✓ test/app/composition/storage-protection.test.tsx (1 test) 63ms
+ ✓ test/app/composition/page-heading-owner.test.tsx (1 test) 60ms
+ ✓ test/features/diagnostics/application/use-system-resource.test.tsx (1 test) 12ms
+ ✓ test/package/layer-boundaries.test.ts (1 test) 63ms
+ ✓ test/app/composition/settings-track.test.tsx (1 test) 80ms
+ ✓ test/platform/host/contracts/plugin-topic-wire.test.ts (1 test) 1ms
+ ✓ test/features/models/application/use-model-settings.test.tsx (1 test) 112ms
+ ✓ test/features/capabilities/application/use-plugin-resource.test.tsx (2 tests) 114ms
+ ✓ test/package/public-transcript-resolution.test.ts (1 test) 16ms
+stderr | test/app/composition/live-history-state.test.ts > 历史失效通知通过桥接解析，无效作用域或版本不进入订阅
+[topos] 收到一条认不出的信封，已丢弃： task.history.changed
+[topos] 收到一条认不出的信封，已丢弃： task.history.changed
+
+ ✓ test/app/composition/live-history-state.test.ts (2 tests) 2ms
+ ✓ test/app/composition/settings-contribution-navigation.test.tsx (1 test) 331ms
+   ✓ 设置入口从活动贡献取得目标，缺席的声明不会生成导航 330ms
+ ✓ test/features/security/data/security-commands.test.ts (1 test) 2ms
+ ✓ test/features/models/data/provider-model-list.test.ts (1 test) 2ms
+ ✓ test/app/routing/session-open.test.ts (2 tests) 3ms
+ ✓ test/app/shell/modal-viewport.test.ts (5 tests) 8ms
+ ✓ test/app/composition/settings-directory.test.tsx (1 test) 87ms
+ ✓ test/features/conversation/model/task-view.test.ts (1 test) 1ms
+ ✓ test/features/models/ui/model-favorites-section.test.tsx (1 test) 145ms
+ ✓ test/features/preferences/application/use-desktop-privacy.test.tsx (1 test) 61ms
+ ✓ test/features/preferences/ui/general-system-actions.test.tsx (1 test) 125ms
+ ✓ test/app/composition/resolve-conversation.test.ts (2 tests) 3ms
+ ✓ test/features/conversation/ui/composer/session-draft.test.tsx (1 test) 38ms
+ ✓ test/gallery/surface-design-render.test.tsx (23 tests) 4919ms
+   ✓ 真实组件可挂载并操作选择器：automation-bindings / light 455ms
+   ✓ 编辑弹窗把初始焦点交给可编辑字段 338ms
+ ✓ test/app/composition/notify-policy.test.ts (1 test) 1ms
+ ✓ test/platform/desktop/file-picker.test.tsx (1 test) 105ms
+ ✓ test/shared/ui/disabled-action.test.tsx (1 test) 106ms
+ ✓ test/features/preferences/application/use-preference-resource.test.tsx (1 test) 9ms
+ ✓ test/features/preferences/ui/locale-settings.test.tsx (1 test) 124ms
+ ✓ test/features/conversation/ui/composer/extension-entry.test.tsx (1 test) 86ms
+ ✓ test/app/composition/effective-wallpaper.test.tsx (1 test) 63ms
+ ✓ test/shared/ui/window-draft.test.tsx (1 test) 9ms
+ ✓ test/features/diagnostics/ui/usage-sections.test.tsx (1 test) 205ms
+ ✓ test/platform/desktop/status-window.test.ts (1 test) 1ms
+ ✓ test/features/conversation/model/task-island-state.test.ts (1 test) 2ms
+ ✓ test/features/native-desktop/ui/menu-summary.test.tsx (1 test) 106ms
+ ✓ test/shared/ui/editor-dialog-focus.test.tsx (1 test) 70ms
+ ✓ test/app/composition/hidden-session-open.test.ts (1 test) 1ms
+ ✓ test/features/diagnostics/data/distribution-licenses.test.ts (1 test) 1ms
+ ✓ test/features/diagnostics/model/activity-months.test.ts (2 tests) 1ms
+ ✓ test/features/conversation/model/task-error.test.ts (1 test) 2ms
+ ✓ test/features/conversation/model/composer/input-lease.test.ts (1 test) 1ms
+ ✓ test/features/preferences/data/desktop-shortcuts.test.ts (1 test) 2ms
+ ✓ test/app/composition/live-error-recovery.test.ts (1 test) 1ms
+ ✓ test/features/conversation/model/branch-tree.test.ts (1 test) 1ms
+ ✓ test/shared/ui/modal-initial-focus.test.tsx (2 tests) 209ms
+ ✓ test/features/models/ui/composer-configure.test.tsx (1 test) 52ms
+ ✓ test/app/composition/settings-about-navigation.test.ts (1 test) 1ms
+ ✓ test/app/composition/settings-plugin-navigation.test.tsx (1 test) 172ms
+
+ Test Files  155 passed (155)
+      Tests  570 passed (570)
+   Start at  03:49:04
+   Duration  53.03s (transform 4.36s, setup 9.63s, collect 95.22s, tests 52.49s, environment 32.77s, prepare 5.29s)
+
+
+> @topos/app@0.0.1 test:browser packages/topos-app
+> vitest run --config vitest.browser.config.ts
+
+
+ RUN  v2.1.9 packages/topos-app
+
+ ❯ test/app/shell/sidebar-containment.browser.test.ts (5 tests | 5 skipped) 36ms
+ ❯ test/features/preferences/ui/wallpaper-pixels.browser.test.ts (12 tests | 12 skipped) 36ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/app/shell/sidebar-containment.browser.test.ts [ test/app/shell/sidebar-containment.browser.test.ts ]
+ FAIL  test/features/preferences/ui/wallpaper-pixels.browser.test.ts [ test/features/preferences/ui/wallpaper-pixels.browser.test.ts ]
+Error: listen EPERM: operation not permitted 127.0.0.1:5173
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ Test Files  2 failed (2)
+      Tests  17 skipped (17)
+   Start at  03:49:58
+   Duration  752ms (transform 37ms, setup 0ms, collect 423ms, tests 72ms, environment 0ms, prepare 68ms)
+
+ ELIFECYCLE  Command failed with exit code 1.
+packages/topos-app:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @topos/app@0.0.1 test: `vitest run && pnpm run test:browser`
+Exit status 1

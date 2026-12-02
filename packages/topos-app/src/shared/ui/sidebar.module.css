@@ -2,7 +2,7 @@
 .sider {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   height: 100%;
   /*
    * **整栏不滚**，只有中间那一段滚（`.scroll`）。此前这里是 `overflow: auto`，
@@ -10,7 +10,7 @@
    * ——那几样是导航，滚走等于用户要先滚回去才能换个地方。
    */
   overflow: hidden;
-  padding: 16px 10px 10px;
+  padding: 4px 12px 12px;
   /* 材质由外层 ant-layout-sider 唯一承载，内部不能再铺实底遮挡。 */
   background: transparent;
 }
@@ -27,6 +27,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -82,7 +83,7 @@
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 2px;
 }
 
 .sider[data-collapsed='true'] .nav {
@@ -143,7 +144,8 @@
 .sectionTitle {
   display: flex;
   align-items: center;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-navigation);
+  line-height: calc(20 / 14);
   color: var(--sidebar-text-dim);
   padding: var(--sidebar-head-pad, 8px) 12px 4px;
 }
@@ -222,10 +224,6 @@
   transition: transform var(--motion);
 }
 
-.sectionChevronCollapsed {
-  transform: rotate(-90deg);
-}
-
 .taskSectionBody {
   display: flex;
   flex-direction: column;
@@ -256,13 +254,12 @@
   transition: background-color var(--motion);
 }
 
-.workspaceRow:hover,
-.workspaceGroup[data-current='true'] > .workspaceRow {
-  background: var(--hover-bg);
+.workspaceRow:hover {
+  background: var(--surface-row-hover);
 }
 
 .workspaceRow:active {
-  background: hsl(var(--foreground) / 0.16);
+  background: var(--surface-row-selected);
 }
 
 .workspaceButton:global(.ant-btn) {
@@ -275,7 +272,8 @@
   height: 32px;
   padding-inline: 9px 4px;
   color: hsl(var(--foreground));
-  font-weight: 550;
+  font-size: var(--fs-navigation);
+  font-weight: 400;
   text-align: left;
 }
 
@@ -330,8 +328,7 @@
 }
 
 .workspaceRow:hover .workspaceAction,
-.workspaceRow:focus-within .workspaceAction,
-.workspaceGroup[data-current='true'] > .workspaceRow .workspaceAction {
+.workspaceRow:focus-within .workspaceAction {
   opacity: 1;
 }
 
@@ -385,9 +382,8 @@
 }
 
 .taskFilters :global(.ant-btn[data-active='true']) {
-  background: hsl(var(--tone) / 0.14);
+  background: var(--surface-row-selected);
   color: hsl(var(--foreground));
-  font-weight: 500;
 }
 
 .taskFilters :global(.ant-btn[data-tone] .ant-btn-icon) {
@@ -405,7 +401,7 @@
 }
 
 .sectionAction:global(.ant-btn)[data-filter-active='true'] {
-  background: hsl(var(--tone-blue) / 0.14);
+  background: var(--surface-row-selected);
   color: hsl(var(--tone-blue));
   box-shadow: inset 0 0 0 1px hsl(var(--tone-blue) / 0.24);
 }
@@ -428,6 +424,9 @@
  * "我在做的事"与"我在哪个工作区"的清单。
  */
 .hoverRow {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   transition: opacity var(--motion);
   position: relative;
   display: flex;
@@ -470,16 +469,14 @@
   pointer-events: auto;
 }
 
-/*
- * 默认让时间占到行的最右端；只有用户准备操作这一行时，右端才交给归档按钮。
- * 不为透明按钮永久留空，否则整列时间会无缘无故向左缩一格。
- */
-.hoverRow[data-has-row-action='true']:hover .rowTime,
-.hoverRow[data-has-row-action='true']:focus-within .rowTime {
-  opacity: 0;
+/* 动作使用常驻槽位，时间在全部交互状态保持可见。 */
+.hoverRow[data-has-row-action='true'] .row {
+  padding-inline-end: var(--session-row-action-space, 36px);
 }
 
 .row {
+  min-width: 0;
+  flex: 1 1 0%;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -504,9 +501,7 @@
   transition: background-color var(--motion);
 }
 
-.row:global(.ant-btn),
-.row:global(.ant-btn):hover,
-.row:global(.ant-btn):active {
+.row:global(.ant-btn) {
   justify-content: flex-start;
   height: 32px;
   min-height: 32px;
@@ -516,11 +511,11 @@
 }
 
 .row:hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
 }
 
 .row:active {
-  background: hsl(var(--foreground) / 0.16);
+  background: var(--surface-row-selected);
 }
 
 /*
@@ -531,17 +526,16 @@
  * 加的是底色的浓度，不是颜色的种类。
  */
 .row[data-current='true'] {
-  background: var(--active-bg);
+  background: var(--surface-row-selected);
   color: hsl(var(--foreground));
-  font-weight: 500;
 }
 
 .row[data-current='true']:active {
-  background: hsl(var(--foreground) / 0.2);
+  background: var(--surface-row-selected);
 }
 
 .rowAction:hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
   color: hsl(var(--foreground));
 }
 
@@ -555,7 +549,9 @@
 }
 
 .rowTime {
+  /* 时间内容会随分钟刷新；固定列宽，避免字形度量反向挤动标题。 */
   flex: none;
+  inline-size: 5em;
   color: var(--sidebar-text-dim);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
@@ -651,6 +647,7 @@
 }
 
 .footer {
+  flex-direction: column;
   margin-top: auto;
   display: flex;
   gap: 8px;
@@ -658,26 +655,13 @@
   justify-content: space-between;
   flex: none;
   padding: 8px 0 0;
-  border-top: 1px solid hsl(var(--border));
+  border-top: 0;
 }
 
-.sider[data-collapsed='false'] .footer :global(.ant-btn) {
+.sider[data-collapsed='false'] .footer > :global(.ant-btn) {
   flex: 1;
   min-width: 0;
   width: auto;
-}
-
-.version {
-  flex: none;
-  max-width: 50%;
-  min-width: 0;
-  padding-inline-end: 10px;
-  overflow: hidden;
-  color: hsl(var(--foreground) / 0.72);
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .sider[data-collapsed='true'] .footer {
@@ -711,7 +695,7 @@
 }
 
 .sectionAction:hover {
-  background: var(--hover-bg);
+  background: var(--sidebar-hover-bg);
   color: hsl(var(--foreground));
 }
 
@@ -762,8 +746,6 @@
     min-height: 44px;
   }
   .row:global(.ant-btn),
-  .row:global(.ant-btn):hover,
-  .row:global(.ant-btn):active,
   .hoverRow,
   .workspaceRow,
   .workspaceButton {
@@ -777,9 +759,96 @@
     pointer-events: auto;
   }
   .hoverRow[data-has-row-action='true'] .row {
-    padding-inline-end: 52px;
+    padding-inline-end: var(--session-row-action-space, 52px);
   }
-  .hoverRow[data-has-row-action='true'] .rowTime {
-    display: none;
-  }
+}
+
+/* 用户卡保留身份、实际版本与唯一设置入口。 */
+.identityCard {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+}
+.identityCopy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.identityCopy > svg {
+  flex: none;
+}
+.identityCopy > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-navigation);
+  font-weight: 500;
+}
+
+/* 视图偏好只改变任务列表，保留既有工作区操作与固定导航。 */
+.section[data-task-view-style='card'] [data-session] {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  padding: 8px;
+  margin-block: 4px;
+}
+.section[data-show-task-time='false'] [data-session-time] {
+  display: none;
+}
+
+.sider .nav :global(.ant-btn-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.sider .nav :global(.ant-btn-icon) svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+/* 当前工作区用下划线补充颜色判据，不改变文字宽度。 */
+.workspaceGroup[data-current='true'] .workspaceName {
+  text-decoration: none;
+}
+
+.identityCard {
+  height: 48px;
+  gap: 8px;
+  padding-inline-end: 6px;
+}
+.identityCopy small {
+  display: block;
+  font-size: var(--fs-2xs);
+  line-height: 1.3;
+  font-weight: 400;
+  color: var(--text-readable-secondary);
+}
+.identityCard > :global(.ant-btn) {
+  flex: none;
+}
+.sider[data-collapsed='true'] .identityCard {
+  flex-direction: column;
+  height: auto;
+  padding: 8px 0;
+}
+
+.sourceSlot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  flex: none;
 }

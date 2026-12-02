@@ -1,3 +1,5 @@
+import { createPluginProcessTasks } from './plugin-process-tasks.js';
+import { assertRestartAllowed } from './restart-readiness.js';
 import { requireBackgroundModel } from './local-model-provider.js';
 import type {
   PluginBackgroundServiceContribution,
@@ -25,6 +27,8 @@ export interface PluginBackgroundServices {
   start(): void;
   retain(): () => void;
   setEnabledPluginIds(ids: ReadonlySet<string>): Promise<void>;
+  readLifecycle(): Promise<readonly string[]>;
+  prepareLifecycle(): Promise<() => void>;
   close(): Promise<void>;
 }
 
@@ -90,6 +94,7 @@ function backgroundContext(
     home: host.process.home,
     environment: host.env,
     runtime: host.process,
+    processTasks: createPluginProcessTasks(host, plugin),
     userId: host.userId,
     sessions: createPluginSessionAccess(host),
     models: {
@@ -99,7 +104,7 @@ function backgroundContext(
     },
     workspace: createPluginWorkspaceAccess(host),
     extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
-    agent: createPluginAgentAccess(host),
+    agent: createPluginAgentAccess(host, plugin.id),
     clientAppearance: createPluginClientAppearanceAccess(host),
     ...(host.pluginContributions === undefined
       ? {}
@@ -153,7 +158,38 @@ class BackgroundServiceController implements PluginBackgroundServices {
           ];
   }
 
+  async readLifecycle(): Promise<readonly string[]> {
+    const blockers = this.#pending.size > 0 || this.#queued > 0 ? ['background-transition'] : [];
+    for (const slot of this.#slots.values()) {
+      if (slot.handle === undefined) {
+        continue;
+      }
+      if (slot.handle.lifecycle === undefined) {
+        blockers.push('background-state-unknown');
+      } else {
+        blockers.push(...(await slot.handle.lifecycle.read()));
+      }
+    }
+    return [...new Set(blockers)];
+  }
+
+  async prepareLifecycle(): Promise<() => void> {
+    const releases: (() => void)[] = [];
+    try {
+      for (const slot of this.#slots.values()) {
+        if (slot.handle?.lifecycle !== undefined) {
+          releases.push(await slot.handle.lifecycle.prepare());
+        }
+      }
+      return () => this.#releaseAll(releases);
+    } catch (error) {
+      this.#releaseAll(releases);
+      throw error;
+    }
+  }
+
   start(): void {
+    assertRestartAllowed(this.host);
     if (this.#started || this.#closed) {
       return;
     }
@@ -162,6 +198,7 @@ class BackgroundServiceController implements PluginBackgroundServices {
   }
 
   async setEnabledPluginIds(ids: ReadonlySet<string>): Promise<void> {
+    assertRestartAllowed(this.host);
     if (this.#closed) {
       return;
     }

@@ -114,6 +114,9 @@ function authorize(overrides: Partial<Parameters<typeof authorizeProcessLaunch>[
 }
 
 describe('process policy broker', () => {
+  it('旧授权不能启动交互设备', () => {
+    expect(authorize({ intent: { ...intent, pty: true } })).toMatchObject({ ok: false });
+  });
   it('只把四层交集内的 packaged launch 变成 backend 可接收的授权描述', () => {
     const result = authorize();
     expect(result).toMatchObject({ ok: true, authorized: { executable: grant.executable } });

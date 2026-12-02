@@ -1,7 +1,8 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
+import { ActionButton } from '@topos/ui/v6.js';
 import { Alert } from 'antd';
 import { Button, Input } from '@topos/ui/controls.js';
-import { ArrowRight, Check, Cpu, FolderOpen, Robot } from '@phosphor-icons/react';
+import { ArrowRight, Check, Cpu, FolderOpen, Bot as Robot } from '@topos/ui/icons.js';
 import { useState } from 'react';
 
 import { ModelCenter } from '@/features/models/index.js';
@@ -39,6 +40,7 @@ import styles from './onboarding.module.css';
  * 下次开机又是一整屏引导挡在前面，唯一出口还是「跳过」——永远如此。
  */
 export function Onboarding(props: {
+  onExit?: (() => void) | undefined;
   displayName?: string | undefined;
   nameSkipped?: boolean | undefined;
   workspaces: readonly ListedWorkspace[];
@@ -66,7 +68,19 @@ export function Onboarding(props: {
    * `data-tauri-drag-region` 只对命中的那个元素本身生效，所以卡片和按钮照常可点。
    */
   return (
-    <section className={styles.screen} data-onboarding={step} data-tauri-drag-region>
+    <section
+      className={styles.screen}
+      data-onboarding={step}
+      data-tauri-drag-region
+      role="dialog"
+      aria-modal="true"
+      aria-label="首次使用配置"
+    >
+      {props.onExit === undefined ? null : (
+        <ActionButton className={styles.exit ?? ''} emphasis="tool" onClick={props.onExit}>
+          退出引导
+        </ActionButton>
+      )}
       <div className={styles.card}>
         <Progress current={step} skipped={skipped} facts={props} />
         {props.lastError ? (

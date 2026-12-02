@@ -1,3 +1,7 @@
+import { pluginExternalPorts } from './plugin-network.js';
+import { controlModelCompletion } from './plugin-control-completion.js';
+import { createPluginProcessTasks } from './plugin-process-tasks.js';
+import { createControlModelCalls } from './plugin-model-calls.js';
 import {
   createPluginPeerAccess,
   isPlatformControlContribution,
@@ -196,7 +200,7 @@ async function invokeTracked<T>(
 }
 
 /** 本次调用的平台上下文：通用端口 + 本代排空信号 + 绑定本代身份的插件间调用端口。 */
-function controlContextOf(
+export function controlContextOf(
   host: ToposHost,
   record: OwnedPluginContribution,
   signal: AbortSignal,
@@ -205,7 +209,11 @@ function controlContextOf(
 ): PluginControlContext {
   const registry = host.pluginContributions;
   return Object.freeze({
-    ...createPluginPlatformContext(host, scope),
+    ...createPluginPlatformContext(host, scope, record.plugin.id),
+    ...pluginExternalPorts(host, record.plugin, signal),
+    processTasks: createPluginProcessTasks(host, record.plugin, scope),
+    completePrompt: controlModelCompletion(host, record, signal),
+    modelCalls: createControlModelCalls(host, record, signal),
     signal,
     ...(peerCaller === undefined ? {} : { peerCaller }),
     ...(registry === undefined

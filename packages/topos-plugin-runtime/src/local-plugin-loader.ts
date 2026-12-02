@@ -3,10 +3,8 @@ import path from 'node:path';
 
 import { parseToposPluginManifest, type ToposPluginManifest } from '@topos/plugin-contract';
 
-import {
-  duplicateCapabilityIdentities,
-  pluginModelSlotIssueOf,
-} from './capability-declarations.js';
+import { duplicateCapabilityIdentities } from './capability-declarations.js';
+import { localManifestIssue } from './local-plugin-inspection.js';
 import type { LocalExecutablePluginCandidate } from './candidate-pipeline.js';
 import type { PluginRuntimeDiagnostic } from './host-runtime-contract.js';
 import { importPluginModule, pluginModuleOf } from './module-loader.js';
@@ -26,22 +24,6 @@ function rejection(
   };
 }
 
-function manifestIssue(manifest: ToposPluginManifest): string | undefined {
-  if (manifest.capability.pinnedReason !== undefined) {
-    return '本地插件不能声明固定启用。';
-  }
-  if (manifest.declares.surfaces.some((surface) => surface.execution === 'embedded')) {
-    return '本地插件仅支持隔离界面。';
-  }
-  if (
-    manifest.migration !== undefined ||
-    (manifest.declares.expertPackageMigrations?.length ?? 0) > 0
-  ) {
-    return '本地插件暂不支持声明迁移入口。';
-  }
-  return pluginModelSlotIssueOf(manifest);
-}
-
 async function localCandidate(
   packageRoot: string,
 ): Promise<LocalExecutablePluginCandidate | PluginRuntimeDiagnostic> {
@@ -54,7 +36,7 @@ async function localCandidate(
       throw new Error('插件清单必须是包内的普通文件。');
     }
     manifest = parseToposPluginManifest(await readFile(manifestPath, 'utf8'));
-    const issue = manifestIssue(manifest);
+    const issue = localManifestIssue(manifest);
     if (issue !== undefined) {
       return rejection(packageRoot, issue, manifest.id);
     }

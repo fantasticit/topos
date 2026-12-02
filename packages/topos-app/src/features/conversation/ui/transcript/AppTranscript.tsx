@@ -1,8 +1,11 @@
+import { MessageTimeSeparator } from './MessageTimeSeparator.js';
+import { useSessionIdentity } from '../session-presentation-context.js';
+import { IdentityAvatar } from '@topos/ui/v6.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { ImageRevealContext } from '@topos/ui/shared/ui/ProgressiveImage.js';
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert } from 'antd';
-import { Terminal, Warning } from '@phosphor-icons/react';
+import { Terminal, TriangleAlert as Warning } from '@topos/ui/icons.js';
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 
@@ -55,7 +58,6 @@ import { FileRow, FileShelf } from '@/features/conversation/ui/transcript/FileSh
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
 import { MessageCopyButton } from '@/features/conversation/ui/transcript/MessageCopyButton.js';
 import { UserMessageCopy } from '@/features/conversation/ui/transcript/UserMessageCopy.js';
-import { ConversationOutline } from '@/features/conversation/ui/transcript/ConversationOutline.js';
 import {
   type TranscriptVirtualItem,
   useTranscriptVirtualizer,
@@ -64,7 +66,7 @@ import styles from '@/features/conversation/ui/transcript/app-transcript.module.
 import { FileTruncationNotice } from '@/shared/ui/FileTruncationNotice.js';
 import { type RetrievedPayload } from '@/features/file-preview/index.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
-import { durationTextOf, timeTextOf } from '@/shared/lib/moment-text.js';
+import { durationTextOf } from '@/shared/lib/moment-text.js';
 
 const USER_TURN_ESTIMATE = 112;
 const ASSISTANT_TURN_ESTIMATE = 280;
@@ -240,7 +242,11 @@ function TranscriptPaneView(props: {
       blocks[index]?.kind === 'user' ? USER_TURN_ESTIMATE : ASSISTANT_TURN_ESTIMATE,
     [blocks],
   );
-  const virtual = useTranscriptVirtualizer({ keys: blockKeys, estimateSize: estimateTurnSize });
+  const virtual = useTranscriptVirtualizer({
+    keys: blockKeys,
+    estimateSize: estimateTurnSize,
+    followKey: props.transcript.lastSeq,
+  });
   const { setPane } = virtual;
   const scrollPaneRef = props.scrollPaneRef;
   const setScrollPane = useCallback(
@@ -254,11 +260,6 @@ function TranscriptPaneView(props: {
     <ImageRevealContext.Provider value>
       <LatestCardsProvider latest={latestCards}>
         <section data-view="transcript" className={styles.transcriptLayout}>
-          <ConversationOutline
-            activeId={virtual.activeKey}
-            blocks={blocks}
-            onNavigate={virtual.scrollToKey}
-          />
           <div
             className={styles.conversationPane}
             data-scroll-pane="true"
@@ -300,6 +301,7 @@ function TranscriptPaneView(props: {
                       last={item.index === blocks.length - 1}
                       measure={virtual.measureElement}
                     >
+                      <MessageTimeSeparator blocks={blocks} index={item.index} />
                       {block.kind === 'user' ? (
                         <UserTurn
                           row={block.row}
@@ -309,6 +311,9 @@ function TranscriptPaneView(props: {
                       ) : (
                         <AssistantTurn
                           rows={block.rows}
+                          allowComment={blocks
+                            .slice(0, item.index)
+                            .some((one) => one.kind === 'user')}
                           today={today}
                           phase={turnPhaseOf(
                             block.rows,
@@ -511,7 +516,7 @@ const UserTurn = memo(function UserTurn(props: {
        * `user-select: none`（`native-chrome.css`），只在这个属性圈住的地方放开——
        * 用户自己打的这几句话正是他最想原样复制走的内容之一。
        */}
-      <div className={styles.userBubble} data-selectable>
+      <div data-wallpaper-surface className={styles.userBubble} data-selectable>
         <UserMessage
           text={text}
           {...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile })}
@@ -527,17 +532,12 @@ const UserTurn = memo(function UserTurn(props: {
          * **一句话都没有就不摆这颗按钮。** 空气泡上点一下会把用户剪贴板里原有的东西
          * 换成空串——那是净损失，而屏幕上只表现为一个对勾。
          */}
-        {text.trim() === '' ? null : <UserMessageCopy text={text} />}
+        {text.trim() === '' ? null : <UserMessageCopy text={text} messageId={row.id} />}
         {/*
          * **没记下时刻就整格不出现。** 历史会话里那句话确实没留下时刻（协议里没有
          * "用户消息"事件，日志里也不带 `at`），随手补一个"此刻"等于把今天说成当时，
          * 而屏幕上看不出区别。
          */}
-        {row.at === undefined ? null : (
-          <time className={styles.userAt} data-user-at={String(row.at)}>
-            {timeTextOf(row.at, props.today)}
-          </time>
-        )}
       </div>
     </article>
   );
@@ -550,6 +550,10 @@ const UserTurn = memo(function UserTurn(props: {
  * 终端图标（历史回放、宿主还没答上来都会走到这一档）；其余是产品自己的标志。
  */
 function TurnFace(props: { speaker: string | undefined; product: string | undefined }) {
+  const identity = useSessionIdentity();
+  if (identity && !props.speaker) {
+    return <IdentityAvatar name={identity.name} src={identity.avatar} size={32} />;
+  }
   if (props.speaker === undefined) {
     return <ProductAvatar className={styles.brandAvatar} />;
   }
@@ -577,6 +581,7 @@ function TurnHead(props: {
   project: string | undefined;
 }) {
   const { state, speaker, whose, product, project } = props;
+  const identity = useSessionIdentity();
   const slow = useWaitIndicator(props.waitingForText === true, 10_000, 0);
   return (
     <header className={styles.head} data-assistant-head="true">
@@ -595,7 +600,7 @@ function TurnHead(props: {
          * 产品名此刻已经在主名那一格上，摆两遍等于重复一次。
          */}
         <span className={styles.name} data-assistant-name="true">
-          {whose ?? speaker ?? BRAND_NAME}
+          {whose ?? speaker ?? identity?.name ?? BRAND_NAME}
         </span>
         {whose === undefined || speaker === undefined ? null : (
           <span className={styles.via} data-turn-via={speaker}>
@@ -637,7 +642,23 @@ function TurnHead(props: {
   );
 }
 
+function compactMessage(
+  identity: ReturnType<typeof useSessionIdentity>,
+  text: () => string,
+  rows: readonly GuiRow[],
+) {
+  const body = text();
+  return identity &&
+    body.trim() &&
+    body.length <= 280 &&
+    !body.includes('\n') &&
+    !rows.some(isProcessRow)
+    ? true
+    : undefined;
+}
+
 function AssistantTurn(props: {
+  allowComment: boolean;
   rows: readonly GuiRow[];
   today: number;
   phase: UiSession['phase'];
@@ -653,6 +674,7 @@ function AssistantTurn(props: {
   historicalFinishedAt?: number | undefined;
   historicalFiles?: readonly GuiRow[] | undefined;
 }) {
+  const identity = useSessionIdentity();
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = () => textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
@@ -660,7 +682,6 @@ function AssistantTurn(props: {
   const settlementRow = props.rows.find(carriesSettlement);
   const durationMs = settlementRow?.durationMs ?? props.historicalDurationMs;
   const runStatus = settlementRow?.runStatus ?? props.historicalStatus;
-  const finishedAt = settlementRow?.at ?? props.historicalFinishedAt;
   const liveFiles = props.rows.filter((row) => row.kind === 'file');
   const liveFileKeys = new Set(liveFiles.map(fileKeyOf));
   /*
@@ -677,7 +698,10 @@ function AssistantTurn(props: {
   const owner = speaker === undefined ? 'host' : 'speaker';
   const processRows = completedProcessRowsOf(props.rows, state, runStatus, props.pendingIds);
   const summarized = processRows.length > 0;
-  const contentRows = summarized ? props.rows.filter((row) => !isProcessRow(row)) : props.rows;
+  const footerRows = props.rows.filter((row) => row.view?.placement === 'footer');
+  const contentRows = props.rows.filter(
+    (row) => row.view?.placement !== 'footer' && (!summarized || !isProcessRow(row)),
+  );
   const surfaceView: SurfaceView = {
     replying: REPLYING_STATES.has(state),
     pendingIds: props.pendingIds,
@@ -689,6 +713,8 @@ function AssistantTurn(props: {
     <article
       className={cx(styles.assistant, speaker !== undefined && styles.speakerTurn)}
       data-role="assistant"
+      data-agent-identity={Boolean(identity)}
+      data-compact-message={compactMessage(identity, text, props.rows)}
       data-outline-target={props.rows[0]?.id}
       data-turn-owner={owner}
       data-turn-state={state}
@@ -711,13 +737,18 @@ function AssistantTurn(props: {
           !props.rows.some(isProcessRow)
         }
       />
-      <div className={styles.body} data-assistant-body="true">
+      <div
+        className={styles.body}
+        data-assistant-body="true"
+        data-wallpaper-surface={compactMessage(identity, text, props.rows)}
+      >
         {summarized ? (
           <TurnProcessSummary count={processRows.length} durationMs={durationMs}>
             {assistantSurface(processRows, surfaceView)}
           </TurnProcessSummary>
         ) : null}
         {assistantSurface(contentRows, surfaceView)}
+        {assistantSurface(footerRows, surfaceView)}
         {/*
          * **等了多久。** 取的是 `run.finished` 的 `usage.wallMs`——**整次运行的墙钟**，
          * 从 agent 开跑到收场，**含工具执行时间**；那正是用户实际等的那段。改成
@@ -746,11 +777,13 @@ function AssistantTurn(props: {
           </section>
         )}
       </div>
-      {copyId === undefined && durationMs === undefined && finishedAt === undefined ? null : (
+      {copyId === undefined && durationMs === undefined ? null : (
         <div className={styles.actions} data-row-actions="true">
           {copyId === undefined ? null : (
             <MessageCopyButton
               text={text}
+              messageId={copyId}
+              allowComment={props.allowComment}
               label="复制这条回复"
               copiedLabel="已复制这条回复"
               marker={{ 'data-copy-row': copyId }}
@@ -760,15 +793,6 @@ function AssistantTurn(props: {
             <span className={styles.duration} data-assistant-duration={String(durationMs)}>
               {durationTextOf(durationMs)}
             </span>
-          )}
-          {finishedAt === undefined ? null : (
-            <time
-              className={styles.assistantAt}
-              data-assistant-at={String(finishedAt)}
-              dateTime={new Date(finishedAt).toISOString()}
-            >
-              {timeTextOf(finishedAt, props.today)}
-            </time>
           )}
         </div>
       )}
@@ -856,7 +880,10 @@ function isProcessRow(row: GuiRow): boolean {
   return (
     TURN_PROCESS_KINDS.has(row.kind) ||
     (row.kind === 'notice' && PROCESS_NOTICE_LEVELS.has(row.status ?? '')) ||
-    (row.kind === 'view' && row.pluginOwner !== undefined && row.view?.placement !== 'activity')
+    (row.kind === 'view' &&
+      row.pluginOwner !== undefined &&
+      row.view?.placement !== 'activity' &&
+      row.view?.placement !== 'footer')
   );
 }
 

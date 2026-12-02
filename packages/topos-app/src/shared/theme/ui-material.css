@@ -38,8 +38,10 @@
    * 所以让这一圈本来就在的边框去当那条边界，位置正好落在元素外沿，与外投影贴在一起。
    */
   border: 1px solid var(--material-edge);
-  background: var(--material-background);
+  background: var(--surface-overlay);
   box-shadow: var(--material-shadow);
+  -webkit-backdrop-filter: var(--overlay-filter);
+  backdrop-filter: var(--overlay-filter);
 }
 
 /*
@@ -65,8 +67,10 @@
  */
 :root .ant-popover .ant-popover-container {
   border: 1px solid var(--material-edge);
-  background: var(--material-background);
+  background: var(--surface-overlay);
   box-shadow: var(--material-shadow);
+  -webkit-backdrop-filter: var(--overlay-filter);
+  backdrop-filter: var(--overlay-filter);
 }
 
 /*
@@ -95,31 +99,24 @@
  * 对话框是这一刻唯一在前台的东西：材质更厚（尺寸越大材质越"厚"），
  * 配合遮罩的压暗层把注意力圈在这一件事上。
  */
+:root .ant-modal .ant-modal-container,
 :root .ant-modal-content,
 :root .ant-drawer-content {
   border: 1px solid var(--material-edge);
-  background: var(--material-thick-background);
+  background: var(--surface-overlay);
   box-shadow: var(--material-thick-shadow);
+  -webkit-backdrop-filter: var(--overlay-filter);
+  backdrop-filter: var(--overlay-filter);
 }
 
-/*
- * **打断主流程的任务才压暗。**
- *
- * 官方把这两种情形分开写了：任务打断主流程时，材质**配一层压暗**把注意力聚过来，
- * 让这一页读成一个明确、有目的的空间；任务与主流程**并行**时，材质自己做分隔就够，
- * 压暗反而把「你还在原来那件事里」这个事实抹掉。
- *
- * 落到这个界面上：对话框是打断（要做完才能回去），抽屉是并行（边看边改）。
- * 遮罩都保留一点环境色而不是纯黑——弹出的一瞬间整套材质突然变成中性黑，
- * 会读成"换了个界面"，而它其实只是浮起来一层。
- */
-:root .ant-modal-mask {
-  background: var(--modal-mask-background);
+/* 弹窗与抽屉使用同一层轻遮罩，背景压暗与浮层底色分别消费独立角色。 */
+:root .ant-modal-root .ant-modal-mask {
+  background: var(--overlay-mask);
 }
 
-/* 并行那一档：只留一层极薄的压暗把底下的内容推远，不遮断它。 */
-:root .ant-drawer-mask {
-  background: hsl(var(--background) / 0.18);
+/* 抽屉保留背景位置，遮罩阻止误操作其后的输入区。 */
+:root .ant-drawer .ant-drawer-mask {
+  background: var(--overlay-mask);
 }
 
 /*
@@ -136,21 +133,7 @@
  */
 :root .ant-modal-body,
 :root .ant-drawer-body {
-  /*
-   * **面板色这一格写 `color-mix` 而不是 `hsl(var(--card) / N)`。** 面板色收得下透明度
-   * 之后，通道串自己可能带一段 alpha（`skin.ts`），再叠一个斜杠会拼出
-   * `hsl(H S% L% / A / 0.9)`——整条声明作废，而作废的现象是这层溶解直接消失，不报错。
-   * `color-mix` 是**乘**在面板自己的透明度上，半透明主题下这层溶解仍然成立。
-   */
-  background:
-    linear-gradient(color-mix(in srgb, hsl(var(--card)) 90%, transparent) 30%, transparent) top /
-      100% 28px no-repeat local,
-    linear-gradient(transparent, color-mix(in srgb, hsl(var(--card)) 90%, transparent) 70%) bottom /
-      100% 28px no-repeat local,
-    radial-gradient(farthest-side at 50% 0, hsl(var(--foreground) / 0.12), transparent) top / 100%
-      12px no-repeat scroll,
-    radial-gradient(farthest-side at 50% 100%, hsl(var(--foreground) / 0.12), transparent) bottom /
-      100% 12px no-repeat scroll;
+  background: transparent;
 }
 
 /*
@@ -326,24 +309,18 @@
   }
 }
 
-/* ── 控件阶梯：胶囊只给大号 ───────────────────────────────────────────── */
-
-/*
- * HIG 的形状规则：**胶囊几何天然支持同心**，所以系统里到处是它——但在高密度的
- * 桌面环境里，胶囊只留给突出操作。Mini / Small / Medium 继续用圆角矩形，
- * 它们要挤进检查器、工具条和列表行。
- */
+/* 文本动作使用胶囊，图标按钮保留独立几何。 */
 :root .ant-btn {
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
 }
 
 :root .ant-btn-sm {
   height: var(--control-h-sm);
-  border-radius: var(--radius-chip);
+  border-radius: var(--radius-pill);
 }
 
 :root .ant-btn-lg {
-  height: var(--control-h-lg);
+  height: 36px;
   border-radius: var(--radius-pill);
 }
 
@@ -433,10 +410,10 @@
 :root .ant-input-affix-wrapper-focused,
 :root .ant-input-outlined:focus,
 :root .ant-input-outlined:focus-within,
-:root .ant-select-focused .ant-select-selector,
 :root .ant-picker-focused {
   outline: none;
-  box-shadow: inset 0 0 0 2px hsl(var(--focus-accent) / 0.8);
+  border-color: hsl(var(--focus-accent));
+  box-shadow: none;
 }
 
 /*
@@ -450,17 +427,7 @@
  * 需要第二处时照那条写，别在这里立一个没有消费者的抽象。
  */
 
-/*
- * ── 图标的权重不在 CSS 里 ─────────────────────────────────────────────
- *
- * 这里曾经写过两条 `stroke-width` 规则，用来把 lucide 的 2px 均匀描边收到与正文同权。
- * **换成 Phosphor 之后它们是死代码**：Phosphor 的图标是 fill-based（`fill` + path），
- * 压根没有 stroke 可调，规则匹配得到也改不动任何像素。
- *
- * 新的做法在 `App.tsx`：`IconContext.Provider` 给出全局默认（weight 与 size），
- * 这是这套图标库自己的通道。选中态的 `fill` 变体由各处显式传 `weight`——
- * 它是一次渲染决定，CSS 表达不了。
- */
+/* 图标由 @topos/ui/icons.js 统一尺寸与描边。 */
 
 /* ── 排版：标题更粗、更紧、左对齐 ─────────────────────────────────────── */
 

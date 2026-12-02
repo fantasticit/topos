@@ -1,6 +1,13 @@
+import { ComposerMenuSlot } from './composer-toolbar-context.js';
+import { FolderPlus } from 'lucide-react';
 import type { SummonRef } from '@topos/core/protocol';
 import { Button } from '@topos/ui/controls.js';
-import { CaretRight, Plus, PuzzlePiece, Robot, UsersThree } from '@phosphor-icons/react';
+import {
+  ChevronRight as CaretRight,
+  Plus,
+  Puzzle as PuzzlePiece,
+  Bot as Robot,
+} from '@topos/ui/icons.js';
 import { useState, type ReactNode } from 'react';
 
 import styles from '@/features/conversation/ui/composer/composer-plus.module.css';
@@ -18,26 +25,7 @@ import { useDismiss } from '@/shared/lib/use-dismiss.js';
 import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
 import menu from '@/shared/ui/composer-menu.module.css';
 
-/**
- * `+` 里除附件外，召唤两档由数据点亮。
- *
- * ## 这不是把撤掉的那套搬回来
- *
- * 上一轮撤掉的是一个选人组件那条链：96 行、**从未被任何文件 import**，加上 `ComposerPlus`
- * 上五个"调用方老实传着、渲染体一个字都不读"的死 prop。
- * 那次的病不是「`+` 里不该有第二档」，是**签名里写着的东西没有一处真的读它**，而
- * TypeScript 不会为此报一个字、屏幕上也看不出区别。
- *
- * 这一轮的两档与它正相反：
- *
- *  - 入参只有一个（`summon`），**渲染体逐栏读它**；
- *  - **没有这个入参就一档都不多**，有了但目录是空的也不多——档位是数出来的，
- *    不是硬编码的两个按钮（用例 `summon-composer.test.tsx` 两头都断）；
- *  - 选中之后发的是一次真的状态变更（`summon.select`），不是往编辑器里插一段文本。
- *
- * 第三条尤其要紧：`AppComposer.tsx` 那条注释写死过它的反面——「用户选了，界面上有个
- * 漂亮的芯片，而运行时一切照旧」，且不报错。
- */
+/** 添加内容入口；运行配置与状态由框外操作行承担。 */
 type PlusPane = 'root' | 'summon-expert' | 'summon-group' | `extension:${string}`;
 
 function extensionKey(section: MentionSection): PlusPane {
@@ -50,11 +38,8 @@ function selectableSection(
   return section.mentionKind !== undefined && section.candidates.length > 0;
 }
 
-/** 召唤那两档各自的样子。**一张表，两处（档位按钮与二级面板）读同一份。** */
-const SUMMON_PANES = [
-  { pane: 'summon-expert' as const, label: 'Agent', icon: Robot },
-  { pane: 'summon-group' as const, label: 'Agent 小队', icon: UsersThree },
-];
+/** 两类执行配置共用一个入口，进入后按目录分组。 */
+const SUMMON_PANES = [{ pane: 'summon-expert' as const, label: '智能体', icon: Robot }];
 
 /**
  * **入参就是这一档剩下的全部。**
@@ -65,6 +50,8 @@ const SUMMON_PANES = [
  */
 export function ComposerPlus(props: {
   renderAttachment?: ((close: () => void) => ReactNode) | undefined;
+  onAddFolder?: (() => Promise<void>) | undefined;
+  onAddFiles?: (() => void) | undefined;
   onOpenChange?: (open: boolean) => void;
   /**
    * 召唤。**不给即那两档整个不出现**——摆一个点了没反应的入口比不摆更糟。
@@ -91,6 +78,7 @@ export function ComposerPlus(props: {
   });
   const cardsOf = (which: PlusPane): readonly SummonCard[] =>
     which === 'summon-group' ? (props.summon?.groups ?? []) : (props.summon?.experts ?? []);
+  const defaultSummonPane = cardsOf('summon-expert').length > 0 ? 'summon-expert' : 'summon-group';
   const extensions = (props.extensions ?? []).filter(selectableSection);
   const activeExtension =
     props.onPickExtension === undefined
@@ -138,17 +126,49 @@ export function ComposerPlus(props: {
             data-plus-menu={pane === null ? undefined : 'true'}
           >
             {props.renderAttachment?.(() => setOpen(null))}
+            <ComposerMenuSlot />
+            {props.onAddFiles === undefined ? null : (
+              <Button
+                type="text"
+                block
+                className={menu.row ?? ''}
+                onClick={() => {
+                  setOpen(null);
+                  props.onAddFiles?.();
+                }}
+              >
+                <FolderPlus size={16} />
+                <span className={menu.name}>添加文件</span>
+              </Button>
+            )}
+            {props.onAddFolder === undefined ? null : (
+              <Button
+                type="text"
+                block
+                className={menu.row ?? ''}
+                onClick={() => {
+                  setOpen(null);
+                  void props.onAddFolder?.();
+                }}
+              >
+                <FolderPlus size={16} />
+                <span className={menu.name}>添加文件夹</span>
+              </Button>
+            )}
             {pane === null ? null : (
               <>
-                {SUMMON_PANES.filter((entry) => cardsOf(entry.pane).length > 0).map((entry) => (
+                {SUMMON_PANES.filter(
+                  () =>
+                    (props.summon?.experts.length ?? 0) + (props.summon?.groups.length ?? 0) > 0,
+                ).map((entry) => (
                   <PlusEntry
                     key={entry.pane}
                     pane={entry.pane}
                     label={entry.label}
                     icon={entry.icon}
-                    active={pane === entry.pane}
+                    active={pane === 'summon-expert' || pane === 'summon-group'}
                     onOpen={(next) => {
-                      setPane(next);
+                      setPane(next === 'summon-expert' ? defaultSummonPane : next);
                       props.onOpenChange?.(true);
                     }}
                   />
@@ -172,23 +192,39 @@ export function ComposerPlus(props: {
             )}
           </div>
           {pane === 'summon-expert' || pane === 'summon-group' ? (
-            <SummonPicker
-              cards={cardsOf(pane)}
-              summoned={props.summon?.summoned ?? null}
-              query={query}
-              nested
-              onQuery={setQuery}
-              onPick={takeSummon}
-              {...(props.summon?.onClear === undefined
-                ? {}
-                : {
-                    onClear: () => {
-                      props.summon?.onClear?.();
-                      setOpen(null);
-                      setQuery('');
-                    },
-                  })}
-            />
+            <div className={cx(menu.panel, styles.submenu)} data-plus-summon-panel="true">
+              <div className={styles.agentGroups} data-plus-summon-groups="true">
+                {(['summon-expert', 'summon-group'] as const)
+                  .filter((group) => cardsOf(group).length > 0)
+                  .map((group) => (
+                    <Button
+                      key={group}
+                      type="text"
+                      aria-pressed={pane === group}
+                      onClick={() => setPane(group)}
+                    >
+                      {group === 'summon-expert' ? '智能体' : '小队'}
+                    </Button>
+                  ))}
+              </div>
+              <SummonPicker
+                cards={cardsOf(pane)}
+                summoned={props.summon?.summoned ?? null}
+                query={query}
+                nested
+                onQuery={setQuery}
+                onPick={takeSummon}
+                {...(props.summon?.onClear === undefined
+                  ? {}
+                  : {
+                      onClear: () => {
+                        props.summon?.onClear?.();
+                        setOpen(null);
+                        setQuery('');
+                      },
+                    })}
+              />
+            </div>
           ) : null}
           {activeExtension === undefined ? null : (
             <div

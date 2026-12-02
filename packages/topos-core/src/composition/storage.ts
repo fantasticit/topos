@@ -24,6 +24,7 @@ import {
 } from '../store/index.js';
 
 import { CompositionError } from './errors.js';
+import { guardedDocuments, guardedEvents } from '../store/local/guarded-storage.js';
 
 export interface StorageProvider {
   /** 提供方标识，出现在诊断与遥测里。 */
@@ -78,8 +79,21 @@ function isProvider(value: unknown): value is StorageProvider {
  * 未知的名字在**装配时**就抛错，不留到第一次读写：配置来自 JSON 或环境变量，
  * 类型系统挡不住，而"跑了二十分钟才发现存储没接上"是最贵的那种失败。
  */
-export function selectStorageProvider(selector: StorageSelector = 'local'): StorageProvider {
+export function selectStorageProvider(
+  selector: StorageSelector = 'local',
+  home?: string,
+): StorageProvider {
   if (selector === 'local') {
+    if (home !== undefined) {
+      return {
+        ...LOCAL_STORAGE,
+        createDocStore: (root) => guardedDocuments(home, LOCAL_STORAGE.createDocStore(root)),
+        createEventStore: <T>(
+          root: string,
+          options?: { readonly recoverDuplicateSequences?: readonly string[] },
+        ) => guardedEvents(home, root, LOCAL_STORAGE.createEventStore<T>(root, options)),
+      };
+    }
     return LOCAL_STORAGE;
   }
   if (isProvider(selector)) {

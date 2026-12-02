@@ -1,3 +1,15 @@
+import { ModelRequiredNotice } from './ModelRequiredNotice.js';
+import { ComposerToolbarSlot } from './composer-toolbar-context.js';
+import { useSessionIdentity } from '../session-presentation-context.js';
+import {
+  composerModelGate,
+  composerSendUnavailable,
+  composerSendRefusal,
+} from './composer-model-readiness.js';
+import { useContentActions } from './use-content-actions.js';
+import { ComposerWorkspace } from './ComposerWorkspace.js';
+import { useComposerDraft } from './use-composer-draft.js';
+import { useWindowDraft } from '@/shared/ui/use-window-draft.js';
 import { ComposerBeam } from '@/features/conversation/ui/composer/ComposerBeam.js';
 import { canRestoreFailedPrompt, RestoreFailedPrompt } from './RestoreFailedPrompt.js';
 import { AttachmentUploadStatus } from './AttachmentUploadStatus.js';
@@ -44,7 +56,6 @@ import {
   ComposerSendButton as SendButton,
   type ComposerActivity,
 } from '@/features/conversation/ui/composer/ComposerSendButton.js';
-import { ComposerShortcutPicker } from '@/features/conversation/ui/composer/ComposerShortcutPicker.js';
 import { SlashPicker } from '@/features/conversation/ui/composer/SlashPicker.js';
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
 import { useComposerToolbarFit } from '@/features/conversation/ui/composer/use-composer-toolbar-fit.js';
@@ -117,16 +128,6 @@ function AttachRefusal(props: { readonly message: string; readonly onDismiss: ()
       onClose={props.onDismiss}
     />
   );
-}
-
-function OptionalShortcutPicker(props: {
-  readonly shortcut: ComposerSendShortcut;
-  readonly onChange: ((shortcut: ComposerSendShortcut) => void) | undefined;
-}) {
-  if (props.onChange === undefined) {
-    return null;
-  }
-  return <ComposerShortcutPicker shortcut={props.shortcut} onChange={props.onChange} />;
 }
 
 /**
@@ -289,6 +290,21 @@ function activeFileNeedle(cursorText: string, dismissedAt: string | undefined) {
   return cursorText === dismissedAt ? undefined : fileNeedle(cursorText);
 }
 
+/** 固定身份已由顶栏说明，运行上下文控件不重复呈现。 */
+function TaskContextOnly({ children }: { children: import('react').ReactNode }) {
+  return useSessionIdentity() ? null : <>{children}</>;
+}
+
+function identityPlaceholder(
+  identity: ReturnType<typeof useSessionIdentity>,
+  history: readonly string[] | undefined,
+) {
+  if (!identity) {
+    return undefined;
+  }
+  return (history?.length ?? 0) === 0 ? `你好，${identity.name}！` : '继续聊一聊…';
+}
+
 export function AppComposer(props: {
   /** 这条会话里用户说过的话；原样交给编辑器，上下键翻（`composer-history.ts`）。 */
   history?: readonly string[] | undefined;
@@ -296,6 +312,8 @@ export function AppComposer(props: {
   thinkingControl?: import('react').ReactNode;
   thinkingValue?: string | undefined;
   sendBlockedReason?: string | undefined;
+  modelReady?: boolean | undefined;
+  draftKey?: string;
   workspaceId: string;
   sandboxMode: ComposerState['sandboxMode'];
   placement: 'launchpad' | 'transcript' | 'hidden';
@@ -394,19 +412,22 @@ export function AppComposer(props: {
   addonsTop?: import('react').ReactNode;
   addonsBottom?: import('react').ReactNode;
 }) {
+  const identity = useSessionIdentity();
   const composerSendShortcut = props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
   const workspaces = props.workspaces ?? [];
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
   const toolbarRef = useComposerToolbarFit();
-  const [draft, setDraft] = useState('');
-  const [attachments, setAttachments] = useState<readonly Mention[]>([]);
+  const { draft, setDraft, attachments, setAttachments } = useComposerDraft(props.draftKey);
   const draftWithAttachments = appendAttachments(draft, attachments);
-  const restoreAttachments = useCallback((text: string) => {
-    const restored = splitDraftAttachments(text);
-    setAttachments(restored.attachments);
-    return restored.body;
-  }, []);
+  const restoreAttachments = useCallback(
+    (text: string) => {
+      const restored = splitDraftAttachments(text);
+      setAttachments(restored.attachments);
+      return restored.body;
+    },
+    [setAttachments],
+  );
   const addAttachment = (mention: Mention) => {
     setAttachments((current) =>
       current.some(({ id }) => id === mention.id) ? current : [...current, mention],
@@ -414,13 +435,26 @@ export function AppComposer(props: {
     editorRef.current?.noteDraftEdit();
   };
   const [cursorText, setCursorText] = useState('');
+  const [attemptedSend, setAttemptedSend] = useState(false);
+  useEffect(() => setAttemptedSend(false), [props.draftKey]);
   const [dismissedAt, setDismissedAt] = useState<string>();
   const recipient = recipientOf(draft);
   const blocked = recipientBlockedReason(props.sendBlockedReason, recipient);
   const locked = props.lock !== undefined;
   const address = useComposerAddress();
+  useEffect(
+    () =>
+      address.bindInput?.({
+        captureInput: () =>
+          props.lock === undefined ? (editorRef.current?.captureInput() ?? null) : null,
+        applyInput: (ticket, text) =>
+          props.lock === undefined && (editorRef.current?.applyInput(ticket, text) ?? false),
+      }),
+    [address, props.lock],
+  );
   // 这一句交给插件（有收件人，或这条会话归插件处理）时，主模型那几样选择不作数，收起。
   const addressed = recipient !== undefined || address.holder !== undefined;
+  const modelGate = composerModelGate(props.modelReady, addressed, blocked, props.models);
   useRecipientReport(recipient, props.mentions?.sections, props.onRecipient);
   const stopsInsteadOfSends = stopsRatherThanSends(props.busy, recipientBody(draftWithAttachments));
   const [plusOpen, setPlusOpen] = useState(false);
@@ -432,7 +466,26 @@ export function AppComposer(props: {
    * 要说的"。
    */
   const [attachRefusal, setAttachRefusal] = useState('');
-  const { uploads, track: trackUpload } = useAttachmentUploads();
+  const contentActions = useContentActions(editorRef, props.onOpenFiles, setAttachRefusal);
+  const { uploads, track: trackUpload } = useAttachmentUploads(props.draftKey);
+  useWindowDraft(
+    draftWithAttachments,
+    uploads.length,
+    {
+      preserve: preserveDraft(props.draftKey),
+      focus: () => editorRef.current?.focus(),
+      active: () => formRef.current !== null && formRef.current.closest('[hidden]') === null,
+      discard: () => {
+        if (!editorRef.current) {
+          throw new Error('编辑器尚未就绪，请返回编辑后重试。');
+        }
+        editorRef.current.setText('', true);
+        setDraft('');
+        setAttachments([]);
+      },
+    },
+    draftCheckpoint(props.draftKey),
+  );
   const [slashSelected, setSlashSelected] = useState<SlashPick>();
   const [fileActive, setFileActive] = useState(0);
   const needle = slashNeedle(cursorText);
@@ -775,7 +828,8 @@ export function AppComposer(props: {
               editorRef.current?.setText(submission.text);
               return;
             }
-            if (sendDisabled(false, blocked, uploads.length > 0, locked)) {
+            if (sendDisabled(false, modelGate.reason, uploads.length > 0, locked)) {
+              setAttemptedSend(true);
               return;
             }
             props.onSend?.(
@@ -828,7 +882,22 @@ export function AppComposer(props: {
                     onPick={pickSlash}
                   />
                 </DocumentOverlay>
-                <SendRefusal message={blocked} />
+
+                <ModelRequiredNotice
+                  required={modelGate.required}
+                  attempted={attemptedSend}
+                  configured={modelGate.configured}
+                  onConfigure={() => props.dispatch({ type: 'open-settings', pane: 'model' })}
+                />
+                <SendRefusal
+                  message={composerSendRefusal(
+                    blocked,
+                    attemptedSend,
+                    modelGate.required,
+                    draft,
+                    attachments.length,
+                  )}
+                />
                 <RestoreFailedPrompt
                   prompt={props.retryPrompt}
                   available={canRestoreFailedPrompt(
@@ -864,6 +933,7 @@ export function AppComposer(props: {
                     }}
                   />
                   <ComposerEditor
+                    scopeKey={props.draftKey}
                     ref={editorRef}
                     text={draft}
                     history={props.history}
@@ -874,6 +944,7 @@ export function AppComposer(props: {
                     {...composerAriaLabelProps(props.ariaLabel)}
                     placeholder={
                       props.placeholder ??
+                      identityPlaceholder(identity, props.history) ??
                       composerPlaceholder(mentionHintOf(props.mentions?.sections ?? []))
                     }
                     onChange={(text) => {
@@ -900,41 +971,45 @@ export function AppComposer(props: {
                 <div ref={toolbarRef} className={styles.toolbar}>
                   <div className={styles.toolbarLeft} data-composer-tools="left">
                     <ComposerPlus
+                      {...contentActions}
                       extensions={props.mentions?.slashSections}
                       readImage={props.mentions?.readImage}
                       cachedImage={props.mentions?.cachedImage}
                       invalidateImage={props.mentions?.invalidateImage}
                       onOpenSources={props.mentions?.refresh}
                       onPickExtension={placeMention}
-                      renderAttachment={(close) =>
-                        props.onUpload === undefined ? null : (
-                          <ComposerAttach
-                            menu
-                            upload={props.onUpload}
-                            uploadPath={props.onUploadPath}
-                            uploading={uploads.length > 0}
-                            onRefused={setAttachRefusal}
-                            onUploadStatus={trackUpload}
-                            onAttached={(mention) => {
-                              addAttachment(mention);
-                              close();
-                            }}
-                          />
-                        )
-                      }
+                      renderAttachment={(close) => (
+                        <>
+                          {props.onUpload === undefined ? null : (
+                            <ComposerAttach
+                              menu
+                              upload={props.onUpload}
+                              uploadPath={props.onUploadPath}
+                              uploading={uploads.length > 0}
+                              onRefused={setAttachRefusal}
+                              onUploadStatus={trackUpload}
+                              onAttached={(mention) => {
+                                addAttachment(mention);
+                                close();
+                              }}
+                            />
+                          )}
+                        </>
+                      )}
                       {...(props.summon === undefined ? {} : { summon: props.summon })}
                       onOpenChange={setPlusOpen}
                     />
-                    {props.onUpload === undefined ? null : (
-                      <ComposerAttach
-                        upload={props.onUpload}
-                        uploadPath={props.onUploadPath}
-                        uploading={uploads.length > 0}
-                        onRefused={setAttachRefusal}
-                        onUploadStatus={trackUpload}
-                        onAttached={addAttachment}
-                      />
-                    )}
+                    <ComposerWorkspace
+                      workspaceId={props.workspaceId}
+                      workspaces={workspaces}
+                      onSelect={(workspaceId) => {
+                        props.dispatch({ type: 'workspace', workspaceId });
+                        props.onSelectWorkspace?.(workspaceId);
+                      }}
+                      onCreate={props.onCreateWorkspace}
+                      onReveal={props.onRevealWorkspace}
+                    />
+
                     <ComposerFooter
                       external={addressed}
                       workspaceId={props.workspaceId}
@@ -955,12 +1030,15 @@ export function AppComposer(props: {
                      *
                      * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
                      */}
-                    <OptionalSummonChip summon={props.summon} />
+                    <TaskContextOnly>
+                      <OptionalSummonChip summon={props.summon} />
+                    </TaskContextOnly>
                   </div>
                   <div className={styles.toolbarRight} data-composer-tools="right">
-                    <NativeControls external={addressed}>
-                      {props.toolbarAddons}
+                    <NativeControls external={modelGate.external}>
                       <ComposerModel
+                        configuration={props.thinkingControl}
+                        thinkingValue={props.thinkingValue}
                         models={props.models ?? []}
                         currentModelId={props.currentModelId ?? null}
                         onSelect={(profileId) => {
@@ -970,8 +1048,8 @@ export function AppComposer(props: {
                           props.dispatch({ type: 'open-settings', pane: 'model' });
                         }}
                       />
-                      {props.thinkingControl}
                     </NativeControls>
+                    <ComposerToolbarSlot />
                     <SendButton
                       /*
                        * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
@@ -979,23 +1057,27 @@ export function AppComposer(props: {
                        */
                       busy={stopsInsteadOfSends}
                       activity={props.activity}
+                      // 模型缺失交由提交校验反馈，按钮仍能触发提示并保留草稿。
                       disabled={sendDisabled(
                         stopsInsteadOfSends,
                         blocked,
                         uploads.length > 0,
                         locked,
                       )}
+                      unavailable={composerSendUnavailable(
+                        stopsInsteadOfSends,
+                        attachments.length,
+                        draft,
+                        modelGate.reason,
+                      )}
                       sendShortcut={composerSendShortcut}
                       onStop={() => {
                         props.onStop?.();
                       }}
                       onSend={() => {
+                        setAttemptedSend(true);
                         formRef.current?.requestSubmit();
                       }}
-                    />
-                    <OptionalShortcutPicker
-                      shortcut={composerSendShortcut}
-                      onChange={props.onComposerSendShortcutChange}
                     />
                   </div>
                 </div>
@@ -1004,6 +1086,9 @@ export function AppComposer(props: {
             </ComposerBeam>
           </div>
         </form>
+        <div className={styles.contextRow} data-composer-context="true">
+          <div className={styles.contextTools}>{props.toolbarAddons}</div>
+        </div>
       </div>
     </>
   );
@@ -1014,8 +1099,10 @@ function NativeControls(props: { external: boolean; children: import('react').Re
 }
 
 function AnsweringComposer(props: {
+  toolbarAddons?: import('react').ReactNode;
   external?: boolean | undefined;
   thinkingControl?: import('react').ReactNode;
+  thinkingValue?: string | undefined;
   workspaceId: string;
   sandboxMode: ComposerState['sandboxMode'];
   placement: 'launchpad' | 'transcript';
@@ -1088,6 +1175,8 @@ function AnsweringComposer(props: {
                 <div className={styles.toolbarRight} data-composer-tools="right">
                   <NativeControls external={props.external === true}>
                     <ComposerModel
+                      configuration={props.thinkingControl}
+                      thinkingValue={props.thinkingValue}
                       models={props.models}
                       currentModelId={props.currentModelId}
                       onSelect={(profileId) => {
@@ -1102,8 +1191,8 @@ function AnsweringComposer(props: {
                      * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——
                      * 那次运行真的还挂着，只有中断收得了场。
                      */}
-                    {props.thinkingControl}
                   </NativeControls>
+                  <ComposerToolbarSlot />
                   {props.busy ? (
                     <SendButton
                       busy
@@ -1118,6 +1207,7 @@ function AnsweringComposer(props: {
           </ComposerBeam>
         </div>
       </form>
+      {props.toolbarAddons}
     </div>
   );
 }
@@ -1132,6 +1222,7 @@ function AnsweringComposer(props: {
  */
 function answering(
   props: {
+    toolbarAddons?: import('react').ReactNode;
     external?: boolean | undefined;
     workspaceId: string;
     sandboxMode: ComposerState['sandboxMode'];
@@ -1142,6 +1233,7 @@ function answering(
     models?: readonly ListedModel[];
     currentModelId?: string | null;
     thinkingControl?: import('react').ReactNode;
+    thinkingValue?: string | undefined;
     busy?: boolean;
     activity?: ComposerActivity | undefined;
     onStop?: () => void;
@@ -1156,6 +1248,7 @@ function answering(
 ) {
   return (
     <AnsweringComposer
+      toolbarAddons={props.toolbarAddons}
       external={props.external}
       workspaceId={props.workspaceId}
       sandboxMode={props.sandboxMode}
@@ -1165,6 +1258,7 @@ function answering(
       models={props.models ?? []}
       currentModelId={props.currentModelId ?? null}
       thinkingControl={props.thinkingControl}
+      thinkingValue={props.thinkingValue}
       composerSendShortcut={props.composerSendShortcut}
       pending={pending}
       busy={props.busy === true}
@@ -1221,4 +1315,11 @@ function useRecipientReport(
     // 只随键变：同一位收件人在每次按键时不重报。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+}
+
+function preserveDraft(key: string | undefined) {
+  return key === undefined ? undefined : () => undefined;
+}
+function draftCheckpoint(key: string | undefined) {
+  return key === undefined ? undefined : `composer:${key}`;
 }

@@ -1,3 +1,6 @@
+import { createNodeProcessRunner } from '@topos/core/deploy';
+import { createExecutionRunner } from './native/execution-runner.js';
+import type { ToposHost } from './host.js';
 import { createProcessContext } from '@topos/core';
 
 import type { HostOptions } from './host-options.js';
@@ -8,9 +11,10 @@ import {
   createLibreOfficePreviewProvider,
 } from './office-preview.js';
 
-export function createHostProcessContext(options: HostOptions) {
+export function createHostProcessContext(options: HostOptions, hostOf: () => ToposHost) {
   const process = createProcessContext({
     home: options.home,
+    runner: createExecutionRunner(createNodeProcessRunner(), hostOf),
     ...(options.homedir === undefined ? {} : { homedir: options.homedir }),
     ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
     previewProviders: [

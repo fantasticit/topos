@@ -26,9 +26,7 @@ const dirs: string[] = [];
 const hosts: ToposHost[] = [];
 
 afterEach(async () => {
-  hosts.splice(0).forEach((one) => {
-    one.dispose();
-  });
+  await Promise.all(hosts.splice(0).map((one) => one.dispose()));
   await Promise.all(dirs.splice(0).map((one) => rm(one, { recursive: true, force: true })));
 });
 

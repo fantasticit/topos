@@ -1,8 +1,8 @@
 /* 输入框工具条浮层扩展（design §23.11）：触发钮的进度圆环与平台浮层外壳。
    正文是插件 iframe，这里只给它宽度与随上报变化的高度。 */
 .ring {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   overflow: visible;
   transform: rotate(-90deg);
 }
@@ -55,4 +55,8 @@
 .body > section {
   width: 100%;
   height: 100%;
+}
+
+.ring[data-pressure='high'] .ringProgress {
+  stroke: hsl(var(--tone-amber));
 }

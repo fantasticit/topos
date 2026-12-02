@@ -1,3 +1,4 @@
+import { executionFields } from './execution-config.js';
 /**
  * 自动化任务文档的**解析与落盘形态**：一份任意的 JSON ⇄ 一条 `AutomationTask`。
  *
@@ -447,6 +448,7 @@ export function taskFrom(
     name: readText(fields.name, 'name', fail),
     enabled: readEnabled(fields.enabled, fail),
     ...(workspaceId === undefined ? {} : { workspaceId }),
+    ...executionFields(fields),
     prompt: readText(fields.prompt, 'prompt', fail),
     ...(modelProfileId === undefined ? {} : { modelProfileId }),
     ...(fields.deliveryTarget === undefined
@@ -487,6 +489,9 @@ export function documentOf(task: AutomationTask): string {
     name: task.name,
     enabled: task.enabled,
     ...(task.workspaceId === undefined ? {} : { workspaceId: task.workspaceId }),
+    ...(task.execution === undefined ? {} : { execution: task.execution }),
+    ...(task.precheck === undefined ? {} : { precheck: task.precheck }),
+    ...(task.binding === undefined ? {} : { binding: task.binding }),
     prompt: task.prompt,
     ...(task.modelProfileId === undefined ? {} : { modelProfileId: task.modelProfileId }),
     ...(task.deliveryTarget === undefined ? {} : { deliveryTarget: task.deliveryTarget }),

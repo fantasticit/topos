@@ -113,9 +113,9 @@
   flex: 0 0 auto;
   height: auto;
   padding: 1px 7px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-control);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   color: hsl(var(--foreground) / 0.7);
   font-size: var(--fs-2xs);
   white-space: nowrap;
@@ -126,7 +126,7 @@
 }
 
 .disclose:global(.ant-btn):hover {
-  background: var(--hover-bg);
+  background: var(--surface-row-hover);
   color: hsl(var(--foreground) / 0.9);
 }
 
@@ -222,7 +222,7 @@
   align-items: center;
   padding: 0 6px;
   border-radius: var(--radius-chip);
-  background: hsl(var(--muted));
+  background: var(--surface-card);
   color: hsl(var(--foreground) / 0.5);
 }
 

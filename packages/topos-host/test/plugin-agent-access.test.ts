@@ -46,7 +46,9 @@ describe('通用插件 agent 端口', () => {
     const unsubscribe = vi.fn();
     const listener = vi.fn();
     const host = {
-      sessions: { get: vi.fn(() => ({ sessionId: 's1', workspaceId: 'w1', phase: 'idle' })) },
+      sessions: {
+        get: vi.fn(() => ({ sessionId: 's1', workspaceId: 'w1', phase: 'idle' })),
+      },
       createSession: vi.fn(async () => undefined),
       submit: vi.fn(),
       requests: {
@@ -60,7 +62,7 @@ describe('通用插件 agent 端口', () => {
     } as unknown as ToposHost;
     const access = createPluginAgentAccess(host);
 
-    expect(access.session('s1')).toMatchObject({ sessionId: 's1' });
+    expect(access.session('s1')).toEqual({ sessionId: 's1', workspaceId: 'w1', phase: 'idle' });
     await access.createSession('s2', 'w1');
     expect(access.listPending('s1')).toEqual([{ id: 'request-1' }]);
     expect(access.pending('request-1')).toEqual({ id: 'request-1' });
@@ -95,6 +97,7 @@ describe('通用插件 agent 端口', () => {
       await expect(access.readInputOutcome('w1', 'result', 'plugin-input')).resolves.toEqual({
         seen: true,
         settled: true,
+        status: 'ok',
         text: '已经完成',
         attachments: [],
       });

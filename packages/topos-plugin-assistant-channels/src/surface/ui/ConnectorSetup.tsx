@@ -10,7 +10,7 @@ import { Alert, Form, QRCode, Result, Select } from 'antd';
 import { Button, Input, Switch } from '@topos/ui/controls.js';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
+import { ConnectorDetail } from './ConnectorDetail.js';
 import styles from './connector-center.module.css';
 import { senderModeOf } from '../../sender-mode.js';
 
@@ -24,6 +24,7 @@ const AUTH_LABELS: Record<AuthState['status'], string> = {
   'verification-required': '请填写客户端显示的验证码',
 };
 export function ConnectorSetup(props: {
+  inline?: boolean | undefined;
   definition: ConnectorDefinition;
   connection?: Connection | undefined;
   port: ConnectorPort;
@@ -220,20 +221,17 @@ export function ConnectorSetup(props: {
     );
   }
   return (
-    <AppModal
-      open
+    <ConnectorDetail
+      inline={props.inline}
       title={`连接${props.definition.name}`}
-      onCancel={props.onClose}
+      onClose={props.onClose}
       footer={footer}
-      width={720}
-      styles={{ body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' } }}
-      destroyOnHidden
     >
       <div className={styles.setup}>
         {error === '' ? null : <Alert type="error" showIcon title={error} />}
         {content}
       </div>
-    </AppModal>
+    </ConnectorDetail>
   );
 }
 
@@ -417,7 +415,11 @@ function ConnectorRouting(props: {
         <Form.Item
           label="允许的成员 ID"
           name="allowedSenders"
-          extra="留空允许所有成员。填写名单后，仅与名单内成员收发消息。"
+          extra={
+            props.definition.setup?.requireAllowlist
+              ? '名单为空时不接收任何成员的任务。请填写允许的成员。'
+              : '留空允许所有成员。填写名单后，仅与名单内成员收发消息。'
+          }
         >
           <Select mode="tags" placeholder="输入 ID 后按回车添加" tokenSeparators={[',', '，']} />
         </Form.Item>
@@ -426,7 +428,11 @@ function ConnectorRouting(props: {
         <Form.Item
           label="允许的群 ID"
           name="allowedGroups"
-          extra="留空允许所有群。填写名单后，仅向名单内群发送，并接收这些群中提及机器人的消息。"
+          extra={
+            props.definition.setup?.requireAllowlist
+              ? '名单为空时不接收群聊任务。仅接收授权群中提及机器人的消息。'
+              : '留空允许所有群。填写名单后，仅向名单内群发送，并接收这些群中提及机器人的消息。'
+          }
         >
           <Select mode="tags" placeholder="输入 ID 后按回车添加" tokenSeparators={[',', '，']} />
         </Form.Item>

@@ -1,24 +1,36 @@
+import { ManagementArea } from './ManagementArea.js';
+import { useReadyConversation } from './use-ready-conversation.js';
+import { inspectorKindOf } from './inspector-visibility.js';
+import { ConversationHeaderAddons } from './ConversationHeaderAddons.js';
+import { SessionIdentityContext, MessageReplyContext } from '@/features/conversation/index.js';
 import {
+  ConversationHeaderProvider,
   AttachmentPreviewContext,
   type AttachmentPreviewPort,
   RequestInteractionProvider,
   useTranscriptPreviewResize,
+  ScrollToLatest,
+  TranscriptPane,
+  ThumbnailSourceProvider,
+  type ThumbnailSource,
+  type DockPluginInfo,
+  DerivedSessionLogProvider,
+  LiveInstanceProvider,
+  PluginPresenceProvider,
+  revealPluginCard,
 } from '@/features/conversation/index.js';
 import { headRequest, type RequestAnswer } from '@/features/conversation/model/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { Launchpad } from '@/app/composition/Launchpad.js';
-import { LaunchpadRipple } from '@/app/composition/LaunchpadRipple.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';
-import { ScrollToLatest, TranscriptPane } from '@/features/conversation/index.js';
 import { useBackgroundProcesses } from '@/features/conversation/application/index.js';
 import type {
   ConversationService,
   DerivedSessionLogPort,
 } from '@/features/conversation/model/index.js';
 import { transcriptFilesOf, type TranscriptState } from '@/features/conversation/model/index.js';
-import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conversation/index.js';
 import type { SummonPort } from '@/features/launchpad/application/index.js';
 import type { FileEntry } from '@/features/file-sources/index.js';
 import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
@@ -45,24 +57,14 @@ import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js'
 import type { PluginCatalogRow, PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
-import type { DockPluginInfo } from '@/features/conversation/index.js';
-import {
-  DerivedSessionLogProvider,
-  LiveInstanceProvider,
-  PluginPresenceProvider,
-  revealPluginCard,
-} from '@/features/conversation/index.js';
 import { useLiveInstancePortOf } from './use-live-instance-port.js';
 import { useInspectorOverlayFocus } from './use-inspector-overlay-focus.js';
+import { useConversationLayout } from './use-conversation-layout.js';
 
 const NO_OWNERS: ReadonlySet<string> = new Set();
 
-/** 所属插件停用了哪些（插件转录卡停转与脚注用）。 */
-function disabledOwnersOf(
-  props: Pick<ConversationWorkspaceProps, 'overlays'>,
-): ReadonlySet<string> {
-  return props.overlays?.activity?.disabledOwners ?? NO_OWNERS;
-}
+const disabledOwnersOf = (props: Pick<ConversationWorkspaceProps, 'overlays'>) =>
+  props.overlays?.activity?.disabledOwners ?? NO_OWNERS;
 
 function activityPluginsOf(props: Pick<ConversationWorkspaceProps, 'overlays'>): {
   activityPlugins?: DockPluginInfo;
@@ -72,10 +74,11 @@ function activityPluginsOf(props: Pick<ConversationWorkspaceProps, 'overlays'>):
 }
 
 export interface ConversationWorkspaceProps {
+  onReply?: ((text: string) => void) | undefined;
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
   sendShortcut?: ComposerSendShortcut | undefined;
+  readonly conversationReady?: boolean | undefined;
   composerPlacement: 'launchpad' | 'transcript' | 'hidden';
-  reduceMotion?: boolean | undefined;
   userName: string;
   current: AppState['sessions'][number] | undefined;
   transcript: TranscriptState;
@@ -206,6 +209,10 @@ function useConversationOverlays(props: ConversationWorkspaceProps) {
         id: item.id,
         title: item.title,
         icon: item.icon,
+        conversationMenu: item.conversationMenu,
+        statusReason: props.overlays?.catalog?.find((one) => one.id === item.pluginId)?.reason,
+        description: props.overlays?.catalog?.find((one) => one.id === item.pluginId)?.capability
+          .description,
         open: item.id === surface?.id,
         onToggle: () =>
           setSelection((current) =>
@@ -215,7 +222,7 @@ function useConversationOverlays(props: ConversationWorkspaceProps) {
           ),
       })) ?? []
     );
-  }, [props.overlays?.surfaces, props.sessionId, surface?.id]);
+  }, [props.overlays?.surfaces, props.overlays?.catalog, props.sessionId, surface?.id]);
   const onClose = useCallback(() => setSelection(null), []);
   return { actions, surface, onClose };
 }
@@ -241,18 +248,17 @@ function retainedOverlaysOf(
       catalog={props.overlays?.catalog}
       conversation={conversation}
       workspaceId={props.workspace?.id}
-      open={routeIsTranscript(props.route) ? overlays.surface : undefined}
+      workspace={props.workspace}
+      onCompose={props.onReply}
+      onOpenConversationById={props.overlays?.inspector?.openConversation}
+      open={props.route === 'transcript' ? overlays.surface : undefined}
       onClose={overlays.onClose}
     />
   );
 }
 
-function routeIsTranscript(route: MainRoute): boolean {
-  return route === 'transcript';
-}
-
 function inspectorIsVisible(route: MainRoute, visible: boolean): boolean {
-  return routeIsTranscript(route) && visible;
+  return route === 'transcript' && visible;
 }
 
 /** 检视分区要的三样：目录分区、宿主桥与当前会话；不给目录即不挂任何插件分区。 */
@@ -322,11 +328,31 @@ function useTranscriptFiles(files: readonly FileEntry[], sessionId: string | und
   return useMemo(() => transcriptFilesOf(files, sessionId ?? null), [files, sessionId]);
 }
 
-export function ConversationWorkspace(props: ConversationWorkspaceProps) {
+export function ConversationWorkspace(input: ConversationWorkspaceProps) {
+  const { visible, pending } = useReadyConversation(input);
   return (
-    <AttachmentPreviewContext.Provider value={props.attachmentPreview}>
-      <ConversationWorkspaceContent {...props} />
-    </AttachmentPreviewContext.Provider>
+    <div
+      style={{ display: 'contents' }}
+      inert={pending}
+      aria-busy={pending}
+      data-conversation-switch-pending={pending}
+    >
+      <ConversationWorkspaceView {...visible} />
+    </div>
+  );
+}
+
+function ConversationWorkspaceView(props: ConversationWorkspaceProps) {
+  return (
+    <SessionIdentityContext.Provider value={props.current?.presentation?.identity}>
+      <MessageReplyContext.Provider value={props.onReply}>
+        <AttachmentPreviewContext.Provider value={props.attachmentPreview}>
+          <ConversationHeaderProvider compact={inspectorKindOf(props.current) === 'identity'}>
+            <ConversationWorkspaceContent {...props} />
+          </ConversationHeaderProvider>
+        </AttachmentPreviewContext.Provider>
+      </MessageReplyContext.Provider>
+    </SessionIdentityContext.Provider>
   );
 }
 
@@ -359,10 +385,11 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
   const openTranscriptArtifact = useStableCallback(view.openTranscriptArtifact);
   const openLibrary = useStableCallback(() => props.onOpenLibrary?.());
   const closeTranscriptPreview = useStableCallback(() => view.setTranscriptPreview(null));
-  const monitorOpen = routeIsTranscript(props.route);
+  const monitorOpen = props.route === 'transcript';
   const liveInstances = useLiveInstancePortOf(liveInstanceInputOf(props));
   const sections = inspectorSectionsOf(props);
   const inspector = useConversationInspector({
+    kind: inspectorKindOf(props.current),
     sessionId: props.sessionId,
     workspaceFiles: props.workspaceFiles,
     view: props.view,
@@ -370,11 +397,18 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
     catalog: props.overlays?.catalog,
   });
   const overlays = useConversationOverlays(props);
-  const header = props.header({
+  const layout = useConversationLayout(props, inspector);
+  const baseHeader = props.header({
     inspectorOpen: inspector.visible,
     onToggleInspector: inspector.toggle,
-    overlayActions: overlays.actions,
+    overlayActions: layout.actions,
   });
+  const header = (
+    <>
+      {baseHeader}
+      <ConversationHeaderAddons actions={overlays.actions} />
+    </>
+  );
   const inspectorVisible = inspectorIsVisible(props.route, inspector.visible);
   // 检视列第一次打开之后常驻（关右栏、离开对话页只隐藏），插件分区因此不随开合重载。
   const inspectorMounted = useLatched(inspectorVisible);
@@ -386,33 +420,27 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
   const resizable = inspectorVisible && !inspector.compact;
   /** 窄屏覆盖层盖满对话列时，被盖住的那一列摘出键盘与读屏序列；宽屏不摘。 */
   const overlay = useInspectorOverlayFocus(inspectorVisible, inspector.compact);
-  const resize = useTranscriptPreviewResize();
+  const resize = useTranscriptPreviewResize(layout.resetKey, layout.saveRatio);
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
   const launchpad = props.composerPlacement === 'launchpad';
   return (
     <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
       {/*
-       * 会话一换，对话这一侧整体重来（抬头、正文、输入坞各自带会话键）；检视列不在会话键之下，
-       * 它的插件分区按会话多实例保留（A 类）。
+       * 头部与输入坞保持挂载；仅转录按会话键隔离局部状态。检视列继续多实例保留。
        */}
       <RequestInteractionProvider
         pending={props.onAnswer === undefined ? undefined : pending}
         onAnswer={props.onAnswer ?? (async () => false)}
         sendShortcut={props.sendShortcut}
       >
-        {/*
-         * 抬头与起始页正文是同级节点，各自按会话键重挂，键必须带各自的前缀：同级同键时 React
-         * 只认其中一个，会话键一变，另一个的旧 DOM（连同工作栏）就脱离树留在原地。
-         */}
-        <Fragment key={`header:${sessionKey}`}>{monitorOpen ? null : header}</Fragment>
+        <Fragment key="header">{monitorOpen ? null : header}</Fragment>
         {launchpad ? (
           <div
             key={`launchpad:${sessionKey}`}
             className={cx(styles.body, styles.bodyCentered)}
             data-scroll-pane="true"
           >
-            <LaunchpadRipple reduceMotion={props.reduceMotion} />
             <div className={styles.launchpadAxis} data-launchpad-axis="true">
               <Launchpad userName={props.userName} />
               {props.error}
@@ -439,7 +467,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
            */
           data-transcript-preview-resizable={String(resizable)}
           {...overlay.workArea}
-          style={resize.style}
+          style={{ ...layout.style, ...resize.style }}
         >
           <div
             className={styles.conversationColumn}
@@ -447,7 +475,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
             {...overlay.column}
           >
             {launchpad ? null : (
-              <Fragment key={sessionKey}>
+              <Fragment key="conversation">
                 {monitorOpen ? header : null}
                 <div className={styles.stage} data-scroll-stage="true">
                   <div
@@ -564,25 +592,5 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
         {props.management}
       </ManagementArea>
     </main>
-  );
-}
-
-function ManagementArea(props: {
-  readonly visible: boolean;
-  readonly workbench: boolean;
-  readonly paneRef: ConversationWorkspaceProps['view']['setPane'];
-  readonly error: ReactNode;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div
-      className={cx(styles.body, props.workbench ? styles.bodyWorkbench : undefined)}
-      data-scroll-pane="true"
-      hidden={!props.visible}
-      ref={props.visible ? props.paneRef : undefined}
-    >
-      {props.error}
-      {props.children}
-    </div>
   );
 }

@@ -1,0 +1,259 @@
+/* 图册专用布局；业务内容由入口数据提供，颜色始终消费产品主题。 */
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: var(--font);
+}
+#root {
+  height: 100dvh;
+}
+.design-preview-root,
+.design-preview-root > [data-shell] {
+  height: 100%;
+  min-height: 0;
+}
+.design-preview-controls {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  background: hsl(var(--card));
+}
+.design-preview-controls .ant-typography {
+  font-size: var(--fs-settings-hint);
+  white-space: nowrap;
+}
+.design-preview-scene-select {
+  width: 110px;
+}
+.design-preview-state-select {
+  width: 76px;
+}
+.design-preview-task {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.design-preview-task > main {
+  flex: 1;
+  min-width: 320px;
+}
+.design-preview-side {
+  flex-shrink: 0;
+  min-width: 0;
+  max-width: 52%;
+  border-left: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+}
+.design-preview-surface {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.design-preview-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.design-preview-heading h1 {
+  margin: 0;
+  font-size: var(--fs-settings-group);
+  font-weight: 600;
+}
+.design-preview-heading p {
+  margin: 4px 0 0;
+  font-size: var(--fs-settings-hint);
+  color: hsl(var(--muted-foreground));
+}
+.design-preview-content {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+.design-preview-surface[data-placement='settings'] {
+  max-width: 920px;
+  margin: auto;
+  height: auto;
+}
+.design-preview-surface[data-placement='settings'] .design-preview-heading {
+  padding: 0 0 24px;
+  border: 0;
+}
+.design-preview-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  min-width: 0;
+}
+.design-preview-blocks .design-preview-blocks {
+  padding: 0;
+  gap: 0;
+}
+.design-preview-blocks .ant-select {
+  min-width: 168px;
+  max-width: 100%;
+}
+.design-preview-blocks .ant-input {
+  max-width: 100%;
+}
+.design-preview-blocks .ant-input-textarea {
+  width: 100%;
+  min-width: 180px;
+}
+.design-preview-code {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+  font-family: var(--font-mono);
+  font-size: var(--fs-settings-hint);
+  line-height: 1.7;
+  min-height: 200px;
+  padding: 12px;
+  border-radius: 8px;
+  overflow: auto;
+  white-space: pre;
+  margin: 0;
+}
+.design-preview-copy {
+  white-space: pre-wrap;
+  font-size: var(--fs-settings-label);
+  line-height: 1.65;
+  margin: 0;
+}
+.design-preview-feedback {
+  padding: 32px 24px;
+}
+.design-preview-collection {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  min-height: 0;
+  align-items: start;
+}
+.design-preview-collection > .ant-menu {
+  border-inline-end: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+}
+.design-preview-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0;
+  line-height: 1.5;
+}
+.design-preview-entry strong {
+  font-size: var(--fs-settings-label);
+  font-weight: 500;
+}
+.design-preview-entry small {
+  font-size: var(--fs-settings-hint);
+  color: hsl(var(--muted-foreground));
+}
+.design-preview-collection .ant-menu-item {
+  height: auto;
+  min-height: 64px;
+}
+.design-preview-detail {
+  padding: 16px;
+  min-width: 0;
+}
+.design-preview-composer {
+  padding: 16px;
+  border-top: 1px solid hsl(var(--border));
+  display: grid;
+  gap: 8px;
+}
+@media (max-width: 960px) {
+  .design-preview-task > main {
+    display: none;
+  }
+  .design-preview-side {
+    width: 100% !important;
+    max-width: none;
+    flex: 1;
+    border-left: 0;
+  }
+  .design-preview-collection {
+    grid-template-columns: 1fr;
+  }
+  .design-preview-detail {
+    padding: 16px;
+  }
+  .design-preview-controls {
+    right: 8px;
+    bottom: 8px;
+    max-width: calc(100vw - 16px);
+  }
+  .design-preview-controls > .ant-typography {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .design-preview-surface * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .design-preview-side {
+    background: hsl(var(--background));
+  }
+}
+
+/* 等高工作面由样例布局声明，不按任何业务身份分支。 */
+.design-preview-surface[data-fill='true'] .design-preview-content {
+  display: flex;
+  flex-direction: column;
+}
+.design-preview-surface[data-fill='true'] .design-preview-content > .design-preview-blocks {
+  flex: 1;
+  min-height: 0;
+}
+.design-preview-tabs[data-fill='true'] {
+  flex: 1;
+  min-height: 0;
+}
+.design-preview-tabs[data-fill='true'] .ant-tabs-content-holder,
+.design-preview-tabs[data-fill='true'] .ant-tabs-content,
+.design-preview-tabs[data-fill='true'] .ant-tabs-tabpane-active {
+  height: 100%;
+  min-height: 0;
+}
+.design-preview-tabs[data-fill='true'] .ant-tabs-tabpane-active,
+.design-preview-tabs[data-fill='true'] .ant-tabs-tabpane-active > .design-preview-blocks {
+  display: flex;
+  flex-direction: column;
+}
+.design-preview-tabs[data-fill='true'] .ant-tabs-tabpane-active > .design-preview-blocks {
+  flex: 1;
+  min-height: 0;
+}
+.design-preview-code[data-fill='true'] {
+  flex: 1;
+  min-height: 180px;
+  border-radius: 0;
+}
+.design-preview-collection .ant-menu-item-selected {
+  color: hsl(var(--foreground));
+  background: hsl(var(--muted));
+}
+.design-preview-controls :focus:not(:focus-visible),
+.ant-modal .ant-modal-close:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}

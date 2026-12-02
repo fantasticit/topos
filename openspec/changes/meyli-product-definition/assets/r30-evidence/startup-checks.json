@@ -1,0 +1,44 @@
+{
+  "checks": [
+    {
+      "name": "self-check",
+      "command": "node --test tools/r30-browser-support.test.mjs",
+      "exit": 0
+    },
+    {
+      "name": "lint",
+      "command": "pnpm exec eslint tools/r30-browser-support.mjs tools/r30-browser-support.test.mjs tools/r30-browser.test.mjs tools/r30-surface.fixture.tsx",
+      "exit": 0
+    },
+    {
+      "name": "syntax",
+      "command": "node --check tools/r30-browser.test.mjs",
+      "exit": 0
+    },
+    {
+      "name": "privacy",
+      "command": "node --test tools/r30-privacy.test.mjs",
+      "exit": 0
+    },
+    {
+      "name": "diff",
+      "command": "git diff --check",
+      "exit": 0
+    },
+    {
+      "name": "sumi",
+      "command": "node ./node_modules/@fantasticit/sumi/dist/bin.js run check",
+      "exit": 0,
+      "tier": "delta",
+      "run": "PASS check#r20261201045632233-48ebee  tier=delta"
+    }
+  ],
+  "restoredSha256": "00e957f6f64ee3b3170666768250ef5e7d5c3caf316ce7e6cb59e3e7826e966e",
+  "productAssertionsPreserved": 13,
+  "browser": {
+    "exit": 1,
+    "reason": "listen EPERM",
+    "productAssertionsExecuted": false,
+    "browserMutationsExecuted": false
+  }
+}

@@ -5,7 +5,7 @@
 
 ## 一、现象
 
-同一个 Agent 档案（`local-claude-code`，命令 `/Users/zhaoxu/.nvm/.../bin/claude`），两条路：
+同一个 Agent 档案（`local-claude-code`，命令 `<home>/.nvm/.../bin/claude`），两条路：
 
 - **直接 @**：转录里有完整执行卡、正文、已完成状态。
 - **team 里派给它**：反复以两种形态失败——
@@ -26,7 +26,7 @@
 | `sessionId`        | `` `${ownerSessionId}--external-${uuid}` ``（`createConversationChild`） | `` `member-${uuid}` ``（`external-agent-runtime.ts:99`）                                 | 形状不同，但 `emitTask` 的守卫对两者都不放行，**无害** |
 | `ownerSessionId`   | 用户那条会话                                                             | **团长那条会话**                                                                         | 见下文，这一格是祸根                                   |
 | `access`           | 不传 ⇒ 最宽档                                                            | `accessOf(profile, member, cwd)`：`full` / `workspace-write` / `read-only` + `extraDirs` | team 更严，**符合 D3**                                 |
-| `directory`        | `project = 工作区根`                                                     | `project = profile.workdir ?? 工作区根`（实测 `/Users/zhaoxu/Documents/code`）           | 档案说了算，**符合设计**                               |
+| `directory`        | `project = 工作区根`                                                     | `project = profile.workdir ?? 工作区根`（实测 `<home>/Documents/code`）                  | 档案说了算，**符合设计**                               |
 | 授权回调           | 宿主的 `directMessageAuthorizer`（用户点同意）                           | `async () => true` + 事先在档案里定死的 `access`                                         | 见 §五「授权边界」                                     |
 | 指纹               | `authorizationFingerprint(task)`，写进任务日志                           | **同一份**，实测 `kind:"authorization" allowed:true` 有留痕                              | **相同**                                               |
 | 谁持 `AbortSignal` | 无（任务活过本轮）                                                       | 成员名册票据 `ticket.signal`                                                             | team 多一格                                            |
@@ -55,8 +55,8 @@
 ### 实测字节
 
 任务档：`~/.topos/topos.external-agent/users/k-local/tasks/*.json`
-团长会话：`~/.topos/users/local/workspaces/custw/sessions/cc628aa1-…/events-00000.jsonl`
-黑板：`~/.topos/users/local/workspaces/custw/work/blackboard/events-00000.jsonl`
+团长会话：`~/.topos/users/local/workspaces/<user>/sessions/cc628aa1-…/events-00000.jsonl`
+黑板：`~/.topos/users/local/workspaces/<user>/work/blackboard/events-00000.jsonl`
 
 | 任务       | 状态      | 团长会话收到 `topos.external-agent.result` | `bodyText` 长度 | 黑板写下的话                                |
 | ---------- | --------- | ------------------------------------------ | --------------- | ------------------------------------------- |

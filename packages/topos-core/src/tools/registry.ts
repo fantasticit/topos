@@ -10,6 +10,7 @@
  * 一个没有应答通道却在工具表里的提问工具，只会让模型卡在一次永远等不到回答的调用上。
  */
 import type { SandboxSeam } from '../exec/sandbox.js';
+import { registerBuiltinTools } from './builtin-descriptors.js';
 
 import type { BackgroundProcesses } from './background.js';
 import { createBackgroundTools } from './background-tools.js';
@@ -123,7 +124,7 @@ export function createDefaultTools(options: DefaultToolsOptions): readonly Tool[
     ...(options.searchEngine === undefined ? {} : { engine: options.searchEngine }),
     runner: options.searchRunner,
   };
-  return Object.freeze([
+  return registerBuiltinTools([
     createReadTool({
       ...(options.readableRoots === undefined ? {} : { readableRoots: options.readableRoots }),
       ...(options.imageInput === true ? { imageInput: true } : {}),

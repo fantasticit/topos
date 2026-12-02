@@ -84,3 +84,5 @@ export {
 
 export { createImageGenerator, type ImageGenTransport } from './model-adapter.js';
 export { migrate as migrateLegacyImageGenerationConfig } from './migrate.js';
+export { createImageEditControl, IMAGE_EDIT_METHODS } from './edit-control.js';
+export { createImageEditor, IMAGE_EDIT_SLOT, type ImageEditInput } from './edit-adapter.js';

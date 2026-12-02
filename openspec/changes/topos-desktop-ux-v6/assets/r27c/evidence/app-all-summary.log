@@ -1,0 +1,16 @@
+摘要；完整输出：/private/tmp/r27c-app-final.log
+
+ ✓ test/features/conversation/model/composer/input-lease.test.ts (1 test) 1ms
+ ✓ test/features/preferences/data/desktop-shortcuts.test.ts (1 test) 2ms
+ ✓ test/features/conversation/model/branch-tree.test.ts (1 test) 1ms
+ ✓ test/app/composition/live-error-recovery.test.ts (1 test) 1ms
+ ✓ test/shared/ui/modal-initial-focus.test.tsx (2 tests) 203ms
+ ✓ test/features/models/ui/composer-configure.test.tsx (1 test) 49ms
+ ✓ test/app/composition/settings-about-navigation.test.ts (1 test) 1ms
+ ✓ test/app/composition/settings-plugin-navigation.test.tsx (1 test) 120ms
+
+ Test Files  158 passed (158)
+      Tests  594 passed (594)
+   Start at  05:37:16
+   Duration  49.57s (transform 4.43s, setup 9.26s, collect 90.54s, tests 46.23s, environment 30.68s, prepare 5.18s)
+

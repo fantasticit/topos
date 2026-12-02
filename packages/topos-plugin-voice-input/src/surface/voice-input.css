@@ -1,0 +1,42 @@
+.voice-input-settings {
+  display: grid;
+  gap: var(--space-settings-section);
+  min-width: 0;
+  max-width: 920px;
+  font-family: var(--font);
+  color: hsl(var(--foreground));
+}
+.voice-input-settings p {
+  color: hsl(var(--subtle));
+  line-height: 1.65;
+}
+.voice-input-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.voice-input-toolbar h2 {
+  margin: 0;
+  flex: 1;
+  font-size: 16px;
+}
+.voice-input-toolbar .ant-input {
+  flex: 1;
+  min-width: 160px;
+}
+.voice-input-popover {
+  padding: 16px;
+  gap: 16px;
+}
+.voice-input-result {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.voice-input-settings .voice-input-notice {
+  margin: 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-settings-hint);
+  line-height: 1.4;
+}

@@ -16,16 +16,15 @@ import {
 } from './plugin-surface-topics.js';
 import styles from './plugin-surface-host.module.css';
 
-export interface EmbeddedSurfaceModule {
-  readonly __toposSurfaceCss?: string | undefined;
-  readonly [name: string]: unknown;
-}
+import type { EmbeddedSurfaceModule } from './embedded-surface-module.js';
+export type { EmbeddedSurfaceModule } from './embedded-surface-module.js';
 
 interface EmbeddedPluginSurfaceProps {
+  readonly location?: import('./plugin-surface-host-types.js').SurfacePlatform['location'];
   readonly exportName: string;
   readonly instances?: readonly { readonly key: string; readonly payload: unknown }[] | undefined;
   readonly loadModule: (url: string) => Promise<EmbeddedSurfaceModule>;
-  readonly onFailure: () => void;
+  readonly onFailure: (error: unknown, stage: 'import' | 'mount') => void;
   readonly onReady: () => void;
   readonly perform: (
     request: { readonly capability: string; readonly input: Record<string, unknown> },
@@ -107,6 +106,7 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
         : { dismiss: callbacks.current.onDismiss }),
     };
     const handle = createEmbeddedSurfaceClient({
+      location: callbacks.current.location,
       topics,
       perform: (capability, input) => {
         const request = callbacks.current.perform({ capability, input: { ...input } }, channel);
@@ -127,8 +127,10 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
     if (instances.current !== undefined) {
       handle.pushInstances(instances.current);
     }
+    let stage: 'import' | 'mount' = 'import';
     void loadModule(src)
       .then(async (module) => {
+        stage = 'mount';
         if (disposed) {
           return;
         }
@@ -190,9 +192,9 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
         };
         await mountReady();
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!disposed) {
-          callbacks.current.onFailure();
+          callbacks.current.onFailure(error, stage);
         }
       });
     return () => {

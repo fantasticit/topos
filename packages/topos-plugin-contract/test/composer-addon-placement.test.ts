@@ -104,3 +104,41 @@ describe('会话观察面的打开方式', () => {
     );
   });
 });
+
+it('路由可贡献设置页入口，拒绝其他槽及不安全的目标标识', () => {
+  const route = { ...ADDON, slot: 'route', layout: 'page', settingsEntry: 'options' };
+  expect(parseToposPluginManifest(manifestWith(route)).declares.surfaces[0]?.settingsEntry).toBe(
+    'options',
+  );
+  expect(() =>
+    parseToposPluginManifest(manifestWith({ ...ADDON, settingsEntry: 'options' })),
+  ).toThrow();
+  expect(() =>
+    parseToposPluginManifest(manifestWith({ ...route, settingsEntry: '../options' })),
+  ).toThrow();
+});
+
+it('拒绝已撤销的位置，独立工具顺序仍从清单贯穿解析', () => {
+  expect(() =>
+    parseToposPluginManifest(manifestWith({ ...ADDON, composerPlacement: 'header' })),
+  ).toThrow(/composerPlacement/u);
+  const tool = parseToposPluginManifest(
+    manifestWith({ ...ADDON, slot: 'conversation-tab', layout: 'page', order: 40 }),
+  );
+  expect(tool.declares.surfaces[0]?.order).toBe(40);
+  expect(
+    parseToposPluginManifest(
+      manifestWith({
+        ...ADDON,
+        slot: 'conversation-tab',
+        layout: 'page',
+        visibleWhen: 'when-active',
+      }),
+    ).declares.surfaces[0]?.visibleWhen,
+  ).toBe('when-active');
+  expect(() =>
+    parseToposPluginManifest(
+      manifestWith({ ...ADDON, slot: 'conversation-tab', layout: 'page', order: -1 }),
+    ),
+  ).toThrow();
+});

@@ -1,3 +1,4 @@
+import { executionFields } from '../../execution-config.js';
 /**
  * 定时任务编辑页的**纯逻辑那一半**：草稿形状、逐条校验、草稿 ↔ 任务载荷。
  *
@@ -206,6 +207,9 @@ const MAX_INTERVAL_EVERY = 100_000;
  * 全是标量。三种触发形态共用 `hour` / `minute`：切页签时用户已经填的时刻不该丢。
  */
 export interface AutomationDraft {
+  readonly execution?: AutomationTask['execution'];
+  readonly precheck?: AutomationTask['precheck'];
+  readonly binding?: AutomationTask['binding'];
   readonly deliveryTarget?: string | undefined;
   readonly name: string;
   /** 工作区可选。**空串即不绑定**，与"点名了一个不存在的工作区"是两回事。 */
@@ -286,6 +290,7 @@ export function emptyAutomationDraft(timeZone: string): AutomationDraft {
 }
 
 export type AutomationIssueField =
+  | 'execution'
   | 'name'
   | 'prompt'
   | 'approvedMode'
@@ -340,6 +345,19 @@ export function automationIssuesOf(draft: AutomationDraft): readonly AutomationI
       'approvedMode',
       '这条任务当前的权限范围无法预先批准。定时任务在无人看管时运行，无法向您请求授权，请在上方重新选择一档。',
     );
+  }
+  try {
+    executionFields({ ...draft });
+  } catch {
+    add('execution', '脚本或任务绑定无效，请检查相对路径、参数和超时。');
+  }
+  if (
+    (draft.execution !== undefined ||
+      draft.precheck !== undefined ||
+      draft.binding?.kind === 'existing') &&
+    isBlank(draft.workspaceId)
+  ) {
+    add('execution', '请先选择工作区，再配置脚本或绑定已有任务。');
   }
   collectTriggerIssues(draft, add);
   collectRangeIssues(draft, add);
@@ -510,6 +528,7 @@ export function automationTaskOf(
   const workspaceId = draft.workspaceId.trim();
   const modelProfileId = draft.modelProfileId.trim();
   return {
+    ...executionFields({ ...draft }),
     name: draft.name.trim(),
     enabled: draft.enabled,
     // 没选的那几格**不带这个键**：空串在宿主那边是"点名了一个不存在的东西"。
@@ -539,6 +558,7 @@ export function automationTaskOf(
 export function automationDraftOf(task: AutomationTaskFields): AutomationDraft {
   return {
     ...emptyAutomationDraft(task.timeZone),
+    ...executionFields({ ...task }),
     name: task.name,
     enabled: task.enabled,
     workspaceId: task.workspaceId ?? '',

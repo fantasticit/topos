@@ -1,3 +1,4 @@
+import { SettingsRow } from '@topos/ui/v6.js';
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, ConfigProvider } from 'antd';
 import { Button } from '@topos/ui/controls.js';
@@ -54,10 +55,14 @@ function toolCallsFact(model: ListedModel): string {
 
 function FactRow(props: { label: string; value: string; source?: string | undefined }) {
   return (
-    <div className={styles.factRow} data-model-detail-fact={props.label}>
-      <span className={styles.factRowLabel}>{props.label}</span>
-      <span className={styles.factRowValue}>{props.value}</span>
-      <span className={styles.factRowSource}>{props.source ?? ''}</span>
+    <div data-model-detail-fact={props.label}>
+      <SettingsRow
+        density="compact"
+        title={<span className={styles.factRowLabel}>{props.label}</span>}
+      >
+        <span className={styles.factRowValue}>{props.value}</span>
+        <span className={styles.factRowSource}>{props.source ?? ''}</span>
+      </SettingsRow>
     </div>
   );
 }

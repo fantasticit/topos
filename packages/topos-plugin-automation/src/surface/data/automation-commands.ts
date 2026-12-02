@@ -1,3 +1,4 @@
+import { executionFields } from '../../execution-config.js';
 import { type AutomationControlBridge, type LoadAutomation } from './automation-types.js';
 /**
  * 定时任务这一屏的**取数那一层**：`automation.list` + `automation.runs`。
@@ -210,6 +211,8 @@ function asTaskRow(row: unknown): AutomationTaskView | undefined {
   const missedRuns = asMissedRuns(raw.missedRuns);
   return {
     taskId,
+    ...taskSummaryFields(task),
+    ...(typeof task.prompt === 'string' ? { prompt: task.prompt } : {}),
     name: stringOf(task.name) === '' ? taskId : stringOf(task.name),
     // **缺 `enabled` 视为未启用**，与宿主解析层同一个极性：缺省启用意味着一份没写完的
     // 文档会自己在无人值守时跑起来。
@@ -227,6 +230,22 @@ function asTaskRow(row: unknown): AutomationTaskView | undefined {
   };
 }
 
+function taskSummaryFields(
+  task: Record<string, unknown>,
+): Pick<AutomationTaskView, 'modelProfileId' | 'executionKind' | 'bindingKind'> {
+  const modelProfileId = stringOf(task.modelProfileId);
+  const execution = recordOf(task.execution);
+  const binding = recordOf(task.binding);
+  const bindingKind = binding.kind;
+  return {
+    ...(modelProfileId ? { modelProfileId } : {}),
+    ...(execution.kind === 'script' ? { executionKind: 'script' as const } : {}),
+    ...(bindingKind === 'new' || bindingKind === 'persistent' || bindingKind === 'existing'
+      ? { bindingKind }
+      : {}),
+  };
+}
+
 export function asAutomationRuns(value: unknown): readonly AutomationRunView[] {
   const rows = Array.isArray(value) ? value : [];
   const listed: AutomationRunView[] = [];
@@ -238,8 +257,12 @@ export function asAutomationRuns(value: unknown): readonly AutomationRunView[] {
       continue;
     }
     const detail = stringOf(raw.detail);
+    const target = recordOf(raw.target);
+    const workspaceId = stringOf(target.workspaceId);
+    const sessionId = stringOf(target.sessionId);
     listed.push({
       taskId,
+      ...(workspaceId && sessionId ? { target: { workspaceId, sessionId } } : {}),
       taskName:
         stringOf(recordOf(raw.task).name) === '' ? taskId : stringOf(recordOf(raw.task).name),
       windowKey: stringOf(raw.windowKey),
@@ -445,10 +468,17 @@ export function asAutomationTaskFields(value: unknown): AutomationTaskFields | n
   if (trigger === undefined || mode === undefined || typeof raw.graceSeconds !== 'number') {
     return null;
   }
+  let execution;
+  try {
+    execution = executionFields(raw);
+  } catch {
+    return null;
+  }
   const workspaceId = stringOf(raw.workspaceId);
   const modelProfileId = stringOf(raw.modelProfileId);
   const summon = asSummonRef(raw.summon);
   return {
+    ...execution,
     name: stringOf(raw.name),
     enabled: raw.enabled === true,
     // 没选的那几格**不带这个键**：空串在宿主那边是"点名了一个不存在的东西"。

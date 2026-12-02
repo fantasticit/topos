@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-memory",
   "version": "0.0.1",
-  "description": "Topos 记忆插件：四级作用域、结构化修订、可审计召回与上下文快照",
+  "description": "记忆插件：四级作用域、结构化修订、可审计召回与上下文快照",
   "toposPlugin": {
     "protocol": "1.8",
     "runtime": {
@@ -206,7 +206,14 @@
         "memory.proposals.accept",
         "memory.proposals.reject",
         "memory.settings.get",
-        "memory.settings.update"
+        "memory.settings.update",
+        "memory.instances.bind",
+        "memory.instances.list",
+        "memory.instances.create",
+        "memory.instances.update",
+        "memory.instances.remove",
+        "memory.instances.background.get",
+        "memory.instances.background.update"
       ],
       "surfaces": [
         {
@@ -219,8 +226,9 @@
           "execution": "embedded",
           "lifecycle": "runtime",
           "settingsPlacement": "pane",
-          "settingsGroup": "model",
-          "description": "长期记忆与工作偏好"
+          "settingsGroup": "data-security",
+          "description": "长期记忆与工作偏好",
+          "settingsOrder": 60
         }
       ],
       "appActions": [],
@@ -259,6 +267,15 @@
           "purpose": "记忆",
           "dataDir": "memory"
         }
+      ],
+      "peerOnlyControls": [
+        "memory.instances.bind",
+        "memory.instances.list",
+        "memory.instances.create",
+        "memory.instances.update",
+        "memory.instances.remove",
+        "memory.instances.background.get",
+        "memory.instances.background.update"
       ]
     }
   },

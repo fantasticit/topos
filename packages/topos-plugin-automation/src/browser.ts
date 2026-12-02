@@ -2,8 +2,8 @@
 export const AUTOMATION_SURFACE = {
   id: 'automation',
   capabilityId: 'automation',
-  title: '定时任务',
-  icon: 'calendar-clock',
+  title: '自动化',
+  icon: 'timer',
 } as const;
 
 export const AUTOMATION_DIAGNOSTICS_SURFACE = {
@@ -11,4 +11,11 @@ export const AUTOMATION_DIAGNOSTICS_SURFACE = {
   capabilityId: 'automation',
   title: '定时任务诊断',
   icon: 'first-aid-kit',
+} as const;
+
+export const AUTOMATION_SETTINGS_SURFACE = {
+  id: 'automation-settings',
+  capabilityId: 'automation',
+  title: '自动化设置',
+  icon: 'timer',
 } as const;

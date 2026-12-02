@@ -1,3 +1,6 @@
+import { List } from 'lucide-react';
+import { useConversationHeader } from '../conversation-header-context.js';
+import { useHistoryReveal } from '../tasks/use-history-reveal.js';
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@topos/ui/controls.js';
@@ -28,6 +31,8 @@ function CompactOutline(props: {
   readonly blocks: readonly TranscriptBlock[];
   readonly activeId: string | null;
   readonly onNavigate: (id: string) => void;
+  readonly inHeader?: boolean;
+  readonly inMenu?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -70,7 +75,7 @@ function CompactOutline(props: {
   return (
     <div
       ref={root}
-      className={styles.compact}
+      className={props.inHeader ? styles.header : styles.compact}
       onKeyDown={(event) => {
         if (!open || event.key !== 'Escape') {
           return;
@@ -82,37 +87,52 @@ function CompactOutline(props: {
     >
       <Button
         ref={trigger}
-        size="small"
+        type="text"
+        aria-label="对话目录"
+        icon={<List size={18} />}
         data-compact-outline-trigger
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((value) => !value)}
       >
-        对话目录
+        {props.inMenu ? '对话目录' : null}
       </Button>
       {open ? (
         <div id={id} ref={panel} className={styles.compactList} role="group" aria-label="消息定位">
-          {props.blocks.map((block) => {
-            const target = targetOf(block);
-            if (target === undefined) {
-              return null;
-            }
-            return (
-              <Button
-                key={target}
-                type="text"
-                className={styles.compactItem ?? ''}
-                data-compact-outline-item
-                aria-current={props.activeId === target ? 'location' : undefined}
-                onClick={() => {
-                  props.onNavigate(target);
-                  close();
-                }}
-              >
-                {descriptionOf(block)}
-              </Button>
-            );
-          })}
+          {props.blocks.filter((block) => block.kind === 'user').length === 0 ? (
+            <p>对话还没有内容</p>
+          ) : null}
+          {props.blocks
+            .filter((block) => block.kind === 'user')
+            .map((block) => {
+              const target = targetOf(block);
+              if (target === undefined) {
+                return null;
+              }
+              return (
+                <Button
+                  key={target}
+                  type="text"
+                  className={styles.compactItem ?? ''}
+                  data-compact-outline-item
+                  aria-current={props.activeId === target ? 'location' : undefined}
+                  onClick={() => {
+                    props.onNavigate(target);
+                    close();
+                  }}
+                >
+                  <span className={styles.itemSummary}>{summaryOf(block) || '无文字摘要'}</span>
+                  {block.kind === 'user' && block.row.at !== undefined ? (
+                    <time dateTime={new Date(block.row.at).toISOString()}>
+                      {new Date(block.row.at).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </time>
+                  ) : null}
+                </Button>
+              );
+            })}
         </div>
       ) : null}
     </div>
@@ -149,6 +169,8 @@ export const ConversationOutline = memo(function ConversationOutline(props: {
   blocks: readonly TranscriptBlock[];
   onNavigate?: (id: string) => void;
 }) {
+  const header = useConversationHeader();
+  useHistoryReveal(props.onNavigate);
   const [selected, setSelected] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState({ text: '', left: 0, top: 0 });
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -191,8 +213,21 @@ export const ConversationOutline = memo(function ConversationOutline(props: {
       track.scrollTop = bottom - track.clientHeight;
     }
   }, [activeId]);
-  if (props.blocks.length === 0) {
+  const target = header.menuTarget;
+  if (header.target && !target) {
     return null;
+  }
+  if (target) {
+    return createPortal(
+      <CompactOutline
+        inHeader
+        inMenu
+        blocks={props.blocks}
+        activeId={activeId}
+        onNavigate={navigateTo}
+      />,
+      target,
+    );
   }
   return (
     <>

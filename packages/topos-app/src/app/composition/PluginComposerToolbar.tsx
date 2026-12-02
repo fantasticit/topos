@@ -1,19 +1,21 @@
-import { Popover } from 'antd';
-import { Button } from '@topos/ui/controls.js';
-import { X } from '@phosphor-icons/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useComposerToolbar } from '@/features/conversation/index.js';
+import { TaskComposerTools } from '@/features/conversation/index.js';
+import { X } from '@topos/ui/icons.js';
 import type { SurfaceReport } from '@topos/plugin-contract';
+import { Button } from '@topos/ui/controls.js';
+import { Popover, Tooltip } from 'antd';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { digestOf } from '@/app/routing/surface-identity.js';
-import { useLatched } from '@/shared/lib/use-latched.js';
 import { PluginSurfaceHost, type AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
+import { digestOf } from '@/app/routing/surface-identity.js';
 import {
   activeCatalogSurfaces,
   type PluginCatalogRow,
   type PluginCatalogSurface,
 } from '@/features/capabilities/data/index.js';
-import { iconKeyOf } from '@/shared/lib/agent-identity.js';
-import { AgentIcon } from '@/shared/ui/AgentIcon.js';
+import { useLatched } from '@/shared/lib/use-latched.js';
+import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 
 import { useAddonVisible, useComposerPort } from './plugin-composer-port.js';
 import styles from './plugin-composer-toolbar.module.css';
@@ -39,24 +41,33 @@ const FIRST_REPORT_HEIGHT = 64;
  * 不随进度变色（状态判据不只靠颜色，design §23.11 未决 2 的缺省）；减少动态效果时由样式
  * 撤掉过渡。
  */
-function ProgressRing(props: { readonly progress: number }) {
-  const value = Number((Math.min(Math.max(props.progress, 0), 1) * 100).toFixed(1));
+function ProgressRing(props: {
+  readonly progress?: number | undefined;
+  readonly tone?: 'neutral' | 'warning' | undefined;
+}) {
+  const value =
+    props.progress === undefined
+      ? undefined
+      : Number((Math.min(Math.max(props.progress, 0), 1) * 100).toFixed(1));
   return (
     <svg
       className={styles.ring}
       viewBox="0 0 20 20"
       aria-hidden="true"
-      data-addon-progress={String(value)}
+      data-addon-progress={value === undefined ? undefined : String(value)}
+      data-pressure={props.tone === 'warning' ? 'high' : 'normal'}
     >
       <circle className={styles.ringTrack} cx="10" cy="10" r="8" pathLength="100" />
-      <circle
-        className={styles.ringProgress}
-        cx="10"
-        cy="10"
-        r="8"
-        pathLength="100"
-        strokeDasharray={`${String(value)} 100`}
-      />
+      {value === undefined || value === 0 ? null : (
+        <circle
+          className={styles.ringProgress}
+          cx="10"
+          cy="10"
+          r="8"
+          pathLength="100"
+          strokeDasharray={`${String(value)} 100`}
+        />
+      )}
     </svg>
   );
 }
@@ -64,10 +75,11 @@ function ProgressRing(props: { readonly progress: number }) {
 function ComposerPopoverAddon(props: {
   readonly appearance?: AppearancePlatformPort | undefined;
   readonly bridge: ToolbarBridge | undefined;
-  readonly conversation: ToolbarConversation;
+  readonly conversation?: ToolbarConversation | undefined;
   readonly surface: PluginCatalogSurface;
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
 }) {
+  const toolbar = useComposerToolbar();
   const { surface } = props;
   const visible = useAddonVisible(surface);
   const composer = useComposerPort(surface.pluginId);
@@ -76,7 +88,7 @@ function ComposerPopoverAddon(props: {
   openRef.current = open;
   const [report, setReport] = useState<SurfaceReport>({});
   const trigger = useRef<HTMLButtonElement>(null);
-  const sessionId = props.conversation.sessionId;
+  const sessionId = props.conversation?.sessionId;
   /*
    * **换会话就把手上的上报清掉。** 那份数属于上一条会话，留着就是拿别人的数冒充这一条的；
    * 新会话的数由插件自己重算后再报上来。
@@ -112,7 +124,7 @@ function ComposerPopoverAddon(props: {
           appearance={props.appearance}
           bridge={props.bridge}
           composer={composer}
-          conversation={props.conversation}
+          {...(props.conversation === undefined ? {} : { conversation: props.conversation })}
           onDismiss={() => {
             // 只收起此刻开着的这一个；关着时 Esc 不该把焦点拽到触发钮上。
             if (!openRef.current) {
@@ -129,7 +141,7 @@ function ComposerPopoverAddon(props: {
     </div>
   );
   // 不满足显示条件时触发钮隐藏、浮层合上，界面常驻不卸载（B 类）：条件切换不再重新加载。
-  return (
+  const element = (
     <Popover
       trigger="click"
       placement="topRight"
@@ -148,34 +160,42 @@ function ComposerPopoverAddon(props: {
       destroyOnHidden={false}
       content={content}
     >
-      <Button
-        ref={trigger}
-        type="text"
-        htmlType="button"
-        data-composer-addon-trigger={surface.id}
-        hidden={!visible}
-        aria-label={report.label ?? surface.title}
-        aria-expanded={open}
-        title={surface.title}
-        {...(report.caption === undefined ? {} : { 'data-composer-addon-caption': 'true' })}
-        icon={
-          report.progress === undefined ? (
-            <AgentIcon icon={iconKeyOf(surface.icon)} size={18} />
-          ) : (
-            <ProgressRing progress={report.progress} />
-          )
-        }
+      <Tooltip
+        title={report.label ?? surface.title}
+        trigger={['hover', 'focus']}
+        open={open ? false : undefined}
       >
-        {report.caption}
-      </Button>
+        <Button
+          ref={trigger}
+          type="text"
+          htmlType="button"
+          data-composer-addon-trigger={surface.id}
+          data-composer-addon-progress={report.progress === undefined ? undefined : 'true'}
+          hidden={!visible}
+          aria-label={report.label ?? surface.title}
+          aria-expanded={open}
+          {...(report.caption === undefined ? {} : { 'data-composer-addon-caption': 'true' })}
+          icon={
+            surface.composerTrigger !== 'status' ? (
+              <PluginSurfaceIcon name={surface.icon} size={18} />
+            ) : (
+              <ProgressRing progress={report.progress} tone={report.progressTone} />
+            )
+          }
+        >
+          {surface.composerTrigger === 'status' ? null : surface.title}
+        </Button>
+      </Tooltip>
     </Popover>
   );
+  const target = surface.composerTrigger === 'status' ? toolbar.target : toolbar.menuTarget;
+  return target ? createPortal(element, target) : null;
 }
 
 /**
  * 输入框工具条上的插件触发钮（`composer-addon` 槽、`popover` 布局，design §23.11）。
  *
- * 应用不识别插件标识、也不持有插件状态：插件 active、后台已连上、当前有会话时才画；
+ * 应用不识别插件标识、也不持有插件状态：插件 active、后台曾连接时即可显示；首页也能写入当前草稿；
  * 任何一条不满足都整枚不出、不占位，也不发起任何调用。
  */
 export function PluginComposerToolbar(props: {
@@ -186,9 +206,9 @@ export function PluginComposerToolbar(props: {
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
 }) {
   const { bridge, conversation } = props;
-  // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（UX S3），不卸载。
+  // 首次连上之前不画；之后断连时照常渲染，由承载器冻结（断连状态），不卸载。
   const connectedOnce = useLatched(bridge !== undefined);
-  if (!connectedOnce || conversation === undefined) {
+  if (!connectedOnce) {
     return null;
   }
   const surfaces = activeCatalogSurfaces(props.catalog, 'composer-addon').filter(
@@ -231,21 +251,24 @@ export function pluginComposerToolbarOf(
   workspace: Readonly<{ id: string; name: string }> | undefined,
 ) {
   return (
-    <PluginComposerToolbar
-      appearance={appearance}
-      bridge={bridge}
-      catalog={catalog}
-      conversation={
-        current === undefined
-          ? undefined
-          : {
-              sessionId: current.sessionId,
-              title: current.title ?? '',
-              pulse,
-              phase: current.phase,
-            }
-      }
-      workspace={workspace}
-    />
+    <>
+      <TaskComposerTools />
+      <PluginComposerToolbar
+        appearance={appearance}
+        bridge={bridge}
+        catalog={catalog}
+        conversation={
+          current === undefined
+            ? undefined
+            : {
+                sessionId: current.sessionId,
+                title: current.title ?? '',
+                pulse,
+                phase: current.phase,
+              }
+        }
+        workspace={workspace}
+      />
+    </>
   );
 }

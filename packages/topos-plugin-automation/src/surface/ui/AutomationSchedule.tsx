@@ -1,4 +1,6 @@
-import { Segmented } from 'antd';
+import { ChoiceStrip } from '@topos/ui/v6.js';
+import dayjs from 'dayjs';
+import { TimePicker } from 'antd';
 import { Input } from '@topos/ui/controls.js';
 import type { ReactNode } from 'react';
 
@@ -52,18 +54,18 @@ export function AutomationSchedule(props: {
   return (
     <div className={cx(styles.section)} data-automation-schedule={value.triggerKind}>
       <AutomationField label="执行频率">
-        <Segmented
-          className={cx(styles.frequency)}
+        <ChoiceStrip
+          label="执行频率"
           value={current}
-          options={[
-            { value: 'daily', label: <span data-automation-cadence="daily">每天</span> },
-            { value: 'weekly', label: <span data-automation-cadence="weekly">每周</span> },
-            { value: 'monthly', label: <span data-automation-cadence="monthly">每月</span> },
+          items={[
+            { id: 'daily', label: <span data-automation-cadence="daily">每天</span> },
+            { id: 'weekly', label: <span data-automation-cadence="weekly">每周</span> },
+            { id: 'monthly', label: <span data-automation-cadence="monthly">每月</span> },
             {
-              value: 'interval',
+              id: 'interval',
               label: <span data-automation-trigger-tab="interval">按间隔</span>,
             },
-            { value: 'once', label: <span data-automation-trigger-tab="once">单次</span> },
+            { id: 'once', label: <span data-automation-trigger-tab="once">单次</span> },
           ]}
           onChange={(next) => {
             onPatch(frequencyPatch(String(next)));
@@ -116,11 +118,11 @@ function CalendarFields(props: { value: AutomationDraft; issueOf: IssueOf; onPat
     <>
       {value.calendarUnit === 'weekly' ? (
         <AutomationField label="星期" issue={issueOf('weekday')}>
-          <Segmented
-            className={cx(styles.frequency)}
-            value={value.weekday}
-            options={WEEKDAY_LABELS.map((label, index) => ({
-              value: index,
+          <ChoiceStrip
+            label="星期"
+            value={String(value.weekday)}
+            items={WEEKDAY_LABELS.map((label, index) => ({
+              id: String(index),
               label: <span data-automation-weekday={String(index)}>{label}</span>,
             }))}
             onChange={(next) => {
@@ -171,11 +173,12 @@ function IntervalFields(props: { value: AutomationDraft; issueOf: IssueOf; onPat
         hint="按固定的时间长度重复执行，起算时刻由系统在保存时对齐，无需您指定。"
         className={cx(styles.rowItem)}
       >
-        <Segmented
+        <ChoiceStrip
+          label="间隔单位"
           value={value.intervalUnit}
-          options={[
-            { value: 'minutes', label: <span data-automation-interval-unit="minutes">分钟</span> },
-            { value: 'hours', label: <span data-automation-interval-unit="hours">小时</span> },
+          items={[
+            { id: 'minutes', label: <span data-automation-interval-unit="minutes">分钟</span> },
+            { id: 'hours', label: <span data-automation-interval-unit="hours">小时</span> },
           ]}
           onChange={(next) => {
             onPatch({ intervalUnit: next as AutomationIntervalUnit });
@@ -186,16 +189,7 @@ function IntervalFields(props: { value: AutomationDraft; issueOf: IssueOf; onPat
   );
 }
 
-/**
- * 时刻。**周期与单次两档共用这一格**，因此它单独成一个部件。
- *
- * 两个数字摆在一个冒号两边，读起来就是钟面上的那个时刻；拆成「小时」「分钟」两格
- * 带标题的表单行，用户要自己把它们拼回去，而那两行还各占一段高度。读屏那一侧
- * 由两个 `aria-label` 管，它们与拆开时是同一对名字。
- *
- * 用文本框而不是数字框：数字框会把 `24` 悄悄夹回 `23`，于是用户敲错了却什么反馈都没有
- * ——而当场的反馈正是这一页要提供的东西。
- */
+/** 合并为本地时刻控件，存储仍使用原小时与分钟字段。 */
 function TimeOfDayFields(props: {
   value: AutomationDraft;
   issueOf: IssueOf;
@@ -203,28 +197,22 @@ function TimeOfDayFields(props: {
 }): ReactNode {
   const { value, issueOf, onPatch } = props;
   return (
-    <AutomationField label="时刻" hint="按下方所选时区的本地时间执行。">
-      <div className={cx(styles.clock)}>
-        <Input
-          data-automation-hour="true"
-          aria-label="小时"
-          className={cx(styles.clockPart)}
-          value={value.hour}
-          onChange={(event) => {
-            onPatch({ hour: event.currentTarget.value });
-          }}
-        />
-        <span aria-hidden="true">:</span>
-        <Input
-          data-automation-minute="true"
-          aria-label="分钟"
-          className={cx(styles.clockPart)}
-          value={value.minute}
-          onChange={(event) => {
-            onPatch({ minute: event.currentTarget.value });
-          }}
-        />
-      </div>
+    <AutomationField label="时刻" hint="按所选时区的本地时间执行。">
+      <TimePicker
+        format="HH:mm"
+        needConfirm={false}
+        data-automation-time
+        aria-label="执行时刻"
+        className={cx(styles.time)}
+        value={
+          issueOf('hour') || issueOf('minute')
+            ? null
+            : dayjs(`2000-01-01T${value.hour.padStart(2, '0')}:${value.minute.padStart(2, '0')}`)
+        }
+        onChange={(time) =>
+          onPatch({ hour: time?.format('HH') ?? '', minute: time?.format('mm') ?? '' })
+        }
+      />
       <AutomationIssues issueOf={issueOf} />
     </AutomationField>
   );

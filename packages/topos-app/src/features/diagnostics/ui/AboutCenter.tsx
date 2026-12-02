@@ -1,0 +1,159 @@
+import { desktopUpdateAdapter } from '@/platform/desktop/desktop-system.js';
+import { useEffect, useState } from 'react';
+import { ActionButton, SettingsGroup, SettingsRow, Switch } from '@topos/ui/v6.js';
+import { BrandRepositoryLink } from './BrandRepositoryLink.js';
+import appIcon from '../../../assets/meyli/meyli-app-icon-128.png';
+import { desktopOpenerOf } from '@/platform/desktop/open-link.js';
+import { BRAND_NAME, BRAND_TAGLINE } from '@/shared/lib/brand.js';
+import { useSystemResource } from '../application/use-system-resource.js';
+import type { AboutInfo } from '../model/system-types.js';
+import type { SystemPageProps } from '../model/system-page.js';
+import { DiagnosticsExportDialog } from './DiagnosticsExportDialog.js';
+import { LicenseSourcesDialog, LogLocationsDialog } from './AboutDetailsDialog.js';
+import { OnlineUpdateDialog } from './OnlineUpdateDialog.js';
+import { useOnlineUpdate } from '../application/use-online-update.js';
+import { updateStatus } from '../model/online-update.js';
+import updateStyles from './online-update.module.css';
+import { LogPolicySection } from './LogPolicySection.js';
+import { CrashPreparationNotice } from './CrashPreparationNotice.js';
+import { ResourceState } from './SystemPrimitives.js';
+import styles from './system-settings.module.css';
+
+type AboutDialog = 'licenses' | 'locations' | 'diagnostics' | 'update';
+function useNativeVersion() {
+  const [version, setVersion] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    const app = (window as Window & { __TAURI__?: { app?: { getVersion(): Promise<string> } } })
+      .__TAURI__?.app;
+    void app?.getVersion().then(
+      (value) => {
+        if (active) {
+          setVersion(value);
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+  return version;
+}
+export function AboutCenter(props: SystemPageProps) {
+  const state = useSystemResource<AboutInfo>('about.read', {}, props.visible);
+  const nativeVersion = useNativeVersion();
+  const [updateAdapter] = useState(desktopUpdateAdapter);
+  const update = useOnlineUpdate(props.visible, updateAdapter);
+  const [dialog, setDialog] = useState<AboutDialog>();
+  const version = state.data?.appVersion ?? nativeVersion;
+  const desktop = desktopOpenerOf(window) !== undefined;
+  const desktopVersionLabel = version ? `版本 ${version}` : '桌面版本暂不可读取';
+  const close = () => setDialog(undefined);
+  return (
+    <div className={`${styles.page} ${styles.about} ${updateStyles.about}`}>
+      <CrashPreparationNotice visible={props.visible} onPrepare={() => setDialog('diagnostics')} />
+      <ResourceState {...state} retry={() => void state.reload()} />
+      <SettingsGroup title="应用信息" id="diagnostics">
+        <div className={updateStyles.identity}>
+          <img src={appIcon} alt="" width={48} height={48} />
+          <div className={updateStyles.brand}>
+            <strong>{BRAND_NAME}</strong>
+            <p>
+              {BRAND_TAGLINE} · {desktop ? desktopVersionLabel : '网页版'}
+            </p>
+            <BrandRepositoryLink />
+          </div>
+        </div>
+        <SettingsRow
+          title="应用更新"
+          description={
+            update.available ? updateStatus(update.state) : '在线更新仅在桌面应用中可用。'
+          }
+        >
+          {update.available ? (
+            <ActionButton
+              size="small"
+              onClick={() => {
+                setDialog('update');
+                if (
+                  !['available', 'ready', 'downloading', 'checking'].includes(update.state.phase)
+                ) {
+                  void update.execute('check');
+                }
+              }}
+            >
+              {['available', 'ready', 'downloading'].includes(update.state.phase)
+                ? '查看更新'
+                : '检查更新'}
+            </ActionButton>
+          ) : null}
+        </SettingsRow>
+        {update.available ? (
+          <SettingsRow title="自动更新">
+            <Switch
+              aria-label="自动更新"
+              checked={update.state.automatic !== false}
+              onChange={(enabled) => void update.execute('automatic', enabled)}
+            />
+          </SettingsRow>
+        ) : null}
+        {update.available ? (
+          <SettingsRow
+            title="接收预发布版本"
+            description="开启后检查预发布版本；草稿发行始终不参与更新。"
+          >
+            <Switch
+              aria-label="接收预发布版本"
+              checked={update.state.includePrerelease === true}
+              disabled={
+                !update.available ||
+                ['checking', 'downloading', 'installing'].includes(update.state.phase)
+              }
+              onChange={(enabled) => void update.execute('channel', enabled)}
+            />
+          </SettingsRow>
+        ) : null}
+
+        <SettingsRow
+          title="后台服务版本"
+          description={
+            state.data
+              ? `${state.data.platform} · ${state.data.architecture}`
+              : '运行环境暂不可读取'
+          }
+        >
+          <span>{state.data?.hostVersion || '不可读取'}</span>
+        </SettingsRow>
+
+        <LogPolicySection visible={props.visible} embedded />
+        <SettingsRow title="日志位置" description="查看本机记录实际位置，不移动已有文件。">
+          <ActionButton onClick={() => setDialog('locations')}>查看位置</ActionButton>
+        </SettingsRow>
+        <SettingsRow title="准备诊断报告" description="先选择范围并核对脱敏内容，再导出到本机。">
+          <ActionButton emphasis="secondary" onClick={() => setDialog('diagnostics')}>
+            预览报告
+          </ActionButton>
+        </SettingsRow>
+
+        <SettingsRow title="开源组件与字体" description="离线阅读实际随包许可与组件提供的声明。">
+          <ActionButton onClick={() => setDialog('licenses')}>查看许可</ActionButton>
+        </SettingsRow>
+      </SettingsGroup>
+
+      {props.visible && dialog === 'licenses' ? <LicenseSourcesDialog onClose={close} /> : null}
+      {props.visible && dialog === 'locations' ? <LogLocationsDialog onClose={close} /> : null}
+      {props.visible && dialog === 'diagnostics' ? (
+        <DiagnosticsExportDialog onClose={close} />
+      ) : null}
+      {props.visible && dialog === 'update' ? (
+        <OnlineUpdateDialog
+          state={update.state}
+          currentVersion={version}
+          execute={update.execute}
+          onClose={close}
+        />
+      ) : null}
+    </div>
+  );
+}

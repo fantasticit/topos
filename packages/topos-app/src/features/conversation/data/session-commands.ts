@@ -1,6 +1,7 @@
 import { asSession } from '@/features/conversation/data/sessions-parse.js';
 import { type UiSession } from '@/features/conversation/model/session.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { ModelSelection } from '@topos/ui/features/models/model/model-selection.js';
 
 /**
  * 开一条新会话。**不在这里订它**——订阅统一归 `use-session-attach.ts`。
@@ -22,6 +23,8 @@ export async function submitTurn(
   thinkingValue?: string,
   /** 交给插件的提交附注（U20）：输入坞只放进这一句交给的那个插件写下的那一份。 */
   annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
+  modelSelection?: ModelSelection,
+  inputId?: string,
 ): Promise<void> {
   /*
    * **模型跟着这一次提交走，不改全局默认。**
@@ -39,9 +42,18 @@ export async function submitTurn(
     sandboxMode,
     // 宿主只按插件标识原样转交，不读内容。
     ...(annotations === undefined ? {} : { annotations }),
+    ...(inputId === undefined ? {} : { inputId }),
+    ...(modelSelection === undefined
+      ? legacySelection(modelProfileId, thinkingValue)
+      : { modelSelection }),
+  });
+}
+
+function legacySelection(modelProfileId?: string, thinkingValue?: string) {
+  return {
     ...(thinkingValue === undefined ? {} : { thinkingValue }),
     ...(modelProfileId === undefined || modelProfileId === '' ? {} : { modelProfileId }),
-  });
+  };
 }
 
 export async function interruptTurn(bridge: HostBridge, sessionId: string): Promise<void> {

@@ -5,7 +5,7 @@
 初稿是**事前**出的（实现之前），按本轮约定**存放在工作区之外**，不随这份 change 入库：
 
 ```
-/private/tmp/claude-501/-Users-custw-Documents-code-topos/\
+<reference-root>
 7bc12cfe-558b-4f1d-8d01-8e8e61617801/scratchpad/ux/first-paint-draft.png
 ```
 

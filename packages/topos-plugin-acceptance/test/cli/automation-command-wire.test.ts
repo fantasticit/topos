@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -15,21 +15,11 @@ let home: TempHome;
 beforeAll(async () => {
   catalogRoot = await mkdtemp(path.join(tmpdir(), 'topos-automation-command-catalog-'));
   const workspaceRoot = path.resolve(process.cwd(), '../..');
-  const policy = JSON.stringify({
-    version: 1,
-    profiles: {
-      cli: {
-        plugins: [
-          {
-            package: '@topos/plugin-automation',
-            trusted: true,
-            removable: false,
-            nativeCapabilities: [],
-          },
-        ],
-      },
-    },
-  });
+  // 使用发行物的授权策略，避免新增原生能力被夹具误判为不可用。
+  const policy = await readFile(
+    path.join(workspaceRoot, 'distribution/topos-plugin-bundles.json'),
+    'utf8',
+  );
   const catalog = await stageWorkspaceBundledPluginCatalog(
     workspaceRoot,
     policy,

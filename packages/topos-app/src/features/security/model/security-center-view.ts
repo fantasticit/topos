@@ -13,7 +13,7 @@ export const APPROVAL_MODE_LABELS: Readonly<Record<ApprovalMode, string>> = {
 
 export const MODE_SOURCE_LABELS = {
   'user-default': '用户默认设置',
-  'workspace-override': '当前工作区覆盖',
+  'workspace-override': '当前工作区设置',
 } as const;
 
 export function approvalTargetLabel(matcher: ApprovalMatcher): string {
@@ -41,7 +41,7 @@ export function approvalTargetLabel(matcher: ApprovalMatcher): string {
     return `${matcher.resource} · 上限 ${matcher.max}`;
   }
   if (matcher.kind === 'tool') {
-    return `${matcher.toolId} · 沙箱 ${matcher.sandboxMode}`;
+    return `${matcher.toolId} · 文件访问范围 ${matcher.sandboxMode}`;
   }
   return `${matcher.toolId} · 完整入参 SHA-256 ${matcher.inputHash}`;
 }

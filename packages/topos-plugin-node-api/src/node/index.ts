@@ -6,3 +6,8 @@ export * from './process-grant-ledger.js';
 export * from './process-executable-resolver.js';
 export * from './process-policy.js';
 export * from './process-platform.js';
+export { readNodeProcessBirth } from './process-birth.js';
+
+export { createPluginNetwork, networkHost } from './network.js';
+export { createPluginSecrets, type NativeSecretBackend } from './secrets.js';
+export { networkGrantKey, readNetworkGrants } from './network-grants.js';

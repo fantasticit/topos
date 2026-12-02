@@ -1,0 +1,82 @@
+
+ RUN  v2.1.9 packages/topos-app
+
+ ❯ test/features/diagnostics/model/release-notes.test.ts (8 tests | 8 failed) 3ms
+   × 仅剥离与候选版本重复的首条独立版本标记：版本 0.0.9 2ms
+     → releaseNotes is not a function
+   × 仅剥离与候选版本重复的首条独立版本标记：# 版本 0.0.9 0ms
+     → releaseNotes is not a function
+   × 仅剥离与候选版本重复的首条独立版本标记：## v0.0.9 0ms
+     → releaseNotes is not a function
+   × 仅剥离与候选版本重复的首条独立版本标记：**版本 0.0.9** 0ms
+     → releaseNotes is not a function
+   × 保留不同版本、有附加内容或非首行的正文：版本 0.0.8 0ms
+     → releaseNotes is not a function
+   × 保留不同版本、有附加内容或非首行的正文：版本 0.0.9 修复问题 0ms
+     → releaseNotes is not a function
+   × 保留不同版本、有附加内容或非首行的正文：```
+版本 0.0.9
+``` 0ms
+     → releaseNotes is not a function
+   × 保留不同版本、有附加内容或非首行的正文：正文
+版本 0.0.9 0ms
+     → releaseNotes is not a function
+ ❯ test/features/diagnostics/ui/online-update-dialog.test.tsx (4 tests | 1 failed) 143ms
+   × 发布说明经真实 Markdown 组件产生语义节点，桌面链接阻止导航并交给外链命令 14ms
+     → expected null not to be null
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 仅剥离与候选版本重复的首条独立版本标记：版本 0.0.9
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 仅剥离与候选版本重复的首条独立版本标记：# 版本 0.0.9
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 仅剥离与候选版本重复的首条独立版本标记：## v0.0.9
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 仅剥离与候选版本重复的首条独立版本标记：**版本 0.0.9**
+TypeError: releaseNotes is not a function
+ ❯ test/features/diagnostics/model/release-notes.test.ts:10:12
+      8|   (line) => {
+      9|     const rest = '\n\n## 安装包\r\n- **macOS** `app.dmg`\n';
+     10|     expect(releaseNotes(`${line}${rest}`, '0.0.9')).toBe(rest);
+       |            ^
+     11|   },
+     12| );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 保留不同版本、有附加内容或非首行的正文：版本 0.0.8
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 保留不同版本、有附加内容或非首行的正文：版本 0.0.9 修复问题
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 保留不同版本、有附加内容或非首行的正文：```
+版本 0.0.9
+```
+ FAIL  test/features/diagnostics/model/release-notes.test.ts > 保留不同版本、有附加内容或非首行的正文：正文
+版本 0.0.9
+TypeError: releaseNotes is not a function
+ ❯ test/features/diagnostics/model/release-notes.test.ts:16:21
+     14| it.each(['版本 0.0.8', '版本 0.0.9 修复问题', '```\n版本 0.0.9\n```', …
+     15|   '保留不同版本、有附加内容或非首行的正文：%s',
+     16|   (notes) => expect(releaseNotes(notes, '0.0.9')).toBe(notes),
+       |                     ^
+     17| );
+     18| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  test/features/diagnostics/ui/online-update-dialog.test.tsx > 发布说明经真实 Markdown 组件产生语义节点，桌面链接阻止导航并交给外链命令
+AssertionError: expected null not to be null
+ ❯ test/features/diagnostics/ui/online-update-dialog.test.tsx:84:44
+     82|     );
+     83|     const region = view.getByRole('region');
+     84|     expect(region.querySelector('h2')).not.toBeNull();
+       |                                            ^
+     85|     expect(region.querySelector('ul > li > strong')).not.toBeNull();
+     86|     expect(region.querySelector('li code')).not.toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+ Test Files  2 failed (2)
+      Tests  9 failed | 3 passed (12)
+   Start at  05:30:47
+   Duration  1.16s (transform 146ms, setup 122ms, collect 682ms, tests 146ms, environment 323ms, prepare 63ms)
+
+undefined
+packages/topos-app:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/features/diagnostics/ui/online-update-dialog.test.tsx test/features/diagnostics/model/release-notes.test.ts

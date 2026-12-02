@@ -1,5 +1,5 @@
 /**
- * **本插件的会话输入认领（U19）与会话展示（U20）**：固定引擎会话与对话里的 `@` 直接指挥
+ * **本插件的会话输入认领（U19）与会话展示（U20）**：固定引擎会话与对话里的 `@` 直接调度
  * 都在主模型之前由这里认领；认领之后经平台签发的会话控制端口汇报相位、提问、停止与队列，
  * 平台不认识外部任务、绑定或 `@` 文法。
  */
@@ -18,6 +18,8 @@ import {
   type PluginSessionQueueParams,
   type PluginSessionRef,
 } from '@topos/plugin-node-api';
+
+import { createSessionSourceNotifier, sessionProviderOf } from './session-source.js';
 
 import { inputTaskAuthorizer } from '../../authorization.js';
 import { parseAgentAddress, type ConversationCommand } from '../../conversation.js';
@@ -75,6 +77,7 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
   const bound = createBoundSessionInputs(host);
   const conversations = createConversationInputs(host);
   const delegated = delegatedSessionIndex(ports.runtime);
+  const sourceChanged = createSessionSourceNotifier(ports.userId, ports.onSessionSourceChanged);
   return Object.freeze({
     async claim(context: PluginSessionInputContext): Promise<PluginSessionInputClaim> {
       const binding = await bindingForRoutedInput(host, context.session);
@@ -93,6 +96,7 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
     /** 运行时的任务通知：先记索引，再分别交给固定引擎与对话两条路。 */
     observe(task: ExternalTask, event?: ProviderEvent): void {
       delegated.note(task);
+      sourceChanged(task);
       bound.observe(task, event);
       conversations.observe(task, event);
     },
@@ -107,6 +111,12 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
       }
       return inputTaskAuthorizer((request) => host.ask(session, request))(authorization);
     }) satisfies AuthorizeTask,
+    sessionProvider: (session: PluginSessionRef) =>
+      sessionProviderOf(ports.docs, ports.userId, session, async () => {
+        const runtime = ports.runtime();
+        await runtime.ready;
+        return runtime.listTasks(session.sessionId, session.workspaceId);
+      }),
     isDelegated: (session: PluginSessionRef) => delegated.has(session),
     /** 激活后先为本插件占着的会话各报一份队列快照（空队列也报，`held-queues.ts`）。 */
     publishHeldQueues: () =>
@@ -167,16 +177,25 @@ async function boundOf(docs: DocStore, userId: string, session: PluginSessionRef
 /** 委派会话不进列表；固定引擎会话不能被当成空白会话复用。 */
 export function externalSessionProjection(
   inputsOf: (userId: string) => ExternalSessionInputs | undefined,
+  icons: readonly { readonly id: string; readonly src: string }[] = [],
 ): PluginSessionProjectionContribution {
   return sessionProjectionContribution({
     async project(context) {
       const session = context.session;
       const hidden = (await inputsOf(context.userId)?.isDelegated(session)) === true;
       const bound = await boundOf(context.runtime.docs, context.userId, session);
-      if (!hidden && !bound) {
+      let provider: string | undefined;
+      try {
+        provider = await inputsOf(context.userId)?.sessionProvider(session);
+      } catch {
+        // 来源暂不可读时不阻断整份会话清单，隐藏与不可复用判据仍保留。
+      }
+      const icon = icons.find((one) => one.id === provider)?.src;
+      if (!hidden && !bound && icon === undefined) {
         return undefined;
       }
       return {
+        ...(icon === undefined ? {} : { executorIcon: icon }),
         ...(hidden ? { hidden: true as const } : {}),
         ...(bound ? { reusable: false as const } : {}),
       };

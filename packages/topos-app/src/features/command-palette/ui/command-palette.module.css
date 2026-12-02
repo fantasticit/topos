@@ -46,7 +46,7 @@
   max-height: 76vh;
   display: flex;
   flex-direction: column;
-  background: var(--material-thick-background);
+  background: var(--surface-overlay);
   border: 1px solid var(--material-edge);
   border-radius: var(--radius-modal);
   box-shadow: var(--material-thick-shadow);
@@ -59,7 +59,7 @@
   gap: 10px;
   height: 56px;
   padding: 0 14px 0 16px;
-  border-bottom: 1px solid hsl(var(--border));
+  border-bottom: 1px solid var(--surface-divider);
   color: hsl(var(--subtle));
   flex: none;
 }
@@ -107,7 +107,7 @@
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  border-bottom: 1px solid hsl(var(--border));
+  border-bottom: 1px solid var(--surface-divider);
   overflow-x: auto;
   flex: none;
 }
@@ -127,7 +127,6 @@
   background: hsl(var(--foreground) / 0.05);
   /*
    * 选中那一档（`[data-on='true']`）把底与字一起翻过来，两者同时过渡才读得出这是同一次切换。
-   * 字重也变，但**字重不进过渡**——补间出来的是一串虚字，而且会让这一条横向抖。
    */
   transition:
     background-color var(--motion),
@@ -138,7 +137,6 @@
 .chip[data-on='true']:hover {
   background: hsl(var(--foreground));
   color: hsl(var(--card));
-  font-weight: 600;
 }
 
 .chip span {
@@ -199,12 +197,12 @@
 }
 
 .row:hover {
-  background: var(--hover-bg);
+  background: var(--surface-card-hover);
 }
 
 .row[data-active='true'],
 .row[data-active='true']:hover {
-  background: var(--active-bg);
+  background: var(--surface-card-hover);
 }
 
 .row[data-disabled='true'] {
@@ -328,9 +326,9 @@
 }
 
 .pinned {
-  border-top: 1px solid hsl(var(--border));
+  border-top: 1px solid var(--surface-divider);
   padding: 6px 0;
-  background: hsl(var(--card));
+  background: var(--surface-card);
   flex: none;
 }
 
@@ -371,8 +369,8 @@
   gap: 16px;
   height: 40px;
   padding: 0 16px;
-  border-top: 1px solid hsl(var(--border));
-  background: hsl(var(--muted) / 0.4);
+  border-top: 1px solid var(--surface-divider);
+  background: var(--surface-card);
   font-size: var(--fs-xs);
   color: hsl(var(--subtle));
   flex: none;
@@ -398,14 +396,14 @@
   padding: 0 5px;
   text-align: center;
   border-radius: var(--radius-chip);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-divider);
   background: hsl(var(--muted) / 0.7);
   color: hsl(var(--foreground) / 0.7);
   display: inline-block;
 }
 
 .actions {
-  border-top: 1px solid hsl(var(--border));
+  border-top: 1px solid var(--surface-divider);
   padding: 6px 0;
   flex: none;
 }
@@ -430,4 +428,13 @@
     width: 44px;
     height: 44px;
   }
+}
+
+/* 查询编辑面不叠加第二层焦点框，由整个查询行表达键盘位置。 */
+.query:focus-within {
+  border-bottom-color: var(--surface-divider);
+}
+.field:is(:focus, :focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
 }

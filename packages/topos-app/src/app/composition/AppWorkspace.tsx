@@ -1,4 +1,8 @@
-import { WorkspaceHeader } from './WorkspaceHeader.js';
+import { AutomaticUpdateScheduler } from '@/features/diagnostics/index.js';
+import { ShellNavigationTools } from '@/app/shell/ShellNavigationTools.js';
+import { WorkspacePreferences } from './WorkspacePreferences.js';
+import { useGuardedAppDispatch, useGuardedWorkspaceCommands } from './use-guarded-navigation.js';
+import { WorkspaceHeader, identityProps } from './WorkspaceHeader.js';
 import { usePluginConfigCrumb } from './use-plugin-config-crumb.js';
 import { useRouteFallback } from './use-route-fallback.js';
 import { AppComposerDock } from './AppComposerDock.js';
@@ -30,16 +34,14 @@ import { collaborationTaskHandlerOf } from '@/app/composition/collaboration-task
 import { settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
 import { WorkspaceOverlays } from '@/app/composition/WorkspaceOverlays.js';
 import { liveFallbacks } from '@/app/composition/live-fallbacks.js';
-import { createWorkspaceCommands } from './workspace-commands.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
 import { useWorkspaceFileColumn } from '@/app/composition/use-workspace-file-column.js';
 import { useAppearanceSurfacePort } from '@/app/composition/use-appearance-surface-port.js';
-import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
+import { TaskWorkspaceServices } from './TaskWorkspaceServices.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { SubmitError } from '@/features/conversation/index.js';
 import { modelPurposeOptionsOf } from '@/features/models/model/index.js';
 import { useCallback, useMemo, useReducer } from 'react';
-import { StartupCurtainGate, startupCurtainReady } from '@/app/bootstrap/StartupCurtain.js';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
 import { initialStateFrom, reduceApp } from '@/app/composition/app-state.js';
 import {
@@ -54,7 +56,7 @@ import {
   useComposeHandlers,
   useHistoricalColumns,
   useLaunchpadAssets,
-  useLatestRef,
+  useWorkspaceRefs,
   useLocalPagePreview,
   useRootVisuals,
   useDerivedLogPort,
@@ -65,13 +67,9 @@ import { useHostActions, usePluginCommandsRetry } from '@/app/composition/use-ho
 import { useCatalogInvalidation } from '@/app/composition/use-catalog-invalidation.js';
 import { useSessionNotifications } from '@/app/composition/use-notify.js';
 import { useConversationFileState } from '@/app/composition/use-conversation-files.js';
-import { AppShell, ShellTitlebarTools } from '@/app/shell/AppShell.js';
-import { NativeWindowControls } from '@/app/shell/WindowControls.js';
+import { AppShell } from '@/app/shell/AppShell.js';
 import { useSessionAttach, useSessionQueue } from '@/features/conversation/application/index.js';
-import {
-  emptyTranscript,
-  sessionMaterializationPending,
-} from '@/features/conversation/model/index.js';
+import { sessionMaterializationPending } from '@/features/conversation/model/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
 import { useSummon } from '@/features/launchpad/application/index.js';
 import { useMentionCandidates } from '@/features/mention-sources/index.js';
@@ -96,10 +94,10 @@ const NO_WORKSPACES = [] as const;
 
 export function AppWorkspace(props: AppProps) {
   // 初始值走惰性那一档：写成实参的话它每帧都求值一遍（含一次存储读取），再被丢掉。
-  const [state, dispatch] = useReducer(reduceApp, props.initial, initialStateFrom);
+  const [state, rawDispatch] = useReducer(reduceApp, props.initial, initialStateFrom);
   const [live, dispatchLive] = useReducer(reduceLive, undefined, emptyLive);
-  const currentRef = useLatestRef(state.currentSessionId);
-  const routeRef = useLatestRef(state.route);
+  const dispatch = useGuardedAppDispatch(rawDispatch, state, live.pluginCatalog);
+  const { currentRef, routeRef } = useWorkspaceRefs(state);
   const liveDispatch = useCallback(
     (action: LiveAction) => {
       dispatchLive(action);
@@ -131,7 +129,7 @@ export function AppWorkspace(props: AppProps) {
         }
       }
     },
-    [currentRef, routeRef],
+    [currentRef, routeRef, dispatch],
   );
   const bridge = useHostRuntime(props.bridge, liveDispatch);
   const { workspaceService, preferenceService, catalogService, conversationService } =
@@ -167,12 +165,7 @@ export function AppWorkspace(props: AppProps) {
    */
   const appearanceFailed = useAppearanceFailure(dispatchLive);
   useRouteFallback(state.route, live.pluginCatalog, live.bootstrapped, dispatch);
-  const pluginConfigCrumb = usePluginConfigCrumb(
-    state,
-    live.pluginCatalog,
-    live.capabilities,
-    dispatch,
-  );
+  const configCrumb = usePluginConfigCrumb(state, live.pluginCatalog, live.capabilities, dispatch);
   const { wallpaper, surface, pluginNav, pluginRoute, sessions } = useRootVisuals(
     preferenceService,
     state,
@@ -297,7 +290,6 @@ export function AppWorkspace(props: AppProps) {
    * `state.workspaceId` 就是唯一真相，而两处各写一份"该开哪一个"的规则必然漂移
    * ——漂移的那一刻，屏幕上这一格与发给宿主的那个标识会指向不同的工作区。
    */
-  const workspaceId = state.workspaceId;
   /*
    * 用户放进这个工作区的那些文件（`uploads/`）——`@` 候选的第二类。
    *
@@ -308,27 +300,28 @@ export function AppWorkspace(props: AppProps) {
    * **它不进开场那一轮拉取**（`loadWorkspaceScope`）：文件是在文件管理器里放的，
    * 拉一次就存着等于把缺陷保留一半。改成打开选择器时现问（`use-workspace-files.ts`）。
    */
-  const workspaceFiles = useWorkspaceFiles(workspaceService, workspaceId);
+  const workspaceFiles = useWorkspaceFiles(workspaceService, state.workspaceId);
   /*
    * 统计、自检、inspect 三件事。**与 `actions` 分开**：那一份要求已经打开了一个
    * 工作区，而这三样跨全部工作区，一个都没打开时它们照样答得出话——而那正是最
    * 需要自检的时候（见 `use-observability.ts`）。
    */
-  const diagnostics = useWorkspaceDiagnostics(bridge, workspaceId, live);
+  const diagnostics = useWorkspaceDiagnostics(bridge, state.workspaceId, live);
   const appearance = useAppearanceSurfacePort(state, dispatch, preferenceService);
   const conversationOverlays = useConversationOverlays(live, current, dispatch);
   // 安全、归档这几格与诊断一样由设置页按需读取。
-  const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
+  const settingsPorts = useSettingsPorts(bridge, state.workspaceId, liveDispatch, workspaces);
   // 插件目录与平台端口：设置弹窗的插件格与输入框工具条共用同一份。
   const pluginPlatform = { pluginCatalog: live.pluginCatalog, appearance, bridge };
 
-  const liveAssets = useLaunchpadAssets(live.experts, workspaceId);
+  const liveAssets = useLaunchpadAssets(live.experts, state.workspaceId);
   const assets = live.connected ? liveAssets : (props.assets ?? []);
   const composerPlacement = composerPlacementOf(state.route);
   const {
     handleSelectModel,
     handleCreateWorkspace,
     handleSelectWorkspace,
+    handleBrowseHistory,
     handleNew: handleNativeNew,
     workspaceManagement,
     handleSend,
@@ -336,13 +329,13 @@ export function AppWorkspace(props: AppProps) {
     handleAnswer,
     handleModelAction,
     handleSaveName,
-  } = createWorkspaceCommands({
+  } = useGuardedWorkspaceCommands({
     bridge,
     state: { ...state, sessions: live.connected ? live.sessions : state.sessions },
     transcripts: live.transcripts,
     current,
     workspaces: live.workspaces,
-    dispatch,
+    dispatch: rawDispatch,
     dispatchLive,
     onSend: props.onSend,
   });
@@ -357,7 +350,7 @@ export function AppWorkspace(props: AppProps) {
   const onOpenLocalPage = useLocalPagePreview(state.currentSessionId, liveDispatch);
   const composeHandlers = useComposeHandlers(
     bridge,
-    workspaceId,
+    state.workspaceId,
     workspaces,
     dispatch,
     liveDispatch,
@@ -381,6 +374,7 @@ export function AppWorkspace(props: AppProps) {
     <PluginInputRequestSurfaces bridge={bridge} catalog={live.pluginCatalog}>
       <AppProviders
         scheme={state.scheme}
+        modelChannels={modelChannels}
         typeSize={state.typeSize}
         wallpaper={wallpaper}
         surface={surface}
@@ -391,246 +385,248 @@ export function AppWorkspace(props: AppProps) {
         onOpenLocalPage={onOpenLocalPage}
         surfaceContexts={useSurfaceContexts(live)}
       >
-        <NativeWindowControls />
-        <StartupCurtainGate ready={startupCurtainReady(live)} />
-        <AppOnboarding
-          bridge={bridge}
-          connected={live.connected}
-          bootstrapped={live.bootstrapped}
-          userName={live.userName}
-          nameSkipped={live.nameSkipped}
-          workspaces={workspaces}
-          models={models}
+        <AutomaticUpdateScheduler />
+        <WorkspacePreferences {...{ bridge, state, dispatch, onNew: handleNativeNew, live }} />
+        <TaskWorkspaceServices
+          {...{ bridge, workspaces, models, activeRoute: state.route }}
+          navigate={handleBrowseHistory}
+          runtimeControls={props.taskRuntimeControls}
+          sidebarCollapsed={navigation.sidebarCollapsed}
+          sandboxMode={state.sandboxMode}
+          sessionId={state.currentSessionId}
+          workspaceId={state.workspaceId}
+          dispatch={rawDispatch}
+          dispatchLive={dispatchLive}
+          live={live}
           currentModelId={currentModelId}
           modelChannels={modelChannels}
           modelPurposeOptions={modelPurposeOptions}
-          lastError={live.lastError}
-          dispatchLive={dispatchLive}
-        />
-        <AppShell
-          scheme={state.scheme}
-          connected={live.connected}
-          sidebarCollapsed={navigation.sidebarCollapsed}
-          compactViewport={navigation.compactViewport}
-          compactSidebarOpen={navigation.compactSidebarOpen}
-          onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
-          titlebarTools={
-            <ShellTitlebarTools
-              collapsed={navigation.sidebarCollapsed}
-              shortcuts={state.appShortcuts}
-              onSearch={() => dispatch({ type: 'open-palette' })}
-              actions={{
-                ...navigation.commands,
-                onOpenSettings: () => dispatch({ type: 'open-settings' }),
-              }}
-            />
-          }
-          sidebar={
-            <AppSidebar
-              additionalNav={pluginNav}
-              loading={!live.bootstrapped}
-              state={navigation.sidebarState}
-              dispatch={dispatch}
-              workspaces={workspaces}
-              onNew={handleNativeNew}
-              {...workspaceManagement}
-              onSelectWorkspace={handleSelectWorkspace}
-              onCreateWorkspace={handleCreateWorkspace}
-              {...sidebarHandlers(actions, (sessions) => dispatch({ type: 'sessions', sessions }))}
-            />
-          }
-          overlays={
-            <>
-              <LazyAppSettings
-                open={state.overlay === 'settings'}
-                {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
-                  diagnostics: diagnostics,
-                  models: models,
-                  modelChannels: modelChannels,
-                  currentModelId: currentModelId,
-                  modelPurposeOptions,
-                  lastError: live.lastError,
-                  onModelAction: handleModelAction,
-                  userName: live.userName,
-                  onSaveName: handleSaveName,
-                  keepAwake: live.keepAwake,
-                  clientNotifications: live.clientNotifications,
-                  ...desktopPreferences,
-                  onSaveComposerSendShortcut: composerShortcutSaver,
-                  // 设置端口与名册整体递过去，避免新增一格就拉长这份贴着 500 行上限的文件。
-                  ...settingsPorts,
-                  ...pluginPlatform,
-                  capabilities: live.capabilities,
-                })}
-              />
-              <WorkspaceOverlays
-                state={state}
-                dispatch={dispatch}
-                sessions={sessions}
-                workspaces={workspaces}
-                {...{ fileState, pluginNav }}
-                bridge={bridge}
-                actions={actions}
-                navigation={navigation}
-                transcriptRows={transcript.rows}
-                onSelectWorkspace={handleSelectWorkspace}
-                onStop={handleStop}
-              />
-            </>
-          }
         >
-          <PluginFeedbackLayer
-            clientNotifications={live.clientNotifications}
-            {...panelLayerPropsOf(
-              (route) => dispatch({ type: 'route', route }),
-              appearance,
-              bridge,
-              live.pluginCatalog,
-              current,
-            )}
-          >
-            <ConversationWorkspace
-              {...(pluginRoute.layout === undefined ? {} : { routeLayout: pluginRoute.layout })}
-              queuedItems={queue?.items ?? []}
-              onAnswer={handleAnswer}
-              sendShortcut={state.composerSendShortcut}
-              composerPlacement={composerPlacement}
-              reduceMotion={state.motion === 'reduce'}
-              userName={live.userName}
-              current={current}
-              transcript={transcript ?? emptyTranscript()}
-              {...historicalColumns}
-              {...fileState.conversationProps}
-              conversationService={conversationService}
-              overlays={{ appearance, bridge, ...conversationOverlays }}
-              derivedSessionLog={derivedLogs}
-              summon={summon}
-              actions={actions}
-              {...{ route: state.route, sessionId: state.currentSessionId }}
-              workspace={workspaces.find((workspace) => workspace.id === state.workspaceId)}
-              view={navigation}
-              workspaceFiles={fileColumn.files}
-              onOpenWorkspaceFiles={fileColumn.open}
-              localReferences={fileColumn.references}
-              {...fileColumn.attachmentPreviewProps}
-              {...fileState.openSurfaceProps(dispatch)}
-              header={({ inspectorOpen, onToggleInspector, overlayActions }) => (
-                <WorkspaceHeader
-                  connected={live.connected}
-                  {...(pluginRoute.title === undefined ? {} : { routeTitle: pluginRoute.title })}
-                  subpage={pluginConfigCrumb}
-                  current={current}
-                  navigation={{ state }}
-                  {...{ inspectorOpen, onToggleInspector }}
-                  overlayActions={overlayActions}
-                />
-              )}
-              composer={
-                <AppComposerDock
-                  runs={live.runs[current?.sessionId ?? ''] ?? []}
-                  transcriptRows={transcript?.rows ?? []}
-                  holder={holder.notice}
-                  holderId={holder.holderId}
-                  {...composerBandsOf(
-                    appearance,
-                    bridge,
-                    live.pluginCatalog,
-                    current,
-                    transcript.lastSeq,
-                  )}
-                  state={{
-                    workspaceId: state.workspaceId,
-                    currentSessionId: state.currentSessionId,
-                    sandboxMode: state.sandboxMode,
-                    pendingPrompt: state.pendingPrompt,
-                    composerSendShortcut: state.composerSendShortcut,
-                    appShortcuts: { stopGeneration: state.appShortcuts.stopGeneration },
-                  }}
-                  dispatch={dispatch}
-                  placement={composerPlacement}
-                  workspaces={workspaces}
-                  files={fileState.files}
-                  models={models}
-                  currentModelId={currentModelId}
-                  current={current}
-                  materializationPending={sessionMaterializationPending(
-                    live.materializationPendingSessions,
-                    state.currentSessionId,
-                  )}
-                  beforeComposer={pluginComposerAddonsOf(
-                    appearance,
-                    bridge,
-                    live.pluginCatalog,
-                    current,
-                    transcript.lastSeq,
-                  )}
-                  lastError={live.lastError}
-                  onSend={handleSend}
-                  onStop={handleStop}
-                  onAnswer={handleAnswer}
-                  onSelectWorkspace={handleSelectWorkspace}
-                  onCreateWorkspace={handleCreateWorkspace}
-                  onSelectModel={handleSelectModel}
-                  onSaveComposerSendShortcut={composerShortcutSaver}
-                  toolbarAddons={pluginComposerToolbarOf(
-                    pluginPlatform,
-                    current,
-                    transcript.lastSeq,
-                    workspaces.find((workspace) => workspace.id === state.workspaceId),
-                  )}
-                  {...workspaceRevealProps(actions)}
-                  assets={assets}
-                  actions={actions}
-                  submitError={submitErrorOf({
-                    live,
-                    bridge,
-                    sessionId: state.currentSessionId,
-                    sandboxMode: state.sandboxMode,
-                    dispatchLive,
+          <AppShell
+            settingsOpen={state.overlay === 'settings' || configCrumb !== undefined}
+            scheme={state.scheme}
+            connected={live.connected}
+            sidebarCollapsed={navigation.sidebarCollapsed}
+            compactViewport={navigation.compactViewport}
+            compactSidebarOpen={navigation.compactSidebarOpen}
+            onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
+            titlebarTools={
+              <ShellNavigationTools
+                hidden={state.overlay === 'settings' || configCrumb !== undefined}
+                state={{ ...state, sessions }}
+                catalog={live.pluginCatalog}
+                {...{ dispatch, workspaces }}
+                navigate={handleBrowseHistory}
+                collapsed={navigation.sidebarCollapsed}
+                actions={navigation.commands}
+              />
+            }
+            sidebar={
+              <AppSidebar
+                displayName={live.userName}
+                additionalNav={pluginNav}
+                loading={!live.bootstrapped}
+                state={navigation.sidebarState}
+                dispatch={dispatch}
+                workspaces={workspaces}
+                onNew={handleNativeNew}
+                {...workspaceManagement}
+                onSelectWorkspace={handleSelectWorkspace}
+                onCreateWorkspace={handleCreateWorkspace}
+                {...sidebarHandlers(actions, (sessions) =>
+                  dispatch({ type: 'sessions', sessions }),
+                )}
+              />
+            }
+            overlays={
+              <>
+                <LazyAppSettings
+                  open={state.overlay === 'settings'}
+                  {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
+                    diagnostics: diagnostics,
+                    models: models,
+                    modelChannels: modelChannels,
+                    currentModelId: currentModelId,
+                    modelPurposeOptions,
+                    lastError: live.lastError,
+                    onModelAction: handleModelAction,
+                    userName: live.userName,
+                    onSaveName: handleSaveName,
+                    keepAwake: live.keepAwake,
+                    clientNotifications: live.clientNotifications,
+                    ...desktopPreferences,
+                    onSaveComposerSendShortcut: composerShortcutSaver,
+                    // 设置端口与名册整体递过去，避免新增一格就拉长这份贴着 500 行上限的文件。
+                    ...settingsPorts,
+                    ...pluginPlatform,
+                    capabilities: live.capabilities,
                   })}
-                  mentions={mentions}
-                  summon={summon}
-                  queue={withQueueRestoring(queue, live.queueRestoring, state.currentSessionId)}
-                  workspaceFiles={workspaceFiles}
-                  /*
-                   * **插件命令进输入框那一路。** 拦下命令的落点只有一个（提交那一下），
-                   * 而这里是它唯一的入口——不接的话 `AppComposer` 的 `commands` 永远是缺省的
-                   * 空数组，每一条插件命令都会被判成"未注册"然后原样发给模型，且不报错。
-                   */
-                  commands={live.pluginCommands.commands}
                 />
-              }
-              error={
-                composerPlacement === 'hidden' ? <SubmitError message={live.lastError} /> : null
-              }
-              management={
-                <WorkspaceRoutes
-                  appearance={appearance}
-                  actions={actions}
-                  workspaces={workspaces}
-                  onSelectWorkspace={handleSelectWorkspace}
-                  keepAwake={live.keepAwake}
-                  onSaveKeepAwake={desktopPreferences.onSaveKeepAwake}
-                  experts={live.experts}
-                  capabilities={live.capabilities}
-                  pluginCatalog={live.pluginCatalog}
-                  models={models}
-                  pluginCommands={live.pluginCommands}
-                  pluginCommandsRead={live.pluginCommandsRead}
-                  onRetryPluginCommands={retryPluginCommands}
+                <WorkspaceOverlays
+                  state={state}
                   dispatch={dispatch}
-                  summon={summon}
-                  onCreateConversation={createConversation}
-                  onSubmitCollaboration={collaborationTask}
-                  assets={assets}
-                  state={{ ...state, sessions }}
+                  sessions={sessions}
+                  workspaces={workspaces}
+                  {...{ fileState, pluginNav }}
                   bridge={bridge}
-                  {...composeHandlers}
+                  actions={actions}
+                  navigation={navigation}
+                  transcriptRows={transcript.rows}
+                  onSelectWorkspace={handleSelectWorkspace}
+                  onStop={handleStop}
                 />
-              }
-            />
-          </PluginFeedbackLayer>
-        </AppShell>
+              </>
+            }
+          >
+            <PluginFeedbackLayer
+              clientNotifications={live.clientNotifications}
+              {...panelLayerPropsOf(dispatch, appearance, bridge, live.pluginCatalog, current)}
+            >
+              <ConversationWorkspace
+                conversationReady={!bridge || live.readySessions.has(state.currentSessionId ?? '')}
+                {...(pluginRoute.layout === undefined ? {} : { routeLayout: pluginRoute.layout })}
+                queuedItems={queue?.items ?? []}
+                onAnswer={handleAnswer}
+                sendShortcut={state.composerSendShortcut}
+                composerPlacement={composerPlacement}
+                userName={live.userName}
+                {...{ current, transcript, onReply: composeHandlers.onReply }}
+                {...historicalColumns}
+                {...fileState.conversationProps}
+                conversationService={conversationService}
+                overlays={{ appearance, bridge, ...conversationOverlays }}
+                derivedSessionLog={derivedLogs}
+                summon={summon}
+                actions={actions}
+                {...{ route: state.route, sessionId: state.currentSessionId }}
+                workspace={workspaces.find((workspace) => workspace.id === state.workspaceId)}
+                view={navigation}
+                workspaceFiles={fileColumn.files}
+                onOpenWorkspaceFiles={fileColumn.open}
+                localReferences={fileColumn.references}
+                {...fileColumn.attachmentPreviewProps}
+                {...fileState.openSurfaceProps(dispatch)}
+                header={({ inspectorOpen, onToggleInspector, overlayActions }) => (
+                  <WorkspaceHeader
+                    connected={live.connected}
+                    {...identityProps(live.pluginCatalog, bridge, appearance)}
+                    surfaceOwnsHeading={pluginRoute.headingOwner === 'surface'}
+                    {...(pluginRoute.title === undefined ? {} : { routeTitle: pluginRoute.title })}
+                    subpage={configCrumb}
+                    current={current}
+                    navigation={{ state }}
+                    {...{ inspectorOpen, onToggleInspector }}
+                    overlayActions={overlayActions}
+                  />
+                )}
+                composer={
+                  <AppComposerDock
+                    runs={live.runs[current?.sessionId ?? ''] ?? []}
+                    transcriptRows={transcript?.rows ?? []}
+                    holder={holder.notice}
+                    holderId={holder.holderId}
+                    {...composerBandsOf(
+                      appearance,
+                      bridge,
+                      live.pluginCatalog,
+                      current,
+                      transcript.lastSeq,
+                    )}
+                    state={{
+                      workspaceId: state.workspaceId,
+                      currentSessionId: state.currentSessionId,
+                      sandboxMode: state.sandboxMode,
+                      pendingPrompt: state.pendingPrompt,
+                      composerSendShortcut: state.composerSendShortcut,
+                      appShortcuts: { stopGeneration: state.appShortcuts.stopGeneration },
+                    }}
+                    dispatch={dispatch}
+                    placement={composerPlacement}
+                    workspaces={workspaces}
+                    files={fileState.files}
+                    models={models}
+                    currentModelId={currentModelId}
+                    current={current}
+                    materializationPending={sessionMaterializationPending(
+                      live.materializationPendingSessions,
+                      state.currentSessionId,
+                    )}
+                    beforeComposer={pluginComposerAddonsOf(
+                      appearance,
+                      bridge,
+                      live.pluginCatalog,
+                      current,
+                      transcript.lastSeq,
+                    )}
+                    lastError={live.lastError}
+                    onSend={handleSend}
+                    onStop={handleStop}
+                    onAnswer={handleAnswer}
+                    onSelectWorkspace={handleSelectWorkspace}
+                    onCreateWorkspace={handleCreateWorkspace}
+                    onSelectModel={handleSelectModel}
+                    onSaveComposerSendShortcut={composerShortcutSaver}
+                    toolbarAddons={pluginComposerToolbarOf(
+                      pluginPlatform,
+                      current,
+                      transcript.lastSeq,
+                      workspaces.find((workspace) => workspace.id === state.workspaceId),
+                    )}
+                    {...workspaceRevealProps(actions)}
+                    assets={assets}
+                    actions={actions}
+                    submitError={submitErrorOf({
+                      live,
+                      bridge,
+                      sessionId: state.currentSessionId,
+                      sandboxMode: state.sandboxMode,
+                      dispatchLive,
+                    })}
+                    mentions={mentions}
+                    summon={summon}
+                    queue={withQueueRestoring(queue, live.queueRestoring, state.currentSessionId)}
+                    workspaceFiles={workspaceFiles}
+                    /*
+                     * **插件命令进输入框那一路。** 拦下命令的落点只有一个（提交那一下），
+                     * 而这里是它唯一的入口——不接的话 `AppComposer` 的 `commands` 永远是缺省的
+                     * 空数组，每一条插件命令都会被判成"未注册"然后原样发给模型，且不报错。
+                     */
+                    commands={live.pluginCommands.commands}
+                  />
+                }
+                error={
+                  composerPlacement === 'hidden' ? <SubmitError message={live.lastError} /> : null
+                }
+                management={
+                  <WorkspaceRoutes
+                    navigate={handleBrowseHistory}
+                    appearance={appearance}
+                    actions={actions}
+                    workspaces={workspaces}
+                    onSelectWorkspace={handleSelectWorkspace}
+                    keepAwake={live.keepAwake}
+                    onSaveKeepAwake={desktopPreferences.onSaveKeepAwake}
+                    experts={live.experts}
+                    capabilities={live.capabilities}
+                    pluginCatalog={live.pluginCatalog}
+                    models={models}
+                    pluginCommands={live.pluginCommands}
+                    pluginCommandsRead={live.pluginCommandsRead}
+                    onRetryPluginCommands={retryPluginCommands}
+                    dispatch={dispatch}
+                    summon={summon}
+                    onCreateConversation={createConversation}
+                    onSubmitCollaboration={collaborationTask}
+                    assets={assets}
+                    state={{ ...state, sessions }}
+                    bridge={bridge}
+                    {...composeHandlers}
+                  />
+                }
+              />
+            </PluginFeedbackLayer>
+          </AppShell>
+        </TaskWorkspaceServices>
       </AppProviders>
     </PluginInputRequestSurfaces>
   );

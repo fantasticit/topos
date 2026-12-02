@@ -1,0 +1,135 @@
+{
+  "name": "@topos/plugin-browser-operation",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "antd": "^6.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "vite": "^6.0.3",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "@testing-library/react": "^16.2.0",
+    "jsdom": "^26.0.0"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api"
+    ]
+  },
+  "toposPlugin": {
+    "protocol": "1.10",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "browser-operation",
+      "title": "浏览器操作",
+      "description": "独立本机浏览器，每次操作需要单独授权。",
+      "defaultEnabled": false,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": [],
+      "icon": {
+        "kind": "symbol",
+        "name": "app-window"
+      }
+    },
+    "declares": {
+      "controls": [
+        "browser-operation.open",
+        "browser-operation.grant",
+        "browser-operation.execute",
+        "browser-operation.cancel",
+        "browser-operation.read",
+        "browser-operation.settings.read",
+        "browser-operation.settings.save"
+      ],
+      "readiness": {
+        "status": "browser-operation.read"
+      },
+      "tools": [],
+      "surfaces": [
+        {
+          "id": "browser-settings",
+          "title": "浏览器操作",
+          "icon": "globe",
+          "slot": "settings",
+          "layout": "page",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "settingsPlacement": "pane",
+          "settingsGroup": "data-security",
+          "settingsOrder": 120,
+          "description": "配置浏览器操作与本机运行环境。"
+        },
+        {
+          "id": "browser-task",
+          "order": 420,
+          "title": "浏览器操作",
+          "icon": "globe",
+          "slot": "conversation-tab",
+          "layout": "page",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime"
+        }
+      ],
+      "events": [],
+      "lifecycles": [
+        {
+          "id": "browser-operation-scope"
+        }
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "浏览器专用配置与状态",
+          "dataDir": "browser-operation"
+        }
+      ],
+      "prompts": [],
+      "appActions": [],
+      "interceptors": [],
+      "internalTerms": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  }
+}

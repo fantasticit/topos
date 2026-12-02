@@ -6,6 +6,10 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./surface-lifecycle": {
+      "types": "./dist/surface-lifecycle.d.ts",
+      "import": "./dist/surface-lifecycle.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"

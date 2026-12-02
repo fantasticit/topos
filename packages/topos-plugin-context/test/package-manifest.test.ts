@@ -49,6 +49,7 @@ describe('上下文插件清单', () => {
         id: CONTEXT_USAGE_SURFACE.id,
         title: CONTEXT_USAGE_SURFACE.title,
         icon: CONTEXT_USAGE_SURFACE.icon,
+        composerTrigger: CONTEXT_USAGE_SURFACE.composerTrigger,
         slot: 'composer-addon',
         layout: 'popover',
         entry: 'dist/surface-app/composer/index.html',

@@ -2,9 +2,11 @@
  * 插件界面的外观请求（`appearance.*`）：原样交给组合根给的外观端口，平台不解释主题包内容。
  * 从 `PluginSurfaceHost.tsx` 分出来是行数逼的。
  */
-import type { SurfacePlatformRequest } from '@topos/plugin-contract';
+import type { SurfacePlatformRequest, DockIconState } from '@topos/plugin-contract';
 
 export interface AppearancePlatformPort {
+  dockState?(): DockIconState | Promise<DockIconState>;
+  selectDockIcon?(assetId: string): unknown | Promise<unknown>;
   tokens(): unknown | Promise<unknown>;
   installThemePack(pack: Readonly<Record<string, unknown>>): unknown | Promise<unknown>;
   applyTheme(appearance: Readonly<Record<string, unknown>>): unknown | Promise<unknown>;
@@ -23,6 +25,16 @@ export function performAppearanceRequest(
 ): Promise<unknown> {
   if (appearance === undefined) {
     return Promise.reject(new Error('外观能力当前不可用。'));
+  }
+  if (request.capability === 'appearance.dockState') {
+    return appearance.dockState
+      ? Promise.resolve(appearance.dockState())
+      : Promise.reject(new Error('当前环境未提供桌面图标能力。'));
+  }
+  if (request.capability === 'appearance.selectDockIcon') {
+    return appearance.selectDockIcon
+      ? Promise.resolve(appearance.selectDockIcon(request.input.assetId))
+      : Promise.reject(new Error('当前环境未提供桌面图标能力。'));
   }
   if (request.capability === 'appearance.tokens') {
     return Promise.resolve(appearance.tokens());

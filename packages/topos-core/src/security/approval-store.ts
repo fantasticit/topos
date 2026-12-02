@@ -74,7 +74,7 @@ function assertSafePersistentRoot(rule: ApprovalRule, options: PersistableApprov
     pathRoot !== undefined &&
     options.runtimeCriticalRoots.some((critical) => rootsOverlap(pathRoot, critical))
   ) {
-    throw new TypeError('不能为 Topos 配置、凭据、会话日志或其他运行时关键数据创建长期规则。');
+    throw new TypeError('不能为应用配置、凭据、会话日志或其他运行时关键数据创建长期规则。');
   }
 }
 

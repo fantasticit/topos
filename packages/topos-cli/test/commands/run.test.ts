@@ -104,7 +104,7 @@ async function runWith(
 ): Promise<{ code: number; out: string[]; err: string[] }> {
   const shell = capture();
   const code = await runCli(argv, shell.io, {
-    env: ENV,
+    env: { ...ENV, [ENV_KEYS.home]: isolatedHome() },
     now: () => FIXED_TS,
     connect: createScriptedConnector(body, () => FIXED_TS),
     ...(extra.mount === undefined ? {} : { mount: extra.mount }),
@@ -244,7 +244,7 @@ describe('参数与配置错误是码 2（未发起任何模型调用）', () =>
   it('补零清单里有拼错的字段时报 2，且点名是哪个——不许拖到第一次模型调用才炸', async () => {
     const shell = capture();
     const code = await runCli(['run', 'x'], shell.io, {
-      env: { ...ENV, [ENV_KEYS.fillUsage]: 'cacheWriteToken' },
+      env: { ...ENV, [ENV_KEYS.home]: isolatedHome(), [ENV_KEYS.fillUsage]: 'cacheWriteToken' },
       connect: createScriptedConnector(finisher('ok')),
     });
 

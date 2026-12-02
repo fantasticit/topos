@@ -41,14 +41,8 @@
  */
 
 :root {
-  /* 弹窗与视口上下边缘之间留的气口。小屏上按比例收窄，不让弹窗顶到边。 */
+  /* 所有视图的上下边距固定一致。 */
   --modal-viewport-gutter: 48px;
-}
-
-@media (max-height: 640px) {
-  :root {
-    --modal-viewport-gutter: 24px;
-  }
 }
 
 /*
@@ -66,13 +60,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  /*
-   * **顶部让出桌面标题栏的安全区。** macOS 壳是叠加式标题栏（红绿灯盖在网页上，
-   * `--titlebar-inset` 为 28px），弹窗的垂直居中必须在安全区之下进行，否则窗口矮时
-   * 顶边与右上角的关闭按钮会落进红绿灯那一带。网页版与无叠加标题栏时该变量为 0，
-   * 这一行不产生任何空白。
-   */
-  padding-top: var(--titlebar-inset, 0px);
+  padding: var(--modal-viewport-gutter) 0;
+  padding-inline: 0;
+  box-sizing: border-box;
 }
 
 .ant-modal-root .ant-modal-wrap.ant-modal-centered::before {
@@ -81,7 +71,7 @@
 
 .ant-modal-root .ant-modal-wrap .ant-modal.ant-modal {
   display: flex;
-  max-height: calc(100vh - var(--titlebar-inset, 0px) - 2 * var(--modal-viewport-gutter));
+  max-height: calc(100dvh - 2 * var(--modal-viewport-gutter));
   flex-direction: column;
 }
 
@@ -174,3 +164,25 @@
  * `.ant-modal-container` 与 `.ant-modal-body` 的计算值，亮暗两档四组取值逐位不变
  * （`Modal.contentBg` 本来就是 `surface.card`，也就是 `hsl(var(--card))`）。
  */
+
+.ant-modal-root .ant-modal-wrap .ant-modal.ant-modal {
+  padding-bottom: 0;
+  flex-shrink: 0;
+  max-width: calc(100% - 48px);
+}
+
+.ant-modal-root
+  .ant-modal-wrap
+  .ant-modal.ant-modal
+  > *
+  > .ant-modal-body:has(> [data-editor-frame]) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ant-modal-root :is(.ant-modal-footer, [data-editor-frame] > footer) .ant-btn {
+  height: 40px;
+  min-height: 40px;
+  padding-block: 0;
+}

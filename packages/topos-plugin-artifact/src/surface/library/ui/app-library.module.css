@@ -9,9 +9,16 @@
 .page {
   display: flex;
   height: 100%;
+  width: 100%;
+  max-width: 920px;
+  margin-inline: auto;
   min-height: 100%;
   flex-direction: column;
   gap: 16px;
+}
+
+.toolbar {
+  flex-wrap: wrap;
 }
 
 .toolbar,
@@ -65,7 +72,7 @@
 
 .table .workspaceRow > td {
   height: var(--control-h-lg);
-  background: var(--hover-bg);
+  background: var(--surface-card);
 }
 
 .table .groupRow > td {
@@ -254,7 +261,7 @@
   overflow: hidden;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);
-  background: var(--surface-content);
+  background: var(--surface-card);
 }
 
 .previewHead {
@@ -480,7 +487,7 @@
 }
 
 .table :global(tr).selectedRow > :global(td) {
-  background: var(--active-bg);
+  background: var(--surface-row-selected);
 }
 
 .previewMeta {

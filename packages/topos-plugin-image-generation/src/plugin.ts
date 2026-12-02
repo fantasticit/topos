@@ -1,3 +1,6 @@
+import { createImageEditControl, IMAGE_EDIT_METHODS } from './edit-control.js';
+import { IMAGE_EDIT_SLOT, IMAGE_EDIT_TOOL } from './edit-adapter.js';
+import { imageEditToolExtension } from './runtime.js';
 import {
   ownerBoundModelToolExtensionContribution,
   type PluginLifecycleContribution,
@@ -42,6 +45,7 @@ function peerLifecycle(peers: Map<string, PluginPeerAccess>): PluginLifecycleCon
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
     const peers = new Map<string, PluginPeerAccess>();
+
     registrar.register('lifecycle', IMAGE_DELIVERY_LIFECYCLE, peerLifecycle(peers));
     // 写进会话日志的两种事件：展示判定在写入时封存，这里只登记诊断页的通用条目。
     registrar.register('event', IMAGE_GENERATED_EVENT_TYPE, {
@@ -57,6 +61,17 @@ const plugin: ToposPluginModule = Object.freeze({
         imageGenerationToolExtension(binding, (userId) => peers.get(userId)),
       ),
     );
+    registrar.register(
+      'tool',
+      IMAGE_EDIT_TOOL,
+      ownerBoundModelToolExtensionContribution(IMAGE_EDIT_SLOT, (binding) =>
+        imageEditToolExtension(binding, (userId) => peers.get(userId)),
+      ),
+    );
+    const editControl = createImageEditControl();
+    for (const method of IMAGE_EDIT_METHODS) {
+      registrar.register('control', method, editControl);
+    }
   },
 });
 

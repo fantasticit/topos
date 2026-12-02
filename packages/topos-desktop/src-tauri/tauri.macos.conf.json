@@ -4,16 +4,17 @@
     "windows": [
       {
         "label": "main",
-        "title": "小搭",
+        "create": false,
+        "title": "梅莉",
         "width": 1280,
         "height": 800,
         "dragDropEnabled": false,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "trafficLightPosition": { "x": 9, "y": 27 },
+        "trafficLightPosition": { "x": 12, "y": 16 },
         "decorations": true,
-        "transparent": true,
-        "backgroundColor": "#00000000"
+        "transparent": false,
+        "backgroundColor": "#F2F2ED"
       }
     ]
   }

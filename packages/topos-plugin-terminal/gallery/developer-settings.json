@@ -1,0 +1,107 @@
+[
+  {
+    "id": "developer-settings",
+    "title": "开发偏好",
+    "placement": "settings",
+    "description": "管理本机工具与链接打开方式。",
+    "blocks": [
+      {
+        "kind": "group",
+        "title": "终端",
+        "blocks": [
+          {
+            "kind": "field",
+            "title": "默认 Shell",
+            "name": "默认 Shell",
+            "control": "select",
+            "value": "自动选择",
+            "description": "已打开的终端继续使用原 Shell。",
+            "options": ["自动选择", "zsh", "bash", "sh"]
+          },
+          {
+            "kind": "field",
+            "title": "退出后保留输出",
+            "name": "退出后保留输出",
+            "control": "switch",
+            "value": true
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "链接打开",
+        "blocks": [
+          {
+            "kind": "field",
+            "title": "网页链接",
+            "name": "网页链接",
+            "control": "segment",
+            "value": "系统浏览器",
+            "options": ["系统浏览器", "应用内浏览器"]
+          },
+          {
+            "kind": "field",
+            "title": "本地 HTML",
+            "name": "本地 HTML",
+            "control": "segment",
+            "value": "应用内预览",
+            "options": ["应用内预览", "系统浏览器"]
+          }
+        ],
+        "description": "网页与本地文件分别配置。应用内浏览器需对应能力可用。"
+      },
+      {
+        "kind": "group",
+        "title": "代码智能",
+        "blocks": [
+          {
+            "kind": "field",
+            "title": "TypeScript 语言服务",
+            "name": "TypeScript 语言服务",
+            "control": "switch",
+            "value": true,
+            "description": "仅使用项目中已安装的服务，不自动下载。"
+          },
+          {
+            "kind": "table",
+            "columns": ["检测项", "结果"],
+            "records": [
+              ["本机工具链", "TypeScript"],
+              ["适用项目", "当前工作区"]
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "label": "重新检测"
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "title": "模型兼容",
+        "blocks": [
+          {
+            "kind": "text",
+            "body": "当前没有需要单独配置的模型兼容选项。"
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "label": "保存偏好",
+        "primary": true
+      }
+    ],
+    "empty": {
+      "title": "尚未发现本机工具",
+      "description": "安装所需工具后重新检测；已保存偏好保持不变。",
+      "action": {
+        "label": "重新检测"
+      }
+    },
+    "previewLabel": "开发偏好",
+    "icon": "code"
+  }
+]

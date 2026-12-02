@@ -14,3 +14,5 @@ export {
   type RejectionPlacement,
   type ShownRejection,
 } from '@/features/capabilities/model/command-rejection.js';
+
+export type { PluginCatalogRow } from './plugin-catalog.js';

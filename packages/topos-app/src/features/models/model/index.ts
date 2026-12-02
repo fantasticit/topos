@@ -1,4 +1,5 @@
 export {
+  MAIN_MODEL_REQUIREMENTS,
   groupedModelOptions,
   isListedModelCompatible,
 } from '@/features/models/model/model-compatibility.js';
@@ -8,3 +9,5 @@ export {
   purposeOptionOf,
   type ModelPurposeOption,
 } from '@/features/models/model/model-purpose-options.js';
+
+export { keepsModelCatalog } from './model-action-refresh.js';

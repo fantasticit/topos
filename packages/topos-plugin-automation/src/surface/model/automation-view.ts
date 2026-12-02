@@ -121,6 +121,11 @@ export interface AutomationMissedRuns {
 }
 
 export interface AutomationTaskView {
+  readonly modelProfileId?: string | undefined;
+  readonly executionKind?: 'script' | undefined;
+  readonly bindingKind?: 'new' | 'persistent' | 'existing' | undefined;
+  /** 列表回执携带的真实任务内容；旧回执缺席时不补造。 */
+  readonly prompt?: string | undefined;
   readonly taskId: string;
   readonly name: string;
   readonly enabled: boolean;
@@ -142,6 +147,7 @@ export interface AutomationTaskView {
 export type AutomationRunStatus = 'claimed' | 'succeeded' | 'failed' | 'skipped';
 
 export interface AutomationRunView {
+  readonly target?: { readonly workspaceId: string; readonly sessionId: string } | undefined;
   readonly taskId: string;
   /**
    * 当时那一份任务叫什么。**取自记录自带的快照**，不是拿 id 现去任务表里查：

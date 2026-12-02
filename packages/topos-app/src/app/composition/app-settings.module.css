@@ -1,269 +1,395 @@
-/*
- * 设置弹窗的框子。**高度定死，内容自己滚，头钉在上面。**
- *
- * 此前外框是「560px 的下限配 min(80vh, 740px) 的上限」夹着内容自适应，而五格的
- * 内容高度差得很远——「资料」有热力图和几张排行、「诊断」随失败条数变长、「称呼」
- * 只有一个输入框。于是每切一格整块弹窗就弹一次；标题与右上角那枚关闭按钮又住在
- * 那块会滚的正文里，跟着内容一起上下跑、还会被滚出视野。
- */
-
 .shell {
-  padding: 0;
-  overflow: hidden;
+  --settings-inline-inset: 44px;
+  --settings-track-width: 920px;
+  position: fixed;
+  inset: var(--titlebar-inset, 0px) 0 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-page);
+  color: var(--text-primary);
 }
-
-/*
- * 高度是一个**与内容无关**的确定值——这正是「不抖」的全部含义。
- *
- * 跟视口走只是为了小屏：矮屏幕上取 82vh，高屏幕上钉在 700px；两端都不看内容。
- */
+.shell *,
+.shell *::before,
+.shell *::after {
+  box-sizing: border-box;
+}
+.shell[hidden],
+.page[hidden],
+.retainedSettingsSurface[hidden] {
+  display: none;
+}
 .overlay {
   display: flex;
-  height: min(82vh, 700px);
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
-
-/*
- * 左栏是**导航**，不是内容：底色压到极弱的一层，让右边那块看起来是"纸"。
- * 整块 muted 在暗色下与正文底几乎同色，左右两栏于是糊成一片。
- */
-.nav {
-  width: 224px;
-  flex-shrink: 0;
-  padding: 16px 12px;
+.sidebar {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  width: var(--sidebar-w);
+  flex: none;
+  min-height: 0;
+  overflow: hidden;
+  border-inline-end: 0;
+  background: var(--settings-sidebar-fill, var(--settings-page-surface));
+}
+.topbar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 28px 28px 20px;
+}
+.topbar > :last-child {
+  width: 100%;
+}
+.nav {
+  min-height: 0;
+  flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: hsl(var(--foreground) / 0.03);
-  border-right: 1px solid hsl(var(--border));
+  padding: 0 24px 24px;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
 }
-
-/*
- * 左栏顶上这一条**不写字，只为拖拽而存在**。
- *
- * 从前这里是一行「设置」，它同时干两件事：写一遍标题、当窗口拖拽把手。前一件是多余的
- * （弹窗自己就叫「设置」），且那行字与组标题同一副长相，读者会把它当成一个组的名字。
- * 后一件不能丢：`data-tauri-drag-region` 挂在它身上，而窗口被拖出屏幕之后，弹窗外面
- * 那层拖拽区跟着一起出屏、够不着——这一条是那种处境下唯一还在的把手。
- *
- * 于是把字去掉、把把手留下。这 10px 同时是第一组标题的呼吸，因此下面那条相邻规则把
- * 组标题自己的 12px 组间距收掉：**组间距是用来分开两组的，摆在最上面只会让整列看起来
- * 往下掉了一截。**
- */
-.navDrag {
-  flex: none;
-  height: 10px;
-}
-
-.navGroup {
-  margin-top: 12px;
-  padding: 8px 10px 4px;
-  color: var(--text-readable-secondary);
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-}
-
-.navDrag + .navGroup {
-  margin-top: 0;
-}
-
-.navItem {
-  display: flex;
-  min-width: 0;
-  align-items: flex-start;
-  text-align: left;
-}
-
-.navItem strong {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-
-.nav > button {
-  min-height: var(--control-height);
-}
-
-/*
- * 右栏分成**钉住的头**与**自己滚的身子**两段，滚动只挂在后者上。
- *
- * `min-height: 0` 不能少：flex 子项的默认最小尺寸是内容高度，缺了它，内容多的那几格
- * 会把外框顶开，定高等于白定。
- */
-.body {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
+.navSection {
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
-
-/*
- * 内边距从整块正文挪到头与身子各自身上：那条分隔线因此贯穿整幅宽度，
- * "上面是一条钉住的横栏"这件事才看得出来。
- */
+.navSection button {
+  flex: none;
+  justify-content: flex-start;
+  min-height: 36px;
+  border-radius: var(--radius-pill);
+}
+.navSection button[data-active='true'] {
+  background: var(--surface-row-selected);
+  font-weight: 400;
+}
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface-page);
+}
 .header {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin: 0;
-  padding: 16px var(--space-panel) 14px;
-  border-bottom: 1px solid hsl(var(--border));
+  gap: 16px;
+  width: 100%;
+  padding: 44px var(--settings-inline-inset) var(--space-settings-header);
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
 }
-
-.header strong {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
 .headerCopy {
-  flex: 1;
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
-
+.headerCopy h1 {
+  font-size: var(--fs-settings-title, var(--fs-xl));
+  line-height: 1.3;
+  margin: 0;
+  font-weight: 500;
+}
 .headerCopy span {
   color: var(--text-readable-secondary);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-settings-label, var(--fs-sm));
 }
-
-/*
- * 滚动落在这一层。`overscroll-behavior: contain` 挡住滚动接力——没有它，内容滚到底
- * 之后外层页面会跟着动，用户看到的是"弹窗后面那一片自己走了"。
- */
 .content {
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 20px var(--space-panel) var(--space-panel);
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding: 16px var(--settings-inline-inset) 32px;
+  scrollbar-gutter: stable;
 }
-
-/*
- * 常驻保留层夹在滚动区与插件那一格之间，必须把确定高度传下去：只给 `min-height` 的块盒不构成
- * 确定高度，下面 `height: 100%` 的链条在这里断掉，iframe 版插件格退回 iframe 缺省的 150px，
- * 表单下半截被裁掉。做成竖向 flex 与插件那一格同一个写法，高度才传得到 iframe。
- */
+.page,
 .retainedSettingsSurface {
+  width: 100%;
+  max-width: var(--settings-track-width);
+  margin-inline: auto;
+  min-width: 0;
+}
+.page > * {
   flex: none;
-  min-height: 100%;
+  width: 100%;
+  min-width: 0;
+}
+.retainedSettingsSurface {
   display: flex;
   flex-direction: column;
+  gap: var(--space-settings-section);
 }
-
-/* 作者样式的 `display` 盖过浏览器给 `[hidden]` 的 `display: none`：被保留、此刻不显示的那几格必须显式藏起来。 */
-.retainedSettingsSurface[hidden] {
-  display: none;
-}
-
-/* 「诊断」栏目里插件自有的诊断块（保留层里的一格）。 */
 .diagnosticsSurface {
-  width: 100%;
+  flex: none;
+  margin-top: var(--space-settings-section);
   min-height: 32rem;
 }
-
-@media (max-width: 640px) {
-  .diagnosticsSurface {
-    min-height: 38rem;
-  }
-}
-
 .shortcutStack {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-settings-section);
 }
-
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .overlay {
-    height: min(88vh, 700px);
     flex-direction: column;
   }
-
-  .nav {
+  .sidebar {
     width: 100%;
-    flex-direction: row;
-    flex-shrink: 0;
-    padding: 8px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid hsl(var(--border));
   }
-
-  .navDrag {
-    display: none;
+  .topbar {
+    flex-direction: row;
+    align-items: center;
+    padding: 12px;
   }
-
-  .navGroup {
-    display: none;
+  .topbar > :last-child {
+    flex: 1;
+    min-width: 0;
   }
-
-  .nav > button {
-    min-height: var(--control-height);
+  .nav {
+    display: flex;
+    flex: none;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0 12px 8px;
   }
-
-  .nav > button {
-    width: auto !important;
-    min-width: max-content;
-    flex: 0 0 auto;
+  .navSection {
+    flex-direction: row;
+    flex: none;
   }
-
+  .navSection button {
+    flex: none;
+  }
   .header {
-    padding: 12px 14px;
+    padding-block: 20px;
   }
-
   .content {
-    padding: 14px;
+    padding-block: 0 24px;
   }
 }
 
-/*
- * ── 调壁纸叠加时，这张壳让开 ────────────────────────────────────────
- *
- * 设置是一张居中的大面，把身后的工作区挡掉大半；而「外观」里「壁纸叠加」那三格
- * 改的正是身后那一片。不让开就等于**调着一样东西却看不见它**。
- *
- * 标记由 `use-live-overlay.ts` 挂在根节点上（拖动期间在、松手即撤）。
- * **那一侧只说「现在正在调」，让成什么样由这里定**——摊到两处就会出现
- * 「标记在、但没人让」或者反过来。
- *
- * **淡下去不影响拖动**：`opacity` 不参与命中测试，而 rc-slider 的拖动挂在
- * document 上，手柄看不见了照样跟手，松手即回。
- *
- * **取色面板不在此列**：它是挂到 body 上的另一张浮层、不是这张壳的后代，
- * 这条规则扫不到它——正好，调颜色时那盘色要一直看得见。
- *
- * 遮罩整个撤掉：它存在的理由是「把注意力收回浮层」，而这一刻要的恰恰相反。
- *
- * 过渡走 `--motion`，减少动态效果那一档下它是 0.01ms——**退化成瞬间切换，
- * 而不是退化成不让开**：让不让开是功能，动不动是修饰。
- */
-.shell,
-:global(.ant-modal-mask) {
-  transition: opacity var(--motion) ease;
+.topbar :global(.ant-input-affix-wrapper) {
+  border-radius: var(--radius-pill);
+  background: var(--surface-control);
 }
-
-:global(html[data-overlay-tuning='on']) .shell {
-  opacity: 0.15;
+.navSection button {
+  gap: 10px;
+  padding-inline: 12px;
 }
-
-:global(html[data-overlay-tuning='on']) :global(.ant-modal-mask) {
-  opacity: 0;
+.navSection :global(.ant-btn-icon > svg) {
+  width: 15px;
+  height: 15px;
+}
+:global(html[data-platform='macos'][data-titlebar='overlay']) .topbar {
+  padding-top: calc(var(--shell-titlebar-height) + 28px);
 }
 
 .headerActions {
   display: flex;
-  flex: none;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+/* 设置工作面覆盖旧应用栏，交通灯仍由原生窗口承载。 */
+:global(html[data-platform='macos'][data-titlebar='overlay']) .shell {
+  inset: 0;
+}
+.content {
+  overflow-anchor: none;
+}
+
+.sectionTitle {
+  margin: var(--space-settings-section) 0 14px;
+  font-size: var(--fs-settings-group);
+  font-weight: 500;
+}
+
+.navSection button {
+  height: 36px;
+  font-size: var(--fs-navigation);
+  font-weight: 400;
+  line-height: calc(20 / 14);
+}
+.headerCopy h1 {
+  font-size: calc(var(--fs-settings-label) * 18 / 13);
+  line-height: 1.5;
+}
+.headerCopy p {
+  margin: 0;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-settings-label);
+  line-height: 1.5;
+}
+@media (max-width: 760px) {
+  .header {
+    padding-inline: var(--settings-inline-inset);
+  }
+  .content {
+    padding-inline: var(--settings-inline-inset);
+  }
+}
+
+.track {
+  width: 100%;
+  max-width: var(--settings-track-width);
+  margin-inline: auto;
+}
+.header > .track {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+@media (max-width: 760px) {
+  .shell {
+    --settings-inline-inset: 16px;
+  }
+}
+
+.navEntry {
+  flex: none;
+}
+.navEntry > button {
+  width: 100%;
+}
+.navDivider {
+  height: 12px;
+}
+@media (max-width: 760px) {
+  .navDivider {
+    display: none;
+  }
+}
+
+.navGroupTitle {
+  margin: 16px 12px 6px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+@media (max-width: 760px) {
+  .navGroupTitle {
+    display: none;
+  }
+}
+
+:global(html[data-bg-image='on']) .sidebar {
+  border-inline-end: 1px solid var(--wallpaper-card-border);
+}
+
+/* 所有设置正文遵循同一收缩边界，长表格与控件不能扩大滚动容器。 */
+.content {
+  min-width: 0;
+  overflow-x: hidden;
+}
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.content [data-settings-page-tabs] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-width: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.header {
+  background: transparent;
+}
+
+/* 选中判据同时由字重和边缘标记表达，壁纸变化不影响辨认。 */
+.navSection button[data-active='true'] {
+  font-weight: 400;
+  box-shadow: none;
+  position: relative;
+}
+
+.page {
+  row-gap: var(--space-settings-section);
+}
+
+.content [data-settings-general-stack] [data-settings-section] {
+  padding-block-start: 32px;
+}
+.content [data-settings-general-stack] > [data-settings-section]:first-child {
+  padding-block-start: 0;
+}
+
+.pluginIdentity {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pluginDirectory {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-card);
+  overflow: hidden;
+}
+.navSection button[data-active='true'] {
+  background: var(--surface-row-selected);
+}
+.navSection button:not([data-active='true']):hover {
+  background: var(--surface-row-hover);
+}
+
+.navSection button:not([data-active='true']):not(:hover) {
+  background: transparent;
+}
+
+.nav {
+  scrollbar-gutter: auto;
+  padding-inline: 28px;
+}
+.navSection button {
+  width: 100%;
+  border: 1px solid transparent;
+}
+.navSection button[data-active='true'] {
+  border-color: var(--surface-border);
+}
+.navSection button:not([data-active='true']):not(:hover) {
+  background: transparent;
+}
+
+.pluginDirectory [data-density] > div:first-child > p {
+  margin-inline-start: 28px;
+}
+
+.nav {
+  scroll-padding-block: 16px;
+  scrollbar-gutter: stable;
+}
+.navEntry > button {
+  scroll-margin-block: 16px;
+}
+.navSection button:not([data-active='true']):hover {
+  background: var(--surface-row-hover);
+}
+
+/* 可视项切页不滚动，固定搜索区下沿弱化裁切边界。 */
+.nav {
+  mask-image: linear-gradient(to bottom, transparent, black 16px);
+}
+.navSection button:not([data-active='true']):hover {
+  background: var(--surface-row-hover);
+}
+.navSection button[data-active='true'] {
+  background: var(--surface-row-selected);
 }

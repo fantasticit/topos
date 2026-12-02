@@ -107,7 +107,7 @@ html,
 body {
   min-height: 100%;
   margin: 0;
-  background: hsl(var(--card));
+  background: var(--surface-page);
   color: hsl(var(--foreground));
 }
 

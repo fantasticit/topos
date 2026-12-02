@@ -1,4 +1,5 @@
-import { hydratedSessions, olderStatus } from './live-session-details.js';
+import { applyLiveError, type LiveErrorAction } from './live-error-state.js';
+import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import {
   applyFrameWith,
   applyQueueEnvelope,
@@ -6,18 +7,14 @@ import {
   emptyTranscript,
   withoutRequest,
   type FoldBatch,
-  type QueueRestoring,
-  type QueueSnapshots,
   type RequestOutcomeEntry,
   type RequestOutcomeStatus,
-  type TranscriptState,
   type UiSession,
 } from '@/features/conversation/model/index.js';
-import { appendRun, emptyLedger, type RunLedger } from '@/features/diagnostics/model/index.js';
+import { appendRun, emptyLedger } from '@/features/diagnostics/model/index.js';
 import { liveFilesOf, withLiveFiles, type FileEntry } from '@/features/file-sources/index.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
-import type { PluginCatalogRow } from '@/features/capabilities/data/index.js';
 import {
   type ListedModel,
   type ListedModelChannel,
@@ -25,14 +22,20 @@ import {
 import { type PendingRequest } from '@/platform/host/contracts/pending-request.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/core/protocol';
+import {
+  applyHistorySnapshot,
+  rememberUserPreview,
+  type HistorySnapshotAction,
+} from './live-history-state.js';
+import { hydratedSessions, olderStatus } from './live-session-details.js';
 
 import {
   NO_PLUGIN_COMMANDS,
   failedReadAfter,
   type PluginCommandListing,
-  type PluginCommandsRead,
 } from '@/features/capabilities/model/index.js';
 import type { AgentEnvelope } from '../../platform/host/contracts/client-envelope.js';
+import type { LiveState } from './live-state-types.js';
 
 /*
  * 线上信封的形状与那一关逐字段重建住在 `client-envelope.ts`：这个文件顶在有效行上限上，
@@ -40,135 +43,9 @@ import type { AgentEnvelope } from '../../platform/host/contracts/client-envelop
  * 现有的引用方（`host-bridge.ts` 等）照旧从这里拿，协议那一侧多一档时只改一个文件。
  */
 
-export interface LiveState {
-  /** 锁屏后是否阻止设备因空闲睡眠。 */
-  readonly keepAwake: boolean;
-  /** 是否发送任务状态的桌面通知。 */
-  readonly clientNotifications: boolean;
-  /**
-   * 用户希望被怎么称呼（`desktop/config.json` 的 `displayName`）。**空串即还没问过**——
-   * 引导页的第一步就看它。与 `ListedModel.displayName` 不是一回事，因此另起一个名字。
-   */
-  readonly userName: string;
-  /**
-   * 用户**明说过不用称呼他**（`desktop/config.json` 的 `nameSkipped`）。
-   *
-   * 与"还没问过"（`userName === ''`）不是一回事，两者混同的形态是：点了「跳过」，
-   * 下次开机又是一整屏引导，唯一出口还是「跳过」——永远如此。
-   */
-  readonly nameSkipped: boolean;
-  /**
-   * **首轮拉取走完了没有。**
-   *
-   * `connected` 只说通道通了，不说数据到了：`bootstrapHost` 先发连接、随后才逐个去问
-   * 工作区、模型、桌面设置。那几百毫秒里三样都是空，而"还没问过"与"问过了确实是空"
-   * 在状态里长得一模一样——引导页于是整整齐齐地闪一下（用户实测到的就是这个）。
-   *
-   * 因此另立一个字段，而不是拿"某样数据非空"去推：一台真的什么都没有的新机器，
-   * 那种推法永远推不出"问完了"。
-   */
-  readonly bootstrapped: boolean;
-  readonly sessions: readonly UiSession[];
-  /**
-   * 各会话排着的那些还没执行的话（`session-queue.ts`）。
-   *
-   * **单独一张表，不挂进 `UiSession`**：`hydrate` 会整条重建 `sessions`，而归档那条路
-   * 之后不 attach——挂在会话上的队列会消失且补不回来。
-   */
-  readonly queues: QueueSnapshots;
-  /** 处在恢复空窗里的会话（S-APP-14）。 */
-  readonly queueRestoring: QueueRestoring;
-  readonly transcripts: Readonly<Record<string, TranscriptState>>;
-  /** 两阶段展示物化尚未恢复的会话；与某一行 transcript 分开存放。 */
-  readonly materializationPendingSessions: ReadonlySet<string>;
-  /**
-   * 这个客户端**见过哪几次运行、各自怎么收的场**（`run-ledger.ts`）。
-   *
-   * 与转录分开：转录记的是"屏幕上该出现什么"，台账记的是"哪一次运行、什么标识"。
-   * 后者此前根本不存在——`runId` 一路带到了转录里，却只被拿去拼 React key，于是
-   * 诊断页想 inspect 一次运行时，连它的标识都说不出来。
-   */
-  readonly runs: RunLedger;
-  readonly workspaces: readonly ListedWorkspace[];
-  readonly models: readonly ListedModel[];
-  readonly modelChannels: readonly ListedModelChannel[];
-  readonly currentModelId: string | null;
-  /**
-   * **当前会话产出的文件**（通用文件来源，U15）：转录回放补行、`@` 候选与检视「产出」只读
-   * 这一份（文件页由 owner 的隔离界面自己列，硬切 C3c）。
-   */
-  readonly files: readonly FileEntry[];
-  /** 列举时来源按上限**没有回**的件数（转录顶上那句降级交代靠它）。 */
-  readonly filesOmitted: number;
-  /**
-   * **此刻要在预览区里画的那个本机网页**（`topos-preview-open-url` D1）。
-   *
-   * `opened` 是**这是第几次打开**，不是时间戳：界面据它认出"这是一次新的打开"。
-   * 拿地址当判据不行——同一个地址被打开两次是常事（扩展能力重跑一遍），而用户可能在中间
-   * 把那一格关掉了；按地址去重的话它再也不会回来。
-   *
-   * 不进历史：这条信封不是帧（理由写在契约那一档上），因此重开会话时这里是 `null`。
-   */
-  readonly pagePreview: {
-    readonly sessionId: string;
-    readonly url: string;
-    readonly opened: number;
-  } | null;
-  readonly experts: readonly ListedAsset[];
-  /*
-   * **这里从前有两格具名模型字段。** 它们是「哪一块能力用哪个模型」
-   * 这条指派在主模型配置上的两个具名字段，现在住在能力块自己那一行里
-   * （`CapabilityRow.models`）——配置跟着插件走。
-   */
-  /** 插件资产目录失效序号；每条 catalog 信封递增一次，驱动组合根重新读取。 */
-  readonly catalogRevision: number;
-  /** 各个能力块这一轮的处境。见 `CapabilityRow`。 */
-  readonly capabilities: readonly CapabilityRow[];
-  /** Host 已校验的通用插件目录；界面入口只从这里生成。 */
-  readonly pluginCatalog: readonly PluginCatalogRow[];
-  /**
-   * 目录插件贡献的**斜杠命令**：生效的那张表，加上每一条没生效的记录。
-   *
-   * **被拒的那些也在这里**：不带的话，用户装了插件、命令没出现，而没有任何一处
-   * 说得出为什么。读取失败时**保留上一份**，失败本身记在 `pluginCommandsRead`。
-   */
-  readonly pluginCommands: PluginCommandListing;
-  /** 命令表最近一次读得怎么样；与「全部生效」（`ok` + 空表）是两个不同的值。 */
-  readonly pluginCommandsRead: PluginCommandsRead;
-
-  /**
-   * host 当前**真正打开**的那个工作区。
-   *
-   * 它与界面上的选中项分开：选中是意图，这个是事实。两者一样时界面是对的；
-   * 不一样说明装载还在路上——而此前根本没有这个事实，于是"换了空间但内容没换"
-   * 在状态里表达不出来，界面也就无从知道。
-   */
-  readonly openedWorkspaceId: string | null;
-  readonly connected: boolean;
-  /** 上一条失败的机器可读码（`SESSION_LOCKED` 一类）。没有就是空串。 */
-  readonly lastErrorCode: string;
-  readonly lastErrorPluginIds: readonly string[];
-  /** 仅连接故障在首轮数据成功载入后自动清除。 */
-  readonly lastErrorSource: 'connection' | 'action';
-  /** 上一次失败属于哪条会话。空串表示与会话无关。见 `LiveAction` 的 `error`。 */
-  readonly lastErrorSessionId: string;
-  /**
-   * 用户最后发出去的那句话。
-   *
-   * 「强制接管」之后要**把它重发**——不留着的话用户得自己再打一遍，而他刚打过。
-   */
-  readonly lastUserText: string;
-  /** 上一次提交点名的模型档案。接管之后的重发要用同一个，见 `app-flows` 的注释。 */
-  readonly lastUserModelProfileId: string;
-  readonly lastUserThinkingValue?: string | undefined;
-  readonly lastUserSessionId?: string | undefined;
-  /** 上一次提交交给插件的附注（接管重发要原样带上）。 */
-  readonly lastUserAnnotations?:
-    Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
-  readonly lastError: string;
-}
-
+export type { LiveState } from './live-state-types.js';
 export type LiveAction =
+  | HistorySnapshotAction
   | { readonly type: 'connected'; readonly connected: boolean }
   | {
       readonly type: 'workspace-name';
@@ -176,21 +53,7 @@ export type LiveAction =
       readonly name: string;
       readonly expected: string;
     }
-  | {
-      readonly type: 'error';
-      readonly message: string;
-      readonly source?: 'connection' | undefined;
-      readonly code?: string | undefined;
-      readonly pluginIds?: readonly string[] | undefined;
-      /**
-       * 这次失败**属于哪条会话**。不给即与会话无关（连不上宿主之类）。
-       *
-       * 少了它，一条会话的失败会跟着用户走到下一条会话上：那条占用提示仍挂着，
-       * 而「强制接管」按钮绑的是**当前**会话——点下去会对一条从没被锁过的会话
-       * 强抢锁，还把上一条会话的话灌进去。
-       */
-      readonly sessionId?: string | undefined;
-    }
+  | LiveErrorAction
   | {
       readonly type: 'hydrate';
       readonly userName?: string | undefined;
@@ -246,6 +109,9 @@ export type LiveAction =
        */
       /** 本次点名的模型档案。接管之后的重发要用同一个。 */
       readonly modelProfileId?: string | undefined;
+      readonly modelSelection?:
+        import('@topos/ui/features/models/model/model-selection.js').ModelSelection | undefined;
+      readonly inputId?: string | undefined;
       readonly thinkingValue?: string | undefined;
     };
 
@@ -268,6 +134,7 @@ export function emptyLive(): LiveState {
     queues: {},
     queueRestoring: {},
     transcripts: {},
+    readySessions: new Set(),
     materializationPendingSessions: new Set(),
     runs: emptyLedger(),
     workspaces: [],
@@ -320,11 +187,20 @@ function patched(state: LiveState, action: Record<string, unknown>): LiveState {
 }
 
 export function reduceLive(state: LiveState, action: LiveAction): LiveState {
+  return action.type === 'history-snapshot'
+    ? applyHistorySnapshot(state, action, applyEnvelope)
+    : reduceOrdinaryLive(state, action);
+}
+function reduceOrdinaryLive(
+  state: LiveState,
+  action: Exclude<LiveAction, HistorySnapshotAction>,
+): LiveState {
   if (action.type === 'connected') {
     const clearConnectionError = action.connected && state.lastErrorSource === 'connection';
     return {
       ...state,
       connected: action.connected,
+      readySessions: action.connected ? state.readySessions : new Set(),
       sessions: action.connected
         ? state.sessions
         : state.sessions.map((session) => ({ ...session, statusRevision: undefined })),
@@ -334,18 +210,7 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
     };
   }
   if (action.type === 'error') {
-    /*
-     * 码要一路带到界面：它决定"该不该摆那个强制接管按钮"。靠匹配中文来判，
-     * 文案改一次那个按钮就悄悄消失了——而它是用户撞上会话被占用时唯一的出路。
-     */
-    return {
-      ...state,
-      lastError: action.message,
-      lastErrorCode: action.code ?? '',
-      lastErrorPluginIds: action.pluginIds ?? [],
-      lastErrorSource: action.source ?? 'action',
-      lastErrorSessionId: action.sessionId ?? '',
-    };
+    return applyLiveError(state, action);
   }
   if (action.type === 'workspace-name') {
     return {
@@ -382,6 +247,8 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
       ...rememberUserPreview(state, action.sessionId, action.text),
       lastUserText: action.text,
       lastUserModelProfileId: action.modelProfileId ?? '',
+      lastUserModelSelection: action.modelSelection,
+      lastUserInputId: action.inputId,
       lastUserThinkingValue: action.thinkingValue,
       lastUserSessionId: action.sessionId,
       lastUserAnnotations: action.annotations,
@@ -479,6 +346,9 @@ function runOutcomeOf(
 }
 
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {
+  if (envelope.type === 'task.history.changed') {
+    return state;
+  }
   if (envelope.type === 'preview') {
     return {
       ...state,
@@ -534,6 +404,10 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
     });
   }
   if (envelope.type === 'status') {
+    const readySessions =
+      envelope.pending === undefined || state.readySessions.has(envelope.sessionId)
+        ? state.readySessions
+        : new Set([...state.readySessions, envelope.sessionId]);
     const ended = envelope.phase === 'idle' || envelope.phase === 'error';
     const pendingOnly =
       envelope.pending !== undefined &&
@@ -542,6 +416,7 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
       envelope.failedUserFrameId === undefined;
     return {
       ...state,
+      readySessions,
       sessions: state.sessions.map((session) =>
         session.sessionId === envelope.sessionId &&
         !olderStatus(envelope.statusRevision, session.statusRevision)
@@ -708,16 +583,6 @@ function applyOneFrame(
  *
  * `lastError` 清空照旧：用户重新发了一句，上一次的失败提示不该赖在屏幕上。
  */
-function rememberUserPreview(state: LiveState, sessionId: string, text: string): LiveState {
-  return {
-    ...state,
-    lastError: '',
-    lastErrorSource: 'action',
-    sessions: state.sessions.map((session) =>
-      session.sessionId === sessionId ? { ...session, preview: text } : session,
-    ),
-  };
-}
 
 function mergeRequest(
   session: UiSession,

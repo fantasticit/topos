@@ -39,7 +39,7 @@
 .skill-install-selection {
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--hover-bg);
+  background: var(--surface-control);
   overflow-wrap: anywhere;
 }
 

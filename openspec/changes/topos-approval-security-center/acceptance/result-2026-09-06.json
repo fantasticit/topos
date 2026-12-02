@@ -1,6 +1,6 @@
 {
   "startedAt": "2026-09-06T02:21:21.237Z",
-  "root": "C:\\Users\\16545\\AppData\\Local\\Temp\\topos-real-acceptance-EqhLA1",
+  "root": "<home>\\AppData\\Local\\Temp\\topos-real-acceptance-EqhLA1",
   "version": {
     "baseCommit": "372d92b0816f91c02d3b83c597fa160af9596199",
     "note": "工作树增量；源码及实际加载的构建产物以 SHA-256 绑定，不宣称基线提交已包含增量。",

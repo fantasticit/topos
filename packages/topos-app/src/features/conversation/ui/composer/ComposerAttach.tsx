@@ -1,6 +1,7 @@
+import { HiddenFileInput } from '@topos/ui/v6.js';
 import type { TrackedUpload } from './use-attachment-uploads.js';
 import { Button } from '@topos/ui/controls.js';
-import { Paperclip } from '@phosphor-icons/react';
+import { Paperclip } from '@topos/ui/icons.js';
 import { useRef, useState } from 'react';
 
 import {
@@ -129,11 +130,10 @@ export function ComposerAttach(props: {
 
   return (
     <>
-      <input
+      <HiddenFileInput
         ref={inputRef}
-        type="file"
+
         multiple
-        hidden
         data-composer-attach-input=""
         onChange={(event) => {
           void take(event.target.files);

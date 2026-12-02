@@ -1,0 +1,13 @@
+Error: listen EPERM: operation not permitted 127.0.0.1:23454
+Error: listen EPERM: operation not permitted 127.0.0.1
+Error: listen EPERM: operation not permitted 127.0.0.1
+Error: listen EPERM: operation not permitted 127.0.0.1
+Error: listen EPERM: operation not permitted 127.0.0.1
+Error: listen EPERM: operation not permitted 127.0.0.1
+Error: listen EPERM: operation not permitted 127.0.0.1
+ Test Files  120 failed | 159 passed (279)
+      Tests  668 failed | 690 passed (1358)
+     Errors  5 errors
+   Start at  20:22:05
+   Duration  62.61s (transform 5.10s, setup 1.59s, collect 185.04s, tests 226.19s, environment 27ms, prepare 12.80s)
+说明：多数失败涉及单实例锁端口或回环监听；另有模型目录 RPC 超时，未将全部失败一概归为环境。

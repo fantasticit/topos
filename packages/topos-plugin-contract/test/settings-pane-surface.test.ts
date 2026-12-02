@@ -72,6 +72,7 @@ describe('设置弹窗一格放置', () => {
       'preferences',
       'model',
       'data-security',
+      'extensions',
     ]);
     for (const group of PLUGIN_SETTINGS_GROUPS) {
       expect(parse({ ...PANE, settingsGroup: group })).toMatchObject({ settingsGroup: group });
@@ -81,8 +82,8 @@ describe('设置弹窗一格放置', () => {
     }
   });
 
-  it('pane 放置必须声明分组与非空说明', () => {
-    expect(() => parse(without('settingsGroup'))).toThrow(/settingsGroup/);
+  it('pane 缺省分组进入扩展，仍须提供非空说明', () => {
+    expect(parse(without('settingsGroup'))?.settingsGroup).toBe('extensions');
     expect(() => parse(without('description'))).toThrow(/description/);
     expect(() => parse({ ...PANE, description: '' })).toThrow(/description/);
   });
@@ -99,5 +100,24 @@ describe('设置弹窗一格放置', () => {
 
   it('pane 放置只允许 runtime 生命周期：停用后整格撤下，不留管理态入口', () => {
     expect(() => parse({ ...PANE, lifecycle: 'management' })).toThrow(/pane/);
+  });
+});
+
+describe('设置贡献排序', () => {
+  it('声明顺序随设置面原样保留', () => {
+    expect(parse({ ...PANE, settingsOrder: 20 })).toMatchObject({ settingsOrder: 20 });
+  });
+  it.each([-1, 0.5, '20'])('拒绝无效排序 %j', (settingsOrder) => {
+    expect(() => parse({ ...PANE, settingsOrder })).toThrow(/settingsOrder/);
+  });
+  it('非 pane 设置不允许排序', () => {
+    expect(() =>
+      parse({
+        ...without('settingsGroup'),
+        description: undefined,
+        settingsPlacement: 'plugin',
+        settingsOrder: 20,
+      }),
+    ).toThrow(/settingsOrder/);
   });
 });

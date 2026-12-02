@@ -15,11 +15,22 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 
+import { PRODUCT_NAME, WINDOWS_EXECUTABLE } from './product-name.mjs';
+
 export const WINDOWS_X64_TRIPLE = 'x86_64-pc-windows-msvc';
 export const PORTABLE_CACHE_VERSION = 3;
 export const WINDOWS_RELEASE_BUILD_RECIPE = Object.freeze({
   command: 'pnpm',
-  args: Object.freeze(['exec', 'tauri', 'build', '--target', WINDOWS_X64_TRIPLE, '--no-bundle']),
+  args: Object.freeze([
+    'exec',
+    'tauri',
+    'build',
+    '--target',
+    WINDOWS_X64_TRIPLE,
+    '--no-bundle',
+    '--config',
+    '.build-stamps/product-name.conf.json',
+  ]),
   targetTriple: WINDOWS_X64_TRIPLE,
 });
 
@@ -82,7 +93,7 @@ export function releaseInputPaths(tauriRoot) {
       'target',
       WINDOWS_X64_TRIPLE,
       'release',
-      'topos-desktop.exe',
+      WINDOWS_EXECUTABLE,
     ),
     outputRoot,
     pluginCatalog: path.join(absoluteTauriRoot, 'plugin-catalog'),
@@ -95,7 +106,7 @@ export function portablePaths(desktopRoot, version) {
   const absoluteDesktopRoot = path.resolve(desktopRoot);
   const tauriRoot = path.join(absoluteDesktopRoot, 'src-tauri');
   const release = releaseInputPaths(tauriRoot);
-  const folderName = `小搭-${version}-windows-x64-portable`;
+  const folderName = `${PRODUCT_NAME}-${version}-windows-x64-portable`;
   return {
     ...release,
     archive: path.join(release.outputRoot, `${folderName}.zip`),
@@ -188,15 +199,15 @@ async function linkOrCopy(source, destination) {
 
 function portableReadme(version) {
   return [
-    `小搭 ${version} Windows x64 免安装版`,
+    `${PRODUCT_NAME} ${version} Windows x64 免安装版`,
     '',
     '使用方法：',
     '1. 请先完整解压 ZIP 压缩包。',
-    '2. 双击“小搭.exe”启动应用。',
-    '3. 请勿单独移动或复制“小搭.exe”；同目录的“topos-host.exe”、“sidecar”和“plugin-catalog”目录都是运行必需文件。',
+    `2. 双击“${WINDOWS_EXECUTABLE}”启动应用。`,
+    `3. 请勿单独移动或复制“${WINDOWS_EXECUTABLE}”；同目录的“topos-host.exe”、“sidecar”和“plugin-catalog”目录都是运行必需文件。`,
     '4. 本版本未进行代码签名。Windows SmartScreen 可能显示风险提示，可选择“更多信息”后继续运行。',
-    '5. 首次运行会创建开始菜单中的“小搭”快捷方式，用于启用 Windows 系统通知。移动整个解压目录后，请从新目录启动一次以更新快捷方式。',
-    '6. 如需卸载，退出应用后删除整个解压目录，并删除开始菜单中的“小搭”快捷方式；本版本不会出现在“添加或删除程序”中。',
+    `5. 首次运行会创建开始菜单中的“${PRODUCT_NAME}”快捷方式，用于启用 Windows 系统通知。移动整个解压目录后，请从新目录启动一次以更新快捷方式。`,
+    `6. 如需卸载，退出应用后删除整个解压目录，并删除开始菜单中的“${PRODUCT_NAME}”快捷方式；本版本不会出现在“添加或删除程序”中。`,
     '',
   ].join('\n');
 }
@@ -213,7 +224,7 @@ export async function preparePortableStaging({
   const staged = path.join(stagingRoot, folderName);
   await mkdir(staged, { recursive: true });
   await Promise.all([
-    linkOrCopy(mainExecutable, path.join(staged, '小搭.exe')),
+    linkOrCopy(mainExecutable, path.join(staged, WINDOWS_EXECUTABLE)),
     linkOrCopy(hostExecutable, path.join(staged, 'topos-host.exe')),
     writeFile(path.join(staged, '使用说明.txt'), portableReadme(version)),
   ]);
@@ -240,7 +251,7 @@ async function assertFile(file, label) {
 export async function validatePortableTree(root) {
   const catalogFile = path.join(root, 'plugin-catalog', 'plugin-catalog.json');
   const required = [
-    ['主程序', path.join(root, '小搭.exe')],
+    ['主程序', path.join(root, WINDOWS_EXECUTABLE)],
     ['Node 宿主', path.join(root, 'topos-host.exe')],
     ['sidecar 入口', path.join(root, 'sidecar', 'bin', 'topos-host.mjs')],
     ['sidecar 构建信息', path.join(root, 'sidecar', 'sidecar.json')],

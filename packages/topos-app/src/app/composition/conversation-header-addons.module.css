@@ -1,0 +1,27 @@
+.entry:global(.ant-btn) {
+  flex: none;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  color: hsl(var(--muted-foreground));
+  background: transparent;
+  transition: color 120ms ease;
+}
+
+.entry:global(.ant-btn):hover,
+.entry:global(.ant-btn):active {
+  color: hsl(var(--foreground));
+  background: transparent;
+}
+
+.entry:global(.ant-btn):focus-visible {
+  outline: 2px solid hsl(var(--tone-blue));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entry:global(.ant-btn) {
+    transition: none;
+  }
+}

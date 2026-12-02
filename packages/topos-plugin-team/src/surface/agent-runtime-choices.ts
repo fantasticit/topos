@@ -80,7 +80,7 @@ export function runtimeChoicesOf(
     }
   }
   return [
-    { key: 'topos', label: 'Topos 内置运行时', runtime: TOPOS_RUNTIME },
+    { key: 'topos', label: '内置运行时', runtime: TOPOS_RUNTIME },
     ...runtimes.flatMap((option): readonly RuntimeChoice[] => {
       const provider = localProviderOf(option.provider);
       if (provider === undefined) {

@@ -85,7 +85,7 @@ export function ReplayCenter(props: {
   return (
     <>
       {props.sessions.length === 0 ? (
-        <p className={styles.empty}>当前工作区还没有会话。</p>
+        <p className={styles.empty}>当前工作区还没有对话。</p>
       ) : (
         <>
           <p className={styles.hint}>

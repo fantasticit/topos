@@ -1,4 +1,4 @@
-import { ChatCircle } from '@phosphor-icons/react';
+import { MessageCircle as ChatCircle } from '@topos/ui/icons.js';
 
 /** 只渲染内嵌图标，避免向外部图像服务器泄露访问信息；没有图标时画通用占位。 */
 export function ProviderIcon(props: { icon?: string | undefined; size: number }) {

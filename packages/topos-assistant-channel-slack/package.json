@@ -1,0 +1,118 @@
+{
+  "name": "@topos/assistant-channel-slack",
+  "version": "0.0.1",
+  "description": "Slack 本机自配消息通道",
+  "toposPlugin": {
+    "protocol": "1.9",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "title": "Slack 消息通道",
+      "description": "通过本机管理的连接接收请求与投递回复。",
+      "defaultEnabled": false,
+      "dependencies": [
+        {
+          "id": "@topos/plugin-assistant-channels",
+          "range": "^0.0.1",
+          "required": true
+        }
+      ],
+      "requires": [
+        "@topos/plugin-assistant-channels"
+      ],
+      "modelSlots": [],
+      "icon": {
+        "kind": "brand",
+        "name": "brand-mark-d3aa774d1ccf"
+      }
+    },
+    "declares": {
+      "tools": [],
+      "prompts": [],
+      "controls": [],
+      "surfaces": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": [
+        {
+          "id": "@topos/plugin-assistant-channels.connectors"
+        }
+      ],
+      "internalTerms": [
+        "slack"
+      ],
+      "brandIcons": [
+        {
+          "id": "brand-mark-d3aa774d1ccf",
+          "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjODg4ODg4IiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOSAzdjE4TTE1IDN2MThNMyA5aDE4TTMgMTVoMTgiLz48L3N2Zz4="
+        }
+      ]
+    },
+    "connection": {
+      "kind": "apiKey",
+      "description": "通过本机管理的连接接收请求与投递回复。",
+      "fields": [
+        {
+          "key": "token",
+          "label": "Bot token",
+          "secret": true,
+          "required": true
+        },
+        {
+          "key": "appToken",
+          "label": "App token",
+          "secret": true,
+          "required": true
+        }
+      ]
+    }
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "format": "prettier --write src test"
+  },
+  "dependencies": {
+    "@topos/plugin-assistant-channels": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/plugin-assistant-channels"
+    ]
+  }
+}

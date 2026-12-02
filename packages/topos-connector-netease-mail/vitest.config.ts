@@ -12,5 +12,9 @@ export default defineConfig({
       '@': path.resolve(__dirname, 'src'),
     },
   },
-  test: { environment: 'node', include: ['test/**/*.test.ts'] },
+  test: {
+    setupFiles: ['./test/surface-setup.ts'],
+    environment: 'node',
+    include: ['test/**/*.test.{ts,tsx}'],
+  },
 });

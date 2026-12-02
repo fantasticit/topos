@@ -10,7 +10,7 @@
   min-height: 32px;
   max-width: 220px;
   border-radius: var(--radius-control);
-  background: hsl(var(--card));
+  background: var(--surface-card);
   color: hsl(var(--foreground) / 0.72);
   padding: 4px 10px;
   box-shadow: 0 0 0 1px hsl(var(--foreground) / 0.06);
@@ -55,7 +55,7 @@
   max-height: min(360px, 50vh);
   border: 1px solid var(--material-edge);
   border-radius: var(--radius-panel);
-  background: var(--material-background);
+  background: var(--surface-overlay);
   box-shadow: var(--material-shadow);
   transform-origin: bottom left;
   /* 进退场统一由 DocumentOverlay 的最外层承载，不在材质层叠加动画。 */
@@ -124,7 +124,7 @@
 .row:hover,
 .row:focus-visible,
 .rowActive {
-  background: hsl(var(--muted));
+  background: var(--surface-card);
 }
 
 .row:focus-visible {
@@ -260,4 +260,10 @@
 /* 模型菜单比其他菜单多一列能力摘要，单独加宽，不动共用的 `.panel`。 */
 .modelPanel {
   width: min(360px, 70vw);
+}
+
+:global(:root) .row:global(.ant-btn) {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  line-height: 20px;
 }

@@ -1,5 +1,11 @@
+import type { ReactNode } from 'react';
+import type {
+  SettingsPageRegistration,
+  SettingsPane,
+  SettingsGroupId,
+} from '@/shared/lib/settings-page.js';
+export type { SettingsPane, SettingsGroupId } from '@/shared/lib/settings-page.js';
 import {
-  type PluginCatalogSettingsGroup as PluginSettingsGroup,
   type PluginCatalogSurface,
   type PluginSettingsPaneEntry,
   type PluginSettingsPaneKey,
@@ -9,7 +15,7 @@ export { pluginSettingsPanesOf } from '@/features/capabilities/data/index.js';
 export type { PluginSettingsPaneEntry, PluginSettingsPaneKey };
 
 /**
- * 设置弹窗左侧那份导航的**唯一真相来源**：有哪几格、每一格叫什么、它归在哪一组、
+ * 设置壳左侧那份导航的**唯一真相来源**：有哪几格、每一格叫什么、它归在哪一组、
  * 组与组之间谁在前。
  *
  * 从前这三件事分散在两处：一个 `availablePanes` 数组定顺序，一句写死的
@@ -23,18 +29,16 @@ export type { PluginSettingsPaneEntry, PluginSettingsPaneKey };
 export type PlatformSettingsPane =
   'shortcuts' | 'model' | 'user' | 'profile' | 'archived' | 'diagnostics' | 'security';
 
-export type SettingsPane = PlatformSettingsPane | PluginSettingsPaneKey;
-
-/**
- * 分组键。前四组同时是插件可选的平台闭集（`@topos/plugin-contract` 的 `PLUGIN_SETTINGS_GROUPS`，
- * 用例钉住与契约一致）；「已归档」只放平台自己的内容，插件进不来。
- */
-export type SettingsGroupId = PluginSettingsGroup | 'archived';
+/** 插件设置分组使用公开契约闭集；支持、连接与归档分组可由平台页面单独使用。 */
 
 export interface SettingsNavItem {
   readonly key: SettingsPane;
   readonly title: string;
   readonly description: string;
+  readonly icon?: ReactNode;
+  readonly order?: number | undefined;
+  readonly keywords?: readonly string[];
+  readonly parent?: SettingsPane;
   /** 只有插件那一格带：右栏要用它挂隔离界面。 */
   readonly surface?: PluginCatalogSurface | undefined;
 }
@@ -53,7 +57,7 @@ export interface SettingsNavSection {
 
 /** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
 export const PANE_TITLES: Readonly<Record<PlatformSettingsPane, string>> = {
-  shortcuts: '快捷键',
+  shortcuts: '键盘快捷键',
   model: '模型',
   user: '通用',
   profile: '使用概览',
@@ -72,52 +76,65 @@ export const PANE_DESCRIPTIONS: Readonly<Record<PlatformSettingsPane, string>> =
   security: '审批规则、运行防护与审计日志',
 };
 
-/**
- * 五组，按它们在左侧从上到下的先后。
- *
- * 分组的判据是**用户来这里要办的是哪一类事**，不是实现上谁挨着谁：
- *
- * - **工作方式**：管理长期存在的助理及其对话与通道。
- * - **偏好设置**：改完立刻改变自己这台机器上的使用方式。
- * - **模型与能力**：决定助理凭什么这样工作——用哪个模型、启用的能力各自怎么配。组名不写
- *   任何一块能力的名字：插件经平台闭集分组进到这一组，平台不替它们起名（design §23.13）。
- * - **数据与安全**：本机数据与运行的记录——用量、审批与审计、故障自检。
- * - **已归档**：从视野里收起来、但没有删掉的东西，来这里找回。
- *   目前只有任务一类；将来的已归档会话、已归档文件进同一组，不再各自另立一组。
- *
- * **「已归档」排在最后**：五组里只有它是"平时不去、要找东西才去"的一组，其余四组都是
- * 配置与记录。把它夹在中间，会把「模型与能力」和「数据与安全」这两组配置项劈开。
- */
+/** 平台页面保留原组；贡献按公开声明归组，不解释具体能力身份。 */
 export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
-  { id: 'work-mode', title: '工作方式', panes: [] },
-  { id: 'preferences', title: '偏好设置', panes: ['user', 'shortcuts'] },
-  { id: 'model', title: '模型与能力', panes: ['model'] },
-  { id: 'data-security', title: '数据与安全', panes: ['profile', 'security', 'diagnostics'] },
-  { id: 'archived', title: '已归档', panes: ['archived'] },
+  { id: 'preferences', title: '偏好设置', panes: ['user'] },
+  { id: 'model', title: '模型', panes: ['model'] },
+  { id: 'data-security', title: '任务与系统', panes: ['shortcuts', 'security', 'archived'] },
+  { id: 'support', title: '支持', panes: ['diagnostics'] },
+  { id: 'connections', title: '连接', panes: [] },
+  { id: 'work-mode', title: '', panes: [] },
+  { id: 'extensions', title: '', panes: [] },
+  { id: 'about', title: '', panes: [] },
 ];
+const PANE_ORDER: Readonly<Record<PlatformSettingsPane, number>> = {
+  user: 10,
+  model: 10,
+  shortcuts: 10,
+  security: 30,
+  archived: 50,
+  profile: 5,
+  diagnostics: 50,
+};
 
 /**
  * 把「这一刻摆得出来的那几格」摊成左侧的分组。
  *
  * **顺序只由 `SETTINGS_NAV` 说了算**：调用方给的是一个集合，它自己的先后不作数——
- * 两处各定一次顺序，迟早对不上。插件的格排在本组平台格之后、按目录顺序。**整组一格都
+ * 两处各定一次顺序，迟早对不上。平台项在前，插件项按声明顺序与稳定键排在后；缺省顺序排末尾。**整组一格都
  * 不剩时连组标题一起收起来**，否则用户会看到一个下面什么都没有的标题。
  */
 export function settingsNavOf(
   available: readonly PlatformSettingsPane[],
   plugins: readonly PluginSettingsPaneEntry[] = [],
+  pages: readonly SettingsPageRegistration[] = [],
 ): readonly SettingsNavSection[] {
   return SETTINGS_NAV.map((group) => ({
     id: group.id,
     title: group.title,
     items: [
-      ...group.panes
-        .filter((pane) => available.includes(pane))
-        .map((pane) => ({
-          key: pane,
-          title: PANE_TITLES[pane],
-          description: PANE_DESCRIPTIONS[pane],
-        })),
+      ...[
+        ...group.panes
+          .filter((pane) => available.includes(pane) && !pages.some((page) => page.id === pane))
+          .map((pane) => ({
+            key: pane,
+            title: PANE_TITLES[pane],
+            description: PANE_DESCRIPTIONS[pane],
+            order: PANE_ORDER[pane],
+            ...(pane === 'archived' ? { parent: 'task-management' } : {}),
+          })),
+        ...pages
+          .filter((page) => page.group === group.id)
+          .map((page) => ({
+            key: page.id,
+            title: page.title,
+            description: page.description,
+            order: page.order ?? PANE_ORDER[page.id as PlatformSettingsPane],
+            ...(page.parent === undefined ? {} : { parent: page.parent }),
+            ...(page.icon === undefined ? {} : { icon: page.icon }),
+            ...(page.keywords === undefined ? {} : { keywords: page.keywords }),
+          })),
+      ].sort(settingsItemOrder),
       ...plugins
         .filter((entry) => entry.group === group.id)
         .map((entry) => ({
@@ -125,9 +142,19 @@ export function settingsNavOf(
           title: entry.title,
           description: entry.description,
           surface: entry.surface,
-        })),
+          order: entry.surface.settingsOrder,
+          ...(entry.group === 'preferences'
+            ? {}
+            : { parent: entry.group === 'model' ? 'model' : 'plugins' }),
+        }))
+        .sort(settingsItemOrder),
     ],
   })).filter((group) => group.items.length > 0);
+}
+
+/** 未声明顺序始终位于显式顺序之后；同序不受显示标题和输入顺序影响。 */
+function settingsItemOrder(a: SettingsNavItem, b: SettingsNavItem): number {
+  return (a.order ?? Infinity) - (b.order ?? Infinity) || a.key.localeCompare(b.key);
 }
 
 export interface SettledSettingsPane {
@@ -158,4 +185,14 @@ export function settledSettingsPane(
     pane: fallback?.key ?? current,
     ...(removed?.surface === undefined ? {} : { removed }),
   };
+}
+
+/** 一级清单展平；贡献与平台项共用公开 order，不按贡献身份特判。 */
+export function flatSettingsItems(sections: readonly SettingsNavSection[]): SettingsNavItem[] {
+  const items = sections.flatMap((section) => [...section.items].sort(settingsItemOrder));
+  const usage = items.filter((item) => item.key === 'usage');
+  const result = items.filter((item) => item.key !== 'usage');
+  const model = result.findIndex((item) => item.key === 'model');
+  result.splice(model < 0 ? 0 : model + 1, 0, ...usage);
+  return result;
 }

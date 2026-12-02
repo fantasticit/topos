@@ -1,0 +1,1112 @@
+[
+  {
+    "file": "packages/topos-app/src/app/bootstrap/startup-curtain.module.css",
+    "selector": ".screen",
+    "before": "hsl(var(--background))",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-app/src/app/composition/app-settings.module.css",
+    "selector": ".shell",
+    "before": "var(--settings-page-surface)",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-app/src/app/composition/app-settings.module.css",
+    "selector": ".body",
+    "before": "var(--settings-page-surface)",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-app/src/app/composition/app-settings.module.css",
+    "selector": ".topbar :global(.ant-input-affix-wrapper)",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-input)"
+  },
+  {
+    "file": "packages/topos-app/src/app/composition/launchpad-v6.module.css",
+    "selector": ".missing",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/app/composition/plugin-catalog-pane.module.css",
+    "selector": ".row:hover, .row:focus-within",
+    "before": "var(--hover-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-app/src/app/composition/plugin-settings-pane.module.css",
+    "selector": ".notice",
+    "before": "hsl(var(--foreground))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/app/composition/sidebar-sections.module.css",
+    "selector": ".itemRow[data-selected='true']",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--sidebar-active-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/app/composition/sidebar-sections.module.css",
+    "selector": ".itemRow:hover",
+    "before": "var(--hover-bg)",
+    "after": "var(--sidebar-hover-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/app/onboarding/onboarding.module.css",
+    "selector": ".screen",
+    "before": "hsl(var(--background))",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-app/src/app/onboarding/welcome.module.css",
+    "selector": ".screen",
+    "before": "hsl(var(--background))",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-app/src/app/shell/nav-item.module.css",
+    "selector": ".item:hover",
+    "before": "var(--hover-bg)",
+    "after": "var(--sidebar-hover-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/features/capabilities/ui/capability-pane.module.css",
+    "selector": ".row:hover, .row:focus-within",
+    "before": "var(--hover-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-app/src/features/capabilities/ui/plugin-commands-alert.module.css",
+    "selector": ".alert",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/capabilities/ui/plugin-management.module.css",
+    "selector": ".card",
+    "before": "var(--surface-solid)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/capabilities/ui/plugin-management.module.css",
+    "selector": ".card:hover, .card:focus-within",
+    "before": "var(--surface-solid)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/command-palette/ui/command-palette.module.css",
+    "selector": ".panel",
+    "before": "var(--material-thick-background)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/features/command-palette/ui/command-palette.module.css",
+    "selector": ".row:hover",
+    "before": "var(--hover-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-app/src/features/command-palette/ui/command-palette.module.css",
+    "selector": ".row[data-active='true'], .row[data-active='true']:hover",
+    "before": "var(--active-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-app/src/features/command-palette/ui/command-palette.module.css",
+    "selector": ".pinned",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/activity/active-dock.module.css",
+    "selector": ".panel",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/activity/active-dock.module.css",
+    "selector": ".badge",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/activity/active-dock.module.css",
+    "selector": ".badge:hover, .badge:focus-visible",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/activity/active-dock.module.css",
+    "selector": ".badgeCount",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/attachments/attachment-cards.module.css",
+    "selector": ".card .face, .card .face:global(.ant-btn)",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/attachments/attachment-cards.module.css",
+    "selector": ".card button.face:global(.ant-btn):not(:disabled):hover",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/attachments/attachment-cards.module.css",
+    "selector": ".card .remove:global(.ant-btn)",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/attachments/attachment-cards.module.css",
+    "selector": ".card .remove:global(.ant-btn):not(:disabled):hover",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/composer/app-composer.module.css",
+    "selector": ".menu",
+    "before": "var(--material-background)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/composer/app-composer.module.css",
+    "selector": ".uploading",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/composer/holder-notice.module.css",
+    "selector": ".notice",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/preview/page-preview.module.css",
+    "selector": ".pane",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/preview/page-preview.module.css",
+    "selector": ".state",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/queue/composer-queue.module.css",
+    "selector": ".bar",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/queue/composer-queue.module.css",
+    "selector": ".row:hover",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/requests/composer-answer.module.css",
+    "selector": ".card",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/requests/composer-answer.module.css",
+    "selector": ".field",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-input)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/tasks/task-pages.module.css",
+    "selector": ".error",
+    "before": "var(--surface-dialog)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/tasks/task-pages.module.css",
+    "selector": ".floating",
+    "before": "var(--surface-dialog)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/tasks/task-pages.module.css",
+    "selector": ".floating",
+    "before": "var(--surface-solid)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/tasks/task-pages.module.css",
+    "selector": ".nativeWindow",
+    "before": "var(--surface-solid)",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/transcript/app-transcript.module.css",
+    "selector": ".approval",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/transcript/app-transcript.module.css",
+    "selector": ".approvalChoice",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/transcript/app-transcript.module.css",
+    "selector": ".fileCard",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/transcript/app-transcript.module.css",
+    "selector": ".assistant[data-agent-identity='true'][data-compact-message='true'] .body",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/transcript/conversation-outline.module.css",
+    "selector": ".compactList",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/transcript/history-actions.module.css",
+    "selector": ".editor",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-input)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/transcript/history-actions.module.css",
+    "selector": ".paper",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/transcript/inline-file-preview.module.css",
+    "selector": ".card",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/transcript/inline-file-preview.module.css",
+    "selector": ".inlineActions",
+    "before": "hsl(var(--background))",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/features/conversation/ui/transcript/scroll-to-latest.module.css",
+    "selector": ".jump",
+    "before": "var(--material-thin-background)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/features/diagnostics/ui/diagnostics-center.module.css",
+    "selector": ".row",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/diagnostics/ui/diagnostics-center.module.css",
+    "selector": ".group",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/diagnostics/ui/diagnostics-center.module.css",
+    "selector": ".detail",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/diagnostics/ui/diagnostics-center.module.css",
+    "selector": ".probeGroup",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/diagnostics/ui/help-center.module.css",
+    "selector": ".card",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/diagnostics/ui/profile-center.module.css",
+    "selector": ".tiles",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/diagnostics/ui/profile-center.module.css",
+    "selector": ".tokenPanel",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/diagnostics/ui/profile-center.module.css",
+    "selector": ".rankCard",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/diagnostics/ui/profile-center.module.css",
+    "selector": ".activityCard",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/diagnostics/ui/system-settings.module.css",
+    "selector": ".metrics",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/diagnostics/ui/system-settings.module.css",
+    "selector": ".chartPanel",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/diagnostics/ui/system-settings.module.css",
+    "selector": ".external [data-empty-state]",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/launchpad/ui/asset-preview.module.css",
+    "selector": ".preview",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/launchpad/ui/asset-source-editor.module.css",
+    "selector": ".host",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-app/src/features/models/ui/model-center.module.css",
+    "selector": ".rowOpen, .rowOpen:hover",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-app/src/features/models/ui/model-center.module.css",
+    "selector": ".defaultMark",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-app/src/features/models/ui/model-management.module.css",
+    "selector": ".split",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/models/ui/model-management.module.css",
+    "selector": ".groupCard",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/native-desktop/ui/native-desktop.module.css",
+    "selector": ".panel",
+    "before": "hsl(var(--background))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/preferences/ui/app-shortcut-settings.module.css",
+    "selector": ".card",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/preferences/ui/general-center.module.css",
+    "selector": ".group",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/preferences/ui/preferences-v6.module.css",
+    "selector": ".notice",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/preferences/ui/preferences-v6.module.css",
+    "selector": ".privacy",
+    "before": "hsl(var(--background))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/preferences/ui/preferences-v6.module.css",
+    "selector": ".runtimeNotice",
+    "before": "var(--surface-dialog)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/features/preferences/ui/preferences-v6.module.css",
+    "selector": ".toolRows",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/preferences/ui/preferences-v6.module.css",
+    "selector": ".personalization > section[data-settings-section='defaults'] > :last-child",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/security/ui/security-center.module.css",
+    "selector": ".hero",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/security/ui/security-center.module.css",
+    "selector": ".metrics article, .card",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/security/ui/security-center.module.css",
+    "selector": ".auditRow",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/storage/ui/storage.module.css",
+    "selector": ".notice",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/storage/ui/storage.module.css",
+    "selector": ".directoryCard, .usageCard",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/workspaces/ui/workspace-center.module.css",
+    "selector": ".workspace",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/workspaces/ui/workspace-file-browser.module.css",
+    "selector": ".panel",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/features/workspaces/ui/workspace-file-browser.module.css",
+    "selector": ".search",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-input)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/layout.module.css",
+    "selector": ".root :global(.ant-layout)",
+    "before": "hsl(var(--background))",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/layout.module.css",
+    "selector": ":global(html[data-bg-image='on']) .main, :global(html[data-background-contribution='on']) .main",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/layout.module.css",
+    "selector": ".inspectorHeader",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/layout.module.css",
+    "selector": ".workArea[data-inspector-overlay='true'] .previewColumn",
+    "before": "var(--material-background)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/panes.module.css",
+    "selector": ".toolBtn",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/picker.module.css",
+    "selector": ".panel",
+    "before": "var(--material-background)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/picker.module.css",
+    "selector": ".notice",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/picker.module.css",
+    "selector": ".row:hover, .rowActive",
+    "before": "var(--hover-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/session-replay.module.css",
+    "selector": ".run",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/sidebar.module.css",
+    "selector": ".workspaceRow:hover, .workspaceGroup[data-current='true'] > .workspaceRow",
+    "before": "var(--hover-bg)",
+    "after": "var(--sidebar-hover-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/sidebar.module.css",
+    "selector": ".workspaceRow:active",
+    "before": "hsl(var(--foreground) / 0.16)",
+    "after": "var(--sidebar-active-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/sidebar.module.css",
+    "selector": ".row:hover",
+    "before": "var(--hover-bg)",
+    "after": "var(--sidebar-hover-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/sidebar.module.css",
+    "selector": ".row:active",
+    "before": "hsl(var(--foreground) / 0.16)",
+    "after": "var(--sidebar-active-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/sidebar.module.css",
+    "selector": ".row[data-current='true']",
+    "before": "var(--active-bg)",
+    "after": "var(--sidebar-active-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/sidebar.module.css",
+    "selector": ".row[data-current='true']:active",
+    "before": "hsl(var(--foreground) / 0.2)",
+    "after": "var(--sidebar-active-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/sidebar.module.css",
+    "selector": ".rowAction:hover",
+    "before": "var(--hover-bg)",
+    "after": "var(--sidebar-hover-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/sidebar.module.css",
+    "selector": ".sectionAction:hover",
+    "before": "var(--hover-bg)",
+    "after": "var(--sidebar-hover-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/sidebar.module.css",
+    "selector": ".identityCard",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/sidebar.module.css",
+    "selector": ".identityCard:hover",
+    "before": "var(--hover-bg)",
+    "after": "var(--sidebar-hover-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/sidebar.module.css",
+    "selector": ".identityCard > :global(.ant-btn):first-child :global(.ant-btn-icon)",
+    "before": "var(--hover-bg)",
+    "after": "var(--sidebar-hover-bg)"
+  },
+  {
+    "file": "packages/topos-app/src/shared/ui/sidebar.module.css",
+    "selector": ".identityCard:has(.identityAction:hover)",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-connector-github/src/surface/surface.css",
+    "selector": "button.item:hover",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-connector-github/src/surface/surface.css",
+    "selector": ".markdown code",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-connector-github/src/surface/surface.css",
+    "selector": ".markdown pre",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-plugin-app-theme/src/surface/media-settings.css",
+    "selector": ".media-panel",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-app-theme/src/surface/media-settings.css",
+    "selector": ".media-kind",
+    "before": "hsl(var(--background))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-app-theme/src/surface/standalone.css",
+    "selector": "html, body, #root",
+    "before": "hsl(var(--background))",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-plugin-app-theme/src/surface/standalone.css",
+    "selector": ".theme-card",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-app-theme/src/surface/standalone.css",
+    "selector": ".settings-panel",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-artifact/src/surface/library/ui/app-library.module.css",
+    "selector": ".previewPane",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-assistant-channels/src/surface/ui/assistant-channels.module.css",
+    "selector": ".card",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-assistant-channels/src/surface/ui/connector-center.module.css",
+    "selector": ".instance",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/diagnostics/ui/diagnostics-center.module.css",
+    "selector": ".row",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/diagnostics/ui/diagnostics-center.module.css",
+    "selector": ".group",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/diagnostics/ui/diagnostics-center.module.css",
+    "selector": ".detail",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/diagnostics/ui/diagnostics-picker.module.css",
+    "selector": ".row:hover",
+    "before": "var(--hover-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/standalone.css",
+    "selector": "html, body, #root",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/ui/automation-editor.module.css",
+    "selector": ".editor",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-input)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/ui/automation-editor.module.css",
+    "selector": ".mode",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/ui/automation-editor.module.css",
+    "selector": ".selectorsOnly [data-composer-model]",
+    "before": "var(--surface-solid)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/ui/automation-pane.module.css",
+    "selector": ".templateCard:hover",
+    "before": "var(--hover-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/ui/automation-template-page.module.css",
+    "selector": ".card",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/ui/automation-template-page.module.css",
+    "selector": ".card:hover",
+    "before": "var(--hover-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/ui/automation-v6.module.css",
+    "selector": ".page",
+    "before": "var(--surface-solid)",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/ui/automation-v6.module.css",
+    "selector": ".item[aria-pressed='true'], .item:hover",
+    "before": "var(--active-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/ui/automation-v6.module.css",
+    "selector": ".history",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/ui/automation-v6.module.css",
+    "selector": ".modelNotice",
+    "before": "var(--surface-solid)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-automation/src/surface/ui/automation-v6.module.css",
+    "selector": ".editorDialog :global([role='textbox'][contenteditable])",
+    "before": "var(--surface-solid)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-plugin-browser-operation/src/surface/surface.css",
+    "selector": ".q4-product-media",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-browser-operation/src/surface/surface.css",
+    "selector": ".q4-product-status",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-companions/src/surface/surface.module.css",
+    "selector": ".notice",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-document-render/src/surface/ui/document-render-settings.module.css",
+    "selector": ".status",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-external-agent/src/surface/composer/external-grant.module.css",
+    "selector": ".disclose:global(.ant-btn)",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-external-agent/src/surface/ui/delivered-input.module.css",
+    "selector": ".instruction",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-external-agent/src/surface/ui/delivered-input.module.css",
+    "selector": ".message",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-external-agent/src/surface/ui/execution-log.module.css",
+    "selector": ".step",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-external-agent/src/surface/ui/external-agent.module.css",
+    "selector": ".center select",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-input)"
+  },
+  {
+    "file": "packages/topos-plugin-external-agent/src/surface/ui/external-agent.module.css",
+    "selector": ".composer",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-input)"
+  },
+  {
+    "file": "packages/topos-plugin-external-agent/src/surface/ui/external-agent.module.css",
+    "selector": ".skeletonCard > span",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-external-agent/src/surface/ui/monitor.module.css",
+    "selector": ".runTriggerCount",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-external-agent/src/surface/ui/monitor.module.css",
+    "selector": ".runCard",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-image-generation/src/surface/surface.css",
+    "selector": ".q4-product-media",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-image-generation/src/surface/surface.css",
+    "selector": ".q4-product-status",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-local-input/src/surface/surface.css",
+    "selector": ".q4-product-media",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-local-input/src/surface/surface.css",
+    "selector": ".q4-product-status",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-mcp/src/surface/connectors/connector-center.module.css",
+    "selector": ".instance",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-mcp/src/surface/ui/mcp-center.module.css",
+    "selector": ".card",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-mcp/src/surface/ui/mcp-center.module.css",
+    "selector": ".formSection, .detailPanel, .toolCard",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-mcp/src/surface/ui/mcp-center.module.css",
+    "selector": ".advanced",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-mcp/src/surface/ui/mcp-center.module.css",
+    "selector": ".toolCard pre",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-plugin-mcp/src/surface/ui/mcp-center.module.css",
+    "selector": ".reviewList li",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-plugin-memory/src/surface/standalone.css",
+    "selector": "html, body",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-plugin-memory/src/surface/ui/memory-center.module.css",
+    "selector": ".card",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-memory/src/surface/ui/memory-center.module.css",
+    "selector": ".formation",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-memory/src/surface/ui/memory-center.module.css",
+    "selector": ".section > [data-empty-state]",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-skill/src/surface/skill-catalog.css",
+    "selector": ".skill-resource-card",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-skill/src/surface/skill-catalog.css",
+    "selector": ".skill-resource-card:hover",
+    "before": "var(--hover-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-plugin-skill/src/surface/skill-catalog.css",
+    "selector": ".skill-feedback",
+    "before": "var(--surface-solid)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-skill/src/surface/skill-hub.css",
+    "selector": ".skill-hub-empty",
+    "before": "var(--surface-solid)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-skill/src/surface/skill-hub.css",
+    "selector": ".skill-hub-grid .skill-resource-card",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-skill/src/surface/standalone.css",
+    "selector": ".skill-card:hover",
+    "before": "var(--hover-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-plugin-trajectory/src/surface/ui/trajectory-pane.module.css",
+    "selector": ".root",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-plugin-trajectory/src/surface/ui/trajectory-pane.module.css",
+    "selector": ".search",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-input)"
+  },
+  {
+    "file": "packages/topos-plugin-trajectory/src/surface/ui/trajectory-pane.module.css",
+    "selector": ".detail",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-web/src/surface/ui/web-settings.module.css",
+    "selector": ".status",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-web/src/surface/ui/web-settings.module.css",
+    "selector": ".confirm",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-plugin-wiki/src/surface/standalone.css",
+    "selector": "html, body, #root",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-page)"
+  },
+  {
+    "file": "packages/topos-plugin-wiki/src/surface/ui/wiki-pane.module.css",
+    "selector": ".relationsPanel",
+    "before": "hsl(var(--card))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-ui/src/features/launchpad/ui/asset-picker.module.css",
+    "selector": ".panel",
+    "before": "var(--material-background)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-ui/src/features/launchpad/ui/asset-picker.module.css",
+    "selector": ".row:hover, .row:focus-visible",
+    "before": "var(--hover-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-ui/src/features/launchpad/ui/summon.module.css",
+    "selector": ".pickerPanel",
+    "before": "var(--material-background)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-ui/src/features/launchpad/ui/summon.module.css",
+    "selector": ".row:hover, .row:focus-visible",
+    "before": "var(--hover-bg)",
+    "after": "var(--surface-card-hover)"
+  },
+  {
+    "file": "packages/topos-ui/src/features/models/ui/composer-model.module.css",
+    "selector": ".panel",
+    "before": "var(--surface-menu)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-ui/src/shared/file-preview/ui/file-preview-pane.module.css",
+    "selector": ".previewPane",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-ui/src/shared/file-preview/ui/media-preview.module.css",
+    "selector": ".mediaPreview",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-ui/src/shared/file-preview/ui/media-preview.module.css",
+    "selector": ".status",
+    "before": "var(--surface-content)",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-ui/src/shared/file-preview/ui/pptx-preview.module.css",
+    "selector": ".loading, .failed",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-ui/src/shared/ui/composer-menu.module.css",
+    "selector": ".panel",
+    "before": "var(--material-background)",
+    "after": "var(--surface-overlay)"
+  },
+  {
+    "file": "packages/topos-ui/src/shared/ui/composer-menu.module.css",
+    "selector": ".row:hover, .row:focus-visible, .rowActive",
+    "before": "hsl(var(--muted))",
+    "after": "var(--surface-card)"
+  },
+  {
+    "file": "packages/topos-ui/src/shared/ui/v6-controls.module.css",
+    "selector": ".rows",
+    "before": "var(--settings-card-surface)",
+    "after": "var(--surface-card)"
+  }
+]

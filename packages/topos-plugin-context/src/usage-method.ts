@@ -10,4 +10,5 @@ export const CONTEXT_USAGE_SURFACE = Object.freeze({
   capabilityId: 'context-management',
   title: '上下文用量',
   icon: 'database',
+  composerTrigger: 'status',
 });

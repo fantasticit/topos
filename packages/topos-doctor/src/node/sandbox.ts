@@ -49,8 +49,8 @@ export function probeSandbox(input: SandboxProbeInput): SandboxFacts {
       required: input.required,
       detail:
         confined.enforcement === 'partial'
-          ? '仅能强制所承诺文件效果的一个子集：要求绝对边界的调用方不应将其视为完整强制'
-          : '所承诺的文件效果均由内核强制',
+          ? '文件访问保护部分可用；要求完整保护的操作无法执行。请在权限与执行设置中检查运行环境。'
+          : '文件访问保护正常，已启用系统级限制。',
     };
   } catch (error: unknown) {
     return {

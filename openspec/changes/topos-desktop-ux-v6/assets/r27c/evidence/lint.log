@@ -1,0 +1,7 @@
+Scope: 3 of 65 workspace projects
+packages/topos-host lint$ eslint src test --ext .ts --max-warnings=0
+packages/topos-app lint$ eslint src test gallery --ext .ts,.tsx,.css --max-warnings=0
+packages/topos-desktop lint$ eslint test --ext .ts --max-warnings=0
+packages/topos-desktop lint: Done
+packages/topos-host lint: Done
+packages/topos-app lint: Done

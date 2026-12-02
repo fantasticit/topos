@@ -185,6 +185,7 @@ async function entriesOf(
       header.readUInt32LE(42),
     );
     counter.add();
+    counter.addBytes(sizes.originalSize);
     entries.push({
       name,
       target: resolveEntryPath(destination, name),
@@ -204,6 +205,10 @@ function verifiedOutput(entry: ZipEntry): Transform {
   return new Transform({
     transform(chunk: Buffer, _encoding, callback) {
       bytes += chunk.byteLength;
+      if (bytes > entry.originalSize) {
+        callback(new ArchiveError('解压内容超过声明长度，已停止安装。'));
+        return;
+      }
       for (const byte of chunk) {
         crc = (crc >>> 8) ^ (CRC32_TABLE[(crc ^ byte) & 0xff] ?? 0);
       }

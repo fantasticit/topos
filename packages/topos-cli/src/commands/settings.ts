@@ -427,7 +427,7 @@ export async function resolveSettings(
 
   return {
     ...fromEnv,
-    home: resolveHome(env, deps),
+    home: runtime.home,
     userId: userId.value ?? DEFAULT_USER_ID,
     workspaceId: workspace.value ?? DEFAULT_WORKSPACE_ID,
     endpoint,

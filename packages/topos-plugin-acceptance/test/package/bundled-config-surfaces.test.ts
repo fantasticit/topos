@@ -1,6 +1,6 @@
 /**
  * 四个 owner 的配置界面走插件页二级页（settings 槽、plugin 放置），不再占 route 槽；
- * 日常页面（智能体、定时任务）各自声明一级入口（topos-plugin-config-subpage 裁决 1、7、8）。
+ * 日常页面仅按清单声明导航位置（topos-plugin-config-subpage 裁决 1、7、8）。
  * 只看清单声明，不经过平台代码。
  */
 import { readFileSync } from 'node:fs';
@@ -58,21 +58,18 @@ describe('配置界面迁入插件页二级页', () => {
   });
 });
 
-describe('日常页面声明一级入口', () => {
-  it('智能体 200、定时任务 300：顺序只来自声明的 order', () => {
-    expect(
-      surfacesOf('topos-plugin-team').find((one) => one.id === 'agent-collaboration'),
-    ).toMatchObject({
-      slot: 'route',
-      navPlacement: 'primary',
-      order: 200,
-    });
+describe('日常页面声明导航位置', () => {
+  it('仅自动化保留一级，其他日常入口缺省进入更多', () => {
+    for (const [pkg, id] of [
+      ['topos-plugin-team', 'agent-collaboration'],
+      ['topos-plugin-artifact', 'library'],
+      ['topos-plugin-calendar', 'personal-calendar'],
+      ['topos-plugin-skill', 'skills'],
+    ]) {
+      expect(surfacesOf(pkg!).find((one) => one.id === id)?.navPlacement).toBeUndefined();
+    }
     expect(
       surfacesOf('topos-plugin-automation').find((one) => one.id === 'automation'),
-    ).toMatchObject({
-      slot: 'route',
-      navPlacement: 'primary',
-      order: 300,
-    });
+    ).toMatchObject({ slot: 'route', navPlacement: 'primary', order: 20 });
   });
 });

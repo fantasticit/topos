@@ -50,7 +50,16 @@ export function ExternalGrantRow(props: ExternalGrantRowProps) {
   }
   const { recipients } = props;
   const grant = props.grant ?? DIRECT_MENTION_GRANT;
-  const problem = recipients.status === 'failed';
+  const problem = recipients.status === 'failed' || recipients.problem !== undefined;
+  const loading = recipients.status === 'loading';
+  const rowState = problem ? 'problem' : (recipients.status ?? 'ready');
+  let summary = <GrantSentence agent={props.label} grant={grant} />;
+  if (loading) {
+    summary = <span>正在读取所选运行时配置…</span>;
+  }
+  if (problem) {
+    summary = <ProblemSentence reason={recipients.problem} />;
+  }
   return (
     <div
       className={styles.grant}
@@ -58,7 +67,9 @@ export function ExternalGrantRow(props: ExternalGrantRowProps) {
       data-external-grant-level={grant.level}
       data-external-grant-extra-dirs={String(grant.extraDirs.length)}
       data-external-grant-directory={recipients.project}
-      data-external-grant-state={problem ? 'problem' : 'ready'}
+      data-external-grant-state={rowState}
+      data-external-grant-error={recipients.problem}
+      data-external-grant-error-code={recipients.errorCode}
       data-external-grant-open={String(open && !problem)}
     >
       <div className={styles.head}>
@@ -66,9 +77,14 @@ export function ExternalGrantRow(props: ExternalGrantRowProps) {
           {problem ? <Warning size={13} /> : <ShieldWarning size={13} />}
         </span>
         <span className={styles.summary} data-external-grant-summary="true">
-          {problem ? <ProblemSentence /> : <GrantSentence agent={props.label} grant={grant} />}
+          {summary}
         </span>
-        {problem ? (
+        {problem && recipients.onRetry !== undefined ? (
+          <Button type="text" size="small" data-external-grant-retry onClick={recipients.onRetry}>
+            重新读取
+          </Button>
+        ) : null}
+        {problem || loading ? (
           <ConfigureButton onClick={recipients.onConfigure} />
         ) : (
           <Button
@@ -85,7 +101,7 @@ export function ExternalGrantRow(props: ExternalGrantRowProps) {
           </Button>
         )}
       </div>
-      {problem ? null : (
+      {problem || loading ? null : (
         <div
           className={styles.body}
           data-external-grant-body="true"
@@ -116,12 +132,17 @@ function GrantSentence(props: { agent: string; grant: ExternalGrant }) {
   );
 }
 
-function ProblemSentence() {
+function ProblemSentence(props: { reason?: string | undefined }) {
+  const messages: Record<string, string> = {
+    'profile-missing': '所选运行时档案已不存在，请打开设置重新配置或更换收件人。',
+    'profile-disabled': '所选运行时已停用，请打开设置启用或更换收件人。',
+    'navigation-failed': '设置入口暂不可用，请重新读取后再次打开。',
+  };
   return (
     <>
-      当前无法读取 Agent 运行时配置，尚未确定这次任务将由谁执行。请打开「Agent
-      运行时设置」确认后重试。
-      <span className={styles.term}>未授权任何操作</span>
+      {messages[props.reason ?? ''] ??
+        '运行时配置读取失败，请重新读取；若问题持续，请打开设置检查。'}
+      <span className={styles.term}>尚未发送任务</span>
     </>
   );
 }

@@ -1,9 +1,11 @@
+import { clearTaskSnooze } from './task-organization.js';
 import { listSessionEntries, listWorkspaceIds } from '@topos/core';
 
 import { archivedAtOf, clearSessionArchived, isSessionArchived } from './archived-sessions.js';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
-import { firstUserTextOf, isDerivedSessionId } from './session-logs.js';
+import { isDerivedSessionId } from './session-logs.js';
+import { readTaskTitle } from './task-title.js';
 
 /**
  * 归档页上的一行。
@@ -81,7 +83,7 @@ async function archivedOf(host: ToposHost, workspaceId: string): Promise<readonl
       continue;
     }
     const archivedAt = await archivedAtOf(workspace, entry.sessionId);
-    const title = await firstUserTextOf(host, workspaceId, entry.sessionId);
+    const title = await readTaskTitle(host, { workspaceId, sessionId: entry.sessionId });
     out.push({
       sessionId: entry.sessionId,
       workspaceId,
@@ -115,6 +117,7 @@ export async function unarchiveTask(
 ): Promise<{ sessionId: string }> {
   const workspace = await host.workspaceOf(ref.workspaceId);
   await clearSessionArchived(workspace, ref.sessionId);
+  await clearTaskSnooze(host, ref);
   return { sessionId: ref.sessionId };
 }
 

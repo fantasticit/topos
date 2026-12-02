@@ -1,4 +1,7 @@
+import { resourceCollectionModesOf } from './resource-collection-navigation.js';
+import { useTaskRuntime } from '@/features/conversation/index.js';
 import { useEffect, useMemo, useRef } from 'react';
+import { WorkspaceCenter } from '@/features/workspaces/index.js';
 import { DisabledRouteState } from '../routing/PluginSurfaceHost.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { connectorHandlers } from '@/app/composition/app-flows.js';
@@ -31,6 +34,9 @@ import {
   RetainedRouteSurfaces,
 } from './RetainedPluginRoutes.js';
 interface WorkspaceRoutesProps {
+  navigate: (
+    location: import('@/app/shell/use-navigation-history.js').NavigationLocation,
+  ) => Promise<boolean>;
   appearance?: AppearancePlatformPort | undefined;
   bridge?: HostBridge | undefined;
   onCompose: (text: string) => void;
@@ -59,6 +65,7 @@ interface WorkspaceRoutesProps {
   state: AppState;
 }
 export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
+  const runtime = useTaskRuntime();
   const { state, dispatch } = props;
   const shared = useSurfaceShared(props);
   const catalog = props.pluginCatalog ?? [];
@@ -90,13 +97,19 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const configPage = {
     models: props.models,
     onSetModel: connectorHandlers(props.actions).onSetCapabilityModel,
+    onBack: () => dispatch({ type: 'close-plugin-config' }),
   };
   return (
     <>
+      {state.route === 'workspaces' ? (
+        <WorkspaceCenter runtime={{ ...runtime, connected: runtime.bridge !== undefined }} />
+      ) : null}
       <RetainedConfigPages
         entries={configEntries}
         catalog={catalog}
-        activePluginId={pluginPage ? configEntry?.pluginId : undefined}
+        activePluginId={
+          pluginPage && state.overlay !== 'settings' ? configEntry?.pluginId : undefined
+        }
         workspaceId={state.workspaceId}
         workspace={workspace}
         page={configPage}
@@ -108,28 +121,39 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           models={props.models}
           onSetModel={connectorHandlers(props.actions).onSetCapabilityModel}
           host={host}
+          visible={state.overlay !== 'settings'}
+          onBack={() => dispatch({ type: 'close-plugin-config' })}
         />
       ) : null}
-      {pluginPage && configEntry === undefined ? (
-        <LazyPluginsPane
-          key="plugins"
-          page="plugins"
-          restoreFocusTo={lastConfigRef.current}
-          capabilities={props.capabilities}
-          {...(props.pluginCatalog === undefined ? {} : { pluginCatalog: props.pluginCatalog })}
-          onOpenPluginConfig={(pluginId) => dispatch({ type: 'open-plugin-config', pluginId })}
-          /* 卡片上的模型摘要读这份清单；指派在配置二级页的「模型」一节里完成。 */
-          models={props.models}
-          /*
-           * **没生效的那些命令摆在插件页上。** 用户装了插件、命令
-           * 没出现，他会来这一页找答案——把答案放在他不会去的地方
-           * 等于没放。
-           */
-          commandRejections={props.pluginCommands.rejected}
-          pluginCommandsRead={props.pluginCommandsRead}
-          onRetryPluginCommands={props.onRetryPluginCommands}
-          {...connectorHandlers(props.actions)}
-        />
+      {pluginPage ? (
+        <section
+          hidden={configEntry !== undefined}
+          inert={configEntry !== undefined}
+          style={{ height: '100%', minHeight: 0 }}
+        >
+          <LazyPluginsPane
+            key="plugins"
+            bridge={props.bridge}
+            modes={resourceCollectionModesOf(catalogRoutes)}
+            onMode={(route) => dispatch({ type: 'route', route })}
+            page="plugins"
+            restoreFocusTo={lastConfigRef.current}
+            capabilities={props.capabilities}
+            {...(props.pluginCatalog === undefined ? {} : { pluginCatalog: props.pluginCatalog })}
+            onOpenPluginConfig={(pluginId) => dispatch({ type: 'open-plugin-config', pluginId })}
+            /* 卡片上的模型摘要读这份清单；指派在配置二级页的「模型」一节里完成。 */
+            models={props.models}
+            /*
+             * **没生效的那些命令摆在插件页上。** 用户装了插件、命令
+             * 没出现，他会来这一页找答案——把答案放在他不会去的地方
+             * 等于没放。
+             */
+            commandRejections={props.pluginCommands.rejected}
+            pluginCommandsRead={props.pluginCommandsRead}
+            onRetryPluginCommands={props.onRetryPluginCommands}
+            {...connectorHandlers(props.actions)}
+          />
+        </section>
       ) : null}
       {disabledRouteOf(props.pluginCatalog ?? [], state.route, catalogRoutes) ===
       undefined ? null : (
@@ -160,10 +184,13 @@ function hostPropsOf(
   navigation: ReturnType<typeof useSurfaceNavigation>,
   currentWorkspace: ListedWorkspace | undefined,
 ) {
-  const { state, dispatch } = props;
+  const { state } = props;
   const openConversation = (workspaceId: string, sessionId: string) => {
-    props.onSelectWorkspace(workspaceId);
-    dispatch({ type: 'select-session', sessionId });
+    return props.navigate({ route: 'transcript', workspaceId, sessionId }).then((accepted) => {
+      if (!accepted) {
+        throw new DOMException('已取消打开对话。', 'AbortError');
+      }
+    });
   };
   return {
     appearance: props.appearance,

@@ -1,0 +1,44 @@
+.menu {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.menu :global(.ant-btn) {
+  justify-content: flex-start;
+}
+
+.apps {
+  width: min(340px, calc(100vw - 48px));
+  max-height: min(560px, 70dvh);
+  overflow: auto;
+}
+.apps h3 {
+  margin: 12px 8px 6px;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.app:global(.ant-btn) {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  height: auto;
+  justify-content: flex-start;
+  padding: 12px 8px;
+  text-align: start;
+}
+.appCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  white-space: normal;
+}
+.appCopy strong {
+  font-weight: 500;
+}
+.appCopy small {
+  color: hsl(var(--muted-foreground));
+  line-height: 1.5;
+}

@@ -162,7 +162,10 @@ export async function runCli(
     const home =
       resolveHome(resolvedEnv, bootstrapDeps) ?? path.join(rest.homedir ?? os.homedir(), '.topos');
     const catalogRoot = resolvedEnv.TOPOS_PLUGIN_CATALOG_ROOT?.trim();
+    const installationContext = createProcessContext({ home });
     const plugins = await startFilesystemPluginRuntimeHost({
+      localRoot: path.join(home, 'plugins'),
+      installationDocs: installationContext.docs,
       ...(catalogRoot === undefined || catalogRoot === '' ? {} : { bundledRoot: catalogRoot }),
       // 插件伪造投影被守卫丢弃时在 stderr 留一行痕，不带事件载荷。
       onProjectionDropped: (notice) => {
@@ -178,8 +181,11 @@ export async function runCli(
           migrationContext.dispose();
         }
       },
-    });
+    }).finally(() => installationContext.dispose());
     try {
+      for (const diagnostic of plugins.diagnostics.filter((entry) => entry.source === 'local')) {
+        io.err(diagnostic.reason);
+      }
       const runEnv = runtimeEnvironment(resolvedEnv, plugins);
       const pluginGeneration = captureCliPluginGeneration(
         plugins.registry,

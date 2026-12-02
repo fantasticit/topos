@@ -14,6 +14,7 @@
     "types": ["node"],
     "jsx": "react-jsx",
     "paths": {
+      "@test-plugin/companions": ["../topos-plugin-companions/src/plugin.ts"],
       "@test-plugin/artifact": ["../topos-plugin-artifact/src/plugin.ts"],
       "@test-plugin/automation": ["../topos-plugin-automation/src/plugin.ts"],
       "@test-plugin/context": ["../topos-plugin-context/src/plugin.ts"],
@@ -97,7 +98,12 @@
         "../topos-plugin-wiki/src/image-understanding-slot.ts"
       ],
       "@topos/plugin-wiki/plugin": ["../topos-plugin-wiki/src/plugin.ts"],
-      "@topos/plugin-wiki": ["../topos-plugin-wiki/src/index.ts"]
+      "@topos/plugin-wiki": ["../topos-plugin-wiki/src/index.ts"],
+      "@/app/*": ["../topos-app/src/app/*"],
+      "@/features/*": ["../topos-app/src/features/*"],
+      "@/platform/*": ["../topos-app/src/platform/*"],
+      "@/shared/*": ["../topos-app/src/shared/*"],
+      "@/assets/*": ["../topos-app/src/assets/*"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -105,6 +111,14 @@
     "noEmit": true,
     "verbatimModuleSyntax": false
   },
-  "include": ["test", "vitest.config.ts", "vitest.browser.config.ts"],
+  "include": [
+    "test",
+    "vitest.config.ts",
+    "vitest.browser.config.ts",
+    "../topos-app/src/types/css-modules.d.ts",
+    "../topos-ui/src/vite-worker.d.ts",
+    "../topos-ui/src/styles.d.ts",
+    "../topos-app/src/shared/lib/vite-worker.d.ts"
+  ],
   "exclude": ["node_modules", "dist"]
 }
