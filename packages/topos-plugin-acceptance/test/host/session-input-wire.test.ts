@@ -126,13 +126,14 @@ describe('会话输入认领穿过真实激活', () => {
           expect(start).toHaveBeenCalledTimes(1);
 
           // 认领者收场：平台收回会话并放行队列，第二句带着排队时的私有状态再被认领。
+          // `settled` 先落收场记录、再放行，返回的是放行完成的承诺。
           claimer.setPhase(SESSION, 'idle');
-          claimer.settled(SESSION);
+          await claimer.settled(SESSION);
           await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
           expect(seen.at(-1)).toMatchObject({ fromQueue: true, input: { state: { order: 2 } } });
           expect(host.sessions.queueOf(SESSION.sessionId)).toEqual([]);
           claimer.setPhase(SESSION, 'idle');
-          claimer.settled(SESSION);
+          await claimer.settled(SESSION);
           expect(claimer.owns(SESSION)).toBe(false);
           bystander.adopt(SESSION);
           expect(bystander.owns(SESSION)).toBe(true);
