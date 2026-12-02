@@ -14,7 +14,6 @@ import type { PluginPresentOptions, PluginSessionPresenter } from '@topos/plugin
 
 import type { ExternalFileLibrary } from '../file-library.js';
 import { createExternalPresentation as createOwnedPresentation } from '../live-presentation.js';
-import type { ExternalPresentationRecoveryPort } from '../presentation-recovery.js';
 import type { ExternalTask } from '../task-types.js';
 import {
   createFileNoticeGate,
@@ -23,7 +22,6 @@ import {
 } from './file-notice.js';
 import type { ExternalFileProvenance } from './file-scope.js';
 import { publishExternalFile } from './output-files.js';
-import { restoreExternalTurnFooters } from '../turn-footer-recovery.js';
 import { presentationRunOf } from '../turn-runs.js';
 import type { ExternalOwnedRuntimeOptions, ExternalRuntimeBaseOptions } from './host-runtime.js';
 
@@ -118,20 +116,16 @@ export function presentationIo(options: ExternalSessionPresentationOptions) {
   };
 }
 
-/** 任务呈现状态机 + 恢复端口；宿主只交会话打开与呈现端口。 */
+/** 任务呈现状态机；宿主只交会话打开与呈现端口。 */
 export function createExternalSessionPresentation(options: ExternalSessionPresentationOptions) {
   const io = presentationIo(options);
-  const presentation = createOwnedPresentation({
+  return createOwnedPresentation({
     openSession: options.openSession,
     record: io.record,
     emit: io.emit,
     files: io.files,
     forgetFiles: io.forget,
   });
-  const recovery: ExternalPresentationRecoveryPort = {
-    restoreFooters: (task) => restoreExternalTurnFooters(task, options.openSession, io.record),
-  };
-  return { ...presentation, ...recovery };
 }
 
 function previewSkippedNotice(file: string, error: unknown): AgentEvent {
@@ -164,6 +158,5 @@ export function withSessionPresentation(
     ...host,
     observeExecution: presentation.observe,
     resultReady: presentation.complete,
-    presentationRecovery: presentation,
   };
 }

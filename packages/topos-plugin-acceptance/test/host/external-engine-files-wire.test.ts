@@ -106,8 +106,8 @@ it('引擎会话执行中呈现工具过程并入库文件，刷新回放后处�
     expect(
       rows.filter((row) => row.kind === 'file').map((row) => [row.pluginOwner, row.fileId]),
     ).toEqual([['@topos/plugin-artifact', entries[0]!.artifact.id]]);
-    const footers = rows.filter((row) => row.view?.placement === 'footer');
-    expect(footers).toHaveLength(1);
+    // 引擎轮次不再记用量脚注（耗时与处理记录由平台的运行记账承载）。
+    expect(rows.filter((row) => row.view?.placement === 'footer')).toEqual([]);
     expect(rows.filter((row) => row.speaker !== undefined)).toEqual([]);
     expect(
       rows.filter((row) => row.kind === 'text' && row.text?.includes('CODEX_REPLY') === true),

@@ -136,7 +136,6 @@ describe('用户运行时', () => {
       openSession: async (workspaceId, sessionId) =>
         openSessionContext(await open(workspaceId), { sessionId }),
       abortConversations: () => undefined,
-      recoveryFailed: () => undefined,
       emitWork: () => () => undefined,
       notify: () => undefined,
       audit: async () => undefined,

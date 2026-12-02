@@ -13,9 +13,7 @@ import type {
   Availability,
   ExternalAgentCatalog,
   ExternalCheck,
-  ExternalLog,
   ExternalProfile,
-  ExternalTaskView,
   LocalEnginesPort,
 } from '../model/types.js';
 
@@ -41,7 +39,6 @@ export function createLocalEnginesPort(
   client: SurfaceControlClient,
   workspaceId?: string,
 ): LocalEnginesPort {
-  const scope = workspaceId === undefined || workspaceId === '' ? {} : { workspaceId };
   const invoke = (method: string, params: Readonly<Record<string, unknown>> = {}) =>
     client.callControl(method, params);
   const platformCall = client.call?.bind(client);
@@ -61,35 +58,6 @@ export function createLocalEnginesPort(
           watch: (changed: () => void) =>
             subscribe(LOCAL_ENGINES_TASKS_TOPIC, changed, changed, () => undefined),
         }),
-    async inspect(sessionId, taskId) {
-      return (await invoke('local-engines.inspect', {
-        ...scope,
-        sessionId,
-        taskId,
-      })) as ExternalTaskView;
-    },
-    async tasks(sessionId) {
-      return (await invoke('local-engines.tasks', { ...scope, sessionId })) as ExternalTaskView[];
-    },
-    async input(sessionId, taskId, instructionId) {
-      return (await invoke('local-engines.input', {
-        ...scope,
-        sessionId,
-        taskId,
-        instructionId,
-      })) as string;
-    },
-    async logs(sessionId, taskId, after = 0) {
-      return (await invoke('local-engines.logs', {
-        ...scope,
-        sessionId,
-        taskId,
-        after,
-      })) as ExternalLog[];
-    },
-    async cancel(sessionId, taskId) {
-      await invoke('local-engines.cancel', { ...scope, sessionId, taskId });
-    },
   };
 }
 

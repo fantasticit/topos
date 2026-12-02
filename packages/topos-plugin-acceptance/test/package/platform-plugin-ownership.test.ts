@@ -144,7 +144,7 @@ const REMOVED_OWNER_IDENTIFIERS: Readonly<Record<string, readonly string[]>> = {
   ],
   /*
    * 2026-12-02 用户裁决整包删除、由本机编程助手插件替换。只冻结只属于它的标识；
-   * `task-details` / `turn-footer` / `grant-row` 等界面 id 由替换它的插件沿用，不在此列。
+   * `grant-row` 等界面 id 由替换它的插件沿用，不在此列。
    */
   '@topos/plugin-external-agent': [
     '@topos/plugin-external-agent',

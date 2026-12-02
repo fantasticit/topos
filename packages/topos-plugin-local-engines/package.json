@@ -215,25 +215,6 @@
           "settingsPlacement": "plugin"
         },
         {
-          "id": "task-details",
-          "title": "运行详情",
-          "icon": "list-checks",
-          "slot": "conversation-overlay",
-          "layout": "panel",
-          "lifecycle": "runtime",
-          "entry": "dist/surface-app/details.html",
-          "launch": "surface"
-        },
-        {
-          "id": "turn-footer",
-          "title": "本轮执行信息",
-          "icon": "bot",
-          "slot": "transcript-card",
-          "layout": "inline",
-          "lifecycle": "runtime",
-          "entry": "dist/surface-app/turn.html"
-        },
-        {
           "id": "grant-row",
           "title": "授权范围",
           "icon": "shield-check",

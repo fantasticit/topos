@@ -29,13 +29,11 @@ export const LOCAL_ENGINES_INPUT_TRANSFORM = 'local-engines-mention';
 export const LOCAL_ENGINES_LIFECYCLE = 'local-engines-runtime';
 
 /**
- * 清单里每一块界面对应的构建产物：设置页是与平台同文档的嵌入式入口，其余三块各一张隔离页面
- * （`vite.surface.config.ts` 的入口名）。
+ * 清单里每一块界面对应的构建产物：设置页是与平台同文档的嵌入式入口，输入框底部的恢复行是一张
+ * 隔离页面（`vite.surface.config.ts` 的入口名）。
  */
 const SURFACE_ENTRIES = [
   [SURFACE_IDS.settings, 'dist/surface-app/embedded.js'],
-  [SURFACE_IDS.taskDetails, 'dist/surface-app/details.html'],
-  [SURFACE_IDS.turnFooter, 'dist/surface-app/turn.html'],
   [SURFACE_IDS.grantRow, 'dist/surface-app/grant.html'],
 ] as const;
 

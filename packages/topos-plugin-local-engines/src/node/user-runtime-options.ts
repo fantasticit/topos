@@ -115,7 +115,5 @@ export function externalUserRuntimeOptions(
       openSessionContext(await access.openWorkspace(workspaceId), { sessionId }),
     emitWork: workEmitter(presenter),
     audit: (task, action, outcome) => access.audit(externalAuditEvent(task, action, outcome)),
-    recoveryFailed: (taskId, error) =>
-      process.stderr.write(`外部任务 ${taskId} 的文件与过程恢复未完成：${String(error)}\n`),
   };
 }

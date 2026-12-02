@@ -58,12 +58,3 @@ export function useWorkspaceId(
   }, [client, pulse]);
   return workspaceId;
 }
-
-/** 打开本插件自己的详情面板；打不开就算了（平台此刻不在会话页）。 */
-export function openTaskDetails(
-  client: Pick<PluginSurfaceClient, 'call'>,
-  surface: string,
-  input: Readonly<Record<string, unknown>>,
-): void {
-  void client.call('surface.openPanel', { surface, input }).catch(() => undefined);
-}

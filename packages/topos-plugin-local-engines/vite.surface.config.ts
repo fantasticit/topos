@@ -6,7 +6,7 @@ import { embeddedSurfaceBuild } from '../../tools/vite-embedded-surface.mjs';
 
 const packageRoot = fileURLToPath(new URL('.', import.meta.url));
 /** 隔离界面每块一张页面（与清单里 `declares.surfaces[].entry` 一一对应；设置页走嵌入式入口）。 */
-const ENTRIES = ['details', 'turn', 'grant'];
+const ENTRIES = ['grant'];
 
 export default defineConfig(({ mode }) =>
   mode === 'embedded'

@@ -5,10 +5,6 @@ import { createExternalAdapters, disposeExternalAdapters } from '../adapters.js'
 import { createExternalFileLibrary, type ExternalFileLibrary } from '../file-library.js';
 import { createDirectSubmitter } from '../direct.js';
 import {
-  recoverExternalPresentation,
-  type ExternalPresentationRecoveryPort,
-} from '../presentation-recovery.js';
-import {
   cleanupExternalResources,
   cleanupExternalResourcesConcurrently,
   createExternalRecovery,
@@ -54,15 +50,12 @@ export interface ExternalOwnedRuntimeOptions extends ServicePorts {
     | undefined;
   readonly openWorkspace: (workspaceId: string) => Promise<WorkspaceContext>;
   readonly abortConversations: () => void | Promise<void>;
-  readonly recoveryFailed: (taskId: string, error: unknown) => void;
-  /** 会话呈现由本插件经平台呈现端口自建（`session-presentation.ts`）；缺席即不恢复过程帧。 */
-  readonly presentationRecovery?: ExternalPresentationRecoveryPort | undefined;
 }
 
 /** 呈现之外的全部端口：本插件拼上会话输入（`session-input/`）之后交给呈现那一层。 */
 export type ExternalRuntimeBaseOptions = Omit<
   ExternalOwnedRuntimeOptions,
-  'observeExecution' | 'resultReady' | 'presentationRecovery'
+  'observeExecution' | 'resultReady'
 >;
 
 /**
@@ -176,14 +169,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     },
     audit: options.audit,
   });
-  const presentationRecovery = options.presentationRecovery;
-  const recovery = createExternalRecovery(() =>
-    presentationRecovery === undefined
-      ? service.manager.recover()
-      : recoverExternalPresentation(service.manager, presentationRecovery, (task, error) =>
-          options.recoveryFailed(task.id, error),
-        ),
-  );
+  const recovery = createExternalRecovery(() => service.manager.recover());
   let quiescing: Promise<void> | undefined;
   let closing: Promise<void> | undefined;
   const quiesce = (): Promise<void> => {

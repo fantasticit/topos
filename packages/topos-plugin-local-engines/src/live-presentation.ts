@@ -1,7 +1,6 @@
 import type { SessionContext } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
 import { externalFilePaths } from './file-message.js';
-import { externalTurnFooterEvent } from './conversation-message.js';
 import { createProviderPresentation, providerEventThought } from './presentation.js';
 import { isEngineProfile } from './engine/engines.js';
 import type { ProviderEvent, ProviderResult } from './ports.js';
@@ -60,10 +59,6 @@ export function createExternalPresentation(options: ExternalPresentationOptions)
         return;
       }
       const view = viewOf(task, event.instructionId);
-      if (event.kind === 'input') {
-        await options.record(task, [externalTurnFooterEvent(task, view.instruction)]);
-        return;
-      }
       if (event.kind === 'result') {
         view.status = (event.data as ProviderResult).status ?? 'failed';
         return;
@@ -84,10 +79,9 @@ export function createExternalPresentation(options: ExternalPresentationOptions)
 
 function isPresentationEvent(
   event: TaskEvent,
-): event is TaskEvent & { kind: 'input' | 'provider' | 'result'; instructionId: string } {
+): event is TaskEvent & { kind: 'provider' | 'result'; instructionId: string } {
   return (
-    (event.kind === 'provider' || event.kind === 'result' || event.kind === 'input') &&
-    event.instructionId !== undefined
+    (event.kind === 'provider' || event.kind === 'result') && event.instructionId !== undefined
   );
 }
 
