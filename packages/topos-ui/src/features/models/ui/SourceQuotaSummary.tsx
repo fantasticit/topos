@@ -2,18 +2,20 @@
  * Q02：输入区底部的当前来源额度摘要，点开为锚定的「订阅额度」详情。
  *
  * 同一个数字同一时刻只出现一处：模型菜单打开时（`hidden`）摘要整块让位给组头；详情打开时
- * 触发器改说「订阅额度」，数字只留在详情里。非有效态一律用替代文字，不显示 0%。
+ * 触发器改说「订阅额度」，数字只留在详情里。尚未更新时用替代文字，不显示 0%；暂不可用与
+ * 不提供订阅额度时整块不摆（判据 `quotaShownInSummary`）。
  * 键盘：触发器可聚焦，回车 / 空格开合，Esc 关闭；详情不含可聚焦元素，焦点始终在触发器上。
  */
 import { Popover } from 'antd';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { ActionButton } from '../../../v6.js';
 import {
+  QUOTA_STALE_TEXT,
   QUOTA_TITLE,
   quotaCapturedText,
   quotaRemainingText,
   quotaResetText,
-  quotaStateText,
+  quotaShownInSummary,
   type EffectiveQuota,
 } from '../model/source-quota.js';
 import { QuotaBar } from './SourceQuotaMeter.js';
@@ -67,7 +69,7 @@ function Detail(props: SummaryProps & { readonly id: string }) {
           )}
         </>
       ) : (
-        <p>{quotaStateText(quota.state === 'available' ? 'unavailable' : quota.state)}</p>
+        <p>{QUOTA_STALE_TEXT}</p>
       )}
     </div>
   );
@@ -81,7 +83,7 @@ function summaryLabel(props: SummaryProps, open: boolean) {
   return quota.state === 'available' && quota.remainingPercent !== undefined ? (
     <Remaining sourceTitle={props.sourceTitle} percent={quota.remainingPercent} />
   ) : (
-    <span>{quotaStateText(quota.state === 'available' ? 'unavailable' : quota.state)}</span>
+    <span>{QUOTA_STALE_TEXT}</span>
   );
 }
 
@@ -95,6 +97,9 @@ export function SourceQuotaSummary(props: SummaryProps) {
       setRequested(false);
     }
   };
+  if (!quotaShownInSummary(props.quota)) {
+    return null;
+  }
   return (
     <div className={styles.summary} data-quota-summary hidden={props.hidden}>
       {props.hidden ? null : (
