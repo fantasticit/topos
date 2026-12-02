@@ -4,7 +4,6 @@ import { thinkingSelectionError } from '@/features/conversation/model/composer/t
 import { withEnginePermission } from '@/features/conversation/model/composer/engine-permission.js';
 import { ComposerAddressScope, useEngineComposerPermission } from './engine-permission-context.js';
 import { TaskModelQuotaScope, useTaskModelChoice } from '@/features/models/application/index.js';
-import { ComposerSourceQuota } from './ComposerSourceQuota.js';
 /**
  * 输入框那一坞：定位（居中 / 贴底 / 不在场）、它旁边那条失败提示、以及输入框本身。
  *
@@ -295,7 +294,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
          */}
         {props.queue === undefined ? null : <ComposerQueue {...props.queue} />}
         <ComposerToolbarProvider>
-          <TaskModelQuotaScope value={choice.scope} busy={runInFlight(props.current?.phase)}>
+          <TaskModelQuotaScope value={choice.scope}>
             <AppComposer
               modelReady={composerModelReady(
                 props.models,
@@ -370,12 +369,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                 notes.current = new Map();
               }}
               addonsTop={props.addonsTop}
-              addonsBottom={
-                <>
-                  {props.addonsBottom}
-                  <ComposerSourceQuota />
-                </>
-              }
+              addonsBottom={props.addonsBottom}
               busy={runInFlight(props.current?.phase)}
               activity={props.activity}
               onStop={props.onStop}

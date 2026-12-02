@@ -27,7 +27,7 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
   );
   const state = useModelSettings(run, bridge !== undefined);
   const engines = useSessionEngineModels(bridge, scope?.workspaceId ?? '');
-  // 只在输入坞里有：组头额度（Q01）与底部摘要共享账本和「菜单开没开」。
+  // 只在输入坞里有：组头额度（Q01），菜单打开时拉一次。
   const quota = useSourceQuotaScope();
   const selection = scope?.selection ?? props.selection;
   const groups = state.settings?.groups.map((group) => ({
@@ -70,7 +70,6 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
           ? undefined
           : (row) => <SourceQuotaMeter quota={quota.quotaFor(row, Date.now())} />
       }
-      onMenuOpenChange={quota?.setMenuOpen}
       engineModels={props.engineModels ?? engines.models}
       hiddenProfileIds={state.settings?.hiddenProfileIds ?? props.hiddenProfileIds}
       sourceOrder={state.settings?.sourceOrder ?? props.sourceOrder}

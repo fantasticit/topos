@@ -1,8 +1,8 @@
 /**
- * P2-8 浏览器夹具：真实模型菜单（app 薄封装 + 平台下拉）与输入坞底部的来源额度摘要（Q01 / Q02）。
+ * P2-8 浏览器夹具：真实模型菜单（app 薄封装 + 平台下拉）里引擎来源组头的额度（Q01）；输入区底部
+ * 的额度摘要（Q02）已移除（2026-12-02 用户）。
  * 查询参数：`scheme=light|dark`、`state=available|stale|unavailable|not-subscription`、
- * `motion=reduce`、`long`（超长来源名）。`unavailable` 与 `not-subscription` 时底部摘要与组头都不摆，
- * 页面上只剩模型触发器（2026-12-02 收尾修正）。
+ * `motion=reduce`、`long`（超长来源名）。只有 `available` 时组头摆额度。
  * 只用中性样本（示例插件甲、示例来源甲 / 乙）；宿主桥是假的，只答模型设置、引擎列表与额度。
  */
 import 'antd/dist/reset.css';
@@ -16,7 +16,6 @@ import {
   rememberTaskModel,
   useTaskModelChoice,
 } from '@/features/models/application/index.js';
-import { ComposerSourceQuota } from '@/features/conversation/ui/composer/ComposerSourceQuota.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
@@ -96,6 +95,9 @@ const bridge: HostBridge = {
       return { models: rows, failures: [] };
     }
     if (method === 'session.engines.quota') {
+      // 浏览器用例据它判断额度读取有没有发生、发生了几次。
+      const root = document.documentElement.dataset;
+      root['p28QuotaCalls'] = String(Number(root['p28QuotaCalls'] ?? '0') + 1);
       return {
         quotas: [{ owner: OWNER, engineId: 'engine-a', sourceId: 'source-a', ...snapshot }],
         failures: [],
@@ -120,7 +122,7 @@ rememberTaskModel(bridge, 'w', 's', {
 function Composer() {
   const scope = useTaskModelChoice('w', 's');
   return (
-    <TaskModelQuotaScope value={scope} busy={false}>
+    <TaskModelQuotaScope value={scope}>
       <div data-p28-composer>
         <div data-p28-toolbar>
           <ComposerModel
@@ -130,7 +132,6 @@ function Composer() {
             onConfigure={() => undefined}
           />
         </div>
-        <ComposerSourceQuota />
       </div>
     </TaskModelQuotaScope>
   );
