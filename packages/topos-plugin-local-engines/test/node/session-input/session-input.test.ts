@@ -59,8 +59,8 @@ function fakeControl(
       return () => stops.delete(session.sessionId);
     },
     publishQueue: (session, items) => void calls.push(['publishQueue', session.sessionId, items]),
-    async settled(session) {
-      calls.push(['settled', session.sessionId]);
+    async settled(session, settlement) {
+      calls.push(['settled', session.sessionId, settlement]);
       owned.delete(session.sessionId);
     },
   };
@@ -139,6 +139,14 @@ function contextOf(text: string, overrides: Partial<PluginSessionInputContext> =
   } satisfies PluginSessionInputContext;
 }
 
+/** 点了本插件引擎行的一句（按轮执行只认领这种，旧的持有会话除外）。 */
+function engineContextOf(text: string) {
+  const { engineId, ref, permission } = CODEX_MODEL;
+  return contextOf(text, {
+    input: { id: 'i1', text, at: 1, preapproved: false, engine: { engineId, ref, permission } },
+  });
+}
+
 describe('认领路由', () => {
   it('没有绑定、没有 @：不认领，交回平台', async () => {
     const { inputs } = await setup();
@@ -176,7 +184,7 @@ describe('固定引擎会话的两段式认领', () => {
       engineModel: CODEX_MODEL,
     });
 
-    const abandoned = await inputs.claim(contextOf('第一句'));
+    const abandoned = await inputs.claim(engineContextOf('第一句'));
     expect(abandoned.kind).toBe('claimed');
     expect(sent).toEqual([]);
     if (abandoned.kind === 'claimed') {
@@ -185,7 +193,7 @@ describe('固定引擎会话的两段式认领', () => {
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     expect(sent).toEqual([]);
 
-    const claimed = await inputs.claim(contextOf('第二句'));
+    const claimed = await inputs.claim(engineContextOf('第二句'));
     expect(sent).toEqual([]);
     if (claimed.kind === 'claimed') {
       claimed.start();
@@ -225,6 +233,61 @@ describe('任务状态汇报', () => {
     other.control.refuseAdopt();
     other.inputs.observe(taskOf());
     expect(other.control.calls).toEqual([['adopt', 'parent']]);
+  });
+
+  it('按轮认领的一轮：帧归平台给的轮次；任务收场先落空闲再交还平台，状态照实汇报', async () => {
+    const submit = vi.fn(async (...args: unknown[]) => {
+      await (args[2] as () => Promise<unknown>)();
+      return taskOf();
+    });
+    const { inputs, docs, fixture, control, presenter } = await setup({ submit } as never);
+    await bindExternalSession(docs, {
+      engine: 'external',
+      userId: 'local',
+      workspaceId: 'workspace',
+      sessionId: 'parent',
+      agent: 'engine:codex',
+      project: fixture.root,
+      engineModel: CODEX_MODEL,
+    });
+    const claimed = await inputs.claim(
+      contextOf('交给引擎', {
+        turn: { runId: 'turn-7' },
+        input: {
+          id: 'i7',
+          text: '交给引擎',
+          at: 1,
+          preapproved: false,
+          engine: { engineId: 'codex', ref: CODEX_MODEL.ref, permission: 'ask-outside' },
+        },
+      }),
+    );
+    if (claimed.kind === 'claimed') {
+      claimed.start();
+    }
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const current = { id: 'ins-1', inputId: 'i7', text: '交给引擎', workId: 'w', at: 1 };
+    inputs.observe(taskOf({ current }), { kind: 'text', text: '增量' } as never);
+    expect(presenter.calls.at(-1)?.[2]).toMatchObject({ runId: 'turn-7' });
+
+    for (const [status, settlement] of [
+      ['completed', 'ok'],
+      ['failed', 'error'],
+      ['cancelled', 'interrupted'],
+    ] as const) {
+      control.own('parent');
+      control.calls.length = 0;
+      inputs.observe(taskOf({ status, lastInstruction: current }));
+      expect(control.calls.map((call) => call.slice(0, 3))).toEqual([
+        ['publishQueue', 'parent', []],
+        ['setPhase', 'parent', 'idle'],
+        ['settled', 'parent', { status: settlement }],
+      ]);
+    }
+    // 交还之后的迟到通知不把会话接管回来。
+    control.calls.length = 0;
+    inputs.observe(taskOf({ status: 'completed' }));
+    expect(control.calls).toEqual([]);
   });
 });
 

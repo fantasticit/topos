@@ -1,14 +1,13 @@
 /**
- * **P1-e 首句即绑定。** 用户在模型菜单里选了本插件的引擎行，平台把选择（`input.engine`）只交给
- * 本插件：没有绑定时以首句落绑定（执行目录 = 工作区根、不建隔离目录）并整会话持有；已有用户消息
- * 的会话一律拒，什么都不写。空会话判据对齐宿主（看有无 `user.message`，不看记录条数），
- * 对应 `slices/p1-0.md` §3 的 E1–E9。
+ * **按轮执行的引擎绑定（原 P1-e 首句即绑定）。** 用户在模型菜单里选了本插件的引擎行，平台把选择
+ * （`input.engine`）只交给本插件：没有绑定时落绑定（执行目录 = 工作区根、不建隔离目录），已有对话的
+ * 会话也一样；按轮认领、不持有会话。换引擎时按「会话 × 引擎」各留一份任务，换回来续接原任务。
  */
 import { realpath } from 'node:fs/promises';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { sessionHolderOf } from '@topos/core';
+import { sessionHolderEvent, sessionHolderOf } from '@topos/core';
 import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
 import type {
   PluginSessionAnswer,
@@ -18,6 +17,7 @@ import type {
 } from '@topos/plugin-node-api';
 
 import { bindExternalSession, readExternalBinding } from '@/session-binding.js';
+import { EXTERNAL_AGENT_PLUGIN_ID } from '@/session-events.js';
 import type { ExternalTask } from '@/task-types.js';
 import type { ExternalHostFacade } from '@/node/host-runtime.js';
 import {
@@ -31,6 +31,11 @@ const SESSION: PluginSessionRef = { sessionId: 'parent', workspaceId: 'workspace
 const CODEX: PluginSessionEngineSelection = {
   engineId: 'codex',
   ref: 'codex:gpt-test',
+  permission: 'ask-outside',
+};
+const CLAUDE: PluginSessionEngineSelection = {
+  engineId: 'claude-cli',
+  ref: 'claude-cli:sonnet',
   permission: 'ask-outside',
 };
 
@@ -109,11 +114,12 @@ function contextOf(
 const started = { type: 'session.started' as const, sessionId: 'parent', at: 1 };
 
 describe('首句即绑定', () => {
-  it('E1：日志只有 session.started 的新会话，首句绑定并整会话持有；执行目录为工作区根', async () => {
+  it('E1：新会话首句落绑定并按轮认领（不持有会话）；执行目录为工作区根', async () => {
     const { inputs, fixture, binding } = await setup();
     await fixture.owner.log.append([started]);
     const claim = await inputs.claim(contextOf(CODEX));
-    expect(claim).toMatchObject({ kind: 'claimed', holdSession: true });
+    expect(claim).toMatchObject({ kind: 'claimed' });
+    expect(claim).not.toHaveProperty('holdSession');
     expect(await binding()).toMatchObject({
       project: await realpath(fixture.root),
       engineModel: {
@@ -131,12 +137,12 @@ describe('首句即绑定', () => {
     expect((await binding())?.engineModel?.engineId).toBe('codex');
   });
 
-  it('E3：已有用户消息的会话拒绝，不写绑定、不追加任何日志', async () => {
+  it('E3：已有主模型对话的会话照样按轮认领并落绑定，不追加任何日志', async () => {
     const { inputs, fixture, binding } = await setup();
     await fixture.owner.log.append([started, { type: 'user.message', text: '先前的对话', at: 2 }]);
     const before = (await fixture.owner.log.records()).length;
-    await expect(inputs.claim(contextOf(CODEX))).rejects.toThrow();
-    expect(await binding()).toBeUndefined();
+    await expect(inputs.claim(contextOf(CODEX))).resolves.toMatchObject({ kind: 'claimed' });
+    expect((await binding())?.engineModel?.engineId).toBe('codex');
     expect(await fixture.owner.log.records()).toHaveLength(before);
   });
 
@@ -163,7 +169,6 @@ describe('首句即绑定', () => {
     await fixture.owner.log.append([{ type: 'user.message', text: '第一句', at: 2 }]);
     await expect(inputs.claim(contextOf(CODEX, '第二句'))).resolves.toMatchObject({
       kind: 'claimed',
-      holdSession: true,
     });
   });
 
@@ -179,13 +184,71 @@ describe('首句即绑定', () => {
     expect(await binding()).toBeUndefined();
   });
 
-  it('引擎会话里换了模型或引擎：拒绝替换', async () => {
-    const { inputs } = await setup();
+  it('按轮换引擎：换出的引擎连同任务收起，换回来取回原任务续接；同一引擎换模型留在原任务', async () => {
+    const { inputs, docs, binding } = await setup();
     await inputs.claim(contextOf(CODEX));
-    await expect(inputs.claim(contextOf({ ...CODEX, ref: 'codex:other' }))).rejects.toThrow();
+    await bindExternalSession(docs, { ...(await binding())!, taskId: 'task-codex' });
+
+    await inputs.claim(contextOf(CLAUDE));
+    expect(await binding()).toMatchObject({
+      engineModel: { engineId: 'claude-cli', model: 'sonnet' },
+      engines: { codex: { taskId: 'task-codex', engineModel: { model: 'gpt-test' } } },
+    });
+    expect(await binding()).not.toHaveProperty('taskId');
+    await bindExternalSession(docs, { ...(await binding())!, taskId: 'task-claude' });
+
+    await inputs.claim(contextOf({ ...CODEX, ref: 'codex:other' }));
+    const back = await binding();
+    expect(back).toMatchObject({
+      taskId: 'task-codex',
+      engineModel: { engineId: 'codex', model: 'other' },
+      engines: { 'claude-cli': { taskId: 'task-claude' } },
+    });
+    expect(back?.engines).not.toHaveProperty('codex');
+  });
+
+  it('换出的引擎的任务补记绑定：不改最近一轮的引擎', async () => {
+    const { inputs, docs, binding } = await setup();
+    await inputs.claim(contextOf(CODEX));
+    await bindExternalSession(docs, { ...(await binding())!, taskId: 'task-codex' });
+    await inputs.claim(contextOf(CLAUDE));
+    const switched = (await binding())!;
+    await bindExternalSession(docs, {
+      engine: 'external',
+      userId: 'local',
+      workspaceId: 'workspace',
+      sessionId: 'parent',
+      agent: 'stale-agent',
+      project: switched.project,
+      taskId: 'task-codex',
+    });
+    expect(await binding()).toEqual(switched);
+  });
+
+  it('引擎这一轮还在跑或平台队列里压着话：交平台排队，不换绑定', async () => {
+    const { inputs, binding } = await setup();
+    for (const busy of [{ phase: 'running' as const }, { backlog: true }]) {
+      await expect(inputs.claim({ ...contextOf(CODEX), ...busy })).resolves.toEqual({
+        kind: 'queued',
+        state: {},
+      });
+    }
+    expect(await binding()).toBeUndefined();
     await expect(
-      inputs.claim(contextOf({ engineId: 'claude-cli', ref: 'claude-cli:x', permission: 'full' })),
-    ).rejects.toThrow();
+      inputs.claim({ ...contextOf(CODEX), phase: 'running', fromQueue: true }),
+    ).resolves.toMatchObject({ kind: 'claimed' });
+  });
+
+  it('按轮会话里没点引擎的一句交回平台；旧的整会话持有会话里照旧认领', async () => {
+    const { inputs, fixture } = await setup();
+    await inputs.claim(contextOf(CODEX));
+    await expect(inputs.claim(contextOf(undefined, '换回主模型'))).resolves.toEqual({
+      kind: 'unclaimed',
+    });
+    await fixture.owner.log.append([sessionHolderEvent(EXTERNAL_AGENT_PLUGIN_ID, 3)]);
+    await expect(inputs.claim(contextOf(undefined, '持有会话里的下一句'))).resolves.toMatchObject({
+      kind: 'claimed',
+    });
   });
 
   it('召唤或同伴建的旧绑定不被引擎选择改写', async () => {
@@ -242,6 +305,40 @@ describe('会话展示', () => {
         label: 'Codex',
       },
     });
+  });
+
+  it('最近一轮是主模型答的不投 engineBinding；本插件认领的一轮收场后再投', async () => {
+    const { inputs, fixture } = await setup();
+    await inputs.claim(contextOf(CODEX));
+    const project = () =>
+      externalSessionProjection(() => inputs).project({
+        runtime: fixture.owner.workspace.process,
+        userId: 'local',
+        extensionSlots: { consumers: () => [] } as never,
+        session: SESSION,
+      });
+    const usage = {
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      turns: 0,
+      wallMs: 1,
+    };
+    await fixture.owner.log.append([{ type: 'run.model', runId: 'r1', model: 'm', at: 2 }]);
+    expect(await project()).not.toHaveProperty('engineBinding');
+    await fixture.owner.log.append([
+      {
+        type: 'run.settled',
+        runId: 'turn-2',
+        status: 'ok',
+        usage,
+        steps: 0,
+        claimedBy: EXTERNAL_AGENT_PLUGIN_ID,
+        at: 3,
+      },
+    ]);
+    expect(await project()).toMatchObject({ engineBinding: { engineId: 'codex' } });
   });
 
   it('召唤与同伴建的旧绑定不投 engineBinding（输入区照旧收起）', async () => {

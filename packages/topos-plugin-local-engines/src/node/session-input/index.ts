@@ -29,6 +29,8 @@ import { EXTERNAL_AGENT_PLUGIN_ID } from '../../session-events.js';
 import { readExternalBinding, type ExternalSessionBinding } from '../../session-binding.js';
 import type { ExternalTask } from '../../task-types.js';
 import { bindingForRoutedInput, createBoundSessionInputs } from './bound-session.js';
+import { heldByThisPlugin, sessionBusy } from './claim-gate.js';
+import { lastTurnRanHere } from './last-turn.js';
 import { createExternalSessionInputContext, type ExternalSessionInputPorts } from './context.js';
 import { enginePermissionPort } from './engine-permission.js';
 import { publishHeldQueues } from './held-queues.js';
@@ -44,7 +46,13 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
   const sourceChanged = createSessionSourceNotifier(ports.userId, ports.onSessionSourceChanged);
   return Object.freeze({
     async claim(context: PluginSessionInputContext): Promise<PluginSessionInputClaim> {
-      // 选了本插件的引擎行：没有绑定就以这一句落模型优先绑定（首句即绑定）。
+      if (context.input.engine === undefined && !(await heldByThisPlugin(host, context.session))) {
+        return { kind: 'unclaimed' };
+      }
+      if (sessionBusy(context)) {
+        return { kind: 'queued', state: {} };
+      }
+      // 选了本插件的引擎行：没有绑定就落一份，换了引擎或模型就换用所选的（按轮执行）。
       const binding = await bindingForRoutedInput(host, context.session, context.input.engine);
       return binding?.engineModel === undefined
         ? { kind: 'unclaimed' }
@@ -63,6 +71,13 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
     },
     /** 引擎会话执行方经平台申请越界权限（`engine-permission.ts`）。 */
     permissionFor: (task: ExternalTask) => enginePermissionPort(host, task),
+    /** 按轮执行：最近一轮是不是本插件的引擎跑的（会话展示据此决定投不投引擎绑定）。 */
+    async lastTurnRanHere(session: PluginSessionRef): Promise<boolean> {
+      const runtime = ports.runtime();
+      await runtime.ready;
+      const owner = await runtime.openSession(session.workspaceId, session.sessionId);
+      return lastTurnRanHere(await owner.log.records());
+    },
     sessionExecutor: (session: PluginSessionRef) =>
       sessionExecutorOf(ports.docs, ports.userId, session, async () => {
         const runtime = ports.runtime();
@@ -138,7 +153,27 @@ function engineBindingOf(binding: ExternalSessionBinding | undefined) {
   };
 }
 
-/** 固定引擎会话不能被当成空白会话复用。 */
+/**
+ * 投给界面的引擎绑定只在最近一轮是本插件的引擎跑的时候给：按轮执行的会话里最近一轮若是主模型
+ * 答的，打开会话不该把下拉恢复成引擎。日志读不出时照旧给（宁可多恢复一次，不丢掉选择）。
+ */
+async function recentEngineBinding(
+  binding: ExternalSessionBinding | undefined,
+  inputs: ExternalSessionInputs | undefined,
+  session: PluginSessionRef,
+) {
+  const engineBinding = engineBindingOf(binding);
+  if (engineBinding === undefined || inputs === undefined) {
+    return engineBinding;
+  }
+  try {
+    return (await inputs.lastTurnRanHere(session)) ? engineBinding : undefined;
+  } catch {
+    return engineBinding;
+  }
+}
+
+/** 引擎会话不能被当成空白会话复用。 */
 export function externalSessionProjection(
   inputsOf: (userId: string) => ExternalSessionInputs | undefined,
   icons: readonly { readonly id: string; readonly src: string }[] = [],
@@ -147,7 +182,7 @@ export function externalSessionProjection(
     async project(context) {
       const session = context.session;
       const { bound, binding } = await boundOf(context.runtime.docs, context.userId, session);
-      const engineBinding = engineBindingOf(binding);
+      const engineBinding = await recentEngineBinding(binding, inputsOf(context.userId), session);
       let executor: SessionExecutor | undefined;
       try {
         executor = await inputsOf(context.userId)?.sessionExecutor(session);

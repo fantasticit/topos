@@ -1,13 +1,13 @@
 /**
- * **首句即绑定**（模型优先）：用户在模型菜单里选了本插件的引擎行，平台把选择交给本插件
- * （`PluginSessionInput.engine`）。没有绑定时以这一句落一份模型优先绑定，之后整条会话由本插件持有。
+ * **按轮执行的引擎绑定**（模型优先）：用户在模型菜单里选了本插件的引擎行，平台把选择交给本插件
+ * （`PluginSessionInput.engine`），这一句由所选引擎执行。会话归属不变：已有对话的会话（主模型或
+ * 别的引擎答过）照样能点，历史由投递包补给引擎（`task-input.ts`）。
  *
- * - 空会话判据与宿主一致：**日志里没有 `user.message`**（`topos-host/src/session-empty.ts`）。新会话
- *   可能已有 `session.started`，按记录条数判会误拒（`slices/p1-0.md` §3 E1）。认领时本句尚未写入
- *   日志，所以不会把自己算进去。
+ * - 没有绑定时以这一句落一份模型优先绑定；已有绑定时换用所选引擎（会话 × 引擎各留一份任务，
+ *   `session-binding.ts` 的 `activateEngine`），同一引擎换模型留在原任务上。
  * - 执行目录是工作区根（经平台交来的会话上下文取，不自拼路径），不建隔离目录（用户裁决：直接在
  *   工作区改）。
- * - **不自写归属事实**：认领结果带 `holdSession`，归属由平台写且只写一次（E6）。
+ * - **不写归属事实**：按轮认领，不要求平台持有会话。
  * - 调用方须在会话提交锁内调用，并发的两句首句因此只落一份绑定（E7）。
  */
 import { realpath, stat } from 'node:fs/promises';
@@ -17,15 +17,13 @@ import type { PluginSessionRef } from '@topos/plugin-node-api';
 
 import { engineProfile, externalEngineOf, modelOfRef } from '../../engine/engines.js';
 import {
+  activateEngine,
   bindExternalSession,
   BINDING_NOT_REPLACEABLE,
   readExternalBinding,
   type ExternalSessionBinding,
 } from '../../session-binding.js';
 import type { ExternalSessionInputContext } from './context.js';
-
-/** 已有原生会话的会话不能再换引擎：只能新开一条。 */
-export const SESSION_NOT_EMPTY = '已有原生会话不能切换执行引擎，请创建新会话。';
 
 /** 选择本身不成立（不认识的引擎、引用与引擎不符、引擎不支持的档位）：沿用「不能替换」那一句拒收。 */
 function invalidSelection(): never {
@@ -63,8 +61,8 @@ export function engineModelOf(selection: PluginSessionEngineSelection) {
 }
 
 /**
- * 认领时的绑定快照（在会话提交锁内）：没有引擎选择就原样返回；有选择而没有绑定就首句绑定；
- * 已有绑定则引擎与模型必须一致（召唤与同伴建的旧绑定不被引擎选择改写）。
+ * 认领时的绑定快照（在会话提交锁内）：没有引擎选择就原样返回；有选择而没有绑定就落一份绑定；
+ * 已有绑定而所选引擎或模型不同就换用所选的（按轮执行）。没有 `engineModel` 的旧绑定不被引擎选择改写。
  */
 export async function routedEngineBinding(
   host: ExternalSessionInputContext,
@@ -78,14 +76,21 @@ export async function routedEngineBinding(
   if (binding === undefined) {
     return bindEngineModelSession(host, session, selection);
   }
-  const { engineModel } = engineModelOf(selection);
-  if (
-    binding.engineModel?.engineId !== engineModel.engineId ||
-    binding.engineModel.model !== engineModel.model
-  ) {
+  const { engine, engineModel } = engineModelOf(selection);
+  if (binding.engineModel === undefined) {
     throw new Error(BINDING_NOT_REPLACEABLE);
   }
-  return binding;
+  if (
+    binding.engineModel.engineId === engineModel.engineId &&
+    binding.engineModel.model === engineModel.model
+  ) {
+    return binding;
+  }
+  // 换引擎或换模型：档位仍按这一句确认送出后再写回（`retargetEnginePermission`），这里沿用绑定上的。
+  return activateEngine(host.docs, binding, {
+    agent: engineProfile(engine, engineModel.model).id,
+    engineModel: { ...engineModel, permission: binding.engineModel.permission },
+  });
 }
 
 /**
@@ -125,10 +130,6 @@ export async function bindEngineModelSession(
   const runtime = host.runtime();
   await runtime.ready;
   const owner = await runtime.openSession(session.workspaceId, session.sessionId);
-  const records = await owner.log.records();
-  if (records.some((record) => record.value.type === 'user.message')) {
-    throw new Error(SESSION_NOT_EMPTY);
-  }
   const binding: ExternalSessionBinding = {
     engine: 'external',
     userId: host.userId,

@@ -34,28 +34,37 @@ function sameAccess(a: ExternalAccess | undefined, b: ExternalAccess): boolean {
 }
 
 /**
- * 续作前把任务档位对齐到绑定上这一句的档位（档位每句可变）。任务指纹包含档位，改了之后这一句
- * 会重新走授权——引擎授权器按「引擎 × 工作区 × 档位」判断要不要弹卡（降档不问）。
+ * 续作前把任务档位与模型对齐到绑定上这一句的（档位每句可变；按轮执行时同一引擎可换模型，留在原
+ * 任务上续接原生会话）。任务指纹包含档位，改了之后这一句会重新走授权——引擎授权器按
+ * 「引擎 × 工作区 × 档位」判断要不要弹卡（降档不问）。
  */
 export async function retargetEngineAccess(
   manager: ExternalManager,
   binding: ExternalSessionBinding,
   taskId: string,
 ): Promise<void> {
-  if (binding.engineModel === undefined) {
+  const fields = engineDispatchFields(binding);
+  if (fields?.access === undefined) {
     return;
   }
-  const access = accessOfPermission(binding.engineModel.permission);
+  const access = fields.access;
   await manager.repository.mutateOwned(
     taskId,
     binding.sessionId,
     binding.workspaceId,
     async (latest) => {
-      if (sameAccess(latest.access, access)) {
+      const sameProfile = latest.profile.id === fields.profile.id;
+      if (sameAccess(latest.access, access) && sameProfile) {
         return latest;
       }
       const at = Date.now();
-      const next = { ...latest, access, revision: latest.revision + 1, updatedAt: at };
+      const next = {
+        ...latest,
+        access,
+        ...(sameProfile ? {} : { profile: fields.profile }),
+        revision: latest.revision + 1,
+        updatedAt: at,
+      };
       return manager.repository.save(next, { kind: 'state', at, data: next });
     },
   );

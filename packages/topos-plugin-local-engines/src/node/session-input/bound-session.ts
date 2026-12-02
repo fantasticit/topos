@@ -1,5 +1,6 @@
 /**
- * **固定引擎会话**：这条会话整个绑给一个外部运行时，每一句都由本插件认领。
+ * **引擎会话的按轮认领**：点了本插件引擎行的一句（以及旧的整会话持有会话里的每一句）由本插件
+ * 认领，只接这一句；这一轮收场时交还平台（`settled`），下一句可能交给主模型或别的引擎。
  *
  * 认领分两段：认领时就在提交锁内备好交付文本（引用副本、绑定校验），平台回显并切
  * running 之后才 `start` 确认送出——任何一段失败，用户那句话都还在提交方手里，不会被
@@ -10,7 +11,9 @@ import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
 import type {
   PluginSessionInputClaim,
   PluginSessionInputContext,
+  PluginSessionPhaseOptions,
   PluginSessionRef,
+  PluginSessionSettlement,
 } from '@topos/plugin-node-api';
 import type { AgentEvent } from '@topos/core/protocol';
 
@@ -25,6 +28,7 @@ import {
 import { turnPresentationOf } from '../../live-presentation.js';
 import { readExternalBinding, type ExternalSessionBinding } from '../../session-binding.js';
 import type { AuthorizeTask, ExternalTask } from '../../task-types.js';
+import { presentationRunOf, rememberTurnRun } from '../../turn-runs.js';
 import type { ExternalSessionInputContext } from './context.js';
 import { retargetEnginePermission, routedEngineBinding } from './engine-bind.js';
 import { prepareExternalInputReferences } from './input-references.js';
@@ -232,29 +236,56 @@ async function claimBound(
   );
   return {
     kind: 'claimed',
-    // 固定执行引擎的会话整条归本插件：平台写下归属事实，本插件缺席时拒绝提交而不交主模型。
-    holdSession: true as const,
+    // 按轮认领：只接这一句，不持有会话；这一轮收场时 `settleTurn` 交还平台。
     abandon: (reason) => submission.reject(reason),
     start() {
+      rememberTurnRun(
+        session.sessionId,
+        context.input.inputId ?? context.input.id,
+        context.turn.runId,
+      );
       listenForStop(scope, session);
       if (controller.signal.aborted) {
         submission.reject(new Error(CANCELLED_SUBMISSION));
-        host.control.setPhase(session, 'idle', { cancelled: true });
+        settleTurn(host, session, { cancelled: true }, 'interrupted');
         return;
       }
       submission.confirm();
       void submission.execution.catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          host.whileOwned(session, () =>
-            host.control.setPhase(session, 'idle', {
-              error: String(error),
-              failedInputId: context.input.id,
-            }),
+          settleTurn(
+            host,
+            session,
+            { error: String(error), failedInputId: context.input.id },
+            'error',
           );
         }
       });
     },
   };
+}
+
+/**
+ * 这一轮收场：先把相位落回空闲（带失败或中止），再交还平台——平台据此记运行收场、发结束帧并放行
+ * 排着的下一句（可能交给主模型）。已不持有（平台收回、插件排空）就什么都不做。
+ */
+function settleTurn(
+  host: ExternalSessionInputContext,
+  session: PluginSessionRef,
+  phase: PluginSessionPhaseOptions,
+  status: PluginSessionSettlement['status'],
+): void {
+  host.whileOwned(session, () => {
+    host.control.setPhase(session, 'idle', phase);
+    void host.control.settled(session, { status }).catch(() => undefined);
+  });
+}
+
+function settlementOf(status: ExternalTask['status']): PluginSessionSettlement['status'] {
+  if (status === 'completed') {
+    return 'ok';
+  }
+  return status === 'failed' ? 'error' : 'interrupted';
 }
 
 /** 空快照不构成正文增量，完成事实仍须封存已有通道。 */
@@ -344,10 +375,18 @@ function observeBound(scope: BoundSessions, task: ExternalTask, event?: Provider
   const frames = providerFrames(scope, task, instructionId, event);
   if (frames.length > 0) {
     void host.presenter
-      ?.present(session, frames, { delivery: 'live', runId: instructionId })
+      ?.present(session, frames, {
+        delivery: 'live',
+        runId: presentationRunOf(task, instructionId),
+      })
       .catch(() => undefined);
   }
-  if (event !== undefined || !host.hold(session)) {
+  if (event !== undefined) {
+    return;
+  }
+  // 收场的任务只交还本插件此刻持有的那一轮，不为了报一次空闲再把会话接管回来。
+  const terminal = !ACTIVE.has(task.status);
+  if (terminal ? !host.owns(session) : !host.hold(session)) {
     return;
   }
   host.control.publishQueue(
@@ -368,14 +407,26 @@ function observeBound(scope: BoundSessions, task: ExternalTask, event?: Provider
   } else if (task.status !== 'awaiting-authorization' && !scope.stops.has(session.sessionId)) {
     // 停止期间不报空闲：原生回合确认结束后由 `stopSession` 按最新任务补报。
     const failed = task.status === 'failed' ? task.lastInstruction : undefined;
-    host.control.setPhase(session, 'idle', {
-      error: task.error,
-      failedInputId: failed?.inputId,
-      failedInputText: failed?.queueEdited === true ? failed.text : undefined,
-      cancelled: task.status === 'cancelled',
-    });
+    settleTurn(
+      host,
+      session,
+      {
+        error: task.error,
+        failedInputId: failed?.inputId,
+        failedInputText: failed?.queueEdited === true ? failed.text : undefined,
+        cancelled: task.status === 'cancelled',
+      },
+      settlementOf(task.status),
+    );
   }
 }
+
+/** 还没收场的任务状态（含等授权）：这时可以接管会话来报相位。 */
+const ACTIVE: ReadonlySet<ExternalTask['status']> = new Set([
+  'running',
+  'queued',
+  'awaiting-authorization',
+]);
 
 export function createBoundSessionInputs(host: ExternalSessionInputContext) {
   const scope: BoundSessions = {

@@ -20,14 +20,29 @@ export interface ExternalEngineModel {
   readonly model: string;
   readonly permission: SessionEnginePermission;
 }
+/** 按轮执行时暂时没在用的那个引擎：它的执行者、模型与任务（续接原生会话用）原样留着。 */
+export interface ExternalEngineSlot {
+  readonly agent: string;
+  readonly engineModel: ExternalEngineModel;
+  readonly taskId?: string;
+}
+
 export interface ExternalSessionBinding extends ExternalSessionSelection {
   readonly userId: string;
   readonly engine: 'external';
   readonly workspaceId: string;
   readonly sessionId: string;
   readonly taskId?: string;
-  /** 见 {@link ExternalEngineModel}。补记任务标识的写入方可以不带，不会冲掉已有的这一格。 */
+  /**
+   * 见 {@link ExternalEngineModel}：**最近一轮**用的引擎。补记任务标识的写入方可以不带，不会冲掉
+   * 已有的这一格。
+   */
   readonly engineModel?: ExternalEngineModel;
+  /**
+   * 按轮执行（会话 × 引擎）：同一条会话里用过、但最近一轮不是它的那些引擎，按引擎标识各留一格。
+   * 旧文档没有这一格即只用过顶层那一个引擎，读出来就是现行形状，不用另行迁移。
+   */
+  readonly engines?: Readonly<Record<string, ExternalEngineSlot>>;
 }
 
 function key(sessionId: string, scope: ExternalScope): string {
@@ -99,6 +114,10 @@ export async function bindExternalSession(
   }
   await docs.runExclusive(key(binding.sessionId, binding), async () => {
     const existing = await readExternalBinding(docs, binding.sessionId, binding);
+    if (stashedTask(existing, binding.taskId)) {
+      // 补记的是一个暂时没在用的引擎的任务：它的那一格已经记着，不改最近一轮的引擎。
+      return;
+    }
     if (existing !== undefined && selectionChanged(existing, binding)) {
       throw new Error(BINDING_NOT_REPLACEABLE);
     }
@@ -107,6 +126,9 @@ export async function bindExternalSession(
       ...binding,
       ...(binding.engineModel === undefined && existing?.engineModel !== undefined
         ? { engineModel: existing.engineModel }
+        : {}),
+      ...(binding.engines === undefined && existing?.engines !== undefined
+        ? { engines: existing.engines }
         : {}),
     };
     if (
@@ -117,4 +139,55 @@ export async function bindExternalSession(
       await docs.write(key(binding.sessionId, binding), JSON.stringify(merged));
     }
   });
+}
+
+function stashedTask(existing: ExternalSessionBinding | undefined, taskId: string | undefined) {
+  return (
+    taskId !== undefined &&
+    existing?.taskId !== taskId &&
+    Object.values(existing?.engines ?? {}).some((slot) => slot.taskId === taskId)
+  );
+}
+
+/**
+ * 按轮执行：这一轮换用 `next` 这个引擎（或同一引擎换模型）。最近一轮的引擎连同它的任务收进
+ * `engines`，`next` 的引擎若用过就把它的任务取回来续接原生会话；同一引擎换模型留在原任务上。
+ * 只对模型优先绑定成立（顶层有 `engineModel`），否则按不可替换拒收。
+ */
+export async function activateEngine(
+  docs: DocStore,
+  binding: ExternalSessionBinding,
+  next: { readonly agent: string; readonly engineModel: ExternalEngineModel },
+): Promise<ExternalSessionBinding> {
+  if (docs.runExclusive === undefined) {
+    throw new Error('会话绑定需要互斥存储。');
+  }
+  return docs.runExclusive(key(binding.sessionId, binding), async () => {
+    const existing = (await readExternalBinding(docs, binding.sessionId, binding)) ?? binding;
+    const current = existing.engineModel;
+    if (current === undefined) {
+      throw new Error(BINDING_NOT_REPLACEABLE);
+    }
+    const engines = { ...existing.engines };
+    let taskId = existing.taskId;
+    if (current.engineId !== next.engineModel.engineId) {
+      engines[current.engineId] = {
+        agent: existing.agent,
+        engineModel: current,
+        ...(existing.taskId === undefined ? {} : { taskId: existing.taskId }),
+      };
+      taskId = engines[next.engineModel.engineId]?.taskId;
+      delete engines[next.engineModel.engineId];
+    }
+    const activated: { -readonly [K in keyof ExternalSessionBinding]: ExternalSessionBinding[K] } =
+      { ...existing, agent: next.agent, engineModel: next.engineModel, engines };
+    // 换到没用过的引擎即还没有任务：下一句开新任务，不沿用上一个引擎的。
+    if (taskId === undefined) {
+      delete activated.taskId;
+    } else {
+      activated.taskId = taskId;
+    }
+    await docs.write(key(binding.sessionId, binding), JSON.stringify(activated));
+    return activated;
+  }) as Promise<ExternalSessionBinding>;
 }

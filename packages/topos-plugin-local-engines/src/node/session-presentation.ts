@@ -24,6 +24,7 @@ import {
 import type { ExternalFileProvenance } from './file-scope.js';
 import { publishExternalFile } from './output-files.js';
 import { restoreExternalTurnFooters } from '../turn-footer-recovery.js';
+import { presentationRunOf } from '../turn-runs.js';
 import type { ExternalOwnedRuntimeOptions, ExternalRuntimeBaseOptions } from './host-runtime.js';
 
 export interface ExternalSessionPresentationOptions {
@@ -48,9 +49,10 @@ function optionsOf(
   instructionId: string | undefined,
   delivery: PluginPresentOptions['delivery'],
 ): PluginPresentOptions {
-  const runId = instructionId ?? task.current?.id ?? task.id;
-  const payload: ExternalPresentationPayload = { taskId: task.id, instructionId: runId };
-  return { runId, payload, delivery };
+  const instruction = instructionId ?? task.current?.id ?? task.id;
+  const payload: ExternalPresentationPayload = { taskId: task.id, instructionId: instruction };
+  // 按轮认领的那一句：帧归平台为这一轮分配的轮次，与平台发的运行开始、结束帧同一轮。
+  return { runId: presentationRunOf(task, instruction), payload, delivery };
 }
 
 /** 一帧一条记录：参数接收进度按记录合并（宿主的 `compactPresentationPending`）。 */

@@ -142,7 +142,13 @@ it('审批卡停着时按停止：卡被撤回，相位等回合结束才回空�
 
   const claimed = await inputs.claim({
     session: { sessionId: 'parent', workspaceId: 'workspace' },
-    input: { id: 'i1', text: '执行检查', at: 1, preapproved: false },
+    input: {
+      id: 'i1',
+      text: '执行检查',
+      at: 1,
+      preapproved: false,
+      engine: { engineId: 'claude-cli', ref: 'claude-cli:sonnet', permission: 'ask-outside' },
+    },
     fromQueue: false,
     phase: 'idle',
     backlog: false,
