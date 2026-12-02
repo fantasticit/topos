@@ -912,12 +912,6 @@
           "nativeCapabilities": []
         },
         {
-          "package": "@topos/plugin-local-input",
-          "trusted": true,
-          "removable": true,
-          "nativeCapabilities": []
-        },
-        {
           "package": "@topos/plugin-local-inference",
           "trusted": true,
           "removable": true,
