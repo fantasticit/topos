@@ -26,7 +26,7 @@ export const STATUS_DISPLAY: Readonly<
 /** 「谁在干」那枚标签：措辞与色调。`self` 不标。认不出的派发键原样透传、落中性档。 */
 const ASSIGNEES: Readonly<Record<string, { readonly label: string; readonly tone: string }>> = {
   job: { label: '后台作业', tone: 'teal' },
-  'topos.external-agent': { label: 'Agent 运行时', tone: 'slate' },
+  'topos.local-engines': { label: 'Agent 运行时', tone: 'slate' },
   'topos.subagent': { label: '子代理', tone: 'violet' },
   'topos.team.member': { label: '团队成员', tone: 'cyan' },
   user: { label: '待处理', tone: 'amber' },
