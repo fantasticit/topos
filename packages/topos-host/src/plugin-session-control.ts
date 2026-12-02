@@ -82,6 +82,26 @@ export function sessionClaimantOf(host: ToposHost, sessionId: string): string | 
  */
 const heldSnapshots = new WeakMap<ToposHost, Map<string, Map<string, readonly QueuedItem[]>>>();
 
+/**
+ * 本进程里对这条会话发布过队列（报快照或撤回都算）的插件。撤回快照即「不另管队列、平台那份为准」，
+ * 也是一次答复——只看「手里有没有快照」会把撤回误判成「还没报」，恢复空窗永远收不了。
+ */
+const answeredQueues = new WeakMap<ToposHost, Map<string, Set<string>>>();
+
+function markQueueAnswered(host: ToposHost, sessionId: string, pluginId: string): void {
+  let table = answeredQueues.get(host);
+  if (table === undefined) {
+    table = new Map();
+    answeredQueues.set(host, table);
+  }
+  let plugins = table.get(sessionId);
+  if (plugins === undefined) {
+    plugins = new Set();
+    table.set(sessionId, plugins);
+  }
+  plugins.add(pluginId);
+}
+
 function heldSnapshotTable(host: ToposHost) {
   let table = heldSnapshots.get(host);
   if (table === undefined) {
@@ -120,13 +140,18 @@ export function rememberSessionHolder(host: ToposHost, sessionId: string, plugin
 
 /**
  * **宿主重启后的恢复空窗（S-APP-14，主会话裁定 ④，平台推断、零契约改动）**：这条会话的归属插件
- * 本代在场、却还没发布过队列快照。归属者自带队列，平台手里那一份不作数——此刻说「没有排队」
- * 是假话，界面据此画「正在恢复」占位，首个快照一到原位替换。
+ * 本代在场、却还没就队列答复过（报快照或撤回）。归属者自带队列时平台手里那一份不作数——此刻说
+ * 「没有排队」是假话，界面据此画「正在恢复」占位，首个答复一到原位替换。
  */
 export function queueRestoringOf(host: ToposHost, sessionId: string): boolean {
   const holder = holders.get(host)?.get(sessionId);
   const registry = host.pluginContributions;
-  if (holder === undefined || registry === undefined || publishedQueueOf(host, sessionId)) {
+  if (
+    holder === undefined ||
+    registry === undefined ||
+    publishedQueueOf(host, sessionId) ||
+    answeredQueues.get(host)?.get(sessionId)?.has(holder) === true
+  ) {
     return false;
   }
   return registry
@@ -342,6 +367,7 @@ function publishHeld(
   } else {
     byPlugin.set(pluginId, publicItems(items));
   }
+  markQueueAnswered(host, session.sessionId, pluginId);
   if (
     holder === pluginId &&
     host.sessions.get(session.sessionId)?.workspaceId === session.workspaceId
@@ -419,6 +445,7 @@ export function createPluginSessionControl(
         return;
       }
       heldSnapshots.get(host)?.get(session.sessionId)?.delete(pluginId);
+      markQueueAnswered(host, session.sessionId, pluginId);
       if (items === undefined) {
         delete claim.queue;
       } else {
