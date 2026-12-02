@@ -179,6 +179,7 @@ function configOf(turn: ProviderTurn): string {
     claudePermission(turn.access),
     claudeAsksHost(turn),
     turn.access?.extraDirs ?? [],
+    turn.instructions ?? null,
   ]);
 }
 
@@ -205,8 +206,12 @@ export function claudeSessionOptions(
     pathToClaudeCodeExecutable: turn.profile.command,
     spawnClaudeCodeProcess: spawn,
     env: { ...providerEnvironment(env) },
-    // `claude -p` 用的是完整的 Claude Code 系统提示；SDK 不给时是空提示。
-    systemPrompt: { type: 'preset', preset: 'claude_code' },
+    // `claude -p` 用的是完整的 Claude Code 系统提示；SDK 不给时是空提示。会话召唤了人格时原样附在后面。
+    systemPrompt: {
+      type: 'preset',
+      preset: 'claude_code',
+      ...(turn.instructions === undefined ? {} : { append: turn.instructions }),
+    },
     permissionMode,
     ...(permissionMode === 'bypassPermissions' ? { allowDangerouslySkipPermissions: true } : {}),
     // 不经宿主询问时「会弹窗的一律自动拒绝」，见 `arguments.ts` 里 `--permission-prompts none` 的说明。

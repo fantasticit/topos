@@ -121,7 +121,11 @@ async function startSubmission(
         prepared.resolve();
         await confirmed.promise;
         await retargetEnginePermission(host, context.session, context.input.engine);
-        return { deliveredText: value.deliveredText, sourceText: context.input.text };
+        return {
+          deliveredText: value.deliveredText,
+          sourceText: context.input.text,
+          ...(context.input.persona === undefined ? {} : { persona: context.input.persona }),
+        };
       },
       authorize,
       controller.signal,

@@ -92,6 +92,16 @@ export interface ExternalTask {
   readonly ownerPid?: number;
   readonly lifecycleId?: string;
   readonly result?: BlobRef;
+  /**
+   * 这条会话召唤的人格（平台随引擎选择交来，名字与正文原样）。正文作为执行方的附加系统指令；
+   * 变了就作废原生会话、下一轮新建并重建上下文（见 `engine-task.ts` 的 `retargetEnginePersona`）。
+   */
+  readonly persona?: ExternalPersona;
+}
+
+export interface ExternalPersona {
+  readonly name: string;
+  readonly instructions: string;
 }
 export interface TaskEvent {
   readonly directory?: ExecutionDirectory;
@@ -164,4 +174,6 @@ export interface DispatchExternalTask {
   /** 直接在 `project` 里执行，不建隔离目录（见 `ExecutionDirectory.inPlace`）。 */
   readonly inPlace?: true;
   readonly text: string;
+  /** 见 {@link ExternalTask.persona}。 */
+  readonly persona?: ExternalPersona;
 }

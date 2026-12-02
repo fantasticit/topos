@@ -31,9 +31,12 @@ export interface ConversationRecord {
 }
 
 /** 每个派生消息有独立标识；一份外部结果中的用户输入与回复不会共用一个游标位。 */
-export function conversationMessages(records: readonly ConversationRecord[]) {
+export function conversationMessages(
+  records: readonly ConversationRecord[],
+  assistantAuthor?: string,
+) {
   return records.flatMap(({ seq, value }) =>
-    visibleMessages(value).map((message, index) => ({
+    visibleMessages(value, assistantAuthor).map((message, index) => ({
       ...message,
       id: `${seq}:${index}`,
       seq,
@@ -48,11 +51,12 @@ export function buildContextPacket(
   state: ContextDeliveryState | undefined,
   continuity: SessionContinuity,
   limit = 32 * 1024,
+  assistantAuthor?: string,
 ): ContextPacket {
   const incremental = continuity === 'resumed' && state !== undefined && !state.invalidated;
   const generation = incremental ? state.generation : (state?.generation ?? 0) + 1;
   const delivered = new Set(incremental ? state.delivered : []);
-  const all = conversationMessages(records);
+  const all = conversationMessages(records, assistantAuthor);
   const candidates = all.filter((message) => !delivered.has(message.id));
   const selected: ReturnType<typeof conversationMessages> = [];
   const completeIds: string[] = [];

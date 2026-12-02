@@ -17,6 +17,8 @@ import { createTaskJournal } from './task-journal.js';
 import { bindExternalSession } from './session-binding.js';
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
 import { buildContextPacket } from './context-packet.js';
+import { engineContextPacket } from './engine/engine-context.js';
+import { isEngineProfile } from './engine/engines.js';
 
 export interface ExternalServiceOptions extends Omit<
   ExternalManagerOptions,
@@ -150,6 +152,10 @@ function conversationPacket(
 ): NonNullable<ExternalManagerOptions['contextPacket']> {
   return async (task, text, continuity) => {
     const owner = await options.openSession(task.workspaceId, task.ownerSessionId);
+    if (isEngineProfile(task.profile)) {
+      // 按轮执行：每一轮补上原生会话还没见过的那段（`engine-context.ts`）。
+      return engineContextPacket(await owner.log.records(), task, text, continuity);
+    }
     const safeContinuity =
       task.contextDelivery?.providerSessionId === task.providerSessionId ? continuity : 'unknown';
     return buildContextPacket(

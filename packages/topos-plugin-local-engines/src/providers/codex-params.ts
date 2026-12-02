@@ -112,6 +112,7 @@ export function codexThreadParams(turn: ProviderTurn): {
   readonly approvalsReviewer?: string;
   readonly config?: Record<string, unknown>;
   readonly model?: string;
+  readonly developerInstructions?: string;
 } {
   return {
     cwd: turn.cwd,
@@ -123,6 +124,8 @@ export function codexThreadParams(turn: ProviderTurn): {
     sandbox: codexSandbox(turn.access),
     ...codexWorkspaceConfig(turn.access),
     ...(turn.profile.model === undefined ? {} : { model: turn.profile.model }),
+    // 会话召唤的人格原样作为开发者指令（`ThreadStartParams` / `ThreadResumeParams` 的 `developerInstructions`）。
+    ...(turn.instructions === undefined ? {} : { developerInstructions: turn.instructions }),
   };
 }
 

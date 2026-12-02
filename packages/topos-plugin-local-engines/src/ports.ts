@@ -84,6 +84,11 @@ export interface ProviderTurn {
   readonly profile: AgentProfile;
   readonly cwd: string;
   readonly prompt: string;
+  /**
+   * 附加在执行方原生系统指令之后的人格正文（会话召唤的人格，原样，不加包装）。不给即只用原生的。
+   * 只在新建原生会话时生效；人格变了由调用方作废原生会话（`engine-task.ts`）。
+   */
+  readonly instructions?: string;
   readonly sessionId?: string;
   /**
    * 持有会话的适配器（{@link ProviderAdapter.persistentSession}）据它把同一会话的轮次送进同一个常驻

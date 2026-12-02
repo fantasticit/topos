@@ -73,8 +73,8 @@ async function rig(
   return { manager, turns, packets, say };
 }
 
-describe('引擎会话：原生会话无法续接时用会话记录重建上下文（用户裁决「沿用现有做法」）', () => {
-  it('允许重建；续接失败后新建原生会话那一次的输入是会话记录重建的上下文，轮次只记一条', async () => {
+describe('引擎会话：每一次备输入都按会话记录补上下文（按轮执行要补中间几轮）', () => {
+  it('允许重建；每次备输入都问会话记录并带上当次的续接情况，续接失败重备时轮次只记一条', async () => {
     const prompts: string[] = [];
     let round = 0;
     const { manager, turns, packets, say } = await rig(true, async (turn) => {
@@ -92,10 +92,9 @@ describe('引擎会话：原生会话无法续接时用会话记录重建上下�
       await say('第一句');
       const task = await say('第二句');
       expect(turns.map((turn) => turn.canRebuildContext)).toEqual([true, true]);
-      expect(packets).toEqual(['fresh']);
-      expect(prompts[0]).not.toContain('重建上下文');
-      expect(prompts[1]).not.toContain('重建上下文');
-      expect(prompts[2]).toContain('重建上下文');
+      // 本夹具的适配器不自备会话：执行前先按「未知」备一次，适配器里再按各自的续接情况重备。
+      expect(packets).toEqual(['unknown', 'fresh', 'unknown', 'unknown', 'fresh']);
+      expect(prompts.every((prompt) => prompt.includes('重建上下文'))).toBe(true);
       const latest = await manager.repository.get(task.id, 'engine-session', 'workspace');
       expect((latest.turns ?? []).map((turn) => turn.text)).toEqual(['第一句', '第二句']);
       expect(latest.providerSessionId).toBe('native-2');

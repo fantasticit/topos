@@ -5,8 +5,51 @@
 import type { ExternalAccess } from '../ports.js';
 import type { ExternalSessionBinding } from '../session-binding.js';
 import type { ExternalManager } from '../task-manager.js';
-import type { DispatchExternalTask } from '../task-types.js';
+import type { DispatchExternalTask, ExternalPersona, ExternalTask } from '../task-types.js';
 import { accessOfPermission, engineProfile, externalEngineOf } from './engines.js';
+
+function samePersona(a: ExternalPersona | undefined, b: ExternalPersona | undefined): boolean {
+  return a?.name === b?.name && a?.instructions === b?.instructions;
+}
+
+/**
+ * 续作前把任务上的人格对齐到这一句平台交来的（召唤可能换了人、改了正文或撤了）。变了就作废原生
+ * 会话：原生会话里的系统指令在会话内改不动（Claude 的系统提示在会话开始时定下），下一轮新建原生
+ * 会话并按会话记录重建上下文。
+ */
+export async function retargetEnginePersona(
+  manager: ExternalManager,
+  binding: ExternalSessionBinding,
+  taskId: string,
+  persona: ExternalPersona | undefined,
+): Promise<void> {
+  await manager.repository.mutateOwned(
+    taskId,
+    binding.sessionId,
+    binding.workspaceId,
+    async (latest) => {
+      if (samePersona(latest.persona, persona)) {
+        return latest;
+      }
+      const at = Date.now();
+      const next: { -readonly [K in keyof ExternalTask]: ExternalTask[K] } = {
+        ...latest,
+        revision: latest.revision + 1,
+        updatedAt: at,
+      };
+      if (persona === undefined) {
+        delete next.persona;
+      } else {
+        next.persona = { ...persona };
+      }
+      delete next.providerSessionId;
+      if (latest.contextDelivery !== undefined) {
+        next.contextDelivery = { ...latest.contextDelivery, invalidated: true };
+      }
+      return manager.repository.save(next, { kind: 'state', at, data: next });
+    },
+  );
+}
 
 /** 模型优先绑定开新任务时的三格；不是模型优先绑定返回 `undefined`。 */
 export function engineDispatchFields(

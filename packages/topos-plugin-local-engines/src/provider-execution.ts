@@ -36,6 +36,7 @@ export async function executeProvider(
     signal,
     emit,
     ...(task.providerSessionId === undefined ? {} : { sessionId: task.providerSessionId }),
+    ...(task.persona === undefined ? {} : { instructions: task.persona.instructions }),
     ...(persistent ? { sessionKey: task.id } : {}),
     ...(task.access === undefined ? {} : { access: task.access }),
     ...(permission === undefined ? {} : { permission }),

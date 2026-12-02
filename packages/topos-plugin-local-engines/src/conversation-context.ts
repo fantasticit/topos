@@ -32,13 +32,16 @@ export function conversationContextInstruction(mode: ContextDeliveryMode): strin
 export const EXTERNAL_LANGUAGE_DIRECTIVE =
   '用与用户相同的语言作答：思考过程与最终答复都用那门语言。用户显式指定语言时以指定的为准。标识符、命令、代码与专有名词保持原文。不要因为这段说明是中文就默认用中文。';
 
-/** 只取会话里可见的用户与回复正文。 */
-export function visibleMessages(event: SessionEvent): ConversationMessage[] {
+/** 只取会话里可见的用户与回复正文。会话召唤了人格时回复的作者写人格名，否则写平台名。 */
+export function visibleMessages(
+  event: SessionEvent,
+  assistantAuthor = 'Topos',
+): ConversationMessage[] {
   if (event.type === 'user.message') {
     return [{ role: 'user', author: '用户', text: event.text }];
   }
   if (event.type === 'assistant.message' && event.text) {
-    return [{ role: 'assistant', author: 'Topos', text: event.text }];
+    return [{ role: 'assistant', author: assistantAuthor, text: event.text }];
   }
   return [];
 }

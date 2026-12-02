@@ -1,9 +1,13 @@
 import type { DocStore } from '@topos/core';
 
 import { sessionCacheKey, scopeKey, workspacePrefix } from './scope.js';
-import { engineDispatchFields, retargetEngineAccess } from './engine/engine-task.js';
+import {
+  engineDispatchFields,
+  retargetEngineAccess,
+  retargetEnginePersona,
+} from './engine/engine-task.js';
 import type { ExternalManager } from './task-manager.js';
-import type { AuthorizeTask, ExternalTask } from './task-types.js';
+import type { AuthorizeTask, ExternalPersona, ExternalTask } from './task-types.js';
 import {
   bindExternalSession,
   readExternalBinding,
@@ -13,6 +17,8 @@ import {
 export interface PreparedDirectInput {
   readonly deliveredText: string;
   readonly sourceText: string;
+  /** 这条会话召唤的人格（平台随引擎选择交来）；缺省即没有召唤。 */
+  readonly persona?: ExternalPersona | undefined;
 }
 
 /** 首条指令完成绑定后才接受下一条，避免授权期间连续提交创建两个任务。 */
@@ -58,6 +64,9 @@ export function createDirectSubmitter(manager: ExternalManager) {
             }
             if (binding.taskId !== undefined) {
               await retargetEngineAccess(manager, binding, binding.taskId);
+              if (binding.engineModel !== undefined) {
+                await retargetEnginePersona(manager, binding, binding.taskId, prepared.persona);
+              }
               return manager.send(
                 binding.taskId,
                 sessionId,
@@ -80,6 +89,7 @@ export function createDirectSubmitter(manager: ExternalManager) {
                 workspaceId: binding.workspaceId,
                 project: binding.project,
                 ...fields,
+                ...(prepared.persona === undefined ? {} : { persona: prepared.persona }),
                 text: prepared.deliveredText,
                 ...(inputId === undefined ? {} : { inputId }),
               },

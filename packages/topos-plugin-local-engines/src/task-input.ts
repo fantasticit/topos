@@ -6,13 +6,12 @@ import type { ProviderResult, ProviderEvent } from './ports.js';
 import { isEngineProfile } from './engine/engines.js';
 
 /**
- * 这一次输入要不要用会话记录拼上下文包：引擎会话只在「已有原生会话却要新建」（原生会话无法续接）
- * 时重建，平常每一句仍只送这一句——原生会话自己记得上文。
+ * 这一次输入要不要用会话记录拼上下文包：引擎会话每一轮都要——按轮执行时中间那几轮可能是主模型或
+ * 别的引擎答的，原生会话不知道。拼什么由 `engine/engine-context.ts` 决定：续接时只补没见过的那段，
+ * 没有可补的就只送这一句。
  */
-function rebuildsFromConversation(task: ExternalTask, continuity: SessionContinuity): boolean {
-  return (
-    isEngineProfile(task.profile) && continuity === 'fresh' && task.providerSessionId !== undefined
-  );
+function rebuildsFromConversation(task: ExternalTask): boolean {
+  return isEngineProfile(task.profile);
 }
 
 export function acknowledgeProviderEvent(
@@ -73,7 +72,7 @@ export async function prepareInstruction(
 ): Promise<{ task: ExternalTask; prompt: string }> {
   const { options, repository } = context;
   const packet =
-    rebuildsFromConversation(task, continuity) && options.contextPacket
+    rebuildsFromConversation(task) && options.contextPacket
       ? await options.contextPacket(task, instruction.text, continuity)
       : undefined;
   const body = packet?.prompt ?? instruction.text;
