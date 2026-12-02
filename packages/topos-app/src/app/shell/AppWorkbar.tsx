@@ -2,7 +2,7 @@ import { useConversationHeader } from '@/features/conversation/index.js';
 import { PanelRight as SidebarSimple } from 'lucide-react';
 import { BackButton } from '@topos/ui/shared/ui/BackButton.js';
 import { TaskHeaderTools } from '@/features/conversation/index.js';
-import { WifiOff as WifiSlash, MessageSquare } from '@topos/ui/icons.js';
+import { WifiOff as WifiSlash } from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
 import { Tooltip } from 'antd';
 import type { ReactNode } from 'react';
@@ -150,9 +150,9 @@ export function AppWorkbar(props: {
             data-tauri-drag-region
             className={styles.thread}
           >
+            {/* 普通对话只显示标题，不摆通用对话图标；有身份的对话由 `leading` 自己画。 */}
             {props.leading === undefined ? (
               <span className={styles.threadTitle}>
-                <MessageSquare size={18} aria-hidden="true" />
                 <MentionText text={props.threadTitle ?? ''} />
               </span>
             ) : null}
