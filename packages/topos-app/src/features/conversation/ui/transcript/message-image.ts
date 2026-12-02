@@ -1,3 +1,5 @@
+import { BRAND_ROW_HEIGHT, drawBrandRow } from './message-image-brand.js';
+
 /** 复制已渲染正文的计算样式；导出不加载外部图片、附件或交互控件。 */
 function exportNode(node: HTMLElement): HTMLElement {
   const clone = node.cloneNode(true) as HTMLElement;
@@ -52,14 +54,24 @@ function exportNode(node: HTMLElement): HTMLElement {
   clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
   return clone;
 }
+/**
+ * 导出为一整张纸：底色铺满、不带预览框的描边与圆角；正文之下接品牌行（`message-image-brand.ts`）。
+ * 正文的底部内边距让给品牌行上方的留白，免得两段空白叠加。
+ */
 export async function messageImageBlob(node: HTMLElement): Promise<Blob> {
   const width = Math.max(1, Math.ceil(node.getBoundingClientRect().width));
-  const height = Math.max(1, Math.ceil(node.scrollHeight));
-  if (height > 16000 || width * height > 16000000) {
+  const paperStyle = getComputedStyle(node);
+  const paddingBottom = Number.parseFloat(paperStyle.paddingBottom) || 0;
+  const height = Math.max(1, Math.ceil(node.scrollHeight - paddingBottom));
+  const total = height + BRAND_ROW_HEIGHT;
+  if (total > 16000 || width * total > 16000000) {
     throw new Error('正文过长，请选择较短的消息后导出。');
   }
   const clone = exportNode(node);
   clone.style.width = `${width}px`;
+  clone.style.border = 'none';
+  clone.style.borderRadius = '0';
+  clone.style.paddingBottom = '0';
   const content = new XMLSerializer().serializeToString(clone);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${content}</foreignObject></svg>`;
   const image = new window.Image();
@@ -70,12 +82,17 @@ export async function messageImageBlob(node: HTMLElement): Promise<Blob> {
   });
   const canvas = document.createElement('canvas');
   canvas.width = width;
-  canvas.height = height;
+  canvas.height = total;
   const context = canvas.getContext('2d');
   if (!context) {
     throw new Error('当前环境不支持图片导出。');
   }
+  context.fillStyle = paperStyle.backgroundColor;
+  context.fillRect(0, 0, width, total);
   context.drawImage(image, 0, 0);
+  // 亮暗以正文所处主题为准（与起始页字标同一取法），找不到就看根节点。
+  const themed = node.closest<HTMLElement>('[data-scheme]') ?? document.documentElement;
+  await drawBrandRow(context, width, height, themed.dataset['scheme'] === 'dark');
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('图片生成失败，请重试。'))),

@@ -1611,3 +1611,24 @@ A 为紧凑正文列表配就地编辑，B 为同一列表配独立编辑侧面�
 ![浏览器侦测初稿 v1 · 亮](assets/browser-detection/draft-v1-light.png)
 ![浏览器侦测初稿 v1 · 暗](assets/browser-detection/draft-v1-dark.png)
 ![浏览器侦测初稿 v1 · 窄窗](assets/browser-detection/draft-v1-narrow.png)
+
+## 复制为图片 · 底部品牌行（用户参考图驱动，2026-12-02）
+
+用户原话：「复制为图片，要在底部增加 meily 的 logo」，并给出参考图。参考图只取版式（正文在上，底部居中留白处一组「圆角方形头像 + 字标」），图与字不取，只复用仓库现有的梅莉品牌资产：起始页标题处同一张头像 `assets/meyli/meyli-portrait-256.png`，字标亮色取 `logos/meyli-wordmark-ink.png`、暗色取 `logos/meyli-wordmark-white.png`（与起始页亮暗取法一致）。「复制为图片」与品牌资产都在平台 App 品牌层（`packages/topos-app`），不涉及插件边界。不新增文字。用户已给参考图，初稿出完直接实现。初稿源文件：[draft.html](drafts/copy-image-brand/draft.html)。
+
+![复制为图片品牌行初稿 v1 · 亮](assets/copy-image-brand/draft-v1-light.png)
+![复制为图片品牌行初稿 v1 · 暗](assets/copy-image-brand/draft-v1-dark.png)
+![复制为图片品牌行初稿 v1 · 窄](assets/copy-image-brand/draft-v1-narrow.png)
+
+### 实现与初稿逐项对照
+
+| 初稿                                                                         | 实现（`packages/topos-app/src/features/conversation/ui/transcript/`）                 | 偏离                                  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------- |
+| 导出图是一整张纸：底色铺满，不带预览框描边与圆角                             | `message-image.ts`：克隆根去掉描边、圆角；画布先以正文纸面的计算底色铺满              | 无                                    |
+| 正文之后留白 24px（正文底部内边距让给这段留白）                              | 去掉克隆根的底部内边距，正文高度相应扣除，品牌行从正文底边下 24px 开始                | 无                                    |
+| 品牌行：头像 28×28、圆角 7、间距 10、字标宽 88（560:180），底边 20，水平居中 | `message-image-brand.ts` 的 `BRAND_ROW` 与 `brandRowLayout`；头像按圆角矩形裁切后绘制 | 不支持 `roundRect` 的环境退为方形裁切 |
+| 亮暗各取对应字标                                                             | 按正文所在最近的 `data-scheme`（找不到看根节点）选墨色 / 白色字标                     | 无                                    |
+| 窄图不溢出                                                                   | 宽度小于品牌行 + 两侧 16px 时整行等比缩小                                             | 无                                    |
+| 不新增文字                                                                   | 只画两张图形资产                                                                      | 无                                    |
+
+真实导出（Chromium，测试文本）：亮 / 暗 640px、窄 120px 三张均与初稿版式一致。
