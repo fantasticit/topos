@@ -20,6 +20,10 @@ import { LOCAL_ENGINES_CATALOG_METHOD, localEnginesCatalogControl } from './cata
 import { createExternalTaskControl, EXTERNAL_AGENT_TASK_CONTROL_METHODS } from './task-control.js';
 import { createTaskTopic, LOCAL_ENGINES_TASKS_TOPIC } from './task-topic.js';
 import { SURFACE_IDS } from './surface/ids.js';
+import { localEnginesInputTransform } from './input-transform.js';
+
+/** 交给本机程序之前收掉成员引用记号（与清单 `declares.inputTransforms` 一致）。 */
+export const LOCAL_ENGINES_INPUT_TRANSFORM = 'local-engines-mention';
 
 /** 用户作用域运行时的生命周期标识，与清单 `declares.lifecycles` 一致。 */
 export const LOCAL_ENGINES_LIFECYCLE = 'local-engines-runtime';
@@ -55,6 +59,11 @@ const plugin: ToposPluginModule = Object.freeze({
         lifecycle.sessionInputsFor,
         registrar.manifest.declares?.brandIcons,
       ),
+    );
+    registrar.register(
+      'input-transform',
+      LOCAL_ENGINES_INPUT_TRANSFORM,
+      localEnginesInputTransform,
     );
     registrar.register(
       'background-service',

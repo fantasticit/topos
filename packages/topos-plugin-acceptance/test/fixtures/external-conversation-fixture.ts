@@ -1,4 +1,4 @@
-import { EXTERNAL_LANGUAGE_DIRECTIVE } from '@topos/plugin-external-agent';
+import { EXTERNAL_LANGUAGE_DIRECTIVE } from '@topos/plugin-local-engines';
 
 /**
  * 交付文本里**正文那一段**——把恒定的语言规矩后缀精确剥掉。
@@ -17,7 +17,7 @@ export function promptBody(text: string): string {
   return text.endsWith(suffix) ? text.slice(0, -suffix.length) : text;
 }
 
-import type { ProcessSupervisor } from '@topos/plugin-external-agent';
+import type { ProcessSupervisor } from '@topos/plugin-local-engines';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 export function mixedSupervisor(
@@ -33,13 +33,13 @@ export function mixedSupervisor(
   const supervisor: ProcessSupervisor = {
     dispose: () => native.dispose(),
     async launch(options) {
-      if (!['codex', 'claude', 'gemini', 'agy'].includes(options.command)) {
+      if (!['codex', 'claude'].includes(options.command)) {
         return native.launch(options);
       }
       if (options.args[0] === '--help') {
         options.stdout(
           Buffer.from(
-            '--print --output-format --verbose --include-partial-messages --permission-mode --permission-prompts --resume --model --effort --add-dir --approval-mode --skip-trust --include-directories --input-format --conversation --dangerously-skip-permissions --mcp-config',
+            '--print --output-format --verbose --include-partial-messages --permission-mode --permission-prompts --resume --model --effort --add-dir --input-format --dangerously-skip-permissions --mcp-config',
           ),
         );
         return {
@@ -57,72 +57,6 @@ export function mixedSupervisor(
           finish = resolve;
         }),
         async write(text) {
-          if (options.command === 'agy') {
-            prompts.push((JSON.parse(text) as { message: { content: string } }).message.content);
-            output({ event: 'init', conversation_id: 'antigravity-original' });
-            if (fileOutput) {
-              const file = path.join(options.cwd, fileOutput.name);
-              await writeFile(file, fileOutput.content);
-              output({
-                event: 'step_update',
-                step_update: {
-                  conversation_id: 'antigravity-original',
-                  step_index: 1,
-                  state: 'DONE',
-                  step_type: 'tool',
-                  tool_name: 'write_to_file',
-                  tool_info: {
-                    name: 'write_to_file',
-                    parameters: { TargetFile: file },
-                    output: 'WRITTEN',
-                  },
-                },
-              });
-            }
-            output({
-              event: 'step_update',
-              step_update: {
-                conversation_id: 'antigravity-original',
-                step_index: 2,
-                state: 'DONE',
-                step_type: 'agent_response',
-                text_delta: 'ANTIGRAVITY_REPLY',
-                usage: { input_tokens: 100, output_tokens: 9, cache_read_tokens: 50 },
-              },
-            });
-            output({
-              event: 'result',
-              result: { conversation_id: 'antigravity-original', status: 'SUCCESS' },
-            });
-            return;
-          }
-          if (options.command === 'gemini') {
-            prompts.push(text);
-            output({ type: 'init', session_id: 'gemini-original', model: 'gemini-test' });
-            if (fileOutput) {
-              const file = path.join(options.cwd, fileOutput.name);
-              await writeFile(file, fileOutput.content);
-              output({
-                type: 'tool_use',
-                tool_id: 'gemini-file',
-                tool_name: 'write_file',
-                parameters: { file_path: file, content: fileOutput.content },
-              });
-              output({
-                type: 'tool_result',
-                tool_id: 'gemini-file',
-                status: 'success',
-                output: 'WRITTEN',
-              });
-            }
-            output({ type: 'message', role: 'assistant', content: 'GEMINI_REPLY', delta: true });
-            output({
-              type: 'result',
-              status: 'success',
-              stats: { input_tokens: 100, output_tokens: 9, cached: 50 },
-            });
-            return;
-          }
           if (options.command === 'claude') {
             prompts.push(text);
             output({ type: 'system', subtype: 'init', session_id: 'claude-original' });
@@ -171,7 +105,6 @@ interface CodexRequest {
  *    收到 `turn/interrupt` 后，等 `exitGate` 放行才交回 `interrupted` 终态；
  *  - 请求处理不阻塞写入：轮次在后台跑完，同一进程上其他请求照常应答。
  *
- * 每轮一个进程的那条路（召唤、成员任务、摘要）同样走这份应答，协议一致。
  */
 function codexAppServer(options: {
   holdFirst: boolean;

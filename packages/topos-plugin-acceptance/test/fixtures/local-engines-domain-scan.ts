@@ -1,6 +1,7 @@
 /**
- * External Agent 领域字节扫描器（App 门禁与平台五包门禁共用）。按**领域字节**扫，不按包名：
- * 命名空间、control 名、旧帧类型、旧 DTO 字段与 `External*` 组件 / 类型名，路径与正文都算。
+ * 本机编程助手插件的领域字节扫描器（App 门禁与平台五包门禁共用）。按**领域字节**扫，不按包名：
+ * 包名、能力键与 control 前缀、命名空间、环境变量、显示名、旧帧类型、旧 DTO 字段与 `External*`
+ * 组件 / 类型名，路径与正文都算。
  */
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
@@ -10,14 +11,15 @@ const IGNORED_DIRECTORIES = new Set(['coverage', 'dist', 'node_modules', 'target
 
 export const EXTERNAL_DOMAIN_PATTERN = new RegExp(
   [
-    'plugin-external-agent(?![a-z0-9-])',
-    'external-agent',
-    String.raw`topos\.external-agent`,
+    'plugin-local-engines(?![a-z0-9-])',
+    'local-engines',
+    String.raw`topos\.local-engines`,
+    'TOPOS_LOCAL_ENGINES',
+    '本机编程助手',
     String.raw`\b[Ee]xternalAgent\w*`,
     String.raw`\bExternal(?:Task|Scope|Runtime|Session|Host|Grant|Turn|Composer|Binding|Profile|Recipient|Execution)\w*`,
     String.raw`\bexternal(?:Project|Binding|Turn|Grant|Execution|InputSnapshot|Entry)\w*`,
     'hasExternalTasks',
-    'TOPOS_EXTERNAL_AGENT',
     'LOCAL_AGENT_LABELS',
     'legacyCliCompat',
     'features/external',

@@ -58,6 +58,7 @@ describe('本机编程助手插件清单', () => {
         readonly backgroundServices: readonly { readonly id: string }[];
         readonly sessionInputs: readonly { readonly id: string }[];
         readonly sessionProjections: readonly { readonly id: string }[];
+        readonly inputTransforms: readonly { readonly id: string }[];
         readonly topics: readonly string[];
         readonly surfaces: readonly { readonly id: string; readonly entry: string }[];
         readonly consumedSlots: readonly unknown[];
@@ -73,6 +74,7 @@ describe('本机编程助手插件清单', () => {
         'lifecycle',
         'session-input',
         'session-projection',
+        'input-transform',
         'background-service',
         'control',
         'topic',
@@ -100,6 +102,9 @@ describe('本机编程助手插件清单', () => {
     );
     expect(registered('session-projection')).toEqual(
       manifest.declares.sessionProjections.map(({ id }) => id),
+    );
+    expect(registered('input-transform')).toEqual(
+      manifest.declares.inputTransforms.map(({ id }) => id),
     );
     expect(manifest.declares.consumedSlots).toEqual([]);
   });

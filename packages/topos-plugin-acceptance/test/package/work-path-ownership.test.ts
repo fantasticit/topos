@@ -10,7 +10,7 @@ const CORE_HOME = path.join(PACKAGES_ROOT, 'topos-core', 'src', 'scope', 'home.t
 const WORK_RUNTIME = path.join(PACKAGES_ROOT, 'topos-plugin-work', 'src', 'runtime.ts');
 const EXTERNAL_SERVICE = path.join(
   PACKAGES_ROOT,
-  'topos-plugin-external-agent',
+  'topos-plugin-local-engines',
   'src',
   'service.ts',
 );

@@ -11,9 +11,9 @@ interface Executable {
   readonly permissions: unknown;
 }
 
-it('外部 Agent 的发行进程上限与插件检查、任务声明逐项一致', () => {
+it('本机编程助手的发行进程上限与插件进程请求声明逐项一致', () => {
   const manifest = JSON.parse(
-    readFileSync(path.join(ROOT, 'packages/topos-plugin-external-agent/package.json'), 'utf8'),
+    readFileSync(path.join(ROOT, 'packages/topos-plugin-local-engines/package.json'), 'utf8'),
   ).toposPlugin as {
     readonly runtime: {
       readonly nativeCapabilities: readonly {
@@ -38,7 +38,7 @@ it('外部 Agent 的发行进程上限与插件检查、任务声明逐项一致
   };
   const requests = manifest.runtime.nativeCapabilities;
   const ceiling = distribution.profiles.desktop.plugins.find(
-    (plugin) => plugin.package === '@topos/plugin-external-agent',
+    (plugin) => plugin.package === '@topos/plugin-local-engines',
   )?.nativeCapabilityPolicies?.process?.executables;
 
   expect(ceiling).toEqual(

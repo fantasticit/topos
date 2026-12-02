@@ -1,5 +1,5 @@
 /**
- * External Agent 的领域字节不在 App 包里（硬切 C8-6，design §23.15）：页面、检视分区、轮次脚注、详情面板与
+ * 本机编程助手插件的领域字节不在 App 包里（硬切 C8-6，design §23.15）：页面、检视分区、轮次脚注、详情面板与
  * 输入框扩展都已迁成 External 自己的隔离界面，具名回复改由通用 `speech` 帧画。按**领域字节**扫，不按
  * 包名：命名空间、control 名、旧帧类型、旧 DTO 字段与 `External*` 组件 / 类型名，任何一个出现在 App 的
  * 源码、用例、gallery 或构建配置里，都说明平台仍在替 External 说话。
@@ -12,7 +12,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { externalHitsIn, filesUnder } from '../fixtures/external-domain-scan.js';
+import { externalHitsIn, filesUnder } from '../fixtures/local-engines-domain-scan.js';
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const APP_ROOTS = [
@@ -45,20 +45,22 @@ describe('扫描器自身', () => {
       writeFileSync(
         path.join(root, 'a.ts'),
         [
-          "const m = 'external-agent.list';",
+          "const m = 'local-engines.list';",
           'const OPEN_EXTERNAL = 1;',
           'function ExternalTaskDetails() {}',
           'const externalProject = 1;',
           'const openExternalLink = 1;',
           "const c = '外部 Agent';",
           'const speakerTurn = 1;',
+          "const n = '本机编程助手';",
         ].join('\n'),
       );
       expect(externalHitsIn(root, ['a.ts']).map(({ line, token }) => [line, token])).toEqual([
-        [1, 'external-agent'],
+        [1, 'local-engines'],
         [3, 'ExternalTaskDetails'],
         [4, 'externalProject'],
         [6, '外部 Agent'],
+        [8, '本机编程助手'],
       ]);
     } finally {
       rmSync(root, { force: true, recursive: true });

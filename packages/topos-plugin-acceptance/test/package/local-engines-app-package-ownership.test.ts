@@ -18,7 +18,7 @@ const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const APP_ROOT = path.join(WORKSPACE_ROOT, 'packages', 'topos-app');
 const IGNORED_DIRECTORIES = new Set(['coverage', 'dist', 'node_modules']);
 const OWNER_PATTERN =
-  /@topos\/plugin-external-agent(?![a-z0-9._-])|topos-plugin-external-agent(?![a-z0-9._-])/gu;
+  /@topos\/plugin-local-engines(?![a-z0-9._-])|topos-plugin-local-engines(?![a-z0-9._-])/gu;
 const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true });
 
 interface OwnershipLeak {
@@ -89,15 +89,15 @@ function leaksIn(root: string): readonly OwnershipLeak[] {
   });
 }
 
-describe('External Agent owner 身份不侵入 App 包', () => {
-  it.each(['@topos/plugin-external-agent', '@topos\\plugin-external-agent'])(
+describe('本机编程助手插件的 owner 身份不侵入 App 包', () => {
+  it.each(['@topos/plugin-local-engines', '@topos\\plugin-local-engines'])(
     '链接目标识别两种分隔符：%s',
     (target) => {
-      expect(symlinkTargetTokens(target)).toEqual(['@topos/plugin-external-agent']);
+      expect(symlinkTargetTokens(target)).toEqual(['@topos/plugin-local-engines']);
     },
   );
 
-  it.each(['@topos/plugin-external-agent-extra', '@topos\\plugin-external-agent_extra'])(
+  it.each(['@topos/plugin-local-engines-extra', '@topos\\plugin-local-engines_extra'])(
     '链接近似包名不误报：%s',
     (target) => {
       expect(symlinkTargetTokens(target)).toEqual([]);
@@ -109,21 +109,21 @@ describe('External Agent owner 身份不侵入 App 包', () => {
   });
 
   it('扫描包子路径、目录名、合法 replacement character 与符号链接目标', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'topos-external-agent-owner-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-local-engines-owner-'));
     try {
-      const ownerDirectory = path.join(root, 'topos-plugin-external-agent');
+      const ownerDirectory = path.join(root, 'topos-plugin-local-engines');
       mkdirSync(ownerDirectory);
       writeFileSync(
         path.join(ownerDirectory, 'fixture.txt'),
-        '\uFFFD @topos/plugin-external-agent/node\n',
+        '\uFFFD @topos/plugin-local-engines/node\n',
         'utf8',
       );
-      symlinkSync('@topos/plugin-external-agent', path.join(root, 'owner-link'));
+      symlinkSync('@topos/plugin-local-engines', path.join(root, 'owner-link'));
 
       expect(leaksIn(root).map(({ source, token }) => ({ source, token }))).toEqual([
-        { source: 'symlink', token: '@topos/plugin-external-agent' },
-        { source: 'path', token: 'topos-plugin-external-agent' },
-        { source: 'text', token: '@topos/plugin-external-agent' },
+        { source: 'symlink', token: '@topos/plugin-local-engines' },
+        { source: 'path', token: 'topos-plugin-local-engines' },
+        { source: 'text', token: '@topos/plugin-local-engines' },
       ]);
     } finally {
       rmSync(root, { force: true, recursive: true });
@@ -131,11 +131,11 @@ describe('External Agent owner 身份不侵入 App 包', () => {
   });
 
   it('非法 UTF-8 不得让扫描器静默放行', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'topos-external-agent-invalid-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-local-engines-invalid-'));
     try {
       writeFileSync(
         path.join(root, 'fixture.bin'),
-        Buffer.concat([Buffer.from([0xff]), Buffer.from('@topos/plugin-external-agent')]),
+        Buffer.concat([Buffer.from([0xff]), Buffer.from('@topos/plugin-local-engines')]),
       );
 
       expect(() => leaksIn(root)).toThrow();
@@ -145,11 +145,11 @@ describe('External Agent owner 身份不侵入 App 包', () => {
   });
 
   it('NUL 不得把含 owner 的文本伪装成免检二进制', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'topos-external-agent-nul-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-local-engines-nul-'));
     try {
       writeFileSync(
         path.join(root, 'fixture.ts'),
-        Buffer.concat([Buffer.from('@topos/plugin-external-agent'), Buffer.from([0])]),
+        Buffer.concat([Buffer.from('@topos/plugin-local-engines'), Buffer.from([0])]),
       );
 
       expect(() => leaksIn(root)).toThrow(/NUL/u);
@@ -159,13 +159,13 @@ describe('External Agent owner 身份不侵入 App 包', () => {
   });
 
   it('点号、下划线与连字符扩展的近似包名不会被误报', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'topos-external-agent-boundary-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-local-engines-boundary-'));
     try {
       writeFileSync(
         path.join(root, 'fixture.txt'),
-        '@topos/plugin-external-agent.fork\n@topos/plugin-external-agent_fork\n' +
-          '@topos/plugin-external-agent-fork\ntopos-plugin-external-agent.fork\n' +
-          'topos-plugin-external-agent_fork\ntopos-plugin-external-agent-fork\n',
+        '@topos/plugin-local-engines.fork\n@topos/plugin-local-engines_fork\n' +
+          '@topos/plugin-local-engines-fork\ntopos-plugin-local-engines.fork\n' +
+          'topos-plugin-local-engines_fork\ntopos-plugin-local-engines-fork\n',
         'utf8',
       );
 
@@ -176,18 +176,18 @@ describe('External Agent owner 身份不侵入 App 包', () => {
   });
 
   it('只忽略精确的生成目录名', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'topos-external-agent-ignore-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'topos-local-engines-ignore-'));
     try {
       for (const directory of IGNORED_DIRECTORIES) {
         const ignored = path.join(root, directory);
         mkdirSync(ignored);
-        writeFileSync(path.join(ignored, 'fixture.txt'), '@topos/plugin-external-agent\n', 'utf8');
+        writeFileSync(path.join(ignored, 'fixture.txt'), '@topos/plugin-local-engines\n', 'utf8');
       }
       const distribution = path.join(root, 'distribution');
       mkdirSync(distribution);
       writeFileSync(
         path.join(distribution, 'fixture.txt'),
-        '@topos/plugin-external-agent\n',
+        '@topos/plugin-local-engines\n',
         'utf8',
       );
 
@@ -196,7 +196,7 @@ describe('External Agent owner 身份不侵入 App 包', () => {
           file: 'distribution/fixture.txt',
           line: 1,
           source: 'text',
-          token: '@topos/plugin-external-agent',
+          token: '@topos/plugin-local-engines',
         },
       ]);
     } finally {

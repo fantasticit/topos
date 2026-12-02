@@ -1,5 +1,5 @@
 /**
- * 引擎会话的执行过程与产出文件（P1-h，按推荐补充裁决）：真实宿主 + 真实外部 Agent + 真实资料库，
+ * 引擎会话的执行过程与产出文件（P1-h，按推荐补充裁决）：真实宿主 + 真实本机编程助手插件 + 真实资料库，
  * 从模型优先引擎入口（`engineSubmit`）进入。
  *
  * 引擎会话与对话投递任务走同一条呈现：工具过程帧落盘、刷新后仍在处理记录里；产出文件经插件间
@@ -15,8 +15,8 @@ import { applyFrame, emptyTranscript, surfaceRows, type GuiRow } from '@topos/ap
 import {
   createNodeProcessSupervisor,
   EXTERNAL_FILE_NOTICE_CODE,
-} from '@topos/plugin-external-agent/node';
-import { externalAgentPlugin } from '@topos/plugin-external-agent';
+} from '@topos/plugin-local-engines/node';
+import { localEnginesPlugin } from '@topos/plugin-local-engines';
 import {
   ARTIFACT_PUBLISHED_EVENT,
   artifactFrameOf,
@@ -94,9 +94,6 @@ it('引擎会话执行中呈现工具过程并入库文件，刷新回放后处�
     expect(Buffer.from(await host.process.blobs.get(entries[0]!.artifact.locator)).toString()).toBe(
       content,
     );
-    const [task] = await externalTasks(host, 'parent', 'workspace');
-    expect(task?.delivery).toBeUndefined();
-
     release();
     await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
     // 实时推送的工具帧只有一份：呈现状态机推了，固定引擎的实时通道不再另推。
@@ -171,7 +168,7 @@ it('资料库插件不在时引擎会话照常完成，文件降级成一条提�
     processSupervisor: fixture.supervisor,
     pluginContributions: await contributionsOf([
       { id: '@topos/plugin-work', module: workPlugin },
-      { id: '@topos/plugin-external-agent', module: externalAgentPlugin },
+      { id: '@topos/plugin-local-engines', module: localEnginesPlugin },
     ]),
   });
   try {

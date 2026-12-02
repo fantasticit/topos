@@ -20,14 +20,15 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, expect, it } from 'vitest';
-import { bindExternalSession, externalAgentPlugin } from '@topos/plugin-external-agent';
+import { localEnginesPlugin } from '@topos/plugin-local-engines';
 import { skillPlugin, USER_SKILLS_DIRNAME } from '@topos/plugin-skill';
 import workPlugin from '@test-plugin/work';
 
 import { openSessionContext } from '@topos/core';
-import { prepareExternalInputReferences } from '@topos/plugin-external-agent/node';
+import { prepareExternalInputReferences } from '@topos/plugin-local-engines/node';
 import { materializePluginExternalInput } from '@topos/plugin-runtime';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
+import { EXTERNAL_AGENT_OWNER, engineSubmit } from '../fixtures/external-engine-submit.js';
 import { ToposHost } from '../fixtures/external-test-host.js';
 
 let cleanup: (() => Promise<void>) | undefined;
@@ -54,7 +55,7 @@ async function fixture(skill?: { name: string; body: string; layer?: 'workspace'
     pluginContributions: await contributionsOf([
       { id: '@topos/plugin-work', module: workPlugin },
       { id: '@topos/plugin-skill', module: skillPlugin },
-      { id: '@topos/plugin-external-agent', module: externalAgentPlugin },
+      { id: EXTERNAL_AGENT_OWNER, module: localEnginesPlugin },
     ]),
   });
   cleanup = async () => {
@@ -152,20 +153,12 @@ it('挂了一份没装的技能时当场报错，且报得出名字', async () =
   );
 });
 
-it('绑定会话里的引用准备失败会拒绝提交，不提前记用户轮次', async () => {
-  const { host, workspace } = await fixture();
-  await bindExternalSession(host.process.docs, {
-    engine: 'external',
-    userId: host.userId,
-    agent: 'codex',
-    project: workspace.scope.root,
-    sessionId: 'parent',
-    workspaceId: 'workspace',
-  });
+it('引擎会话里的引用准备失败会拒绝提交，不提前记用户轮次', async () => {
+  const { host } = await fixture();
 
-  await expect(
-    host.submit('parent', '@skill{not-installed} 随便做点什么', 'read-only'),
-  ).rejects.toThrow(/not-installed/u);
+  await expect(engineSubmit(host, 'parent', '@skill{not-installed} 随便做点什么')).rejects.toThrow(
+    /not-installed/u,
+  );
   expect(JSON.stringify(host.sessions.framesAfter('parent', 0))).not.toContain('not-installed');
 });
 

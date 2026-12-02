@@ -115,7 +115,7 @@ function RecoveryAddon() {
         return {};
       },
       async callControl(method: string) {
-        return method === 'external-agent.list' ? { profiles: [], checks: [check] } : {};
+        return method === 'local-engines.list' ? { profiles: [], checks: [check] } : {};
       },
       subscribe: () => () => undefined,
       report: async () => undefined,

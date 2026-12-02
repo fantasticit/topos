@@ -2,7 +2,7 @@ import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
-import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
+import { createNodeProcessSupervisor } from '@topos/plugin-local-engines/node';
 import { ToposHost } from '../fixtures/external-test-host.js';
 import { engineSubmit } from '../fixtures/external-engine-submit.js';
 import { externalTasks, sessionOf } from '../fixtures/external-owner.js';

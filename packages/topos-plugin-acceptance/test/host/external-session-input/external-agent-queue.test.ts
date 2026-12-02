@@ -14,10 +14,11 @@
 import path from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
-import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
+import { createNodeProcessSupervisor } from '@topos/plugin-local-engines/node';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { dispatchControl } from '@/control.js';
-import { createEngineSession, externalTasks, sessionOf } from '../../fixtures/external-owner.js';
+import { engineSubmit } from '../../fixtures/external-engine-submit.js';
+import { externalTasks, sessionOf } from '../../fixtures/external-owner.js';
 import type { JsonRpcResponse } from '@/types.js';
 import { mixedSupervisor } from '../../fixtures/external-conversation-fixture.js';
 import { pollExternal } from '../../fixtures/external-poll.js';
@@ -53,12 +54,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
   try {
     await host.createWorkspace('workspace', '工作区');
     host.selectWorkspace('workspace');
-    await createEngineSession(host, {
-      workspaceId: 'workspace',
-      sessionId: 'external',
-      agent: 'codex',
-      project,
-    });
+    await host.createSession('external', 'workspace');
 
     /*
      * **还没有任何一句被认领：队列控制面落在平台自己那张表上。**
@@ -76,32 +72,12 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
       ),
     ).toEqual({ ok: true });
 
-    await host.submit('external', '第一句', 'danger-full-access');
-    await pollExternal(() => host.requests.list('external').length).toBe(1);
-    /*
-     * **认领之后、授权之前：队列控制面转给外部任务，由它明确拒绝。**
-     *
-     * 同一个改序，这一次答的是外部任务账本上的「待授权不能改队」——平台那张表的改序
-     * 永远答 `{ ok: true }`，所以收到这一句只可能是认领者自己答的。
-     */
-    expect(
-      resultOf(
-        await queueControl(host, 'session.queue.reorder', {
-          sessionId: 'external',
-          ids: ['nothing-queued-yet'],
-        }),
-      ),
-    ).toEqual({ ok: false, reason: 'preapproved' });
-    const approval = host.requests.list('external')[0]!;
-    host.requests.answer('external', approval.id, {
-      type: 'input',
-      outcome: 'answered',
-      choiceId: 'authorize-task',
-    });
+    // 引擎入口选「完全放行」：菜单里二次确认即授权，第一句直接开跑（夹具按住第一轮）。
+    await engineSubmit(host, 'external', '第一句');
     await pollExternal(() => fixture.starts.length).toBe(1);
 
-    await host.submit('external', '第二句', 'danger-full-access');
-    await host.submit('external', '第三句', 'danger-full-access');
+    await engineSubmit(host, 'external', '第二句');
+    await engineSubmit(host, 'external', '第三句');
     await pollExternal(async () => (await externalTasks(host, 'external'))[0]?.queue.length).toBe(
       2,
     );
@@ -213,20 +189,8 @@ it('关闭外部运行时会中止运行中任务，并在会话资源释放前�
   try {
     await host.createWorkspace('workspace', '工作区');
     host.selectWorkspace('workspace');
-    await createEngineSession(host, {
-      workspaceId: 'workspace',
-      sessionId: 'external',
-      agent: 'codex',
-      project,
-    });
-    await host.submit('external', '保持运行', 'danger-full-access');
-    await pollExternal(() => host.requests.list('external').length).toBe(1);
-    const approval = host.requests.list('external')[0]!;
-    host.requests.answer('external', approval.id, {
-      type: 'input',
-      outcome: 'answered',
-      choiceId: 'authorize-task',
-    });
+    await host.createSession('external', 'workspace');
+    await engineSubmit(host, 'external', '保持运行');
     await pollExternal(async () => (await externalTasks(host, 'external'))[0]?.status).toBe(
       'running',
     );

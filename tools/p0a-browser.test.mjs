@@ -42,10 +42,10 @@ before(async () => {
       ...config.resolve,
       alias: {
         ...config.resolve.alias,
-        '@': path.join(root, 'packages/topos-plugin-external-agent/src'),
+        '@': path.join(root, 'packages/topos-plugin-local-engines/src'),
       },
     },
-    optimizeDeps: { entries: ['packages/topos-plugin-external-agent/test/p0a.html'] },
+    optimizeDeps: { entries: ['packages/topos-plugin-local-engines/test/p0a.html'] },
   });
   base = await listenR34Server(server);
   browser = await playwright[browserName].launch();
@@ -123,7 +123,7 @@ for (const scheme of ['light', 'dark']) {
             page.on('pageerror', (error) => errors.push(error.message));
             try {
               await page.goto(
-                `${base}packages/topos-plugin-external-agent/test/p0a.html?scheme=${scheme}&kind=${kind}${long ? '&long' : ''}`,
+                `${base}packages/topos-plugin-local-engines/test/p0a.html?scheme=${scheme}&kind=${kind}${long ? '&long' : ''}`,
               );
               await page.locator(`[data-external-grant-recovery="${kind}"]`).waitFor();
               await settleR38Animations(page);

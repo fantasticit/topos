@@ -1,12 +1,12 @@
 /**
- * **经 owner 的控制方法与通用平台原语读写外部 Agent 的状态**（硬切 C8-7）。
+ * **经 owner 的控制方法与通用平台原语读写本机编程助手插件的状态**（硬切 C8-7）。
  *
- * 宿主不再替本插件发布运行时门面，验收用例也就不再从宿主手里拿它：任务、日志与固定引擎会话的
- * 绑定一律经 `plugin.call` 打到 owner 自己的控制方法，会话日志经通用的工作区上下文打开，工作项
+ * 宿主不再替本插件发布运行时门面，验收用例也就不再从宿主手里拿它：任务与日志
+ * 一律经 `plugin.call` 打到 owner 自己的控制方法，会话日志经通用的工作区上下文打开，工作项
  * 经工作项插件自己的存储读——三条都是真实组合根下产品走的那条路。
  */
 import { openSessionContext, type SessionContext } from '@topos/core';
-import type { ExternalHostFacade, ExternalTask } from '@topos/plugin-external-agent';
+import type { ExternalHostFacade, ExternalTask } from '@topos/plugin-local-engines';
 import {
   applyWorkOperation,
   createWorkMutationCoordinator,
@@ -18,7 +18,7 @@ import {
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 
-const OWNER = '@topos/plugin-external-agent';
+import { EXTERNAL_AGENT_OWNER as OWNER } from './external-engine-submit.js';
 
 export async function externalCall<T>(
   host: ToposHost,
@@ -32,7 +32,7 @@ export async function externalCall<T>(
     params: { pluginId: OWNER, method, params },
   })) as { readonly result?: T; readonly error?: unknown };
   if (!('result' in response)) {
-    throw new Error(`外部 Agent 控制调用失败：${JSON.stringify(response.error)}`);
+    throw new Error(`插件控制调用失败：${JSON.stringify(response.error)}`);
   }
   return response.result as T;
 }
@@ -48,7 +48,7 @@ export function externalTasks(
   sessionId: string,
   workspaceId?: string,
 ): Promise<readonly ExternalTask[]> {
-  return externalCall(host, 'external-agent.tasks', scoped(sessionId, workspaceId));
+  return externalCall(host, 'local-engines.tasks', scoped(sessionId, workspaceId));
 }
 
 export function externalTask(
@@ -57,7 +57,7 @@ export function externalTask(
   sessionId: string,
   workspaceId?: string,
 ): Promise<ExternalTask> {
-  return externalCall(host, 'external-agent.inspect', {
+  return externalCall(host, 'local-engines.inspect', {
     taskId,
     ...scoped(sessionId, workspaceId),
   });
@@ -68,7 +68,7 @@ export function externalTaskLog(
   task: ExternalTask,
   after = 0,
 ): ReturnType<ExternalHostFacade['readTaskLog']> {
-  return externalCall(host, 'external-agent.logs', {
+  return externalCall(host, 'local-engines.logs', {
     taskId: task.id,
     sessionId: task.ownerSessionId,
     workspaceId: task.workspaceId,
@@ -81,7 +81,7 @@ export function externalTaskInput(
   task: ExternalTask,
   instructionId: string,
 ): Promise<string> {
-  return externalCall(host, 'external-agent.input', {
+  return externalCall(host, 'local-engines.input', {
     taskId: task.id,
     sessionId: task.ownerSessionId,
     workspaceId: task.workspaceId,
@@ -96,20 +96,6 @@ export async function sessionOf(
   sessionId: string,
 ): Promise<SessionContext> {
   return openSessionContext(await host.workspaceOf(workspaceId), { sessionId });
-}
-
-/** 新建一条会话并经 owner 控制方法把它固定交给某个本机运行时（取代旧 `session.create.engine`）。 */
-export async function createEngineSession(
-  host: ToposHost,
-  input: {
-    readonly workspaceId: string;
-    readonly sessionId: string;
-    readonly agent: string;
-    readonly project: string;
-  },
-): Promise<void> {
-  await host.createSession(input.sessionId, input.workspaceId);
-  await externalCall(host, 'external-agent.session.bind', input);
 }
 
 /** 任务派活会话的工作项，经工作项插件自己的存储读（与 owner 落盘的是同一份）。 */

@@ -1,7 +1,7 @@
 /**
- * **平台五包整树不含 External Agent 的领域字节**（硬切 C8-7，台账 `@topos/plugin-external-agent` 行关闭判据一）。
+ * **平台五包整树不含本机编程助手插件的领域字节**（硬切 C8-7 判据一，插件替换后改指新包）。
  *
- * App 那一份（`external-agent-app-domain-bytes`）只扫 App；这一份把同一个扫描器扩到 core / host / app /
+ * App 那一份（`local-engines-app-domain-bytes`）只扫 App；这一份把同一个扫描器扩到 core / host / app /
  * cli / desktop 五个平台包的**整棵树**（源码、用例、脚本、构建与包配置、Rust 壳），外加轨迹插件的源码
  * （它曾带一张按 External 事件名写的静态表）。宿主替 External 留的门面、会话建会话时的执行引擎参数、
  * 会话列表上的旧 DTO、生产依赖与测试别名，任何一个回来都会在这里红。
@@ -18,7 +18,11 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { externalHitsIn, filesUnder, type DomainHit } from '../fixtures/external-domain-scan.js';
+import {
+  externalHitsIn,
+  filesUnder,
+  type DomainHit,
+} from '../fixtures/local-engines-domain-scan.js';
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const PLATFORM_ROOTS = [
@@ -65,8 +69,8 @@ describe('扫描器自身：git 忽略口径', () => {
       execFileSync('git', ['init', '-q'], { cwd: root });
       writeFileSync(path.join(root, '.gitignore'), 'staged/\n');
       mkdirSync(path.join(root, 'pkg', 'staged'), { recursive: true });
-      writeFileSync(path.join(root, 'pkg', 'staged', 'catalog.json'), '"external-agent"\n');
-      writeFileSync(path.join(root, 'pkg', 'new.ts'), "const m = 'external-agent.list';\n");
+      writeFileSync(path.join(root, 'pkg', 'staged', 'catalog.json'), '"local-engines"\n');
+      writeFileSync(path.join(root, 'pkg', 'new.ts'), "const m = 'local-engines.list';\n");
 
       expect(
         externalHitsIn(root, ['pkg'], { respectGitIgnore: true }).map((hit) => hit.file),

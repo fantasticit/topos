@@ -18,7 +18,7 @@ import { settleR38Animations } from './r38-browser-support.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(root, 'packages/topos-app/package.json'));
 const pluginRequire = createRequire(
-  path.join(root, 'packages/topos-plugin-external-agent/package.json'),
+  path.join(root, 'packages/topos-plugin-local-engines/package.json'),
 );
 const playwright = require('playwright');
 const browserName = process.env.P1FG_BROWSER ?? 'chromium';
@@ -40,7 +40,7 @@ before(async () => {
       ...config.resolve,
       alias: {
         ...config.resolve.alias,
-        '@fixture/external': path.join(root, 'packages/topos-plugin-external-agent/src/surface'),
+        '@fixture/external': path.join(root, 'packages/topos-plugin-local-engines/src/surface'),
         '@phosphor-icons/react': path.dirname(
           pluginRequire.resolve('@phosphor-icons/react/package.json'),
         ),

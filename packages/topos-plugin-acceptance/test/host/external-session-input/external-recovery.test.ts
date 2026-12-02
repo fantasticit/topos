@@ -7,8 +7,7 @@ import { engineSubmit } from '../../fixtures/external-engine-submit.js';
 import { externalTasks, workOf } from '../../fixtures/external-owner.js';
 import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
 import type { ServerFrame } from '@topos/core/protocol';
-import type { ProcessLaunch, ProcessSupervisor } from '@topos/plugin-external-agent';
-import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
+import { createNodeProcessSupervisor } from '@topos/plugin-local-engines/node';
 
 /*
  * P1-g：`@` 派发入口已删，这两条改从模型优先引擎路径进入（Codex 引擎、完全放行档）。
@@ -65,17 +64,6 @@ it('启动端口抛出异常时也在当前对话发送原因及终态，不遗�
   }
 });
 
-/** 把引擎命令名 `codex` 交给夹具里那份用 Node 跑的 app-server 脚本。 */
-function codexAsScript(base: ProcessSupervisor): ProcessSupervisor {
-  return {
-    dispose: () => base.dispose(),
-    launch: (options: ProcessLaunch) =>
-      base.launch(
-        options.command === 'codex' ? { ...options, command: process.execPath } : options,
-      ),
-  };
-}
-
 it('重启修复未载入会话的旧父项后，新会话仍能直接执行', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-recovery-'));
   const fixture = await externalWireFixture(home);
@@ -83,7 +71,7 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
   let host = new ToposHost({
     home,
     homedir: home,
-    processSupervisor: codexAsScript(fixture.supervisor()),
+    processSupervisor: fixture.supervisor(),
   });
   try {
     await host.createWorkspace('workspace', '工作空间');
@@ -93,14 +81,14 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
       timeout: 10000,
     }).toBe('completed');
     const task = (await externalTasks(host, 'old'))[0]!;
-    await (await workOf(host, task)).apply([{ kind: 'reopen', id: `external-agents-${task.id}` }]);
+    await (await workOf(host, task)).apply([{ kind: 'reopen', id: `local-engines-${task.id}` }]);
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     host.dispose();
     host = new ToposHost({
       home,
       homedir: home,
-      processSupervisor: codexAsScript(fixture.supervisor()),
+      processSupervisor: fixture.supervisor(),
     });
     await host.createSession('new', 'workspace');
     expect(host.sessions.get('old')).toBeUndefined();

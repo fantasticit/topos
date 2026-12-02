@@ -37,14 +37,14 @@ function declaredDevelopmentDependencies(): Readonly<Record<string, string>> {
 }
 
 const ENTRIES = {
-  '@topos/plugin-external-agent': '../topos-plugin-external-agent/src/index.ts',
-  '@topos/plugin-external-agent/node': '../topos-plugin-external-agent/src/node/index.ts',
+  '@topos/plugin-local-engines': '../topos-plugin-local-engines/src/index.ts',
+  '@topos/plugin-local-engines/node': '../topos-plugin-local-engines/src/node/index.ts',
 } as const;
 
 describe('验收包只加载一份插件源码身份', () => {
   it('直接导入的插件均由验收包声明为依赖', () => {
     const dependencies = declaredDevelopmentDependencies();
-    expect(dependencies['@topos/plugin-external-agent']).toBe('workspace:*');
+    expect(dependencies['@topos/plugin-local-engines']).toBe('workspace:*');
   });
 
   it('TypeScript 与 Vitest 对根入口和 Node 子入口使用同一源码文件', () => {
@@ -61,8 +61,8 @@ describe('验收包只加载一份插件源码身份', () => {
 
   it('子入口优先于根入口解析', () => {
     const aliases = Object.keys(sourceAliases());
-    expect(aliases.indexOf('@topos/plugin-external-agent/node')).toBeLessThan(
-      aliases.indexOf('@topos/plugin-external-agent'),
+    expect(aliases.indexOf('@topos/plugin-local-engines/node')).toBeLessThan(
+      aliases.indexOf('@topos/plugin-local-engines'),
     );
   });
 });

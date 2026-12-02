@@ -1,26 +1,23 @@
 /**
- * 外部 Agent 文件入库纵切（硬切 C3a 自宿主包 `external-files-live` 迁入）：真实宿主 +
- * 真实外部 Agent + 真实资料库，入库经插件间调用（G3 / U10），帧由资料库插件造好。
+ * 本机编程助手的文件入库纵切（硬切 C3a 自宿主包 `external-files-live` 迁入）：真实宿主 +
+ * 真实本机编程助手插件 + 真实资料库，入库经插件间调用（G3 / U10），帧由资料库插件造好。
  *
- * P1-g 删掉 `@` 入口时，「执行中工具过程与文件入库 / 只有正文链接也入库 / 资料库缺席时降级
- * 提示」三条随之删除；P1-h 让模型优先引擎会话接上同一条呈现，三条从引擎入口迁回，见
- * `external-engine-files-wire.test.ts`。入库端口本身的越界与版本规则仍由下面这条直接验证。
+ * 引擎会话的执行中工具过程与文件入库、只有正文链接也入库、资料库缺席时降级提示三条见
+ * `external-engine-files-wire.test.ts`。入库端口本身的越界与版本规则仍由下面这条直接验证；
+ * 旧插件里重放历史版本帧的那一半随它的唯一调用方（对话投递恢复）一并下线。
  */
 import { dispatchControl } from '@/control.js';
 import { mkdtemp, readFile, rm, mkdir, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { publishExternalFile } from '@topos/plugin-external-agent/node';
+import { publishExternalFile } from '@topos/plugin-local-engines/node';
 import {
   createExternalFileLibrary,
   EXTERNAL_AGENT_PLUGIN_ID as ownerId,
-  EXTERNAL_PRESENTATION_EVENT,
-  restoreExternalFileVersions,
   type ExternalTask,
-} from '@topos/plugin-external-agent';
-import type { AgentEvent } from '@topos/core/protocol';
-import { artifactFrameOf, artifactLibraryFor } from '@topos/plugin-artifact';
+} from '@topos/plugin-local-engines';
+import { artifactLibraryFor } from '@topos/plugin-artifact';
 import { ToposHost } from '../fixtures/external-test-host.js';
 import { sessionOf } from '../fixtures/external-owner.js';
 import { invokePeerControl } from '@/plugin-call-rpc.js';
@@ -77,20 +74,6 @@ it('只预览已核验目录内的文件，拒绝父目录和目录链接越界�
     const second = (await publish('turn-2', 'index.html'))!;
     expect(second.id).not.toBe(first.id);
     expect(second.supersedes).toBe(first.id);
-    const versions: unknown[] = [];
-    await restoreExternalFileVersions(
-      task,
-      async () => owner,
-      async (_task, events) => {
-        versions.push(...events);
-      },
-      files,
-    );
-    expect(versions.map((event) => artifactFrameOf(event as AgentEvent))).toContainEqual({
-      kind: 'superseded',
-      id: first.id,
-      by: second.id,
-    });
     const retrieved = await dispatchControl(
       host,
       artifactControlRequest(2, 'library.retrieve', {
@@ -116,26 +99,6 @@ it('只预览已核验目录内的文件，拒绝父目录和目录链接越界�
         (entry) => entry.artifact.id,
       ),
     ).toContain(b1.id);
-    const persisted: unknown[] = [];
-    const recordVersions = async (_task: ExternalTask, events: readonly AgentEvent[]) => {
-      persisted.push(...events);
-      await owner.log.append(
-        // 与平台呈现端口落盘的形状一致：一帧一条、封存 agent-events。
-        events.map((event) => ({
-          type: 'extension' as const,
-          extType: EXTERNAL_PRESENTATION_EVENT,
-          at: Date.now(),
-          payload: { taskId: task.id },
-          modelProjection: { version: 1 as const, kind: 'none' as const },
-          uiPresentation: { version: 1 as const, kind: 'agent-events' as const, events: [event] },
-        })),
-      );
-    };
-    await restoreExternalFileVersions(task, async () => owner, recordVersions, files);
-    const count = persisted.length;
-    expect(count).toBeGreaterThan(0);
-    await restoreExternalFileVersions(task, async () => owner, recordVersions, files);
-    expect(persisted).toHaveLength(count);
     const outside = path.join(home, 'outside');
     await mkdir(outside);
     await writeFile(path.join(outside, 'secret.txt'), 'OUTSIDE_CONTENT');

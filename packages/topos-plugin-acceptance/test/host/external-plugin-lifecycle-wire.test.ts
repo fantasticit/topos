@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { parseToposPluginManifest } from '@topos/plugin-contract';
-import { externalAgentPlugin } from '@topos/plugin-external-agent';
+import { localEnginesPlugin } from '@topos/plugin-local-engines';
 import { activatePlugin, createPluginContributionRegistry } from '@topos/plugin-runtime';
 import workPlugin from '@test-plugin/work';
 import { expect, it } from 'vitest';
@@ -32,9 +32,9 @@ it('真实激活代际停用后排空外部 runtime，重新启用不复用旧 e
     contributionSink: registry,
   });
   const first = await activatePlugin({
-    manifest: await manifest('topos-plugin-external-agent'),
+    manifest: await manifest('topos-plugin-local-engines'),
     generation: 1,
-    activate: externalAgentPlugin.activate,
+    activate: localEnginesPlugin.activate,
     contributionSink: registry,
   });
   const host = new ToposHost({ home, homedir: home, env: {}, pluginContributions: registry });
@@ -50,9 +50,9 @@ it('真实激活代际停用后排空外部 runtime，重新启用不复用旧 e
     await expect(externalTasks(host, 'first', 'workspace')).rejects.toThrow();
 
     const second = await activatePlugin({
-      manifest: await manifest('topos-plugin-external-agent'),
+      manifest: await manifest('topos-plugin-local-engines'),
       generation: 2,
-      activate: externalAgentPlugin.activate,
+      activate: localEnginesPlugin.activate,
       contributionSink: registry,
     });
     await host.workspaceOf('workspace');
@@ -75,9 +75,9 @@ it('通用插件数据作用域关闭真实 owner runtime，dispose 复用同一
     contributionSink: registry,
   });
   const external = await activatePlugin({
-    manifest: await manifest('topos-plugin-external-agent'),
+    manifest: await manifest('topos-plugin-local-engines'),
     generation: 1,
-    activate: externalAgentPlugin.activate,
+    activate: localEnginesPlugin.activate,
     contributionSink: registry,
   });
   const host = new ToposHost({ home, homedir: home, env: {}, pluginContributions: registry });

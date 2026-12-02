@@ -283,6 +283,11 @@
           ]
         }
       ],
+      "inputTransforms": [
+        {
+          "id": "local-engines-mention"
+        }
+      ],
       "backgroundServices": [
         {
           "id": "local-engines.profile-check"
@@ -315,6 +320,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "import": "./dist/node/index.js"
     },
     "./package.json": "./package.json"
   },

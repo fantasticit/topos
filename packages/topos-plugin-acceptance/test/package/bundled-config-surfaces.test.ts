@@ -33,7 +33,7 @@ const CONFIG_OWNERS = [
   ['topos-plugin-assistant-channels', 'assistants'],
   ['topos-plugin-mcp', 'mcp'],
   ['topos-plugin-wiki', 'wiki'],
-  ['topos-plugin-external-agent', 'agent-runtimes'],
+  ['topos-plugin-local-engines', 'local-engines-settings'],
 ] as const;
 
 describe('配置界面迁入插件页二级页', () => {

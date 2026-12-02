@@ -15,7 +15,7 @@ describe('plugin.call scope-bound access 的领域中立性', () => {
     const matches: string[] = [];
     for (const relative of GENERIC_PRODUCTION_FILES) {
       const source = await readFile(path.join(ROOT, relative), 'utf8');
-      if (/external[-_. ]?agent|ExternalAgent|topos_plugin_external_agent/iu.test(source)) {
+      if (/local[-_. ]?engines|external[-_. ]?agent|本机编程助手/iu.test(source)) {
         matches.push(relative);
       }
     }

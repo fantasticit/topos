@@ -128,13 +128,13 @@ export default defineConfig({
         ),
         '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
         '@topos/plugin-runtime': path.resolve(__dirname, '../topos-plugin-runtime/src/index.ts'),
-        '@topos/plugin-external-agent/node': path.resolve(
+        '@topos/plugin-local-engines/node': path.resolve(
           __dirname,
-          '../topos-plugin-external-agent/src/node/index.ts',
+          '../topos-plugin-local-engines/src/node/index.ts',
         ),
-        '@topos/plugin-external-agent': path.resolve(
+        '@topos/plugin-local-engines': path.resolve(
           __dirname,
-          '../topos-plugin-external-agent/src/index.ts',
+          '../topos-plugin-local-engines/src/index.ts',
         ),
         '@topos/plugin-app-theme': path.resolve(
           __dirname,

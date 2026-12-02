@@ -9,7 +9,7 @@ import path from 'node:path';
 
 import artifactPlugin from '@test-plugin/artifact';
 import workPlugin from '@test-plugin/work';
-import { externalAgentPlugin } from '@topos/plugin-external-agent';
+import { localEnginesPlugin } from '@topos/plugin-local-engines';
 import {
   DEFAULT_OUTPUT_DIRNAME,
   artifactLibraryFor,
@@ -114,13 +114,13 @@ export async function publishFromSession(
 }
 
 /**
- * 外部 Agent + 资料库同装的贡献表：外部 Agent 的产出文件经插件间调用入库，两份真实清单
- * （外部 Agent 以可选依赖声明资料库、资料库声明可被调用的方法）缺一不可。
+ * 本机编程助手 + 资料库同装的贡献表：引擎的产出文件经插件间调用入库，两份真实清单
+ * （本机编程助手以可选依赖声明资料库、资料库声明可被调用的方法）缺一不可。
  */
 export async function externalWithArtifactContributions() {
   return contributionsOf([
     { id: '@topos/plugin-work', module: workPlugin },
-    { id: '@topos/plugin-external-agent', module: externalAgentPlugin },
+    { id: '@topos/plugin-local-engines', module: localEnginesPlugin },
     { id: ARTIFACT_PLUGIN_ID, module: artifactPlugin },
   ]);
 }

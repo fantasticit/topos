@@ -58,6 +58,7 @@ const DEV_ALIAS_CONFIGS: readonly string[] = [
   'topos-plugin-external-agent',
   'topos-plugin-image-generation',
   'topos-plugin-image-understanding',
+  'topos-plugin-local-engines',
   'topos-plugin-mcp',
   'topos-plugin-memory',
   'topos-plugin-skill',

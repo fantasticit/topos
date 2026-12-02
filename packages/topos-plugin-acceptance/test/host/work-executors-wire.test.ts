@@ -39,12 +39,7 @@ let plugins: OfficialPluginRuntimeFixture;
 
 beforeAll(async () => {
   plugins = await startOfficialPluginRuntimeFixture(
-    new Set([
-      '@topos/plugin-external-agent',
-      '@topos/plugin-subagent',
-      '@topos/plugin-team',
-      '@topos/plugin-work',
-    ]),
+    new Set(['@topos/plugin-subagent', '@topos/plugin-team', '@topos/plugin-work']),
   );
 });
 

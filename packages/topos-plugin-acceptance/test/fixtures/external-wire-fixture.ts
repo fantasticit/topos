@@ -1,9 +1,13 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { ModelTransport, ModelStreamChunk, TransportRequest } from '@topos/core';
-import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
-import type { ProcessLaunch } from '@topos/plugin-external-agent';
+import { createNodeProcessSupervisor } from '@topos/plugin-local-engines/node';
+import type { ProcessLaunch, ProcessSupervisor } from '@topos/plugin-local-engines';
 
+/**
+ * 一份用 Node 跑的假 `codex app-server` 脚本放在临时项目目录里；引擎命令名固定是 `codex`，
+ * `supervisor()` 把它交给这份脚本。轮次在项目目录出现 `release` 文件之前一直按住，
+ * 开跑时写下 `started`。
+ */
 export async function externalWireFixture(home: string) {
   const project = path.join(home, 'external-project');
   await mkdir(project);
@@ -42,59 +46,20 @@ input.on('line', line => {
 });
 `,
   );
-  const requests: TransportRequest[] = [];
-  let count = 0;
-  const transport: ModelTransport = {
-    id: 'external-wire',
-    async *stream(request): AsyncIterable<ModelStreamChunk> {
-      requests.push(request);
-      yield { type: 'message_start', messageId: String(count) };
-      const step = count++;
-      if (step === 0) {
-        // 外部 Agent 这一组是延迟加载的：先加载，委派工具从下一步起才在表上。
-        yield { type: 'tool_call_start', callId: 'load-external', name: 'load_capability' };
-        yield {
-          type: 'tool_call_input_delta',
-          callId: 'load-external',
-          partialJson: JSON.stringify({ names: ['external-agent'] }),
-        };
-        yield { type: 'tool_call_end', callId: 'load-external' };
-        yield { type: 'stop', reason: 'tool_use' };
-      } else if (step === 1) {
-        yield {
-          type: 'tool_call_start',
-          callId: 'dispatch-external',
-          name: 'external_agent_dispatch',
-        };
-        yield {
-          type: 'tool_call_input_delta',
-          callId: 'dispatch-external',
-          partialJson: JSON.stringify({ agent: 'codex', task: '执行任务', project }),
-        };
-        yield { type: 'tool_call_end', callId: 'dispatch-external' };
-        yield { type: 'stop', reason: 'tool_use' };
-      } else {
-        yield { type: 'text_delta', text: '已记录任务' };
-        yield { type: 'stop', reason: 'end_turn' };
-      }
-      yield {
-        type: 'usage',
-        usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 },
-      };
-    },
-  };
   return {
     project,
-    transport,
-    requests,
-    supervisor() {
+    supervisor(): ProcessSupervisor {
       const native = createNodeProcessSupervisor();
       return {
         dispose: () => native.dispose(),
         launch: (options: ProcessLaunch) =>
           native.launch(
-            options.command === process.execPath && options.args[0] === 'app-server'
-              ? { ...options, args: [path.join(project, 'app-server'), ...options.args.slice(1)] }
+            options.command === 'codex' && options.args[0] === 'app-server'
+              ? {
+                  ...options,
+                  command: process.execPath,
+                  args: [path.join(project, 'app-server'), ...options.args.slice(1)],
+                }
               : options,
           ),
       };
