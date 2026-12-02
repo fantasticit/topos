@@ -11,7 +11,12 @@ import type { SurfaceReport } from '@topos/plugin-contract';
 export type LiveInstanceSurfaceState =
   | { readonly kind: 'available'; readonly title: string }
   | { readonly kind: 'disabled'; readonly title: string }
-  | { readonly kind: 'missing' };
+  | { readonly kind: 'missing' }
+  /**
+   * owner 还在目录里，但已不再声明这个界面（插件升级时撤下了它）：日志里落过盘的旧实例平台不画——
+   * 通用卡只剩一个标题，对用户没有信息量。按「界面声明不存在」判定，不认识任何插件。
+   */
+  | { readonly kind: 'retired' };
 
 export interface LiveInstanceRenderInput {
   readonly owner: string;
