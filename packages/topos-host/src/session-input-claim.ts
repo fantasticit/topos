@@ -16,6 +16,7 @@ import {
 } from '@topos/core';
 import {
   PLUGIN_SESSION_QUEUE_ACTIONS,
+  type PluginSessionPersona,
   type PluginSessionQueueAction,
   type PluginSessionRef,
 } from '@topos/plugin-node-api';
@@ -42,6 +43,7 @@ import {
   sessionClaimantOf,
 } from './plugin-session-control.js';
 import { userTurnFrame } from './session-frames.js';
+import { sessionPersonaOf } from './session-engine-persona.js';
 import { engineNeedsNewSession, engineUnclaimed } from './session-engines.js';
 import { cancelOrphanedSummon, settledSummonSweeps } from './summon-release.js';
 import type { QueuedInput } from './types.js';
@@ -88,7 +90,7 @@ async function holderPresent(host: ToposHost, pluginId: string): Promise<boolean
     );
 }
 
-function claimInputOf(input: QueuedInput) {
+function claimInputOf(input: QueuedInput, persona: PluginSessionPersona | undefined) {
   return {
     id: input.id,
     text: input.text,
@@ -97,7 +99,9 @@ function claimInputOf(input: QueuedInput) {
     ...(input.inputId === undefined ? {} : { inputId: input.inputId }),
     ...(input.annotations === undefined ? {} : { annotations: input.annotations }),
     ...(input.claimState === undefined ? {} : { claimState: input.claimState }),
-    ...(input.engine === undefined ? {} : { engine: input.engine }),
+    ...(input.engine === undefined
+      ? {}
+      : { engine: { ...input.engine, ...(persona === undefined ? {} : { persona }) } }),
   };
 }
 
@@ -120,19 +124,21 @@ function assertUnheld(input: QueuedInput, holder: string | undefined): void {
 /**
  * 点了引擎的一句在问认领之前先过这道：归属不转让——已归别的插件的会话要求换新会话；拥有者
  * 不在场即拒。都不写任何东西。没有归属的会话（含已有对话的）照常交拥有者按轮认领：选引擎只
- * 决定这一句由谁执行，不改会话归属。
+ * 决定这一句由谁执行，不改会话归属。过了这道再取会话召唤的人格交回调用方。
  */
 async function assertEngineTarget(
   host: ToposHost,
+  session: PluginSessionRef,
   owner: string,
   holder: string | undefined,
-): Promise<void> {
+): Promise<PluginSessionPersona | undefined> {
   if (holder !== undefined && holder !== owner) {
     throw engineNeedsNewSession(owner);
   }
   if (!(await holderPresent(host, owner))) {
     throw engineUnclaimed(owner);
   }
+  return sessionPersonaOf(host, session.workspaceId, session.sessionId);
 }
 
 /**
@@ -182,9 +188,11 @@ export async function claimSessionInput(
       throw holderUnavailable(holder);
     }
   }
-  if (input.engine !== undefined) {
-    await assertEngineTarget(host, input.engine.owner, holder);
-  }
+  // 点了引擎的一句：会话召唤的人格随选择一起只交给拥有者；召唤解析不动当场抛，不启动执行方。
+  const persona =
+    input.engine === undefined
+      ? undefined
+      : await assertEngineTarget(host, session, input.engine.owner, holder);
   if (host.pluginContributions === undefined) {
     return false;
   }
@@ -198,7 +206,7 @@ export async function claimSessionInput(
     host.pluginContributions,
     {
       session,
-      input: claimInputOf(input),
+      input: claimInputOf(input, persona),
       fromQueue,
       phase: record.phase,
       backlog: host.sessions.hasBacklog(sessionId),

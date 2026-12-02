@@ -43,6 +43,17 @@ export interface PluginSessionInput {
    * 插件，别的插件问不到；`ref` 原样交回，平台不解析。缺省即这一句没有指定引擎。
    */
   readonly engine?: PluginSessionEngineSelection | undefined;
+  /**
+   * 这条会话当前召唤的人格（平台按与主模型同一套召唤解析取得）。只随 `engine` 一起交给被点名
+   * 执行这一句的引擎拥有者，别的插件拿不到；会话没有召唤、或召唤不带人格时缺省。
+   */
+  readonly persona?: PluginSessionPersona | undefined;
+}
+
+/** 交给执行方的人格：名字与正文原样，平台不加包装。 */
+export interface PluginSessionPersona {
+  readonly name: string;
+  readonly instructions: string;
 }
 
 export interface PluginSessionInputContext {

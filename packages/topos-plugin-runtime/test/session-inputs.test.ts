@@ -89,6 +89,24 @@ describe('会话输入认领', () => {
     expect(abandons.every((abandon) => abandon.mock.calls.length === 1)).toBe(true);
   });
 
+  it('点名引擎时选择与会话人格只交给拥有者；别的插件看不到，轮次标识人人都有', async () => {
+    const seen = new Map<string, PluginSessionInputContext>();
+    const registry = registryWith(
+      [ONE, (context) => (seen.set(ONE.id, context), { kind: 'unclaimed' })],
+      [TWO, (context) => (seen.set(TWO.id, context), { kind: 'claimed', start: () => {} })],
+    );
+    const persona = { name: '示例人格', instructions: '示例正文' };
+    const selection = { engineId: 'engine-a', ref: 'row-1', permission: 'ask-outside' as const };
+    await claimPluginSessionInput(registry, {
+      ...request(),
+      input: { ...request().input, engine: { owner: TWO.id, selection, persona } },
+    });
+    expect(seen.get(TWO.id)?.input).toMatchObject({ engine: selection, persona });
+    expect(seen.get(ONE.id)?.input).not.toHaveProperty('persona');
+    expect(seen.get(ONE.id)?.input).not.toHaveProperty('engine');
+    expect(seen.get(ONE.id)?.turn).toEqual({ runId: 'turn-1' });
+  });
+
   it('会话已归属某插件时只问它：别的插件问都不问，截不走这条会话', async () => {
     const other = vi.fn(() => ({ kind: 'claimed', start: () => {} }));
     const registry = registryWith(
