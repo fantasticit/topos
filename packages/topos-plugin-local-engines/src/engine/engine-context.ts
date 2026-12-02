@@ -17,7 +17,7 @@ import {
   type ConversationRecord,
   type SessionContinuity,
 } from '../context-packet.js';
-import type { ExternalTask } from '../task-types.js';
+import type { ExternalTask, TaskInstruction } from '../task-types.js';
 
 function questionIndex(records: readonly ConversationRecord[], inputId: string | undefined) {
   for (let index = records.length - 1; index >= 0; index -= 1) {
@@ -46,6 +46,15 @@ function resumable(task: ExternalTask, continuity: SessionContinuity) {
     : undefined;
 }
 
+/**
+ * 平台为这一句收齐的上下文片段放在投递包最前面，正文原样、不加包装句。只进这一轮的投递包：不进
+ * 系统指令，也不参与原生会话续接判定，内容每轮变化不会让原生会话重建。
+ */
+function withTurnContext(context: TaskInstruction['context'], prompt: string): string {
+  const texts = (context ?? []).map((fragment) => fragment.text);
+  return texts.length === 0 ? prompt : [...texts, prompt].join('\n\n');
+}
+
 export function engineContextPacket(
   records: readonly { readonly seq: number; readonly value: SessionEvent }[],
   task: ExternalTask,
@@ -70,8 +79,12 @@ export function engineContextPacket(
     task.persona?.name,
   );
   const throughSeq = records[question]?.seq ?? records.at(-1)?.seq ?? 0;
+  const prompt = withTurnContext(task.current?.context, packet.prompt);
   return {
     ...packet,
+    prompt,
+    characters: prompt.length,
+    bytes: Buffer.byteLength(prompt, 'utf8'),
     generation: state?.generation ?? (task.contextDelivery?.generation ?? 0) + 1,
     throughSeq,
   };

@@ -121,4 +121,38 @@ describe('按轮执行交给引擎的历史', () => {
     );
     expect(authors).toEqual(['用户', '示例人格']);
   });
+
+  it('这一句带了上下文：正文原样放在投递包最前面，续接判定与游标不受影响', () => {
+    const records = recordsOf([
+      user('引擎上一问', 'q2'),
+      reply('引擎上一轮的答复'),
+      user('再问', 'q-now'),
+    ]);
+    const resumedTask = (context?: readonly { label: string; text: string }[]) =>
+      taskOf({
+        current: { id: 'ins', inputId: 'q-now', ...(context === undefined ? {} : { context }) },
+        providerSessionId: 'native-1',
+        contextDelivery: {
+          generation: 3,
+          delivered: [],
+          throughSeq: 1,
+          providerSessionId: 'native-1',
+        },
+      } as unknown as Partial<ExternalTask>);
+    const plain = engineContextPacket(records, resumedTask(), '再问', 'resumed');
+    const withContext = engineContextPacket(
+      records,
+      resumedTask([
+        { label: '来源一', text: '片段一' },
+        { label: '来源二', text: '片段二' },
+      ]),
+      '再问',
+      'resumed',
+    );
+    expect(withContext.prompt).toBe(`片段一\n\n片段二\n\n${plain.prompt}`);
+    expect(withContext.bytes).toBe(Buffer.byteLength(withContext.prompt, 'utf8'));
+    expect(withContext.mode).toBe(plain.mode);
+    expect(withContext.generation).toBe(plain.generation);
+    expect(withContext.throughSeq).toBe(plain.throughSeq);
+  });
 });

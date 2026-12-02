@@ -7,7 +7,12 @@ import {
   retargetEnginePersona,
 } from './engine/engine-task.js';
 import type { ExternalManager } from './task-manager.js';
-import type { AuthorizeTask, ExternalPersona, ExternalTask } from './task-types.js';
+import type {
+  AuthorizeTask,
+  ExternalContextFragment,
+  ExternalPersona,
+  ExternalTask,
+} from './task-types.js';
 import {
   bindExternalSession,
   readExternalBinding,
@@ -19,6 +24,8 @@ export interface PreparedDirectInput {
   readonly sourceText: string;
   /** 这条会话召唤的人格（平台随引擎选择交来）；缺省即没有召唤。 */
   readonly persona?: ExternalPersona | undefined;
+  /** 平台为这一句收齐的上下文片段；只属于这一句，随指令进投递包。 */
+  readonly context?: readonly ExternalContextFragment[] | undefined;
 }
 
 /** 首条指令完成绑定后才接受下一条，避免授权期间连续提交创建两个任务。 */
@@ -75,6 +82,9 @@ export function createDirectSubmitter(manager: ExternalManager) {
                 inputId,
                 workspaceId,
                 prepared.sourceText,
+                undefined,
+                undefined,
+                prepared.context,
               );
             }
             // 模型优先绑定不查档案：合成执行者、显式档位、直接在工作区执行。
@@ -90,6 +100,7 @@ export function createDirectSubmitter(manager: ExternalManager) {
                 project: binding.project,
                 ...fields,
                 ...(prepared.persona === undefined ? {} : { persona: prepared.persona }),
+                ...(prepared.context === undefined ? {} : { context: prepared.context }),
                 text: prepared.deliveredText,
                 ...(inputId === undefined ? {} : { inputId }),
               },

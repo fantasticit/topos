@@ -125,6 +125,7 @@ async function startSubmission(
           deliveredText: value.deliveredText,
           sourceText: context.input.text,
           ...(context.input.persona === undefined ? {} : { persona: context.input.persona }),
+          ...(context.input.context === undefined ? {} : { context: context.input.context }),
         };
       },
       authorize,

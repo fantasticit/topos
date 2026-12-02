@@ -66,9 +66,10 @@ async function setup() {
   const fixture = await ownerSessionFixture('engine-session');
   cleanup = fixture.close;
   // 与宿主运行时同序：先跑交付准备（等平台 start 确认），再交给直发提交器。
+  const prepared: unknown[] = [];
   const submit = vi.fn(async (...args: unknown[]) => {
     const prepare = args[2] as () => Promise<unknown>;
-    await prepare();
+    prepared.push(await prepare());
     return { id: 'task-1' } as unknown as ExternalTask;
   });
   const runtime = {
@@ -87,7 +88,7 @@ async function setup() {
   });
   const binding = () =>
     readExternalBinding(docs, SESSION.sessionId, { userId: 'local', workspaceId: 'workspace' });
-  return { fixture, inputs, docs, binding, submit };
+  return { fixture, inputs, docs, binding, submit, prepared };
 }
 
 function contextOf(
@@ -379,5 +380,25 @@ describe('档位每句可变', () => {
     await vi.waitFor(async () =>
       expect((await binding())?.engineModel?.permission).toBe('native-auto'),
     );
+  });
+});
+
+describe('平台交来的上下文', () => {
+  it('随这一句交给提交器，原样；没有就不带', async () => {
+    const { inputs, prepared } = await setup();
+    const context = [{ label: '示例来源', text: '示例上下文正文' }];
+    const base = contextOf(CODEX);
+    const first = await inputs.claim({ ...base, input: { ...base.input, context } });
+    if (first.kind === 'claimed') {
+      first.start();
+    }
+    await vi.waitFor(() => expect(prepared).toHaveLength(1));
+    expect(prepared[0]).toMatchObject({ context });
+    const second = await inputs.claim(contextOf(CODEX, '第二句'));
+    if (second.kind === 'claimed') {
+      second.start();
+    }
+    await vi.waitFor(() => expect(prepared).toHaveLength(2));
+    expect(prepared[1]).not.toHaveProperty('context');
   });
 });

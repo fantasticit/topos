@@ -21,6 +21,7 @@ import {
   type ModelVisibleEvent,
   type RunContext,
   type SessionLog,
+  type WorkspaceContext,
 } from '@topos/core';
 import { sourceHistoryOf, visibilityOf, isFullyVisible, sourceRefOf } from '@topos/core/extension';
 import type { StoredRecord, SessionEvent } from '@topos/core';
@@ -111,13 +112,15 @@ export interface MemoryConfig {
  * `<ws>/files` 那个沙箱根，`<ws>/memory` 与 `<home>/users/<uid>/memory` **都在它之外**——
  * 因此两级长期记忆必须使用进程级文档存储。
  */
-function sessionKeyOf(run: RunContext): string {
-  const { workspace, log } = run.session;
-  return JSON.stringify([workspace.scope.userId, workspace.scope.workspaceId, log.sessionId]);
+function sessionKeyOf(workspace: WorkspaceContext, sessionId: string): string {
+  return JSON.stringify([workspace.scope.userId, workspace.scope.workspaceId, sessionId]);
 }
 
-function sessionMap<T>(cache: WeakMap<object, Map<string, T>>, run: RunContext): Map<string, T> {
-  const process = run.session.workspace.process;
+function sessionMap<T>(
+  cache: WeakMap<object, Map<string, T>>,
+  workspace: WorkspaceContext,
+): Map<string, T> {
+  const process = workspace.process;
   const existing = cache.get(process);
   if (existing !== undefined) {
     return existing;
@@ -147,6 +150,36 @@ export function memoryRepositoryPersistenceOf(
   return persistenceByRun.get(run);
 }
 
+/**
+ * 标准落点的仓储：用户级与工作区级落文件，会话桶取这条会话共用的那一只，运行桶每次新建。
+ * 不依赖 `RunContext`：主循环之外（例如执行方的一轮）也能按会话取到与主循环同一批记忆。
+ */
+export function sessionMemoryRepository(
+  workspace: WorkspaceContext,
+  sessionId: string,
+  coordinator?: MemoryMutationCoordinator,
+): MemoryRepository {
+  const runtime = workspace.process;
+  const sessions = sessionMap(repositoryStateByProcess, workspace);
+  const sessionKey = sessionKeyOf(workspace, sessionId);
+  const state = sessions.get(sessionKey) ?? {
+    records: [],
+    history: new Map<string, MemoryRevision[]>(),
+  };
+  sessions.set(sessionKey, state);
+  return createMemoryRepository({
+    docs: runtime.docs,
+    workspaceId: workspace.scope.workspaceId,
+    userMemoryDir: userMemoryDirOf(runtime.layout.user(workspace.scope.userId)),
+    workspaceMemoryDir: workspaceMemoryDirOf(workspace.scope.paths),
+    sessionRecords: state.records,
+    sessionHistory: state.history,
+    runRecords: [],
+    runHistory: new Map(),
+    ...(coordinator === undefined ? {} : { coordinator }),
+  });
+}
+
 /** 持久化对按运行原子缓存；首次写协调器绑定不可替换。 */
 export function createMemoryRepositoryPersistenceFor(
   run: RunContext,
@@ -173,27 +206,11 @@ export function createMemoryRepositoryPersistenceFor(
     persistenceByRun.set(run, persistence);
     return persistence;
   }
-  const session = run.session;
-  const workspace = session.workspace;
-  const runtime = workspace.process;
-  const sessions = sessionMap(repositoryStateByProcess, run);
-  const sessionKey = sessionKeyOf(run);
-  const state = sessions.get(sessionKey) ?? {
-    records: [],
-    history: new Map<string, MemoryRevision[]>(),
-  };
-  sessions.set(sessionKey, state);
-  const repository = createMemoryRepository({
-    docs: runtime.docs,
-    workspaceId: workspace.scope.workspaceId,
-    userMemoryDir: userMemoryDirOf(runtime.layout.user(workspace.scope.userId)),
-    workspaceMemoryDir: workspaceMemoryDirOf(workspace.scope.paths),
-    sessionRecords: state.records,
-    sessionHistory: state.history,
-    runRecords: [],
-    runHistory: new Map(),
-    ...(options.coordinator === undefined ? {} : { coordinator: options.coordinator }),
-  });
+  const repository = sessionMemoryRepository(
+    run.session.workspace,
+    run.session.log.sessionId,
+    options.coordinator,
+  );
   const persistence = {
     repository,
     ...(options.coordinator === undefined ? {} : { coordinator: options.coordinator }),

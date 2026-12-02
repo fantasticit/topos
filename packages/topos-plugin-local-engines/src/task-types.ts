@@ -26,6 +26,16 @@ export interface TaskInstruction {
   /** 创建时的完整 Work 身份；其中 attempt/lifecycle 缺席也是必须保留的前态。 */
   readonly workItem?: WorkItem;
   readonly at: number;
+  /**
+   * 平台为这一句收齐的上下文片段（各插件贡献，正文原样）。随这一轮的投递包送给引擎，不进系统
+   * 指令、不参与原生会话的续接判定。
+   */
+  readonly context?: readonly ExternalContextFragment[];
+}
+
+export interface ExternalContextFragment {
+  readonly label: string;
+  readonly text: string;
 }
 export interface ExternalTurnSummary {
   readonly directory?: ExecutionDirectory;
@@ -176,4 +186,6 @@ export interface DispatchExternalTask {
   readonly text: string;
   /** 见 {@link ExternalTask.persona}。 */
   readonly persona?: ExternalPersona;
+  /** 首句的上下文片段，见 {@link TaskInstruction.context}。 */
+  readonly context?: readonly ExternalContextFragment[];
 }

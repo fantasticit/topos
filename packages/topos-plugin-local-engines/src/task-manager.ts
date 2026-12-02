@@ -119,6 +119,7 @@ export class ExternalManager {
           at,
           ...(request.inputId === undefined ? {} : { inputId: request.inputId }),
           ...(request.chain === undefined ? {} : { chain: request.chain }),
+          ...contextField(request.context),
         },
       ],
     };
@@ -231,6 +232,7 @@ export class ExternalManager {
     sourceText?: string,
     chain?: TaskInstruction['chain'],
     admission?: TaskAdmissionGuard,
+    context?: TaskInstruction['context'],
   ): Promise<ExternalTask> {
     let task = await this.repository.get(id, owner, workspaceId);
     this.assertOwner(task);
@@ -249,6 +251,7 @@ export class ExternalManager {
       workId: randomUUID(),
       text: requiredText(text, '追加指令'),
       ...(sourceText === undefined ? {} : { sourceText: requiredText(sourceText, '追加指令') }),
+      ...contextField(context),
       at: Date.now(),
     };
     await this.options.journal.append(task, {
@@ -397,5 +400,14 @@ export class ExternalManager {
 
 export function createExternalManager(options: ExternalManagerOptions): ExternalManager {
   return new ExternalManager(options);
+}
+
+/** 这一句的上下文片段随指令存下，执行时进投递包；没有就不写这一格。 */
+function contextField(
+  context: TaskInstruction['context'],
+): Pick<TaskInstruction, 'context'> | Record<string, never> {
+  return context === undefined || context.length === 0
+    ? {}
+    : { context: context.map(({ label, text }) => ({ label, text })) };
 }
 import { prepareTaskDirectory } from './task-directory.js';
