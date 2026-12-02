@@ -148,7 +148,8 @@ export function materializePluginModelBindingSlots(
       ownerBound.add(slot);
     }
   }
-  for (const record of registry.list('run')) {
+  // 运行贡献与会话上下文贡献同一判据：贡献自报 `auxiliaryModelSlots`，且槽属于本插件清单。
+  for (const record of [...registry.list('run'), ...registry.list('session-context')]) {
     if (!enabled.some((plugin) => samePlugin(plugin, record.plugin))) {
       continue;
     }

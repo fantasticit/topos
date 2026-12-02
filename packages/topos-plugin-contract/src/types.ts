@@ -423,6 +423,11 @@ export interface PluginContributionDeclarations {
   /** 会话输入认领（U19）：在主模型之前问一句输入归不归本插件；平台保证至多一个认领者。 */
   readonly sessionInputs?: readonly unknown[] | undefined;
   /**
+   * 会话上下文贡献（协议 1.15 起）：点名执行方的一句交出去之前，本插件为它提供一份上下文；
+   * 平台限时限量收齐，只交给被点名的执行方。
+   */
+  readonly sessionContexts?: readonly unknown[] | undefined;
+  /**
    * 整会话执行引擎（协议 1.13 起）：本插件能接手整条会话的执行方，模型行由 `models` control 列出。
    * 平台只校验结构与清单内引用，不认识任何具体引擎。
    */

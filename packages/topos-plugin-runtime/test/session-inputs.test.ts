@@ -96,13 +96,15 @@ describe('会话输入认领', () => {
       [TWO, (context) => (seen.set(TWO.id, context), { kind: 'claimed', start: () => {} })],
     );
     const persona = { name: '示例人格', instructions: '示例正文' };
+    const context = [{ label: '示例来源', text: '示例上下文' }];
     const selection = { engineId: 'engine-a', ref: 'row-1', permission: 'ask-outside' as const };
     await claimPluginSessionInput(registry, {
       ...request(),
-      input: { ...request().input, engine: { owner: TWO.id, selection, persona } },
+      input: { ...request().input, engine: { owner: TWO.id, selection, persona, context } },
     });
-    expect(seen.get(TWO.id)?.input).toMatchObject({ engine: selection, persona });
+    expect(seen.get(TWO.id)?.input).toMatchObject({ engine: selection, persona, context });
     expect(seen.get(ONE.id)?.input).not.toHaveProperty('persona');
+    expect(seen.get(ONE.id)?.input).not.toHaveProperty('context');
     expect(seen.get(ONE.id)?.input).not.toHaveProperty('engine');
     expect(seen.get(ONE.id)?.turn).toEqual({ runId: 'turn-1' });
   });

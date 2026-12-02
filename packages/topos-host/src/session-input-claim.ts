@@ -16,6 +16,7 @@ import {
 } from '@topos/core';
 import {
   PLUGIN_SESSION_QUEUE_ACTIONS,
+  type PluginSessionContextFragment,
   type PluginSessionPersona,
   type PluginSessionQueueAction,
   type PluginSessionRef,
@@ -43,6 +44,7 @@ import {
   sessionClaimantOf,
 } from './plugin-session-control.js';
 import { userTurnFrame } from './session-frames.js';
+import { sessionContextOf } from './session-engine-context.js';
 import { sessionPersonaOf } from './session-engine-persona.js';
 import { engineNeedsNewSession, engineUnclaimed } from './session-engines.js';
 import { cancelOrphanedSummon, settledSummonSweeps } from './summon-release.js';
@@ -90,7 +92,14 @@ async function holderPresent(host: ToposHost, pluginId: string): Promise<boolean
     );
 }
 
-function claimInputOf(input: QueuedInput, persona: PluginSessionPersona | undefined) {
+/** 点名引擎的一句随选择交给拥有者的两样东西：会话召唤的人格与插件贡献的上下文。 */
+interface EngineHandoff {
+  readonly persona?: PluginSessionPersona | undefined;
+  readonly context?: readonly PluginSessionContextFragment[] | undefined;
+}
+
+function claimInputOf(input: QueuedInput, handoff: EngineHandoff) {
+  const { persona, context } = handoff;
   return {
     id: input.id,
     text: input.text,
@@ -101,7 +110,13 @@ function claimInputOf(input: QueuedInput, persona: PluginSessionPersona | undefi
     ...(input.claimState === undefined ? {} : { claimState: input.claimState }),
     ...(input.engine === undefined
       ? {}
-      : { engine: { ...input.engine, ...(persona === undefined ? {} : { persona }) } }),
+      : {
+          engine: {
+            ...input.engine,
+            ...(persona === undefined ? {} : { persona }),
+            ...(context === undefined || context.length === 0 ? {} : { context }),
+          },
+        }),
   };
 }
 
@@ -124,21 +139,25 @@ function assertUnheld(input: QueuedInput, holder: string | undefined): void {
 /**
  * 点了引擎的一句在问认领之前先过这道：归属不转让——已归别的插件的会话要求换新会话；拥有者
  * 不在场即拒。都不写任何东西。没有归属的会话（含已有对话的）照常交拥有者按轮认领：选引擎只
- * 决定这一句由谁执行，不改会话归属。过了这道再取会话召唤的人格交回调用方。
+ * 决定这一句由谁执行，不改会话归属。过了这道再取会话召唤的人格（解析不动即拒），最后收齐
+ * 插件贡献的上下文（失败的那份不带，不拒），一并交回调用方。
  */
 async function assertEngineTarget(
   host: ToposHost,
   session: PluginSessionRef,
-  owner: string,
+  input: QueuedInput & { readonly engine: NonNullable<QueuedInput['engine']> },
   holder: string | undefined,
-): Promise<PluginSessionPersona | undefined> {
+): Promise<EngineHandoff> {
+  const owner = input.engine.owner;
   if (holder !== undefined && holder !== owner) {
     throw engineNeedsNewSession(owner);
   }
   if (!(await holderPresent(host, owner))) {
     throw engineUnclaimed(owner);
   }
-  return sessionPersonaOf(host, session.workspaceId, session.sessionId);
+  const persona = await sessionPersonaOf(host, session.workspaceId, session.sessionId);
+  const context = await sessionContextOf(host, session.workspaceId, session.sessionId, input.text);
+  return { persona, context };
 }
 
 /**
@@ -188,11 +207,12 @@ export async function claimSessionInput(
       throw holderUnavailable(holder);
     }
   }
-  // 点了引擎的一句：会话召唤的人格随选择一起只交给拥有者；召唤解析不动当场抛，不启动执行方。
-  const persona =
+  // 点了引擎的一句：会话召唤的人格与插件贡献的上下文随选择一起只交给拥有者；召唤解析不动当场抛，
+  // 不启动执行方。
+  const handoff: EngineHandoff =
     input.engine === undefined
-      ? undefined
-      : await assertEngineTarget(host, session, input.engine.owner, holder);
+      ? {}
+      : await assertEngineTarget(host, session, { ...input, engine: input.engine }, holder);
   if (host.pluginContributions === undefined) {
     return false;
   }
@@ -206,7 +226,7 @@ export async function claimSessionInput(
     host.pluginContributions,
     {
       session,
-      input: claimInputOf(input, persona),
+      input: claimInputOf(input, handoff),
       fromQueue,
       phase: record.phase,
       backlog: host.sessions.hasBacklog(sessionId),

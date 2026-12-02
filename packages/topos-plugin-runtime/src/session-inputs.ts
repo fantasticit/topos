@@ -4,6 +4,7 @@
  */
 import type {
   PluginIdentity,
+  PluginSessionContextFragment,
   PluginSessionInput,
   PluginSessionInputClaim,
   PluginSessionInputContext,
@@ -47,15 +48,19 @@ export class InvalidSessionInputClaimError extends Error {
 
 export interface SessionInputClaimRequest {
   readonly session: PluginSessionRef;
-  readonly input: Omit<PluginSessionInput, 'annotation' | 'state' | 'engine' | 'persona'> & {
+  readonly input: Omit<
+    PluginSessionInput,
+    'annotation' | 'state' | 'engine' | 'persona' | 'context'
+  > & {
     /** 客户端交来的整份附注，键为插件标识；平台只按键分发，不读内容。 */
     readonly annotations?: Readonly<Record<string, JsonRecord>> | undefined;
-    /** 本句点名的执行引擎：选择与会话人格只交给 `owner` 自己，别的插件看不到。 */
+    /** 本句点名的执行引擎：选择、会话人格与上下文只交给 `owner` 自己，别的插件看不到。 */
     readonly engine?:
       | {
           readonly owner: string;
           readonly selection: PluginSessionEngineSelection;
           readonly persona?: PluginSessionPersona | undefined;
+          readonly context?: readonly PluginSessionContextFragment[] | undefined;
         }
       | undefined;
     /** 上一次交平台排队的那个插件留下的私有状态，只交回它自己。 */
@@ -107,6 +112,9 @@ function inputFor(request: SessionInputClaimRequest, pluginId: string): PluginSe
     ...(engine?.owner === pluginId ? { engine: Object.freeze({ ...engine.selection }) } : {}),
     ...(engine?.owner === pluginId && engine.persona !== undefined
       ? { persona: Object.freeze({ ...engine.persona }) }
+      : {}),
+    ...(engine?.owner === pluginId && engine.context !== undefined && engine.context.length > 0
+      ? { context: Object.freeze(engine.context.map((one) => Object.freeze({ ...one }))) }
       : {}),
     ...(annotation === undefined ? {} : { annotation: structuredClone(annotation) }),
     ...(state === undefined ? {} : { state: structuredClone(state) }),

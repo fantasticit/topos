@@ -18,6 +18,8 @@ import type {
 } from '@topos/core';
 import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
 
+import type { PluginSessionContextFragment } from './session-context.js';
+
 /** 平台会话表里的相位；插件只读它来判断这一句是否该先排队。 */
 export type PluginSessionPhase = 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
 
@@ -48,6 +50,11 @@ export interface PluginSessionInput {
    * 执行这一句的引擎拥有者，别的插件拿不到；会话没有召唤、或召唤不带人格时缺省。
    */
   readonly persona?: PluginSessionPersona | undefined;
+  /**
+   * 已启用插件为这一句贡献的上下文（`session-context` 贡献），按注册顺序。与 `persona` 同一道闸：
+   * 只随 `engine` 交给被点名的引擎拥有者；没有任何贡献时缺省。
+   */
+  readonly context?: readonly PluginSessionContextFragment[] | undefined;
 }
 
 /** 交给执行方的人格：名字与正文原样，平台不加包装。 */

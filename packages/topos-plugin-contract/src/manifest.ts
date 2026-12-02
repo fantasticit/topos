@@ -24,6 +24,7 @@ import {
   parseSessionEngineDeclarations,
 } from './session-engine-declaration.js';
 import { parseMetricDeclarations } from './metric-declaration.js';
+import { assertSessionContextsProtocol, sessionDeclarationsOf } from './session-declarations.js';
 import { parsePeerOnlyControls } from './peer-only-control-declaration.js';
 import {
   DECLARATION_KEYS,
@@ -90,6 +91,7 @@ const CONTRIBUTION_KEYS = [
   'brandIcons',
   'readiness',
   'sessionInputs',
+  'sessionContexts',
   'sessionEngines',
   'summonProviders',
   'backgroundServices',
@@ -207,6 +209,7 @@ function assertProtocolCoversDeclares(
       `toposPlugin.declares.deferred 需要 toposPlugin.protocol 至少为 ${String(DEFERRED_MIN_PROTOCOL.major)}.${String(DEFERRED_MIN_PROTOCOL.minor)}。`,
     );
   }
+  assertSessionContextsProtocol(protocol, declares.sessionContexts);
 }
 
 function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclaration {
@@ -391,14 +394,7 @@ function sourceDeclarationsOf(raw: Record<string, unknown>): PluginContributionD
             stringArrayOf(raw.controls, 'toposPlugin.declares.controls'),
           ),
         }),
-    ...(raw.sessionInputs === undefined
-      ? {}
-      : { sessionInputs: arrayOf(raw.sessionInputs, 'toposPlugin.declares.sessionInputs') }),
-    ...(raw.summonProviders === undefined
-      ? {}
-      : {
-          summonProviders: arrayOf(raw.summonProviders, 'toposPlugin.declares.summonProviders'),
-        }),
+    ...sessionDeclarationsOf(raw),
     backgroundServices: arrayOf(raw.backgroundServices, 'toposPlugin.declares.backgroundServices'),
     providedSlots: arrayOf(raw.providedSlots, 'toposPlugin.declares.providedSlots'),
     consumedSlots: arrayOf(raw.consumedSlots, 'toposPlugin.declares.consumedSlots'),
