@@ -10,6 +10,10 @@
   align-items: center;
   gap: 8px;
 }
+/* 明细表下的翻页：与表格末行的分隔线拉开，不贴线。 */
+.pager {
+  padding-top: 12px;
+}
 .hint {
   color: hsl(var(--subtle));
   font-size: var(--fs-sm);

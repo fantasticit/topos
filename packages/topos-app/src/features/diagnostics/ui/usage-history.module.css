@@ -11,18 +11,44 @@
   overflow: auto;
   padding: 4px;
 }
-.days button {
+/*
+ * 按日活动格（Q6-12 修订初稿 v1，assets/usage-activity/）：控件圆角的矩形格，不继承操作按钮的
+ * 胶囊圆角；日期 → 数字 → 细用量条左对齐。选中格品牌色描边加选中底色，读屏另有 aria-pressed。
+ */
+:global(:root) .days button:global(.ant-btn) {
   height: auto;
   display: grid;
+  justify-items: start;
   gap: 4px;
-  padding: 10px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
   color: hsl(var(--foreground));
   background: var(--surface-control);
+  box-shadow: none;
+  text-align: start;
   font-variant-numeric: tabular-nums;
 }
-.days button[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 1px hsl(var(--foreground));
+:global(:root) .days button[aria-pressed='true']:global(.ant-btn) {
+  border-color: hsl(var(--brand));
+  background: var(--surface-row-selected);
 }
 .days button span {
   font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+}
+/* 用量条与模型菜单组头的额度条同一画法；静态，无过渡。 */
+.track {
+  display: block;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: hsl(var(--border));
+}
+.track > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: hsl(var(--brand));
 }

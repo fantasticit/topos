@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Progress } from 'antd';
 import { ActionButton, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { UsagePage } from '../model/system-types.js';
 import { formatCount, tokenTotal } from '../model/system-page.js';
@@ -46,12 +45,9 @@ export function UsageHistoryOverview({ history }: { history: NonNullable<UsagePa
                   <span>{one.day}</span>
                   <strong>{formatCount(one.models.length ? total : null)}</strong>
                   {one.models.length ? (
-                    <Progress
-                      percent={Math.round((total / maximum) * 100)}
-                      showInfo={false}
-                      strokeColor="currentColor"
-                      size="small"
-                    />
+                    <i className={styles.track} aria-hidden="true">
+                      <i style={{ width: `${Math.round((total / maximum) * 100)}%` }} />
+                    </i>
                   ) : null}
                 </ActionButton>
               );

@@ -220,7 +220,7 @@ export function UsageCenter(props: SystemPageProps) {
             }
           >
             <UsageTable rows={rows} onDetail={setDetail} />
-            <div className={styles.actions}>
+            <div className={`${styles.actions} ${styles.pager}`}>
               <ActionButton
                 disabled={cursors.length === 1 || state.loading}
                 onClick={() => setCursors((old) => old.slice(0, -1))}
