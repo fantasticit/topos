@@ -15,7 +15,7 @@ async function manifestText(): Promise<string> {
 }
 
 describe('本机编程助手插件清单', () => {
-  it('只声明检查与运行两个进程请求，且只含两款本机程序', async () => {
+  it('只声明检查这一个进程请求（执行走用户运行时的进程口，宿主不按请求核对），且只含两款本机程序', async () => {
     const manifest = JSON.parse(await manifestText()).toposPlugin as {
       readonly runtime: {
         readonly nativeCapabilities: readonly {
@@ -25,10 +25,7 @@ describe('本机编程助手插件清单', () => {
       };
     };
     const requests = manifest.runtime.nativeCapabilities;
-    expect(requests.map((request) => request.requestId)).toEqual([
-      LOCAL_ENGINES_CHECK_REQUEST,
-      'local-engines-runtime',
-    ]);
+    expect(requests.map((request) => request.requestId)).toEqual([LOCAL_ENGINES_CHECK_REQUEST]);
     for (const request of requests) {
       expect(request.executables.map((executable) => executable.id)).toEqual(['codex', 'claude']);
     }

@@ -17,13 +17,10 @@ import { engineCheckProfiles, readExternalConfig, type ExternalAgentConfig } fro
 export const EXTERNAL_READINESS_METHOD = 'local-engines.readiness';
 
 /**
- * 两款引擎都没找到程序时，卡片「已启用，但……」的后半句。沿用既有已批准文字；本插件设置页
- * （S3）落地后需随新设置页的入口另批（待批准，不在此处改写）。
+ * 两款引擎都没找到程序时，卡片「已启用，但……」的后半句：只用已批准的状态词（与设置页
+ * 「未找到程序」同一个词），不另写说明句、不提界面路径。
  */
-export const EXTERNAL_RUNTIMES_NOT_FOUND =
-  '上一次检查时，本机未找到任何已启用的 Agent 运行时程序，暂时无法向其发送任务。' +
-  '请按本插件「配置」中运行时卡片左下角「…」菜单里「安装与登录」的说明完成安装（或修改程序路径），' +
-  '然后点击该菜单右侧的刷新按钮重新检查。';
+export const EXTERNAL_RUNTIMES_NOT_FOUND = '未找到程序';
 
 export type ExternalReadiness =
   { readonly ready: true } | { readonly ready: false; readonly needsConfig: string };

@@ -4,9 +4,7 @@
  * 真实的 Claude Agent SDK（已装 0.3.333）跑在线协议层的假进程上（`fake-claude-cli.ts`），所以
  * 「SDK 怎么拼参数、怎么发控制请求、resume 怎么带」都是 SDK 自己的行为，不是本用例的假设。
  */
-import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
@@ -246,47 +244,7 @@ describe('Claude Code 引擎会话：每会话一个持久 Query', () => {
   });
 });
 
-interface Permissions {
-  readonly fixedPrefixes: readonly (readonly string[])[];
-  readonly allowTrailing: boolean;
-  readonly maxCount: number;
-  readonly maxBytes: number;
-}
-
-async function runtimePermissions(): Promise<Permissions> {
-  const manifest = JSON.parse(await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8'))
-    .toposPlugin as {
-    readonly runtime: {
-      readonly nativeCapabilities: readonly {
-        readonly requestId: string;
-        readonly executables: readonly {
-          readonly id: string;
-          readonly permissions: { readonly args: Permissions };
-        }[];
-      }[];
-    };
-  };
-  const request = manifest.runtime.nativeCapabilities.find(
-    (one) => one.requestId === 'local-engines-runtime',
-  );
-  return request!.executables.find((one) => one.id === 'claude')!.permissions.args;
-}
-
-/** 与平台 `process-policy-broker.ts` 的 `argsAllowed` 同一判据。 */
-function argsAllowed(args: readonly string[], policy: Permissions): boolean {
-  const bytes = args.reduce((total, value) => total + Buffer.byteLength(value), 0);
-  return (
-    args.length <= policy.maxCount &&
-    bytes <= policy.maxBytes &&
-    policy.fixedPrefixes.some(
-      (prefix) =>
-        (policy.allowTrailing || prefix.length === args.length) &&
-        prefix.every((part, index) => args[index] === part),
-    )
-  );
-}
-
-describe('清单：SDK 拼出的启动参数落在执行请求的前缀内', () => {
+describe('SDK 拼出的启动参数带上模型与「会弹窗一律拒绝」', () => {
   const accesses: ExternalAccess[] = [
     { level: 'workspace-write' },
     { level: 'workspace-write', nativeReview: true },
@@ -305,7 +263,6 @@ describe('清单：SDK 拼出的启动参数落在执行请求的前缀内', () 
       );
       await adapter.dispose?.();
       const [launch] = sessionLaunches(cli);
-      expect(argsAllowed(launch!.args, await runtimePermissions())).toBe(true);
       expect(flagValue(launch!.args, '--model')).toBe('claude-opus-4-8');
       expect(flagValue(launch!.args, '--permission-prompts')).toBe('none');
     });

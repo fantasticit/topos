@@ -1,9 +1,9 @@
 /**
- * **S0 根因：列模型走检查请求，授权入口必须连检查请求一起授权。**
+ * **S0 根因：列模型走检查请求，授权入口必须授权的正是检查请求。**
  *
- * 宿主按「插件 × 请求 × 程序」记进程授权。列模型只用检查请求（`local-engines-check`）；只授权了
- * 运行请求时，宿主拒绝检查请求的启动（`grant-missing-or-revoked`），本插件按「未授权不显示」交回
- * 空表，下拉里一行引擎都没有。这里用一份假的授权账本把「授权入口 → 宿主账本 → 列模型」串起来：
+ * 宿主按「插件 × 请求 × 程序」记进程授权。列模型只用检查请求（`local-engines-check`）；它没被
+ * 授权时，宿主拒绝启动（`grant-missing-or-revoked`），本插件按「未授权不显示」交回空表，下拉里
+ * 一行引擎都没有。授权入口发出的请求标识还要与列模型启动用的那个是同一个（两处常量逐字相等）。这里用一份假的授权账本把「授权入口 → 宿主账本 → 列模型」串起来：
  * 账本里有什么由授权入口真实发出的请求决定，进程启动按账本放行或拒绝。
  */
 import { describe, expect, it } from 'vitest';
@@ -17,7 +17,11 @@ import type {
 
 import { engineCheckProfile, externalEngineOf } from '@/engine/engines.js';
 import { createExternalProfileCheckContributions } from '@/node/profile-check-control.js';
-import { createLocalEnginesPort, LOCAL_ENGINES_REQUESTS } from '@/surface/data/port.js';
+import { LOCAL_ENGINES_CHECK_REQUEST } from '@/node/profile-check-control.js';
+import {
+  createLocalEnginesGrantPort,
+  LOCAL_ENGINES_CHECK_REQUEST_ID,
+} from '@/surface/data/port.js';
 
 const CLAUDE = externalEngineOf('claude-cli')!;
 
@@ -118,25 +122,22 @@ async function listedRows(ledger: ReturnType<typeof grantLedger>) {
 }
 
 describe('授权入口与列模型用同一份授权', () => {
-  it('只授权了运行请求：检查请求被宿主拒绝，列模型交回空表', async () => {
+  it('没授权检查请求（例如只有别的请求的授权）：宿主拒绝启动，列模型交回空表', async () => {
     const ledger = grantLedger();
-    ledger.grant(LOCAL_ENGINES_REQUESTS.runtime, 'claude');
+    ledger.grant('another-request', 'claude');
     await expect(listedRows(ledger)).resolves.toEqual([]);
   });
 
-  it('经授权入口授权一次：检查与运行两份请求一起确认，随后列模型交回引擎行', async () => {
+  it('经授权入口授权一次：检查请求得到确认，随后列模型交回引擎行', async () => {
     const ledger = grantLedger();
-    const port = createLocalEnginesPort(ledger.client);
+    expect(LOCAL_ENGINES_CHECK_REQUEST_ID).toBe(LOCAL_ENGINES_CHECK_REQUEST);
+    const port = createLocalEnginesGrantPort(ledger.client);
     await expect(port.authorize?.(engineCheckProfile(CLAUDE))).resolves.toBe(true);
 
     expect(ledger.authorizeCalls).toEqual([
       [
         expect.objectContaining({
-          requestId: LOCAL_ENGINES_REQUESTS.check,
-          executableId: 'claude',
-        }),
-        expect.objectContaining({
-          requestId: LOCAL_ENGINES_REQUESTS.runtime,
+          requestId: LOCAL_ENGINES_CHECK_REQUEST_ID,
           executableId: 'claude',
         }),
       ],
