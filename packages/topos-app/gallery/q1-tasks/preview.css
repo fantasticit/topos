@@ -192,8 +192,7 @@ body {
 .q1-tag-row > .ant-dropdown-trigger {
   margin-left: auto;
 }
-.q1-view-options,
-.q1-snooze {
+.q1-view-options {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -202,40 +201,6 @@ body {
 .q1-view-options > label {
   font-size: var(--fs-settings-hint);
   color: hsl(var(--muted-foreground));
-}
-.q1-snooze .ant-radio-group {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.q1-inbox [data-sidebar] > section:not(.q1-inbox-sidebar) {
-  display: none;
-}
-.q1-inbox-sidebar {
-  padding: 12px;
-  overflow: auto;
-  flex: 1;
-  min-height: 0;
-}
-.q1-inbox-sidebar > .q1-toolbar {
-  margin-bottom: 18px;
-}
-.q1-inbox-group {
-  margin-bottom: 18px;
-}
-.q1-inbox-group h2 {
-  font-size: var(--fs-settings-hint);
-  font-weight: 500;
-  color: hsl(var(--muted-foreground));
-  margin: 0 0 6px;
-  padding: 0 8px;
-  display: flex;
-  justify-content: space-between;
-}
-.q1-inbox-group small {
-  padding-left: 12px;
-  color: hsl(var(--muted-foreground));
-  font-size: var(--fs-2xs);
 }
 .q1-organization {
   display: contents;

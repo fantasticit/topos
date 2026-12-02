@@ -5,13 +5,12 @@ import { createRoot } from 'react-dom/client';
 import { AppShell } from '@/app/shell/AppShell.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { WorkspaceHeader } from '@/app/composition/WorkspaceHeader.js';
-import { ShellContributionsProvider } from '@/app/shell/shell-contributions.js';
 import { initialState, type AppAction } from '@/app/composition/app-state.js';
 import { applyAppearance, DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import { Conversation } from './conversation.js';
 import { ConversationDialog } from './dialogs.js';
-import { InboxSidebar, Organization } from './organization.js';
+import { Organization } from './organization.js';
 import { PreviewSettings } from './settings.js';
 import { HistorySearch } from './search.js';
 import { ContributionPreview } from './contribution.js';
@@ -118,118 +117,109 @@ function Preview() {
   );
   return (
     <ConfigProvider theme={antdTheme(scheme)} button={{ autoInsertSpace: false }}>
-      <div className={`q1-preview ${scene === 'inbox' ? 'q1-inbox' : ''}`}>
-        <ShellContributionsProvider
-          value={{
-            beforeTasks:
-              scene === 'inbox' ? (
-                <InboxSidebar state={state} onSelect={() => setScene('history')} />
-              ) : undefined,
-          }}
-        >
-          <AppShell
-            scheme={scheme}
-            connected
-            settingsOpen={settings}
-            sidebarCollapsed={false}
-            compactViewport={compact}
-            compactSidebarOpen={sidebarOpen}
-            onDismissSidebar={() => setSidebarOpen(false)}
-            sidebar={
-              <AppSidebar
-                state={shellState}
-                dispatch={dispatch}
-                workspaces={WORKSPACES}
-                displayName="本地演示"
-              />
-            }
-            overlays={
-              <>
-                <ConversationDialog
-                  key={`${scene}-${state}`}
-                  scene={scene}
-                  state={state}
-                  onClose={() => setScene('history')}
-                  fork={fork}
-                  rewindIndex={rewindIndex}
-                  onForkCreated={(value) => {
-                    setFork(value);
-                    setScene('branch-result');
-                  }}
-                />
-                {scene === 'search' ? (
-                  <HistorySearch state={state} onClose={() => setScene('history')} />
-                ) : null}
-              </>
-            }
-          >
-            <WorkspaceHeader
-              connected
-              current={current}
-              navigation={{ state: shellState }}
-              overlayActions={[
-                ...(compact
-                  ? [
-                      {
-                        id: 'navigation',
-                        title: '任务列表',
-                        icon: 'sidebar',
-                        open: sidebarOpen,
-                        onToggle: () => setSidebarOpen(!sidebarOpen),
-                      },
-                    ]
-                  : []),
-                {
-                  id: 'view',
-                  title: '视图',
-                  icon: 'sliders',
-                  open: scene === 'organization' && organizationTab === 'view',
-                  onToggle: () => {
-                    setOrganizationTab('view');
-                    setScene('organization');
-                  },
-                },
-                {
-                  id: 'tags',
-                  title: '管理标签',
-                  icon: 'tag',
-                  open: scene === 'organization' && organizationTab === 'tags',
-                  onToggle: () => {
-                    setOrganizationTab('tags');
-                    setScene('organization');
-                  },
-                },
-              ]}
-              inspectorOpen={false}
-              onToggleInspector={() => setScene('controls')}
+      <div className="q1-preview">
+        <AppShell
+          scheme={scheme}
+          connected
+          settingsOpen={settings}
+          sidebarCollapsed={false}
+          compactViewport={compact}
+          compactSidebarOpen={sidebarOpen}
+          onDismissSidebar={() => setSidebarOpen(false)}
+          sidebar={
+            <AppSidebar
+              state={shellState}
+              dispatch={dispatch}
+              workspaces={WORKSPACES}
+              displayName="本地演示"
             />
-            <main className="q1-main">
-              <Conversation
+          }
+          overlays={
+            <>
+              <ConversationDialog
                 key={`${scene}-${state}`}
                 scene={scene}
-                state={['history', 'navigation', 'branch-result'].includes(scene) ? state : 'main'}
-                onScene={setScene}
-                onFork={openFork}
-                onRewind={(index) => {
-                  setRewindIndex(index);
-                  setScene('rewind');
+                state={state}
+                onClose={() => setScene('history')}
+                fork={fork}
+                rewindIndex={rewindIndex}
+                onForkCreated={(value) => {
+                  setFork(value);
+                  setScene('branch-result');
                 }}
-                {...(scene === 'branch-result' ? { forkResult: fork } : {})}
-                contribution={
-                  scene === 'contribution' ? <ContributionPreview state={state} /> : undefined
-                }
               />
-              {scene === 'organization' ? (
-                <Organization
-                  key={organizationTab}
-                  initialTab={organizationTab}
-                  state={state}
-                  onClose={() => setScene('history')}
-                />
+              {scene === 'search' ? (
+                <HistorySearch state={state} onClose={() => setScene('history')} />
               ) : null}
-            </main>
-          </AppShell>
-        </ShellContributionsProvider>
+            </>
+          }
+        >
+          <WorkspaceHeader
+            connected
+            current={current}
+            navigation={{ state: shellState }}
+            overlayActions={[
+              ...(compact
+                ? [
+                    {
+                      id: 'navigation',
+                      title: '任务列表',
+                      icon: 'sidebar',
+                      open: sidebarOpen,
+                      onToggle: () => setSidebarOpen(!sidebarOpen),
+                    },
+                  ]
+                : []),
+              {
+                id: 'view',
+                title: '视图',
+                icon: 'sliders',
+                open: scene === 'organization' && organizationTab === 'view',
+                onToggle: () => {
+                  setOrganizationTab('view');
+                  setScene('organization');
+                },
+              },
+              {
+                id: 'tags',
+                title: '管理标签',
+                icon: 'tag',
+                open: scene === 'organization' && organizationTab === 'tags',
+                onToggle: () => {
+                  setOrganizationTab('tags');
+                  setScene('organization');
+                },
+              },
+            ]}
+            inspectorOpen={false}
+            onToggleInspector={() => setScene('controls')}
+          />
+          <main className="q1-main">
+            <Conversation
+              key={`${scene}-${state}`}
+              scene={scene}
+              state={['history', 'navigation', 'branch-result'].includes(scene) ? state : 'main'}
+              onScene={setScene}
+              onFork={openFork}
+              onRewind={(index) => {
+                setRewindIndex(index);
+                setScene('rewind');
+              }}
+              {...(scene === 'branch-result' ? { forkResult: fork } : {})}
+              contribution={
+                scene === 'contribution' ? <ContributionPreview state={state} /> : undefined
+              }
+            />
+            {scene === 'organization' ? (
+              <Organization
+                key={organizationTab}
+                initialTab={organizationTab}
+                state={state}
+                onClose={() => setScene('history')}
+              />
+            ) : null}
+          </main>
+        </AppShell>
         {settings ? (
           <PreviewSettings
             scene={scene}

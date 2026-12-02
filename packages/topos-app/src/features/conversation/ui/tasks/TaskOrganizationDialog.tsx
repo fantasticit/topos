@@ -249,7 +249,7 @@ function ViewContent() {
   const save = (patch: Partial<ViewPreferences>) =>
     void resource.execute(() =>
       call('task.view-preferences.set', {
-        mode: management.mode,
+        mode: 'list',
         expectedRevision: resource.value!.revision,
         value: { ...value, ...patch },
       }),
@@ -279,7 +279,7 @@ function ViewContent() {
       <label>{t('排序')}</label>
       <Select
         aria-label={t('任务排序')}
-        disabled={resource.busy || management.mode === 'inbox'}
+        disabled={resource.busy}
         value={value.sortBy}
         onChange={(sortBy) => save({ sortBy })}
         options={[
@@ -290,7 +290,7 @@ function ViewContent() {
       <label>{t('分组')}</label>
       <Select
         aria-label={t('任务分组')}
-        disabled={resource.busy || management.mode === 'inbox'}
+        disabled={resource.busy}
         value={value.groupBy}
         onChange={(groupBy) => save({ groupBy })}
         options={[
@@ -315,9 +315,6 @@ function ViewContent() {
         value={value.filters.tagIds}
         onChange={(tagIds) => save({ filters: { tagIds } })}
       />
-      {management.mode === 'inbox' ? (
-        <p className={styles.notice}>收件箱保留四区与活动顺序，偏好独立保存。</p>
-      ) : null}
     </div>
   );
 }

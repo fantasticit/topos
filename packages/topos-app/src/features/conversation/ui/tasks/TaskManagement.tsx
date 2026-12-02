@@ -15,16 +15,16 @@ import { useTaskResource } from './use-task-resource.js';
 import { useTaskSession } from './task-session-context.js';
 import { TaskManagementDialog } from './TaskManagementDialog.js';
 import { TaskOrganizationDialog } from './TaskOrganizationDialog.js';
+const LIST_VIEW = { mode: 'list' } as const;
 export function TaskManagementProvider({ children }: { children: ReactNode }) {
   const [dialog, open] = useState('');
   const [facts, setFacts] = useState<readonly TaskViewFact[]>([]);
   const [pendingReveal, setPendingReveal] = useState<{ ref: TaskRef; anchor: MessageAnchor }>();
   const [revealNotice, setRevealNotice] = useState('');
-  const [mode, setMode] = useState<'list' | 'inbox'>('list');
   const [entries, setEntries] = useState<readonly { id: string; title: string }[]>([]);
   const view = useTaskResource<{ revision: number; value: ViewPreferences }>(
     'task.view-preferences.get',
-    { mode: mode === 'list' ? 'list' : 'inbox' },
+    LIST_VIEW,
     'connection',
   );
   const navigation = useTaskResource<{ revision: number; value: NavigationPreferences }>(
@@ -39,8 +39,6 @@ export function TaskManagementProvider({ children }: { children: ReactNode }) {
         setFacts,
         dialog,
         open,
-        mode,
-        setMode,
         entries,
         setEntries,
         view,

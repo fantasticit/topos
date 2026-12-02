@@ -2,13 +2,6 @@ import 'antd/dist/reset.css';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
-import { TaskSidebar } from '@/features/conversation/ui/tasks/TaskSidebar.js';
-import { TaskRuntimeProvider } from '@/features/conversation/ui/tasks/TaskRuntime.js';
-import { TaskSessionContext } from '@/features/conversation/ui/tasks/task-session-context.js';
-import {
-  TaskManagementContext,
-  type Management,
-} from '@/features/conversation/ui/tasks/task-management-context.js';
 import { SidebarWorkspaceGroups } from '@/app/shell/SidebarWorkspaceGroups.js';
 import { IdentityAvatar } from '@topos/ui/shared/ui/IdentityAvatar.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
@@ -27,31 +20,6 @@ Object.assign(document.documentElement.dataset, { scheme, bgImage: 'on' });
 const icon = `data:image/svg+xml;base64,${btoa(
   '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"><path fill="#888" d="M0 0h18v18H0z"/></svg>',
 )}`;
-const inboxItems = ['attention', 'snoozed', 'archived'].map((section, index) => ({
-  ref: { workspaceId: 'test-workspace', sessionId: `inbox-${index}` },
-  title: '测试收件箱任务'.repeat(12),
-  section,
-  tagIds: [],
-  activityRevision: 1,
-  activityAt: fixtureNow - initialAge,
-  running: false,
-  error: false,
-  needsResponse: false,
-  snooze: null,
-  sourcePresentation: { executorIcon: icon },
-}));
-const inboxBridge = {
-  call: async (method: string) =>
-    method === 'task.attention.snapshot' ? { items: inboxItems, incompleteWorkspaceIds: [] } : [],
-  subscribe: () => () => {},
-};
-const management = {
-  mode: 'inbox',
-  setMode: () => {},
-  setFacts: () => {},
-  view: {},
-  facts: [],
-} as unknown as Management;
 function Fixture() {
   const [current, setCurrent] = useState<string | null>(null);
   const [age, setAge] = useState(initialAge);
@@ -106,36 +74,6 @@ function Fixture() {
               onSelectSession={(one) => setCurrent(one.sessionId)}
               onArchiveSession={() => {}}
             />
-          </div>
-          <div data-r29-inbox style={{ display: 'flex', minHeight: 0, flex: 1 }}>
-            <TaskRuntimeProvider
-              bridge={inboxBridge as never}
-              workspaceId="test-workspace"
-              workspaces={[{ id: 'test-workspace', name: '测试工作区' }]}
-              refresh={async () => {}}
-              open={(_workspace, id) => setCurrent(id)}
-              create={async () => {}}
-              select={async () => {}}
-              prefill={() => {}}
-              configureModel={() => {}}
-              modelReady
-            >
-              <TaskSessionContext.Provider
-                value={{
-                  ref: { workspaceId: 'test-workspace', sessionId: current ?? 'none' },
-                  rows: [],
-                  modelProfileId: null,
-                  sandboxMode: 'read-only',
-                  phase: 'idle',
-                  sessions: [],
-                  replace: () => {},
-                }}
-              >
-                <TaskManagementContext.Provider value={management}>
-                  <TaskSidebar />
-                </TaskManagementContext.Provider>
-              </TaskSessionContext.Provider>
-            </TaskRuntimeProvider>
           </div>
         </div>
       </ConfigProvider>

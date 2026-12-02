@@ -38,7 +38,6 @@ export const SCENES = [
   ['controls', '任务控制'],
   ['recovery', '中断恢复'],
   ['search', '正文检索'],
-  ['inbox', '任务收件箱'],
   ['organization', '标签与视图'],
   ['assistance', '辅助模型'],
   ['language', '显示语言'],

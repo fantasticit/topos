@@ -356,11 +356,7 @@ export function AppSidebar(props: {
                 {/* **只有这一层滚**，节头在它外面，所以行盖不到节头。 */}
                 <div className={styles.scroll} data-sidebar-scroll="true">
                   {contributions.taskContent}
-                  <div
-                    className={styles.taskSectionBody}
-                    hidden={management?.mode === 'inbox'}
-                    style={management?.mode === 'inbox' ? { display: 'none' } : undefined}
-                  >
+                  <div className={styles.taskSectionBody}>
                     {phaseFilter !== 'all' && sessions.length === 0 ? (
                       <div className={styles.searchEmpty}>当前筛选条件下没有任务</div>
                     ) : null}

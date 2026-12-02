@@ -5,7 +5,6 @@ import { ShellTitlebarTools } from '@/app/shell/ShellTitlebarTools.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { useState } from 'react';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { initialState } from '@/app/composition/app-state.js';
 import {
@@ -15,10 +14,7 @@ import {
 
 afterEach(cleanup);
 function Fixture() {
-  const [mode, setMode] = useState<'list' | 'inbox'>('list');
   const management = {
-    mode,
-    setMode,
     setEntries: vi.fn(),
     facts: [],
     setFacts: vi.fn(),
@@ -53,25 +49,22 @@ function Fixture() {
           />
           <AppSidebar state={initialState()} dispatch={vi.fn()} workspaces={[]} />
         </ShellContributionsProvider>
-        <output data-mode>{mode}</output>
       </TaskManagementContext.Provider>
     </TaskRuntimeProvider>
   );
 }
-it('模式只由顶部切换，标题筛选没有第二个收件箱入口', async () => {
+it('任务列表只有一种模式：没有列表模式切换入口，列表始终可见，标题筛选照常生效', async () => {
   const view = render(<Fixture />);
-  fireEvent.click(view.container.querySelector('[data-task-list-mode-toggle]')!);
-  expect(view.container.querySelector('[data-mode]')?.textContent).toBe('inbox');
-  await waitFor(() =>
-    expect(view.container.querySelector('[data-task-view-style]')).not.toBeNull(),
-  );
-  fireEvent.click(view.container.querySelector('[data-session-filter-toggle]')!);
+  expect(view.container.querySelector('[data-task-list-mode-toggle]')).toBeNull();
+  const scroll = view.container.querySelector('[data-sidebar-scroll]')!;
+  expect(scroll.querySelector('[hidden]')).toBeNull();
+  const toggle = view.container.querySelector('[data-session-filter-toggle]')!;
+  expect(toggle.getAttribute('data-filter-active')).toBe('false');
+  fireEvent.click(toggle);
   await waitFor(() =>
     expect(document.querySelector('[data-task-filter="running"]')).not.toBeNull(),
   );
-  expect(document.querySelector('[data-task-filter="inbox"]')).toBeNull();
   fireEvent.click(document.querySelector('[data-task-filter="running"]')!);
-  expect(view.container.querySelector('[data-mode]')?.textContent).toBe('inbox');
-  fireEvent.click(view.container.querySelector('[data-task-list-mode-toggle]')!);
-  expect(view.container.querySelector('[data-mode]')?.textContent).toBe('list');
+  await waitFor(() => expect(toggle.getAttribute('data-filter-active')).toBe('true'));
+  expect(scroll.querySelector('[hidden]')).toBeNull();
 });
