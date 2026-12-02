@@ -3,6 +3,7 @@ import { Button, Checkbox, Input, Skeleton } from 'antd';
 import { SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { authorizeNavigation, type TaskIdentity } from './browser-actions.js';
+import { canOpen, type BrowserSettingsView } from './browser-status.js';
 interface Status {
   ready: boolean;
   authorized?: boolean;
@@ -15,7 +16,7 @@ interface Page {
 }
 export function BrowserTask({ client }: { client: PluginSurfaceClient }) {
   const [task, setTask] = useState<TaskIdentity>();
-  const [executable, setExecutable] = useState('');
+  const [openable, setOpenable] = useState(false);
   const [status, setStatus] = useState<Status>();
   const [address, setAddress] = useState('');
   const [write, setWrite] = useState(false);
@@ -41,12 +42,12 @@ export function BrowserTask({ client }: { client: PluginSurfaceClient }) {
       }
       taskRef.current = target;
       setTask(target);
-      setExecutable((settings as { executable: string }).executable);
+      // 能不能打开只看后端侦测结果；路径由后端解析，前端不再持有。
+      const usable = canOpen((settings as BrowserSettingsView).status);
+      setOpenable(usable);
       setStatus(state as Status);
       setError('');
-      await client.report({
-        active: Boolean((settings as { executable: string }).executable.trim()),
-      });
+      await client.report({ active: usable });
     } catch {
       if (current === generation.current) {
         setError('浏览器状态读取失败，请重试。');
@@ -128,18 +129,17 @@ export function BrowserTask({ client }: { client: PluginSurfaceClient }) {
 
       {status && !status.ready && (
         <div>
-          <p role="status">
-            {executable ? '浏览器尚未连接。' : '请先在浏览器操作设置中填写本机程序路径。'}
+          <p role="status" data-browser-openable={String(openable)}>
+            {openable
+              ? '浏览器尚未连接。'
+              : '尚未找到可用的浏览器。请在浏览器操作设置中查看检测结果。'}
           </p>
           <Button
-            disabled={!executable || !task || busy}
+            disabled={!openable || !task || busy}
             loading={busy}
             onClick={() =>
               void run(() =>
-                client.callControl('browser-operation.open', {
-                  taskId: task!.sessionId,
-                  executable,
-                }),
+                client.callControl('browser-operation.open', { taskId: task!.sessionId }),
               )
             }
           >

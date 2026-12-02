@@ -50,3 +50,91 @@
   border-radius: 8px;
   background: var(--surface-card);
 }
+
+/* 本机浏览器状态块：图标形状（勾 / 叹号）+ 标题文字共同表达状态，颜色只是第三重。 */
+.q4-browser-status {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 14px var(--space-card);
+  min-width: 0;
+}
+.q4-browser-glyph-ok,
+.q4-browser-glyph-warn {
+  flex: none;
+  margin-top: 1px;
+}
+.q4-browser-glyph-ok {
+  color: hsl(var(--tone-green));
+}
+.q4-browser-glyph-warn {
+  color: hsl(var(--tone-amber));
+}
+.q4-browser-status-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.q4-browser-what {
+  margin: 0;
+  font-weight: var(--weight-title);
+}
+.q4-browser-why {
+  margin: 0;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+/* 可执行文件落点：等宽便于逐字核对，长路径折行不截断。 */
+.q4-browser-location {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.q4-browser-actions,
+.q4-browser-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.q4-browser-actions {
+  margin-top: 6px;
+}
+.q4-browser-note {
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+.q4-browser-field {
+  display: grid;
+  gap: 8px;
+  padding: 14px var(--space-card);
+  min-width: 0;
+}
+.q4-browser-label {
+  font-weight: var(--weight-title);
+}
+.q4-browser-control {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.q4-browser-control .q4-browser-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+.q4-browser-error {
+  margin: 0;
+  color: hsl(var(--danger));
+  font-size: var(--fs-sm);
+}
+/* 窄宽度：字段与按钮纵向堆叠（按本页宽度，不按窗口）。 */
+@container (max-width: 520px) {
+  .q4-browser-control {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+.q4-product {
+  container-type: inline-size;
+}
