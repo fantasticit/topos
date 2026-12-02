@@ -4,6 +4,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { boundedPool, settleAll } from './bounded-concurrency.js';
+import {
+  assertRuntimeDependencyOmissions,
+  runtimeDependencyOmissionsOf,
+  type OmissionAudit,
+} from './runtime-dependency-omissions.js';
 
 export interface RuntimeDependencyTarget {
   readonly os: string;
@@ -292,10 +297,13 @@ async function resolveDependency(
 async function dependencyGraph(
   roots: readonly DependencyRoot[],
   target: RuntimeDependencyTarget,
+  omitted: ReadonlySet<string>,
 ): Promise<{
   readonly graph: ReadonlyMap<string, readonly DependencyNode[]>;
   readonly canonical: ReadonlyMap<string, string>;
+  readonly omittedEdges: ReadonlyMap<string, readonly string[]>;
 }> {
+  const omittedEdges = new Map<string, string[]>();
   const graph = new Map<string, DependencyNode[]>();
   const canonical = new Map<string, string>();
   for (const root of roots) {
@@ -314,6 +322,11 @@ async function dependencyGraph(
     const outcome = optionalOutcome();
     // eslint-disable-next-line no-await-in-loop -- 图按已解析包逐层展开，顺序决定确定输出。
     for (const dependency of await dependenciesOf(source, true)) {
+      // 声明为不随包的整枝跳过：不解析，也不参与目标平台变体的裁决。
+      if (omitted.has(dependency.name)) {
+        omittedEdges.set(source, [...(omittedEdges.get(source) ?? []), dependency.name]);
+        continue;
+      }
       // eslint-disable-next-line no-await-in-loop -- 每条边必须从真实消费者位置解析。
       const child = await resolveDependency(dependency, source, target, outcome);
       if (child === undefined) {
@@ -329,7 +342,7 @@ async function dependencyGraph(
     }
     assertTargetVariantInstalled(source, outcome, target);
   }
-  return { graph, canonical };
+  return { graph, canonical, omittedEdges };
 }
 
 function visiblePackage(
@@ -356,8 +369,11 @@ const COPY_CONCURRENCY = 8;
 async function stageGraph(
   options: StageRuntimeDependenciesOptions & { readonly target: RuntimeDependencyTarget },
   roots: readonly DependencyRoot[],
+  audits: readonly OmissionAudit[],
 ): Promise<void> {
-  const { graph, canonical } = await dependencyGraph(roots, options.target);
+  const omitted = new Set(audits.flatMap((audit) => [...audit.omissions]));
+  const { graph, canonical, omittedEdges } = await dependencyGraph(roots, options.target, omitted);
+  assertRuntimeDependencyOmissions(audits, graph, omittedEdges);
   const layout = new Map<string, string>();
   const pending: Array<{ readonly source: string; readonly into: string }> = [];
   const place = (source: string, into: string): void => {
@@ -436,10 +452,20 @@ export async function stageRuntimeDependencies(
 ): Promise<void> {
   const target = options.target ?? { os: process.platform, cpu: process.arch };
   const roots: DependencyRoot[] = [];
+  const audits: OmissionAudit[] = [];
   for (const workspacePackage of options.packages) {
     const source = path.join(options.repoRoot, 'packages', workspacePackage.dir);
     const outcome = optionalOutcome();
     // eslint-disable-next-line no-await-in-loop -- 根包的声明逐包读取，保持调用方顺序。
+    const omissions = await runtimeDependencyOmissionsOf(source);
+    const audit = {
+      owner: source,
+      omissions,
+      roots: [] as string[],
+      omittedAtRoot: [] as string[],
+    };
+    audits.push(audit);
+    // eslint-disable-next-line no-await-in-loop -- 同上。
     for (const dependency of await dependenciesOf(source, true)) {
       if (
         !options.includeWorkspaceDependencies &&
@@ -448,11 +474,16 @@ export async function stageRuntimeDependencies(
       ) {
         continue;
       }
+      if (omissions.has(dependency.name)) {
+        audit.omittedAtRoot.push(dependency.name);
+        continue;
+      }
       // eslint-disable-next-line no-await-in-loop -- 必须从声明依赖的工作区包位置解析；根级可选包同样按目标平台裁决。
       const resolved = await resolveDependency(dependency, source, target, outcome);
       if (resolved === undefined || options.exclude?.includes(dependency.name)) {
         continue;
       }
+      audit.roots.push(resolved);
       roots.push({
         name: dependency.name,
         consumer: consumerOf(workspacePackage),
@@ -461,5 +492,5 @@ export async function stageRuntimeDependencies(
     }
     assertTargetVariantInstalled(source, outcome, target);
   }
-  await stageGraph({ ...options, target }, roots);
+  await stageGraph({ ...options, target }, roots, audits);
 }
