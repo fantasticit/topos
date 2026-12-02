@@ -3,7 +3,7 @@ F
 FAIL: test_copies_match (__main__.PortraitPixels)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/Users/custw/Documents/code/topos-worktrees/ux6-r32/tools/r32-avatar.test.py", line 15, in test_copies_match
+  File "<worktree>/tools/r32-avatar.test.py", line 15, in test_copies_match
     self.assertEqual((ROOT / "packages/topos-app/src/assets/meyli/meyli-portrait-256.png").read_bytes(),
 AssertionError: b'\x8[38 chars]00\x00\x80\x00\x00\x00\x80\x08\x06\x00\x00\x00[85124 chars]\x82' != b'\x8[38 chars]00\x01\x00\x00\x00\x01\x00\x08\x06\x00\x00\x00[474283 chars]\x82'
 
@@ -11,7 +11,7 @@ AssertionError: b'\x8[38 chars]00\x00\x80\x00\x00\x00\x80\x08\x06\x00\x00\x00[85
 FAIL: test_full_bleed (__main__.PortraitPixels) (path='packages/topos-app/src/assets/meyli/meyli-portrait-256.png')
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/Users/custw/Documents/code/topos-worktrees/ux6-r32/tools/r32-avatar.test.py", line 25, in test_full_bleed
+  File "<worktree>/tools/r32-avatar.test.py", line 25, in test_full_bleed
     self.assertTrue(all(p[3] == 255 for row in image for p in row), '存在透明像素')
 AssertionError: False is not true : 存在透明像素
 
