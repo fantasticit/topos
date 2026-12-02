@@ -27,7 +27,6 @@ export {
   taskNotificationsAllowed,
   type TaskOrganization,
   type TaskTag,
-  type Snooze,
 } from './task-organization.js';
 export {
   listTaskTags,
@@ -37,13 +36,7 @@ export {
   previewTagDeletion,
   commitTagDeletion,
 } from './task-tags/catalog.js';
-export {
-  taskAttention,
-  taskAttentionSnapshot,
-  wakeTask,
-  completeInboxTask,
-  type InboxSection,
-} from './task-attention.js';
+export { taskAttentionSnapshot, type TaskFact } from './task-attention.js';
 export { listTaskRecovery, continueTaskRecovery, readTaskRecovery } from './task-recovery.js';
 export {
   readViewPreferences,

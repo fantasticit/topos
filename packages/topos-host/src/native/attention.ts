@@ -13,7 +13,8 @@ export interface AttentionPresentation {
 export class AttentionRouter {
   private readonly heard = new Map<string, number>();
   route(event: AttentionEvent, presentation: AttentionPresentation) {
-    let outlet = 'inbox';
+    // 不在前台且没开通知：不投递、不响，任务状态留在列表里。
+    let outlet = 'none';
     if (presentation.notifications) {
       outlet = 'system';
     }
@@ -30,7 +31,7 @@ export class AttentionRouter {
         this.heard.delete(id);
       }
     }
-    const sound = outlet !== 'inline' && outlet !== 'inbox' && !this.heard.has(key);
+    const sound = outlet === 'system' && !this.heard.has(key);
     if (sound) {
       this.heard.set(key, now);
     }

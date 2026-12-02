@@ -9,7 +9,7 @@ import {
   auxiliaryCallStatus,
   listAuxiliaryCalls,
 } from './auxiliary/calls.js';
-import { taskAttentionSnapshot, wakeTask, completeInboxTask } from './task-attention.js';
+import { taskAttentionSnapshot } from './task-attention.js';
 import { listTaskRecovery, continueTaskRecovery, readTaskRecovery } from './task-recovery.js';
 import {
   searchHistory,
@@ -66,8 +66,6 @@ export const q1TaskMethods: Record<string, Handler> = {
   'auxiliary.status': (h, p) => auxiliaryCallStatus(h, requiredString(p, 'requestId')),
   'auxiliary.usage': (h) => listAuxiliaryCalls(h),
   'task.attention.snapshot': (h, _p, signal) => taskAttentionSnapshot(h, signal),
-  'task.inbox.wake': (h, p) => wakeTask(h, taskRefOf(p)),
-  'task.inbox.complete': (h, p) => completeInboxTask(h, taskRefOf(p)),
   'task.recovery.list': (h, _p, signal) => listTaskRecovery(h, signal),
   'task.recovery.status': (h, p) => readTaskRecovery(h, requiredString(p, 'requestId')),
   'task.recovery.continue': (h, p, signal) =>

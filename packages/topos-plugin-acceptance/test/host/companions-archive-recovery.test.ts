@@ -70,9 +70,6 @@ it('真实 RPC 恢复误归档主会话，重复打开不重复恢复或问候�
           items: { ref: { sessionId: string } }[];
         };
         expect(attention.items.map((item) => item.ref.sessionId)).not.toContain(one.sessionId);
-        expect(
-          await rpc('task.inbox.complete', { workspaceId: 'w1', sessionId: one.sessionId }),
-        ).toMatchObject({ action: 'marked-read' });
         const records = await openSessionLog({
           store: workspace.events,
           sessionId: one.sessionId,
