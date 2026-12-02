@@ -28,11 +28,6 @@ const METHODS = [
   'local-engines.engines.codex.quota',
   'local-engines.engines.claude.quota',
   'local-engines.list',
-  'local-engines.tasks',
-  'local-engines.inspect',
-  'local-engines.logs',
-  'local-engines.input',
-  'local-engines.cancel',
 ] as const;
 
 const TASKS_TOPIC = 'local-engines.tasks.changed';
@@ -156,12 +151,6 @@ describe('本机编程助手控制面装配', () => {
           profiles: expect.arrayContaining([expect.objectContaining({ id: CODEX_PROFILE })]),
         },
       });
-      expect(
-        await pluginCall(host, 'local-engines.tasks', {
-          workspaceId: 'workspace-a',
-          sessionId: 'missing',
-        }),
-      ).toMatchObject({ result: [] });
       await createProcessGrantLedger(host.process.docs).issue(
         profileCheckGrant(plugins.host.catalog),
         0,
@@ -199,11 +188,7 @@ describe('本机编程助手控制面装配', () => {
     );
     await withHost(async (host) => {
       expect(
-        await pluginCall(host, 'local-engines.inspect', {
-          sessionId: 'owner',
-          workspaceId: 'workspace-a',
-          taskId: 'task-a',
-        }),
+        await pluginCall(host, 'local-engines.engines.codex.quota', { engineId: 'codex' }),
       ).toMatchObject({
         error: { code: -32000, data: { code: 'PLUGIN_DISABLED' } },
       });
@@ -229,11 +214,7 @@ describe('本机编程助手控制面装配', () => {
         ),
       );
       expect(
-        await pluginCall(host, 'local-engines.cancel', {
-          sessionId: 'owner',
-          workspaceId: 'workspace-a',
-          taskId: 'task-a',
-        }),
+        await pluginCall(host, 'local-engines.engines.codex.quota', { engineId: 'codex' }),
       ).toMatchObject({
         error: { code: -32000, data: { code: 'PLUGIN_CONTROL_UNAVAILABLE' } },
       });

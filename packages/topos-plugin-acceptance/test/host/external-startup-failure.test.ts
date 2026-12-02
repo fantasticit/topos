@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-local-engines/node';
 import { ToposHost } from '../fixtures/external-test-host.js';
 import { engineSubmit } from '../fixtures/external-engine-submit.js';
-import { externalTasks, sessionOf } from '../fixtures/external-owner.js';
+import { lastEngineTurn, sessionOf } from '../fixtures/external-owner.js';
 import { pollExternal } from '../fixtures/external-poll.js';
 import type { AgentEnvelope } from '@/types.js';
 
@@ -53,11 +53,7 @@ it.each(['claude', 'codex'] as const)(
       const envelopes: AgentEnvelope[] = [];
       host.onEnvelope((envelope) => envelopes.push(envelope));
       await engineSubmit(host, 'parent', '检查启动', ENGINE_OF[provider]);
-      await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status, {
-        timeout: 10000,
-      }).toBe('failed');
-      const task = (await externalTasks(host, 'parent'))[0]!;
-      expect(task.error).toContain(diagnostic);
+      await pollExternal(() => lastEngineTurn(host, 'parent'), { timeout: 10000 }).toBe('error');
       // 引擎会话的失败原因随会话相位交给在线客户端（旧 @ 对话另发说话帧，这里不再有）。
       await pollExternal(() =>
         envelopes.some(
@@ -114,11 +110,10 @@ it('引擎会话不能绕过旧版能力检查，实际任务进程不得启动'
     host.selectWorkspace('workspace');
     await host.createSession('parent', 'workspace');
     await engineSubmit(host, 'parent', '检查兼容性', 'claude-cli');
-    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status, {
-      timeout: 10000,
-    }).toBe('failed');
-    const task = (await externalTasks(host, 'parent'))[0]!;
-    expect(task.error).toContain('--permission-prompts');
+    await pollExternal(() => lastEngineTurn(host, 'parent'), { timeout: 10000 }).toBe('error');
+    // 失败原因留在会话日志里（插件的任务卡据它重画），原文点出缺的能力。
+    const records = await (await sessionOf(host, 'workspace', 'parent')).log.records();
+    expect(JSON.stringify(records)).toContain('--permission-prompts');
     await expect(access(marker)).rejects.toMatchObject({ code: 'ENOENT' });
   } finally {
     await host.closePluginDataScopes();

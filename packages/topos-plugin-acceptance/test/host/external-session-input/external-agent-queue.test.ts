@@ -13,7 +13,6 @@ import { createNodeProcessSupervisor } from '@topos/plugin-local-engines/node';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { dispatchControl } from '@/control.js';
 import { engineSubmit } from '../../fixtures/external-engine-submit.js';
-import { externalTasks } from '../../fixtures/external-owner.js';
 import type { JsonRpcResponse } from '@/types.js';
 import { mixedSupervisor } from '../../fixtures/external-conversation-fixture.js';
 import { pollExternal } from '../../fixtures/external-poll.js';
@@ -24,6 +23,14 @@ function resultOf(response: JsonRpcResponse): unknown {
     throw new Error(`调用失败：${JSON.stringify(response)}`);
   }
   return response.result;
+}
+
+/** 插件落盘的任务记录（读任务的控制方法已删；与下面「关闭运行时」一条同样直接读落盘结果）。 */
+async function persistedTasks(
+  host: ToposHost,
+): Promise<readonly { readonly status: string; readonly queue: readonly unknown[] }[]> {
+  const keys = (await host.process.docs.list()).filter((key) => /\/tasks\/[^/]+\.json$/u.test(key));
+  return Promise.all(keys.map(async (key) => JSON.parse((await host.process.docs.read(key))!)));
 }
 
 async function queueControl(
@@ -55,7 +62,7 @@ it('引擎这一轮在跑时再点引擎的几句排进平台队列，外部任�
       '第二句',
       '第三句',
     ]);
-    expect((await externalTasks(host, 'external'))[0]!.queue).toEqual([]);
+    expect((await persistedTasks(host)).map((task) => task.queue)).toEqual([[]]);
 
     // 平台队列的改动照常生效：撤掉一句，平台那张表随之变化，外部任务的队仍是空的。
     const queued = host.sessions.queueOf('external');
@@ -68,7 +75,7 @@ it('引擎这一轮在跑时再点引擎的几句排进平台队列，外部任�
       ),
     ).toMatchObject({ ok: true });
     expect(host.sessions.queueOf('external').map((item) => item.text)).toEqual(['第二句']);
-    expect((await externalTasks(host, 'external'))[0]!.queue).toEqual([]);
+    expect((await persistedTasks(host)).map((task) => task.queue)).toEqual([[]]);
   } finally {
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();
@@ -87,21 +94,13 @@ it('关闭外部运行时会中止运行中任务，并在会话资源释放前�
     host.selectWorkspace('workspace');
     await host.createSession('external', 'workspace');
     await engineSubmit(host, 'external', '保持运行');
-    await pollExternal(async () => (await externalTasks(host, 'external'))[0]?.status).toBe(
-      'running',
+    await pollExternal(async () => (await persistedTasks(host)).map((task) => task.status)).toEqual(
+      ['running'],
     );
-    const task = (await externalTasks(host, 'external'))[0]!;
 
     await host.closePluginDataScopes();
 
-    const taskKey = (await host.process.docs.list()).find((key) =>
-      key.endsWith(`/tasks/${task.id}.json`),
-    );
-    expect(taskKey).toBeTypeOf('string');
-    const persisted = JSON.parse((await host.process.docs.read(taskKey!))!) as {
-      readonly status: string;
-    };
-    expect(persisted.status).toBe('interrupted');
+    expect((await persistedTasks(host)).map((task) => task.status)).toEqual(['interrupted']);
   } finally {
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();

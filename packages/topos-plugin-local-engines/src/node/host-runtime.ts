@@ -224,10 +224,6 @@ export function createExternalHostFacade(
       runtime.manager.repository.list(...args),
     getTask: (...args: Parameters<typeof runtime.manager.repository.get>) =>
       runtime.manager.repository.get(...args),
-    readTaskInput: (...args: Parameters<typeof runtime.manager.options.journal.text>) =>
-      runtime.manager.options.journal.text(...args),
-    readTaskLog: (...args: Parameters<typeof runtime.manager.options.journal.read>) =>
-      runtime.manager.options.journal.read(...args),
     appendTaskEvent: (...args: Parameters<typeof runtime.manager.options.journal.append>) =>
       runtime.manager.options.journal.append(...args),
     cancelTask: (...args: Parameters<typeof runtime.manager.cancel>) =>

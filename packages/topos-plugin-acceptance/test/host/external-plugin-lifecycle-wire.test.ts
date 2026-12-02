@@ -11,7 +11,7 @@ import { ToposHost } from '@/host.js';
 import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 import { disposeTestHost, tempHome } from '@host-test/support.js';
 
-import { externalTasks } from '../fixtures/external-owner.js';
+import { engineRuntimeAvailable } from '../fixtures/external-owner.js';
 import { OFFICIAL_PLUGIN_CATALOG } from '../fixtures/official-plugin-catalog.js';
 
 async function manifest(packageName: string) {
@@ -42,12 +42,12 @@ it('真实激活代际停用后排空外部 runtime，重新启用不复用旧 e
   try {
     await host.createWorkspace('workspace', '工作空间');
     await host.createSession('first', 'workspace');
-    // 宿主不再持有本插件的运行时：用 owner 自己的任务控制面探它在不在。
-    await expect(externalTasks(host, 'first', 'workspace')).resolves.toEqual([]);
+    // 宿主不再持有本插件的运行时：用 owner 自己的任务变化主题探它在不在。
+    expect(await engineRuntimeAvailable(host)).toBe(true);
 
     await first.revoke();
     expect(registry.generationState(first.plugin)).toBe('disabled');
-    await expect(externalTasks(host, 'first', 'workspace')).rejects.toThrow();
+    expect(await engineRuntimeAvailable(host)).toBe(false);
 
     const second = await activatePlugin({
       manifest: await manifest('topos-plugin-local-engines'),
@@ -57,7 +57,7 @@ it('真实激活代际停用后排空外部 runtime，重新启用不复用旧 e
     });
     await host.workspaceOf('workspace');
     await host.createSession('second', 'workspace');
-    await expect(externalTasks(host, 'second', 'workspace')).resolves.toEqual([]);
+    expect(await engineRuntimeAvailable(host)).toBe(true);
     await second.revoke();
   } finally {
     await disposeTestHost(host, home);
@@ -85,7 +85,7 @@ it('通用插件数据作用域关闭真实 owner runtime，dispose 复用同一
   try {
     await host.createWorkspace('workspace', '工作空间');
     await host.createSession('owner', 'workspace');
-    await expect(externalTasks(host, 'owner', 'workspace')).resolves.toEqual([]);
+    expect(await engineRuntimeAvailable(host)).toBe(true);
 
     const closing = host.closePluginDataScopes();
     expect(host.closePluginDataScopes()).toBe(closing);
@@ -93,7 +93,7 @@ it('通用插件数据作用域关闭真实 owner runtime，dispose 复用同一
     expect(host.closePluginDataScopes()).toBe(closing);
     await Promise.all([closing, disposing]);
 
-    await expect(externalTasks(host, 'owner', 'workspace')).rejects.toThrow();
+    expect(await engineRuntimeAvailable(host)).toBe(false);
   } finally {
     await disposeTestHost(host, home);
     await external.revoke();

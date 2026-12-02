@@ -4,7 +4,12 @@ import os from 'node:os';
 import { expect, it } from 'vitest';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { engineSubmit } from '../../fixtures/external-engine-submit.js';
-import { externalTasks, workOf } from '../../fixtures/external-owner.js';
+import {
+  engineTaskIdOf,
+  lastEngineTurn,
+  sessionOf,
+  workOf,
+} from '../../fixtures/external-owner.js';
 import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
 import type { ServerFrame } from '@topos/core/protocol';
 import { createNodeProcessSupervisor } from '@topos/plugin-local-engines/node';
@@ -34,11 +39,9 @@ it('启动端口抛出异常时也在当前对话发送原因及终态，不遗�
     await host.createWorkspace('workspace', '工作空间');
     await host.createSession('parent', 'workspace');
     await engineSubmit(host, 'parent', '检查');
-    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status, {
-      timeout: 10000,
-    }).toBe('failed');
-    const task = (await externalTasks(host, 'parent'))[0]!;
-    expect(task.error).toEqual(expect.any(String));
+    await pollExternal(() => lastEngineTurn(host, 'parent'), { timeout: 10000 }).toBe('error');
+    const records = await (await sessionOf(host, 'workspace', 'parent')).log.records();
+    expect(JSON.stringify(records)).toContain('LAUNCH_FAILED');
     /*
      * 引擎会话的终态经工作项与会话相位交回（不再像旧 @ 对话那样另发一条说话帧）：
      * 这一轮的工作项落到失败，会话离开运行中，不遗留一条转着圈的空白运行。
@@ -77,11 +80,11 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
     await host.createWorkspace('workspace', '工作空间');
     await host.createSession('old', 'workspace');
     await engineSubmit(host, 'old', '首次任务');
-    await pollExternal(async () => (await externalTasks(host, 'old'))[0]?.status, {
-      timeout: 10000,
-    }).toBe('completed');
-    const task = (await externalTasks(host, 'old'))[0]!;
-    await (await workOf(host, task)).apply([{ kind: 'reopen', id: `local-engines-${task.id}` }]);
+    await pollExternal(() => lastEngineTurn(host, 'old'), { timeout: 10000 }).toBe('ok');
+    const taskId = await engineTaskIdOf(host, 'old');
+    await (
+      await workOf(host, 'workspace', 'old')
+    ).apply([{ kind: 'reopen', id: `local-engines-${taskId!}` }]);
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();
     host.dispose();
@@ -92,12 +95,9 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
     });
     await host.createSession('new', 'workspace');
     expect(host.sessions.get('old')).toBeUndefined();
-    // 重启后运行时先恢复完再答：任务控制面这一问即等恢复。
-    await expect(externalTasks(host, 'new', 'workspace')).resolves.toEqual([]);
+    // 重启后运行时先恢复完再认领：修复旧父项不挡新会话的第一轮。
     await engineSubmit(host, 'new', '新的任务');
-    await pollExternal(async () => (await externalTasks(host, 'new'))[0]?.status, {
-      timeout: 10000,
-    }).toBe('completed');
+    await pollExternal(() => lastEngineTurn(host, 'new'), { timeout: 10000 }).toBe('ok');
   } finally {
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();

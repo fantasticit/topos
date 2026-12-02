@@ -5,7 +5,7 @@ import os from 'node:os';
 import { expect, it } from 'vitest';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { engineSubmit } from '../../fixtures/external-engine-submit.js';
-import { externalTaskLog, externalTasks } from '../../fixtures/external-owner.js';
+import { engineTurnStatuses } from '../../fixtures/external-owner.js';
 import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
 
 it('引擎会话停止后立即继续，等待旧轮次收尾再恢复，后续指令不会滞留在取消状态', async () => {
@@ -34,29 +34,18 @@ it('引擎会话停止后立即继续，等待旧轮次收尾再恢复，后续�
     host.interruptSession('external');
     await engineSubmit(host, 'external', 'continue');
     await writeFile(path.join(fixture.project, 'release'), '');
+    // 停下的那一轮按中止收场，继续的那一句正常收场，不滞留在取消状态。
     await expect
-      .poll(
-        async () => {
-          const task = (await externalTasks(host, 'external'))[0];
-          return { status: task?.status, error: task?.error };
-        },
-        {
-          timeout: 10000,
-        },
-      )
-      .toEqual({ status: 'completed', error: undefined });
-    const task = (await externalTasks(host, 'external'))[0]!;
-    const logs = await externalTaskLog(host, task);
-    expect(
-      logs
-        .filter((row) => row.event.kind === 'input')
-        .map((row) => promptBody(String(row.event.text))),
-    ).toEqual([
+      .poll(() => engineTurnStatuses(host, 'external'), { timeout: 10000 })
+      .toEqual(['interrupted', 'ok']);
+    const turns = await fixture.receivedTurns();
+    expect(turns.map((turn) => promptBody(turn.text))).toEqual([
       // 新会话的第一句之前没有对话可补，交出去的就是这一句；续接时也只有这一句可送。
       expect.stringMatching(/^first(?:\n\n|$)/u),
       expect.stringMatching(/^continue(?:\n\n|$)/u),
     ]);
-    expect(task.providerSessionId).toBe('external-thread');
+    // 继续的那一句续接原生会话，不另开一个。
+    expect(turns.map((turn) => turn.threadId)).toEqual(['external-thread', 'external-thread']);
   } finally {
     await host.closePluginDataScopes();
     await host.releaseSessionLocks();

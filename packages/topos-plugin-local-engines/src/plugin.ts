@@ -17,7 +17,6 @@ import {
   EXTERNAL_ENGINE_QUOTA_METHODS,
 } from './quota/engine-quota-control.js';
 import { LOCAL_ENGINES_CATALOG_METHOD, localEnginesCatalogControl } from './catalog-control.js';
-import { createExternalTaskControl, EXTERNAL_AGENT_TASK_CONTROL_METHODS } from './task-control.js';
 import { createTaskTopic, LOCAL_ENGINES_TASKS_TOPIC } from './task-topic.js';
 import { SURFACE_IDS } from './surface/ids.js';
 import { localEnginesInputTransform } from './input-transform.js';
@@ -79,12 +78,8 @@ const plugin: ToposPluginModule = Object.freeze({
     }
     // 「插件」页卡片的就绪自报（只读落盘的检查结论，不起子进程）。
     registrar.register('control', EXTERNAL_READINESS_METHOD, externalReadinessControl);
-    // 设置页与恢复行读的目录、界面读任务与停止执行，以及任务变化主题。
+    // 设置页与恢复行读的目录，以及任务变化主题。
     registrar.register('control', LOCAL_ENGINES_CATALOG_METHOD, localEnginesCatalogControl);
-    const taskControl = createExternalTaskControl(lifecycle.controlRuntimeFor);
-    for (const method of EXTERNAL_AGENT_TASK_CONTROL_METHODS) {
-      registrar.register('control', method, taskControl);
-    }
     registrar.register(
       'topic',
       LOCAL_ENGINES_TASKS_TOPIC,

@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createNodeProcessSupervisor } from '@topos/plugin-local-engines/node';
 import type { ProcessLaunch, ProcessSupervisor } from '@topos/plugin-local-engines';
@@ -6,7 +6,7 @@ import type { ProcessLaunch, ProcessSupervisor } from '@topos/plugin-local-engin
 /**
  * 一份用 Node 跑的假 `codex app-server` 脚本放在临时项目目录里；引擎命令名固定是 `codex`，
  * `supervisor()` 把它交给这份脚本。轮次在项目目录出现 `release` 文件之前一直按住，
- * 开跑时写下 `started`。
+ * 开跑时写下 `started`，并把收到的这一轮（thread 与正文）追加进 `turns.jsonl`（`receivedTurns` 读回）。
  */
 export async function externalWireFixture(home: string) {
   const project = path.join(home, 'external-project');
@@ -31,6 +31,8 @@ input.on('line', line => {
   if(r.method==='thread/resume') emit({id:r.id,result:{thread:{id:r.params.threadId}}});
   if(r.method==='turn/start') {
     const threadId=r.params.threadId;
+    // 引擎这一侧真正收到的每一轮：所在 thread 与正文，用例据它核对投递与续接。
+    fs.appendFileSync(controlFile('turns.jsonl'), JSON.stringify({threadId,text:(r.params.input||[]).map(item=>item.text).join('')})+'\\n');
     emit({id:r.id,result:{turn:{id:'external-turn'}}});
     let done=false;
     let retry;
@@ -48,6 +50,14 @@ input.on('line', line => {
   );
   return {
     project,
+    /** 引擎这一侧收到过的每一轮，按先后。 */
+    async receivedTurns(): Promise<readonly { threadId: string; text: string }[]> {
+      const raw = await readFile(path.join(project, 'turns.jsonl'), 'utf8').catch(() => '');
+      return raw
+        .split('\n')
+        .filter((line) => line !== '')
+        .map((line) => JSON.parse(line) as { threadId: string; text: string });
+    },
     supervisor(): ProcessSupervisor {
       const native = createNodeProcessSupervisor();
       return {

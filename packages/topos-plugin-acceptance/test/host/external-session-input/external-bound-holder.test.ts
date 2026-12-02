@@ -18,7 +18,7 @@ import { dispatchControl } from '@/control.js';
 import { readSessionSummon } from '@/session-summon.js';
 
 import { EXTERNAL_AGENT_OWNER, engineSubmit } from '../../fixtures/external-engine-submit.js';
-import { externalTasks } from '../../fixtures/external-owner.js';
+import { lastEngineTurn } from '../../fixtures/external-owner.js';
 import { pollExternal } from '../../fixtures/external-poll.js';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
@@ -37,9 +37,7 @@ it('旧的持有引擎会话里召唤专家包被拒：只回错误码与归属�
     await host.createWorkspace('workspace', '工作空间');
     await host.createSession('external', 'workspace');
     await engineSubmit(host, 'external', '第一句');
-    await pollExternal(async () => (await externalTasks(host, 'external'))[0]?.status, {
-      timeout: 10000,
-    }).toBe('completed');
+    await pollExternal(() => lastEngineTurn(host, 'external'), { timeout: 10000 }).toBe('ok');
     const scope = { userId: host.userId, workspaceId: 'workspace' };
     const bound = await readExternalBinding(host.process.docs, 'external', scope);
     expect(bound?.engineModel).toMatchObject({ engineId: 'codex' });

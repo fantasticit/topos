@@ -20,7 +20,7 @@ import { openHostPluginUserScope } from '@/plugin-data-scopes.js';
 import type { AgentEnvelope } from '@/types.js';
 
 import { EXTERNAL_AGENT_OWNER, engineSubmit } from '../../fixtures/external-engine-submit.js';
-import { externalTasks } from '../../fixtures/external-owner.js';
+import { lastEngineTurn } from '../../fixtures/external-owner.js';
 import { pollExternal } from '../../fixtures/external-poll.js';
 import { ToposHost } from '../../fixtures/external-test-host.js';
 import { externalWireFixture } from '../../fixtures/external-wire-fixture.js';
@@ -39,9 +39,7 @@ it('重启后打开引擎会话：排队条从「正在恢复」变为插件报�
     await first.createWorkspace('workspace', '工作空间');
     await first.createSession('external', 'workspace');
     await engineSubmit(first, 'external', '第一句');
-    await pollExternal(async () => (await externalTasks(first, 'external'))[0]?.status, {
-      timeout: 10000,
-    }).toBe('completed');
+    await pollExternal(() => lastEngineTurn(first, 'external'), { timeout: 10000 }).toBe('ok');
     await openSessionLog({
       store: (await first.workspaceOf('workspace')).events,
       sessionId: 'external',

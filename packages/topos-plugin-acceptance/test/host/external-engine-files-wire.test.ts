@@ -26,7 +26,7 @@ import workPlugin from '@test-plugin/work';
 import { contributionsOf } from '@host-test/plugin-contribution-fixture.js';
 import { replayHistoryInto } from '@/history-replay.js';
 import { ToposHost } from '../fixtures/external-test-host.js';
-import { externalTasks } from '../fixtures/external-owner.js';
+import { lastEngineTurn } from '../fixtures/external-owner.js';
 import { mixedSupervisor } from '../fixtures/external-conversation-fixture.js';
 import { engineSubmit } from '../fixtures/external-engine-submit.js';
 import { pollExternal } from '../fixtures/external-poll.js';
@@ -137,9 +137,7 @@ it('引擎会话只在正文给出文件链接也入库，宿主结束后回到�
     await host.createWorkspace('workspace');
     await host.createSession('parent', 'workspace');
     await engineSubmit(host, 'parent', 'CREATE_LINK');
-    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status).toBe(
-      'completed',
-    );
+    await pollExternal(() => lastEngineTurn(host, 'parent')).toBe('ok');
     await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
     const workspace = await host.workspaceOf('workspace');
     await pollExternal(
@@ -175,9 +173,7 @@ it('资料库插件不在时引擎会话照常完成，文件降级成一条提�
     await host.createWorkspace('workspace');
     await host.createSession('parent', 'workspace');
     await engineSubmit(host, 'parent', 'CREATE_PAGE');
-    await pollExternal(async () => (await externalTasks(host, 'parent'))[0]?.status).toBe(
-      'completed',
-    );
+    await pollExternal(() => lastEngineTurn(host, 'parent')).toBe('ok');
     await pollExternal(() =>
       liveEvents(host, 'parent').some(
         (event) => event.type === 'notice' && event.code === EXTERNAL_FILE_NOTICE_CODE,

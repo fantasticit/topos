@@ -189,12 +189,7 @@
         "local-engines.engines.claude.models",
         "local-engines.engines.codex.quota",
         "local-engines.engines.claude.quota",
-        "local-engines.list",
-        "local-engines.tasks",
-        "local-engines.inspect",
-        "local-engines.logs",
-        "local-engines.input",
-        "local-engines.cancel"
+        "local-engines.list"
       ],
       "topics": [
         "local-engines.tasks.changed"
