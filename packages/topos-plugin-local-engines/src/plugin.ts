@@ -16,9 +16,24 @@ import {
   createExternalEngineQuotaControl,
   EXTERNAL_ENGINE_QUOTA_METHODS,
 } from './quota/engine-quota-control.js';
+import { LOCAL_ENGINES_CATALOG_METHOD, localEnginesCatalogControl } from './catalog-control.js';
+import { createExternalTaskControl, EXTERNAL_AGENT_TASK_CONTROL_METHODS } from './task-control.js';
+import { createTaskTopic, LOCAL_ENGINES_TASKS_TOPIC } from './task-topic.js';
+import { SURFACE_IDS } from './surface/ids.js';
 
 /** 用户作用域运行时的生命周期标识，与清单 `declares.lifecycles` 一致。 */
 export const LOCAL_ENGINES_LIFECYCLE = 'local-engines-runtime';
+
+/**
+ * 清单里每一块界面对应的构建产物：设置页是与平台同文档的嵌入式入口，其余三块各一张隔离页面
+ * （`vite.surface.config.ts` 的入口名）。
+ */
+const SURFACE_ENTRIES = [
+  [SURFACE_IDS.settings, 'dist/surface-app/embedded.js'],
+  [SURFACE_IDS.taskDetails, 'dist/surface-app/details.html'],
+  [SURFACE_IDS.turnFooter, 'dist/surface-app/turn.html'],
+  [SURFACE_IDS.grantRow, 'dist/surface-app/grant.html'],
+] as const;
 
 const plugin: ToposPluginModule = Object.freeze({
   activate(registrar: PluginRegistrar) {
@@ -57,6 +72,26 @@ const plugin: ToposPluginModule = Object.freeze({
     }
     // 「插件」页卡片的就绪自报（只读落盘的检查结论，不起子进程）。
     registrar.register('control', EXTERNAL_READINESS_METHOD, externalReadinessControl);
+    // 设置页与恢复行读的目录、界面读任务与停止执行，以及任务变化主题。
+    registrar.register('control', LOCAL_ENGINES_CATALOG_METHOD, localEnginesCatalogControl);
+    const taskControl = createExternalTaskControl(lifecycle.controlRuntimeFor);
+    for (const method of EXTERNAL_AGENT_TASK_CONTROL_METHODS) {
+      registrar.register('control', method, taskControl);
+    }
+    registrar.register(
+      'topic',
+      LOCAL_ENGINES_TASKS_TOPIC,
+      createTaskTopic(lifecycle.controlRuntimeFor),
+    );
+    for (const [id, entry] of SURFACE_ENTRIES) {
+      registrar.register(
+        'surface',
+        id,
+        id === SURFACE_IDS.settings
+          ? Object.freeze({ entry, export: 'mountPluginSurface' })
+          : Object.freeze({ entry }),
+      );
+    }
   },
 });
 

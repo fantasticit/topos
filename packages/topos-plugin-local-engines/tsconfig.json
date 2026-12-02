@@ -22,6 +22,8 @@
       "@topos/plugin-node-api": ["../topos-plugin-node-api/src/index.ts"],
       "@topos/plugin-node-api/node": ["../topos-plugin-node-api/src/node/index.ts"],
       "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"],
+      "@topos/plugin-ui-api": ["../topos-plugin-ui-api/src/index.ts"],
+      "@topos/ui/*": ["../topos-ui/src/*"],
       "@test/*": ["./test/*"]
     },
     "esModuleInterop": true,

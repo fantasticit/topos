@@ -188,12 +188,63 @@
         "local-engines.engines.codex.models",
         "local-engines.engines.claude.models",
         "local-engines.engines.codex.quota",
-        "local-engines.engines.claude.quota"
+        "local-engines.engines.claude.quota",
+        "local-engines.list",
+        "local-engines.tasks",
+        "local-engines.inspect",
+        "local-engines.logs",
+        "local-engines.input",
+        "local-engines.cancel"
+      ],
+      "topics": [
+        "local-engines.tasks.changed"
       ],
       "readiness": {
         "status": "local-engines.readiness"
       },
-      "surfaces": [],
+      "surfaces": [
+        {
+          "id": "local-engines-settings",
+          "title": "本机编程助手",
+          "icon": "bot",
+          "slot": "settings",
+          "layout": "page",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "settingsPlacement": "plugin"
+        },
+        {
+          "id": "task-details",
+          "title": "运行详情",
+          "icon": "list-checks",
+          "slot": "conversation-overlay",
+          "layout": "panel",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/details.html",
+          "launch": "surface"
+        },
+        {
+          "id": "turn-footer",
+          "title": "本轮执行信息",
+          "icon": "bot",
+          "slot": "transcript-card",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/turn.html"
+        },
+        {
+          "id": "grant-row",
+          "title": "授权范围",
+          "icon": "shield-check",
+          "slot": "composer-addon",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/grant.html",
+          "composerPlacement": "bottom",
+          "composerVisibility": "addressed"
+        }
+      ],
       "brandIcons": [
         {
           "id": "claude",
@@ -268,14 +319,15 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "licenses"
   ],
   "engines": {
     "node": ">=22"
   },
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode embedded",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -285,19 +337,32 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.333",
+    "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
     "@topos/plugin-node-api": "workspace:*",
-    "@topos/plugin-work": "workspace:*"
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/plugin-work": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
     "@types/node": "^22.7.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",
     "@vitest/coverage-v8": "^2.1.2",
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
+    "jsdom": "^26.0.0",
+    "playwright": "1.62.1",
     "typescript": "^5.6.2",
+    "vite": "^6.0.3",
     "vitest": "^2.1.2"
   },
   "topos": {

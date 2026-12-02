@@ -1,0 +1,26 @@
+/* 本插件隔离界面的文档底：透明、无外边距，字族与正文色随平台令牌。 */
+html,
+body,
+#root {
+  margin: 0;
+  background: transparent;
+}
+
+body {
+  color: hsl(var(--foreground));
+  font-family: var(--font), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* 内嵌入口按内容上报高度，文档根不能沿用全屏视口尺寸。 */
+html[data-surface-inline='true'],
+html[data-surface-inline='true'] body,
+html[data-surface-inline='true'] #root {
+  height: auto;
+  overflow: visible;
+}
+
+html[data-surface-page='true'],
+html[data-surface-page='true'] body,
+html[data-surface-page='true'] #root {
+  min-height: 100%;
+}

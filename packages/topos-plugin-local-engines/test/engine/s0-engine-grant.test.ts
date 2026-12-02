@@ -18,10 +18,7 @@ import type {
 import { engineCheckProfile, externalEngineOf } from '@/engine/engines.js';
 import { createExternalProfileCheckContributions } from '@/node/profile-check-control.js';
 import { LOCAL_ENGINES_CHECK_REQUEST } from '@/node/profile-check-control.js';
-import {
-  createLocalEnginesGrantPort,
-  LOCAL_ENGINES_CHECK_REQUEST_ID,
-} from '@/surface/data/port.js';
+import { createLocalEnginesPort, LOCAL_ENGINES_CHECK_REQUEST_ID } from '@/surface/data/port.js';
 
 const CLAUDE = externalEngineOf('claude-cli')!;
 
@@ -131,7 +128,7 @@ describe('授权入口与列模型用同一份授权', () => {
   it('经授权入口授权一次：检查请求得到确认，随后列模型交回引擎行', async () => {
     const ledger = grantLedger();
     expect(LOCAL_ENGINES_CHECK_REQUEST_ID).toBe(LOCAL_ENGINES_CHECK_REQUEST);
-    const port = createLocalEnginesGrantPort(ledger.client);
+    const port = createLocalEnginesPort(ledger.client);
     await expect(port.authorize?.(engineCheckProfile(CLAUDE))).resolves.toBe(true);
 
     expect(ledger.authorizeCalls).toEqual([

@@ -1,0 +1,29 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.feedbackAction {
+  min-width: 32px;
+  min-height: 32px;
+}
+.errorDetails {
+  font-size: var(--fs-xs);
+}
+.errorDetails summary {
+  cursor: pointer;
+}
+.errorDetails pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow: auto;
+  margin: 8px 0 0;
+}
+@media (pointer: coarse) {
+  .feedbackAction {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

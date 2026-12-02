@@ -20,6 +20,8 @@ import { createExternalEngineQuotas } from '../quota/engine-quotas.js';
 import { codexModelRows, type EngineModelRow } from '../engine/engine-models.js';
 import type { ExternalEngine } from '../engine/engines.js';
 import { CodexHosts } from '../providers/codex-thread.js';
+import { createLocalEnginesTaskChangeFeed } from '../task-change-feed.js';
+import type { ExternalTask } from '../task-types.js';
 import { createNodeProcessSupervisor } from './supervisor.js';
 import { createNodeWorkspaceManager } from './workspace.js';
 
@@ -123,6 +125,25 @@ async function hostedEngineModels(
   return items === undefined ? undefined : codexModelRows(engine, items);
 }
 
+/** 任务的修订号一前进，就按工作区发一次失效；同一修订号的流式事件不重复发。 */
+function taskChangeFeed(epoch: string) {
+  const feed = createLocalEnginesTaskChangeFeed(epoch);
+  const revisions = new Map<string, number>();
+  const versions = new Map<string, number>();
+  return {
+    subscribe: feed.subscribe,
+    record(task: ExternalTask): void {
+      if ((revisions.get(task.id) ?? -1) >= task.revision) {
+        return;
+      }
+      revisions.set(task.id, task.revision);
+      const version = (versions.get(task.workspaceId) ?? 0) + 1;
+      versions.set(task.workspaceId, version);
+      feed.publish(task.workspaceId, version);
+    },
+  };
+}
+
 /** 本插件的长生命周期 runtime 由 owner 构造；组合根只实现这里列出的窄端口。 */
 export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions) {
   const processes = ownedProcessAccess(options.processes);
@@ -133,6 +154,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     openSession: (workspace, sessionId) => options.openSession(workspace.workspaceId, sessionId),
   });
   const { adapters, engineReads } = ownedAdapters(supervisor, environment, options.context.home);
+  const changes = taskChangeFeed(options.lifecycleId);
   const service = createExternalService({
     context: options.context,
     userId: options.userId,
@@ -148,7 +170,10 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
       : { observeExecution: options.observeExecution }),
     ...(options.resultReady === undefined ? {} : { resultReady: options.resultReady }),
     emitWork: options.emitWork,
-    notify: options.notify,
+    notify: (task, event) => {
+      changes.record(task);
+      options.notify(task, event);
+    },
     audit: options.audit,
   });
   const presentationRecovery = options.presentationRecovery;
@@ -180,6 +205,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
       return recovery.ready;
     },
     submit: createDirectSubmitter(service.manager),
+    subscribeTaskChanges: changes.subscribe,
     ...engineReads,
     quiesce,
     close(): Promise<void> {
@@ -223,6 +249,9 @@ export function createExternalHostFacade(
     waitTask: (...args: Parameters<typeof runtime.manager.wait>) => runtime.manager.wait(...args),
     openSession: (...args: Parameters<typeof runtime.openSession>) => runtime.openSession(...args),
     submit: (...args: Parameters<typeof runtime.submit>) => runtime.submit(...args),
+    /** 任务变化主题（界面据它重读自己的任务）。 */
+    subscribeTaskChanges: (...args: Parameters<typeof runtime.subscribeTaskChanges>) =>
+      runtime.subscribeTaskChanges(...args),
     /** 引擎来源额度（`sessionEngines[].quota`，P2-10）。 */
     readEngineQuota: (...args: Parameters<typeof runtime.readEngineQuota>) =>
       runtime.readEngineQuota(...args),

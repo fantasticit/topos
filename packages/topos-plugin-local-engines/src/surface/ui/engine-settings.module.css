@@ -1,0 +1,113 @@
+/* 本机编程助手设置页（初稿 v1）：一张卡片，两款引擎各一行；颜色一律取主题令牌。 */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-lg, 20px);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.card {
+  padding: 0 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--surface-border);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-control);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 500;
+  color: hsl(var(--foreground));
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.6);
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 状态不只靠颜色：可用是实心点，其余是空心圈，旁边总有状态词。 */
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.ok .dot {
+  background: hsl(var(--tone-green));
+}
+
+.warn .dot {
+  border: 1.5px solid hsl(var(--tone-amber));
+  background: transparent;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.actions :global(.ant-btn):focus-visible {
+  outline: 2px solid hsl(var(--foreground) / 0.6);
+  outline-offset: 2px;
+}
+
+/* 窄窗：按钮换行到名称下方，左边与名称对齐。 */
+@media (max-width: 760px) {
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .actions {
+    flex-basis: 100%;
+    padding-left: 44px;
+  }
+}
+
+/* 减少动态效果：按钮不做过渡。 */
+@media (prefers-reduced-motion: reduce) {
+  .actions :global(.ant-btn) {
+    transition: none;
+  }
+}

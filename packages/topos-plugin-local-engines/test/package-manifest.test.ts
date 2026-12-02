@@ -58,7 +58,8 @@ describe('本机编程助手插件清单', () => {
         readonly backgroundServices: readonly { readonly id: string }[];
         readonly sessionInputs: readonly { readonly id: string }[];
         readonly sessionProjections: readonly { readonly id: string }[];
-        readonly surfaces: readonly unknown[];
+        readonly topics: readonly string[];
+        readonly surfaces: readonly { readonly id: string; readonly entry: string }[];
         readonly consumedSlots: readonly unknown[];
       };
     };
@@ -74,8 +75,21 @@ describe('本机编程助手插件清单', () => {
         'session-projection',
         'background-service',
         'control',
+        'topic',
+        'surface',
       ]),
     );
+    expect(registered('topic')).toEqual(manifest.declares.topics);
+    const surfaces = manifest.declares.surfaces;
+    expect(registered('surface')).toEqual(surfaces.map(({ id }) => id));
+    // 每块界面注册的入口就是清单声明的那个产物。
+    for (const [kind, id, contribution] of register.mock.calls) {
+      if (kind === 'surface') {
+        expect((contribution as { entry: string }).entry).toBe(
+          surfaces.find((one) => one.id === id)?.entry,
+        );
+      }
+    }
     expect([...registered('control')].sort()).toEqual([...manifest.declares.controls].sort());
     expect(registered('lifecycle')).toEqual(manifest.declares.lifecycles.map(({ id }) => id));
     expect(registered('background-service')).toEqual(
@@ -87,7 +101,6 @@ describe('本机编程助手插件清单', () => {
     expect(registered('session-projection')).toEqual(
       manifest.declares.sessionProjections.map(({ id }) => id),
     );
-    expect(manifest.declares.surfaces).toEqual([]);
     expect(manifest.declares.consumedSlots).toEqual([]);
   });
 });

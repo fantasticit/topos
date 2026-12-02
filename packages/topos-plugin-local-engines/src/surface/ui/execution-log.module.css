@@ -1,0 +1,338 @@
+/*
+ * 执行日志时间线（初稿 S20 · openspec/changes/topos-external-agent/assets/ux-execution-log-v1.png）。
+ *
+ * 颜色一律走调色板 token，没有一处字面量：这一屏同时要在亮 / 暗两档成立，而
+ * `--tone-*` 那九档已经按两档各调过一遍（`shared/theme/tokens.css`）。
+ */
+
+/*
+ * **摘要先答"这次跑得怎么样"。**它不是装饰：时间线本身回答不了"总共几步、砸了几步、
+ * 跑了多久"，而这三件事是用户打开这一页的第一个问题。
+ */
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+}
+.summaryFacts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.65);
+  font-variant-numeric: tabular-nums;
+}
+.summaryTotal {
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+.summaryJumps {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 0 20px;
+  list-style: none;
+}
+
+/* 竖轴。收起时视线要顺着它回到原位，因此它与圆点在展开前后都不动。 */
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  background: hsl(var(--border));
+}
+
+.step {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+  overflow: hidden;
+}
+
+.step::before {
+  content: '';
+  position: absolute;
+  left: -17px;
+  top: 16px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: hsl(var(--tone-slate));
+  box-shadow: 0 0 0 3px hsl(var(--card));
+}
+/*
+ * **圆点缺省是中性的。**成功那一档不着色：一屏十四个绿点与十四枚绿胶囊是同一个毛病，
+ * 而这条轴的作用是让**偏离缺省的那几步**跳出来。
+ */
+.step[data-step-notable='true'][data-step-outcome='error']::before {
+  background: hsl(var(--danger));
+}
+.step[data-step-notable='true'][data-step-outcome='running']::before {
+  background: hsl(var(--tone-blue));
+}
+.step[data-step-notable='true'][data-step-outcome='info']::before {
+  background: hsl(var(--tone-amber));
+}
+
+/* 展开态在静止画面上也认得出：底色 + 投影 + 箭头方向，三重都在。 */
+.step[data-step-open='true'] {
+  box-shadow: var(--shadow-sm);
+}
+
+.head.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 0;
+  text-align: left;
+  background: transparent;
+  transition: background 120ms ease;
+}
+.step[data-step-open='true'] .head.head {
+  background: var(--hover-bg);
+}
+/* 按钮自身不许成为横向滚动源：行内容已经在 .row 里收敛过一次。 */
+.head.head {
+  overflow: hidden;
+}
+/*
+ * **行内容那一层是自己的，不是 antd 的。**
+ *
+ * 这里此前写的是 `.head.head > span`——它假定 antd Button 会把 children 包进一层
+ * `<span>`。本仓这一版**直接渲染 children**，于是那条规则命中了序号 / 标记 / 标题 /
+ * 时刻每一个，各自被强制 `width: 100%`：实测容器 422px 时 `.index` 拿到 396px 独占整行、
+ * `.title` 被压到 0 宽、`.pill` 与 `.clock` 落在 x=445 / x=865（容器外），
+ * 按钮 `scrollWidth` 1258 对 `clientWidth` 416。屏幕上的现象就是"每一行都是空的，
+ * 只剩一个右对齐的时刻，行还横向溢出"。
+ */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.chev {
+  flex: none;
+  width: 12px;
+  color: hsl(var(--foreground) / 0.45);
+  font-size: var(--fs-2xs);
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.step[data-step-open='true'] .chev {
+  transform: rotate(90deg);
+}
+
+.index {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.45);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: hsl(var(--foreground));
+}
+
+.pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-2xs);
+  color: hsl(var(--tone-amber));
+  background: hsl(var(--tone-amber) / 0.12);
+}
+.pill[data-step-pill='error'] {
+  color: hsl(var(--danger));
+  background: hsl(var(--danger) / 0.12);
+}
+.pill[data-step-pill='running'] {
+  color: hsl(var(--tone-blue));
+  background: hsl(var(--tone-blue) / 0.12);
+}
+
+.clock {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.45);
+}
+
+/*
+ * **正文从标题行的下沿长出来**，标题行本身不动——那一行就是收起时视线的落点。
+ * `grid-template-rows: 0fr → 1fr` 是唯一不需要预先量高度就能动画的写法。
+ */
+.body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+.step[data-step-open='true'] .body {
+  grid-template-rows: 1fr;
+  transition-duration: 180ms;
+}
+
+.bodyInner {
+  overflow: hidden;
+  min-height: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease,
+    visibility 140ms;
+}
+.step[data-step-open='true'] .bodyInner {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 40ms;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 4px 10px;
+  margin: 0;
+  font-size: var(--fs-2xs);
+}
+.detail dt {
+  color: hsl(var(--foreground) / 0.55);
+}
+.detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+}
+
+.output {
+  margin: 0;
+  padding: 8px 10px;
+  max-height: 220px;
+  overflow: auto;
+  background: hsl(var(--muted));
+  border-radius: var(--radius-chip);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.raw {
+  border-top: 1px dashed hsl(var(--border));
+  padding-top: 6px;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.6);
+}
+.raw summary {
+  cursor: pointer;
+  padding: 2px 0;
+}
+.raw pre {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  max-height: 240px;
+  overflow: auto;
+  background: hsl(var(--muted));
+  border-radius: var(--radius-chip);
+  font-family: var(--font-mono);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+  border: 1px dashed hsl(var(--border));
+  border-radius: var(--radius-control);
+  color: hsl(var(--foreground) / 0.55);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.6);
+}
+
+/*
+ * **减少动态效果**：只砍掉「怎么到的」那一段，不砍「到了哪儿」。
+ * 位移、缩放与高度过渡全部去掉，展开与折叠仍由箭头方向、标题行底色与卡片投影
+ * 三重区分——任何一重单独失效都还认得出。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .bodyInner,
+  .chev,
+  .head.head {
+    transition: none;
+  }
+  .bodyInner {
+    transform: none;
+  }
+}

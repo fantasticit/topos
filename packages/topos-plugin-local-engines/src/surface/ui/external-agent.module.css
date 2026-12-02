@@ -1,0 +1,455 @@
+/* 说明行到运行时卡片取页签正文的公共间距，与目录、模板页同一节奏。 */
+.runtimePage {
+  min-width: 0;
+  padding: 0;
+}
+.center {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tab-body);
+  min-width: 0;
+}
+.center h2,
+.center h3,
+.card h3 {
+  margin: 0;
+}
+.center p,
+.card p {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.65);
+  line-height: 1.6;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.center select {
+  padding: 10px;
+  color: hsl(var(--foreground));
+  background: var(--surface-input);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+/*
+ * **这三张 CLI 卡是内容层，壁纸档下不自己刷底。**
+ *
+ * 逐层量过（1280×900、暗色、`data-bg-image='on'`）：卡片元素自己是
+ * `rgb(26, 26, 30)`，而它上面的 `.grid`、`.center`、`#root`、`body` **全是
+ * `rgba(0, 0, 0, 0)`**——组件库在这里一层都没画，整条链上只有这一条规则挡着。
+ * 用户看到的「不透明深色块、壁纸只在缝里露出来」就是它。
+ *
+ * 换成 `--surface-content`：壁纸档是 `transparent`（底由 `layout.module.css`
+ * 的 `.main` 画一次），没有壁纸时逐字节仍是 `hsl(var(--card))`。
+ *
+ * **卡片里的两个输入框不跟着走**：那是「井」，底走 antd 的 `colorBgContainer`
+ * ——那一格在全局仍是实色，这里一个字都碰不到它。
+ */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: var(--card-padding);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+  min-width: 0;
+}
+.actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+:is(.actions, .actions > :global(.illustrated-control)) > :global(.ant-input) {
+  flex: 1;
+  min-width: 180px;
+}
+.details {
+  margin: 8px 0;
+  min-width: 0;
+}
+.details summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+dl.details {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 10px;
+}
+.details dt {
+  color: hsl(var(--foreground) / 0.65);
+}
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  max-height: 48vh;
+  overflow: auto;
+  padding: 12px;
+  background: hsl(var(--muted));
+  border-radius: var(--radius-card);
+}
+.tasks {
+  width: min(var(--conversation-max-width), 100%);
+  max-height: 34vh;
+  overflow: auto;
+  margin: 0 auto 12px;
+}
+.taskRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 2px;
+  border-bottom: 1px solid hsl(var(--border));
+  font-size: var(--fs-sm);
+}
+.taskRow > svg {
+  flex: none;
+  color: hsl(var(--foreground) / 0.6);
+}
+.taskTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: hsl(var(--foreground) / 0.6);
+}
+.taskMeta {
+  color: hsl(var(--foreground) / 0.6);
+  white-space: nowrap;
+}
+.taskActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+@media (max-width: 640px) {
+  .taskRow {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .taskTitle {
+    flex-basis: 35%;
+  }
+  .taskActions {
+    margin-left: auto;
+  }
+}
+.composer {
+  width: 100%;
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: var(--surface-input);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.permission {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 40vh;
+  overflow: auto;
+}
+@media (max-width: 640px) {
+  dl.details {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .actions {
+    align-items: stretch;
+  }
+  .code {
+    max-height: 40vh;
+  }
+}
+.inlineTask {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: hsl(var(--foreground) / 0.65);
+}
+
+.turnActions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.usageButton {
+  color: hsl(var(--foreground) / 0.6);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  height: auto;
+}
+.usageButton > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.usagePending {
+  color: hsl(var(--foreground) / 0.45);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.cacheUsage {
+  gap: 6px;
+}
+.cacheTrack {
+  display: inline-block;
+  width: 34px;
+  height: 3px;
+  background: hsl(var(--muted));
+  overflow: hidden;
+  border-radius: 2px;
+}
+.cacheTrack i {
+  display: block;
+  height: 100%;
+  background: hsl(var(--tone-green));
+}
+
+.centerHeading,
+.profileHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+/*
+ * 这一栏里已经没有标题了（页签上那一个就是标题，正文不再重复）。
+ * 剩下的只有那句说明，它上面没有东西，因此也不需要那 4px 的让位。
+ */
+.centerHeading p {
+  font-size: var(--fs-sm);
+}
+.profileCard {
+  gap: 20px;
+  padding: 20px;
+}
+.center > .grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.catalogSkeleton {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.skeletonCard {
+  min-height: 278px;
+  display: grid;
+  grid-template-rows: 40px repeat(2, 58px) 1fr;
+  gap: 20px;
+}
+.skeletonCard > span {
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+}
+.skeletonCard > span:first-child {
+  width: 44%;
+}
+.skeletonCard > span:last-child {
+  width: 24%;
+  height: 32px;
+  align-self: end;
+}
+@media (max-width: 900px) {
+  .center > .grid {
+    grid-template-columns: 1fr;
+  }
+}
+.profileCard h3 {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+:is(.profileHeader, .profileHeader > :global(.illustrated-control)) > :global(.ant-switch) {
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+.profileIdentity {
+  min-width: 0;
+}
+.profileBrand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.profileLogo {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+.profileLogo img {
+  display: block;
+}
+:global([data-scheme='dark']) .profileLogo[data-provider='codex'] {
+  filter: invert(1);
+}
+.profileCard .field {
+  gap: 6px;
+  color: hsl(var(--foreground) / 0.65);
+  font-size: var(--fs-xs);
+}
+.profileCard :global(.ant-input) {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+.profileMeta,
+.healthStatus {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.profileMeta {
+  margin-top: 4px;
+  color: hsl(var(--foreground) / 0.65);
+  font-size: var(--fs-xs);
+  /*
+   * **这一行现在最多有三格**（状态 / 版本 / 检查于），卡片在窄栅格里只有三百来像素。
+   * 不许换行的话第三格会被挤成省略号——而它恰恰是这次要让用户看见的那一格。
+   * 行距用 `4px`，换行之后两行不至于粘在一起。
+   */
+  flex-wrap: wrap;
+  gap: 4px 7px;
+}
+/*
+ * 状态那一枚是 antd 的文本按钮（`type="text"`），不是手写 `<button>`——本仓的界面门禁
+ * 扫源码禁手写按钮（`chrome-button.test.tsx`），理由是 hover 时手写的那些会自己改边框
+ * 宽度，与全局按钮态对不上。
+ *
+ * 这里仍要压掉 antd 的内边距与最小高度：它是一行贴着版本号的状态文字，不是一枚控件。
+ */
+.healthButton {
+  padding: 0;
+  height: auto;
+  min-width: 0;
+  border-color: transparent;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  border-radius: var(--radius-control);
+}
+.healthButton:focus-visible {
+  outline: 2px solid hsl(var(--foreground));
+  outline-offset: 3px;
+}
+.healthDot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: hsl(var(--foreground) / 0.45);
+}
+.healthDot[data-tone='success'] {
+  background: hsl(var(--tone-green));
+}
+.healthDot[data-tone='warning'] {
+  background: hsl(var(--tone-amber));
+}
+.healthDot[data-tone='active'] {
+  background: hsl(var(--tone-blue));
+}
+.profileVersion {
+  margin-left: 5px;
+  padding-left: 12px;
+  border-left: 1px solid hsl(var(--border));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profileFooter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  min-width: 0;
+}
+.profileSecondaryActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+/* 插画控件包装使用 display:contents，保存按钮仍参与底栏布局。 */
+:is(.profileFooter, .profileFooter > :global(.illustrated-control)) > :global(.ant-btn) {
+  flex: none;
+  margin-inline-start: auto;
+}
+.iconButton {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  flex-shrink: 0;
+  color: hsl(var(--foreground) / 0.65);
+}
+.saveFeedback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.65);
+}
+.helpContent {
+  max-width: min(320px, calc(100vw - 64px));
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+.helpContent p + p {
+  margin-top: 12px;
+}
+@media (max-width: 640px) {
+  .profileCard {
+    padding: 16px;
+  }
+}
+
+/*
+ * **这一排上的工作目录**。短形式已经在 `shortWorkdirOf` 那一步收过一次，这里只保证
+ * 它在窄窗口下不把发送钮顶出去——完整路径挂在 `title` 上，鼠标停住就看得见。
+ *
+ * 不复用上面那个 `.permission`：那一格是给多行命令正文用的（`pre-wrap` + 40vh 高），
+ * 而这一格是一行元信息，两者只是恰好都摆在同一排上。
+ */
+.workdir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: hsl(var(--foreground) / 0.65);
+}
