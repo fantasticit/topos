@@ -52,9 +52,15 @@
   height: 100%;
 }
 
+/*
+ * 未就绪时用透明而不是 `visibility: hidden` 藏起来：页签、分段控件只在自己"可见"时量尺寸，
+ * 藏成不可见它们就要等揭开后才量，揭开那一帧露出缺控件的半成品（技能页首次加载的闪烁）。
+ * 透明期间同样不接受指针。
+ */
 .surface[data-surface-ready='false'] > .frame,
 .surface[data-surface-ready='false'] > .embedded {
-  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .skeleton {
