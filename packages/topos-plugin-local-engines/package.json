@@ -319,6 +319,11 @@
       "modelSlots": []
     },
     "declares": {
+      "tools": [],
+      "prompts": [],
+      "appActions": [],
+      "events": [],
+      "interceptors": [],
       "controls": [
         "local-engines.check",
         "local-engines.readiness",

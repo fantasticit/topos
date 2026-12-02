@@ -1,0 +1,96 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { describe, expect, it, vi } from 'vitest';
+
+import { parseToposPluginManifest } from '@topos/plugin-contract';
+import type { PluginRegistrar } from '@topos/plugin-node-api';
+
+import { EXTERNAL_ENGINES } from '@/engine/engines.js';
+import { LOCAL_ENGINES_CHECK_REQUEST } from '@/node/profile-check-control.js';
+import plugin from '@/plugin.js';
+
+async function manifestText(): Promise<string> {
+  return readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
+}
+
+describe('本机编程助手插件清单', () => {
+  it('只声明检查与运行两个进程请求，且只含两款本机程序', async () => {
+    const manifest = JSON.parse(await manifestText()).toposPlugin as {
+      readonly runtime: {
+        readonly nativeCapabilities: readonly {
+          readonly requestId: string;
+          readonly executables: readonly { readonly id: string }[];
+        }[];
+      };
+    };
+    const requests = manifest.runtime.nativeCapabilities;
+    expect(requests.map((request) => request.requestId)).toEqual([
+      LOCAL_ENGINES_CHECK_REQUEST,
+      'local-engines-runtime',
+    ]);
+    for (const request of requests) {
+      expect(request.executables.map((executable) => executable.id)).toEqual(['codex', 'claude']);
+    }
+  });
+
+  it('清单经平台解析通过；两款引擎的显示名、品牌图标、列模型与额度方法、档位上限与引擎表一致', async () => {
+    // 走平台的清单解析：brandIcon 必须命中 brandIcons，models / quota 必须已登记在 controls。
+    const text = await manifestText();
+    const parsed = parseToposPluginManifest(text);
+    expect(JSON.parse(text).toposPlugin.protocol).toBe('1.14');
+    expect(parsed.declares.sessionEngines).toEqual(
+      EXTERNAL_ENGINES.map((engine) => ({
+        id: engine.id,
+        title: engine.title,
+        brandIcon: engine.brandIcon,
+        models: engine.models,
+        ...(engine.quota === undefined ? {} : { quota: engine.quota }),
+        permissionLevels: engine.permissionLevels,
+      })),
+    );
+    expect(parsed.declares.brandIcons?.map(({ id }) => id)).toEqual(['claude', 'codex']);
+  });
+
+  it('入口注册的贡献与清单声明逐项对上，没有未声明的注册，也没有声明了却不注册的', async () => {
+    const text = await manifestText();
+    const manifest = JSON.parse(text).toposPlugin as {
+      readonly declares: {
+        readonly controls: readonly string[];
+        readonly lifecycles: readonly { readonly id: string }[];
+        readonly backgroundServices: readonly { readonly id: string }[];
+        readonly sessionInputs: readonly { readonly id: string }[];
+        readonly sessionProjections: readonly { readonly id: string }[];
+        readonly surfaces: readonly unknown[];
+        readonly consumedSlots: readonly unknown[];
+      };
+    };
+    const register = vi.fn();
+    await plugin.activate({ register, manifest } as unknown as PluginRegistrar);
+    const registered = (kind: string) =>
+      register.mock.calls.filter(([one]) => one === kind).map(([, id]) => id as string);
+
+    expect(new Set(register.mock.calls.map(([kind]) => kind as string))).toEqual(
+      new Set([
+        'lifecycle',
+        'session-input',
+        'session-projection',
+        'background-service',
+        'control',
+      ]),
+    );
+    expect([...registered('control')].sort()).toEqual([...manifest.declares.controls].sort());
+    expect(registered('lifecycle')).toEqual(manifest.declares.lifecycles.map(({ id }) => id));
+    expect(registered('background-service')).toEqual(
+      manifest.declares.backgroundServices.map(({ id }) => id),
+    );
+    expect(registered('session-input')).toEqual(
+      manifest.declares.sessionInputs.map(({ id }) => id),
+    );
+    expect(registered('session-projection')).toEqual(
+      manifest.declares.sessionProjections.map(({ id }) => id),
+    );
+    expect(manifest.declares.surfaces).toEqual([]);
+    expect(manifest.declares.consumedSlots).toEqual([]);
+  });
+});
