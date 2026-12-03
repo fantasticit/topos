@@ -6,7 +6,7 @@
  *   清单里声明了对会话工具访问开放。第三件只读、没有声明开放）；
  * - 丙：认领会话输入，清单**没有**声明会话工具访问。
  */
-import { vi, expect } from 'vitest';
+import { expect } from 'vitest';
 
 import type { PermissionRequest, SecurityAuditEvent, Tool, ToolResult } from '@topos/core';
 import {
@@ -230,8 +230,17 @@ export function pending(host: ToposHost): readonly PermissionRequest[] {
     .flatMap(({ request }) => (request.type === 'permission' ? [request] : []));
 }
 
+/**
+ * 等审批卡出现。出卡要走真实的装配与磁盘读写，而调用方可能已经换上了假的定时器：
+ * `vi.waitFor` 在假定时器下靠推进假时间轮询，真实的读写还没做完它就把自己的时限推完了。
+ * 所以这里按真实时间、用不被替换的 `setImmediate` 让出，不碰任何定时器。
+ */
 export async function parked(host: ToposHost, count = 1) {
-  await vi.waitFor(() => expect(host.requests.list('s1')).toHaveLength(count));
+  const deadline = performance.now() + 15_000;
+  while (host.requests.list('s1').length !== count && performance.now() < deadline) {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  expect(host.requests.list('s1')).toHaveLength(count);
   return host.requests.list('s1');
 }
 
