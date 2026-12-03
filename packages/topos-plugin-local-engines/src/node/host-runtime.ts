@@ -16,6 +16,7 @@ import { createExternalEngineQuotas } from '../quota/engine-quotas.js';
 import { codexModelRows, type EngineModelRow } from '../engine/engine-models.js';
 import type { ExternalEngine } from '../engine/engines.js';
 import { CodexHosts } from '../providers/codex-thread.js';
+import { CodexToolBridge } from '../providers/codex-tool-bridge.js';
 import { createLocalEnginesTaskChangeFeed } from '../task-change-feed.js';
 import type { ExternalTask } from '../task-types.js';
 import { createNodeProcessSupervisor } from './supervisor.js';
@@ -71,7 +72,8 @@ export type ExternalRuntimeHostOptions = Omit<
 /**
  * 适配器与引擎额度共用同一个运行时进程监督口：Claude 会话的 Query 报给额度，探测也经它起。
  * Codex 常驻宿主（P2-6）由这里建一份交给适配器，列模型经 {@link hostedEngineModels} 复用同一进程；
- * 它的账号推送与退役报给 Codex 额度，额度读取也先问它（P2-9）。
+ * 它的账号推送与退役报给 Codex 额度，额度读取也先问它（P2-9）。Codex 的本机工具桥与常驻宿主
+ * 同寿命：这里建，运行时收场时关；第一条会话登记前它不监听。
  */
 function ownedAdapters(
   supervisor: ProcessSupervisor,
@@ -85,10 +87,12 @@ function ownedAdapters(
     // 额度与宿主互相引用：读额度时宿主早已建好，经闭包延后取。
     codexHosts: { onReadyHost: (read) => codexHosts.onReadyHost(read) },
   });
+  const toolBridge = new CodexToolBridge();
   const codexHosts = new CodexHosts({
     supervisor,
     env: environment,
     account: quotas.codexAccount,
+    toolBridge,
   });
   const adapters = createExternalAdapters(supervisor, environment, {
     claudeQueries: quotas.claudeQueries,
@@ -96,6 +100,7 @@ function ownedAdapters(
   });
   return {
     adapters,
+    toolBridge,
     /** 运行时门面上的两个引擎读口：来源额度（P2-10）与常驻进程上的模型目录（P2-6）。 */
     engineReads: {
       readEngineQuota: (engineId: string) => quotas.read(engineId),
@@ -147,7 +152,11 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     openWorkspace: options.openWorkspace,
     openSession: (workspace, sessionId) => options.openSession(workspace.workspaceId, sessionId),
   });
-  const { adapters, engineReads } = ownedAdapters(supervisor, environment, options.context.home);
+  const { adapters, engineReads, toolBridge } = ownedAdapters(
+    supervisor,
+    environment,
+    options.context.home,
+  );
   const changes = taskChangeFeed(options.lifecycleId);
   const service = createExternalService({
     context: options.context,
@@ -200,6 +209,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
       closing ??= cleanupExternalResources([
         quiesce,
         () => disposeExternalAdapters(adapters),
+        () => toolBridge.dispose(),
         processes.close,
         () => sessions.close(),
         () => service.clearCaches(),
