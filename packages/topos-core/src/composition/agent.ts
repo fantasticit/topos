@@ -37,7 +37,6 @@ import type {
   ToolKindResolver,
 } from '../loop/index.js';
 import { toolPresentationReceiptEvent } from '../protocol/tool-presentation.js';
-import { createApprovalGate } from '../security/index.js';
 import type {
   ApprovalGate,
   ApprovalPolicyRuntime,
@@ -53,6 +52,12 @@ import { attachRunInterceptors, type RunInterceptor } from './interceptors.js';
 import { modelClientOf } from './model-client.js';
 import { assertActive } from './lifecycle.js';
 import type { RunContext } from './run.js';
+import {
+  approvalGateOf,
+  availableScoped,
+  finalizeAgentTools,
+  type ToolFinalizer,
+} from './tool-assembly.js';
 import { createToolSuite, type ToolSuite, type ToolSuiteConfig } from './tools.js';
 import { instantiateExpertTools, personaOverrideOf } from '../expert/index.js';
 import type { AgentDefinition } from '../expert/index.js';
@@ -225,7 +230,7 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly deferredToolGroupRejections?: readonly DeferredGroupRejection[] | undefined;
 }
 
-export type ToolFinalizer = (tools: readonly Tool[]) => readonly Tool[];
+export type { ToolFinalizer };
 
 export interface AgentRunOptions {
   /** 本次运行的起始输入。与 `claim` 二选一或并用。 */
@@ -242,31 +247,6 @@ export interface Agent {
   readonly model: ModelClient;
   /** 跑完一次运行。返回终态、用量与全部工具结局。 */
   start(options?: AgentRunOptions): Promise<LoopRunResult>;
-}
-
-function approvalGateOf(
-  run: RunContext,
-  config: AgentConfig,
-  tools: readonly Tool[],
-): ApprovalGate {
-  const boundary = config.boundaryForTools?.(tools) ?? config.boundary;
-  return createApprovalGate({
-    signal: run.signal,
-    ...(boundary === undefined ? {} : { guard: boundary }),
-    ...(config.permission === undefined ? {} : { permission: config.permission }),
-    ...(config.approvalPolicy === undefined ? {} : { policy: config.approvalPolicy }),
-    ...(config.approvalTimeoutMs === undefined ? {} : { timeoutMs: config.approvalTimeoutMs }),
-    /*
-     * **无人值守时的预先批准。** 越界类别那条，闸门只**携带**它、不使用它——`authorize()`
-     * 仍然原样产生 `unavailable` / `no-channel` 并归档（四态一个都没退化），处置发生在
-     * `loop/pipeline.ts` 那个强制点上。例外是 `networkAccess` 那一格：闸门把它交给审批策略，
-     * 放行来源记 `task-preapproval`（openspec「按任务放开只读网络取用」design §1.5）。
-     *
-     * 走闸门而不是另开一条平行传递路径：闸门本来就是从组合根一路传到管线的那个对象。
-     * 缺省即"这一场没有预先批准"，与今天（无人可问就停住）的行为一字不差。
-     */
-    ...(config.preapproval === undefined ? {} : { preapproval: config.preapproval }),
-  });
 }
 
 /**
@@ -628,32 +608,6 @@ function withLoadTool(suite: ToolSuite, deferral: DeferralRuntime | undefined): 
     return suite;
   }
   return Object.freeze({ ...suite, tools: Object.freeze([...suite.tools, deferral.tool]) });
-}
-
-function finalizeAgentTools(
-  tools: readonly Tool[],
-  finalizers: readonly ToolFinalizer[],
-): readonly Tool[] {
-  const finalized = finalizers.reduce<readonly Tool[]>((current, finish) => finish(current), tools);
-  const seen = new Set<string>();
-  for (const tool of finalized) {
-    if (seen.has(tool.name)) {
-      throw new Error(`DUPLICATE_TOOL_NAME：最终工具表中重复注册 ${tool.name}`);
-    }
-    seen.add(tool.name);
-  }
-  return Object.freeze([...finalized]);
-}
-
-/** 在最终工具出口取交集；白名单补全与延迟加载均不能扩充本次运行的上限。 */
-function availableScoped(suite: ToolSuite, names: readonly string[] | undefined): ToolSuite {
-  if (names === undefined) {
-    return suite;
-  }
-  return Object.freeze({
-    ...suite,
-    tools: Object.freeze(suite.tools.filter((tool) => names.includes(tool.name))),
-  });
 }
 
 /** 按专家白名单裁最终工具表。没给白名单（父代理那一档）就原样返回。 */

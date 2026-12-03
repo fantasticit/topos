@@ -177,6 +177,10 @@ export { createToolSuite, expertWhitelistNamesOf } from './tools.js';
 export type { Agent, AgentConfig, AgentRunOptions, ToolFinalizer } from './agent.js';
 export { createAgent } from './agent.js';
 
+/** 不带模型的工具运行时：平台循环之外的调用方执行工具面上的一件工具，走同一条分发与审批。 */
+export type { ToolRuntime, ToolRuntimeCallOptions, ToolRuntimeConfig } from './tool-runtime.js';
+export { createToolRuntime } from './tool-runtime.js';
+
 /** 延迟加载能力（`openspec/changes/topos-deferred-capabilities`）：组是纯数据，由组合根汇总后递入。 */
 export type {
   ActiveDeferredGroup,
