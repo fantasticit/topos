@@ -274,7 +274,9 @@ async function claimBound(
 
 /**
  * 这一轮收场：先把相位落回空闲（带失败或中止），再交还平台——平台据此记运行收场、发结束帧并放行
- * 排着的下一句（可能交给主模型）。已不持有（平台收回、插件排空）就什么都不做。
+ * 排着的下一句（可能交给主模型）。已不持有（平台收回、插件排空）就不动相位、不交还。
+ *
+ * 这一句的值守记录无论是否还持有都在这里忘掉，且先于交还：平台放行的下一句会重新记自己的那一格。
  */
 function settleTurn(
   host: ExternalSessionInputContext,
@@ -282,6 +284,7 @@ function settleTurn(
   phase: PluginSessionPhaseOptions,
   status: PluginSessionSettlement['status'],
 ): void {
+  host.forgetUnattended(session.sessionId);
   host.whileOwned(session, () => {
     host.control.setPhase(session, 'idle', phase);
     void host.control.settled(session, { status }).catch(() => undefined);

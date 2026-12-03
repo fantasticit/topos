@@ -157,7 +157,7 @@ async function rig(options: { sessionInputs: boolean }) {
       return manager.repository.get(task.id, SESSION.sessionId, SESSION.workspaceId);
     };
   };
-  return { access, entry, observed, say };
+  return { access, entry, observed, say, control, toolsFor: wired.toolsFor };
 }
 
 describe('会话工具端口从认领贯穿到平台', () => {
@@ -198,6 +198,19 @@ describe('会话工具端口从认领贯穿到平台', () => {
     await vi.waitFor(() => expect(access.calls).toHaveLength(2));
     access.calls[1]!.settle('rejected');
     await second();
+    expect(entry.requests.map((request) => request.options.unattended)).toEqual([false, true]);
+  });
+
+  it('这一轮交还平台之后不留着它的值守记录：之后不经认领再取端口，按无人值守', async () => {
+    const { access, entry, say, control, toolsFor } = await rig({ sessionInputs: true });
+    const settled = await say('i1', false);
+    await vi.waitFor(() => expect(access.calls).toHaveLength(1));
+    access.calls[0]!.settle('ok');
+    const task = await settled();
+    await vi.waitFor(() => expect(control.owns(SESSION)).toBe(false));
+
+    // 没有新的认领（例如续跑）：上一轮「有人值守」的那一格不该还在。
+    toolsFor!(task, 'later-turn');
     expect(entry.requests.map((request) => request.options.unattended)).toEqual([false, true]);
   });
 

@@ -55,6 +55,8 @@ export interface ExternalSessionInputContext extends ExternalSessionInputPorts {
   ): PluginSessionToolAccess | undefined;
   /** 认领的这一句确认送出时记下它是否带着无人值守的预先批准。 */
   markUnattended(sessionId: string, unattended: boolean): void;
+  /** 这一句收场、会话交还平台时忘掉那一格：记录只在认领着的这一轮有效，也不随会话数无限增长。 */
+  forgetUnattended(sessionId: string): void;
   /** 这条会话当前这一句是否无人值守；没有经认领记过的（例如重启后续跑）按无人值守。 */
   unattended(sessionId: string): boolean;
   /** 本插件此刻是否持有这条会话（端口已失效时为否）。 */
@@ -205,6 +207,7 @@ export function createExternalSessionInputContext(
       return guardedToolAccess(access, closing.signal, () => waiting(session));
     },
     markUnattended: (sessionId, value) => void unattended.set(sessionId, value),
+    forgetUnattended: (sessionId) => void unattended.delete(sessionId),
     unattended: (sessionId) => unattended.get(sessionId) ?? true,
     owns: (session) => ownsSafely(ports.control, session),
     asking: (sessionId) => (pending.get(sessionId) ?? 0) > 0,
