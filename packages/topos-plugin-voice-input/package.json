@@ -116,10 +116,11 @@
           "title": "语音输入",
           "icon": "microphone",
           "slot": "composer-addon",
-          "layout": "popover",
+          "layout": "inline",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
-          "lifecycle": "runtime"
+          "lifecycle": "runtime",
+          "composerPlacement": "action"
         }
       ],
       "appActions": [],

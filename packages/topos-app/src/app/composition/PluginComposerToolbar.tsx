@@ -19,6 +19,7 @@ import { PluginSurfaceIcon } from '@/shared/ui/PluginSurfaceIcon.js';
 
 import { useAddonVisible, useComposerPort } from './plugin-composer-port.js';
 import styles from './plugin-composer-toolbar.module.css';
+import { PluginComposerInputAction } from './PluginComposerInputAction.js';
 
 interface ToolbarBridge {
   readonly previewOrigin?: string | undefined;
@@ -234,23 +235,36 @@ export function PluginComposerToolbar(props: {
     return null;
   }
   const surfaces = activeCatalogSurfaces(props.catalog, 'composer-addon').filter(
-    (surface) => surface.layout === 'popover',
+    (surface) =>
+      surface.layout === 'popover' ||
+      (surface.layout === 'inline' && surface.composerPlacement === 'action'),
   );
   if (surfaces.length === 0) {
     return null;
   }
   return (
     <>
-      {surfaces.map((surface) => (
-        <ComposerPopoverAddon
-          key={`${surface.pluginId}:${surface.id}:${digestOf(props.catalog, surface.pluginId)}`}
-          appearance={props.appearance}
-          bridge={bridge}
-          conversation={conversation}
-          surface={surface}
-          workspace={props.workspace}
-        />
-      ))}
+      {surfaces.map((surface) =>
+        surface.layout === 'inline' ? (
+          <PluginComposerInputAction
+            key={`${surface.pluginId}:${surface.id}:${digestOf(props.catalog, surface.pluginId)}`}
+            appearance={props.appearance}
+            bridge={bridge}
+            conversation={conversation}
+            workspace={props.workspace}
+            surface={surface}
+          />
+        ) : (
+          <ComposerPopoverAddon
+            key={`${surface.pluginId}:${surface.id}:${digestOf(props.catalog, surface.pluginId)}`}
+            appearance={props.appearance}
+            bridge={bridge}
+            conversation={conversation}
+            surface={surface}
+            workspace={props.workspace}
+          />
+        ),
+      )}
     </>
   );
 }

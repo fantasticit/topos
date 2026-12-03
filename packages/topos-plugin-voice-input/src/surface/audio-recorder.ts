@@ -40,6 +40,7 @@ class AudioRecorder {
   private reject: ((error: unknown) => void) | undefined;
   constructor(private environment: AudioRecorderEnvironment) {}
   read = () => this.snapshot;
+  currentStream = () => this.stream;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {

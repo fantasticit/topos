@@ -4,11 +4,16 @@
  * **一律按调用方插件取它自己的那一份**，别的插件的附注读不到、写不了。
  */
 import { createContext, useContext } from 'react';
-import type { ComposerInputTicket, SessionEnginePermission } from '@topos/plugin-contract';
+import type {
+  ComposerInputSubmission,
+  ComposerInputTicket,
+  SessionEnginePermission,
+} from '@topos/plugin-contract';
 
 export interface ComposerInputPort {
   captureInput(): ComposerInputTicket | null;
   applyInput(ticket: ComposerInputTicket, text: string): boolean;
+  submitInput?(ticket: ComposerInputTicket, text: string): ComposerInputSubmission;
 }
 
 export interface ComposerAddress {

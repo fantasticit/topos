@@ -74,3 +74,12 @@
 .ring[data-pressure='high'] .ringProgress {
   stroke: hsl(var(--tone-amber));
 }
+.inputAction {
+  --surface-inline-min-height: 32px;
+  min-width: 32px;
+  width: auto;
+}
+
+:global([data-composer-replacement]) .inputAction {
+  width: 100%;
+}

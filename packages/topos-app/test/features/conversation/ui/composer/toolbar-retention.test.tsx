@@ -7,6 +7,8 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   ComposerToolbarSlot,
+  ComposerActionSlot,
+  ComposerReplacementSlot,
   ComposerMenuSlot,
   ComposerToolbarProvider,
   useComposerToolbar,
@@ -14,6 +16,52 @@ import {
 
 vi.mock('@/app/routing/PluginSurfaceHost.js', () => ({ PluginSurfaceHost: () => null }));
 afterEach(cleanup);
+
+it('临时输入区独占且移动同一动作节点，不丢失贡献状态', () => {
+  const a = {};
+  const b = {};
+  const disposed = vi.fn();
+  function Action() {
+    const [value, setValue] = useState(0);
+    useEffect(() => disposed, []);
+    return (
+      <button onClick={() => setValue(value + 1)} aria-label="计数动作">
+        {value}
+      </button>
+    );
+  }
+  function Harness() {
+    const port = useComposerToolbar();
+    return (
+      <>
+        <button onClick={() => expect(port.presentInput(a, true)).toBe(true)}>占用</button>
+        <button onClick={() => expect(port.presentInput(b, true)).toBe(false)}>竞争</button>
+        <button onClick={() => expect(port.presentInput(b, false)).toBe(false)}>其他释放</button>
+        <button onClick={() => expect(port.presentInput(a, false)).toBe(true)}>释放</button>
+        <ComposerActionSlot />
+        <ComposerReplacementSlot />
+        {port.actionTarget ? createPortal(<Action />, port.actionTarget) : null}
+      </>
+    );
+  }
+  const view = render(
+    <ComposerToolbarProvider>
+      <Harness />
+    </ComposerToolbarProvider>,
+  );
+  const action = view.getByRole('button', { name: '计数动作' });
+  fireEvent.click(action);
+  fireEvent.click(view.getByRole('button', { name: '占用' }));
+  expect(action.closest('[data-composer-replacement]')).not.toBeNull();
+  fireEvent.click(view.getByRole('button', { name: '竞争' }));
+  fireEvent.click(view.getByRole('button', { name: '其他释放' }));
+  expect(action.closest('[data-composer-replacement]')).not.toBeNull();
+  fireEvent.click(view.getByRole('button', { name: '释放' }));
+  expect(view.getByRole('button', { name: '计数动作' })).toBe(action);
+  expect(action.textContent).toBe('1');
+  expect(action.closest('[data-composer-action-slot]')).not.toBeNull();
+  expect(disposed).not.toHaveBeenCalled();
+});
 it('添加菜单开关移动同一扩展挂载点，保留状态且不卸载扩展', () => {
   const disposed = vi.fn();
   const mounted = vi.fn();

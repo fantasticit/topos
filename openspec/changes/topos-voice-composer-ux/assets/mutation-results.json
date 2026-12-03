@@ -1,0 +1,20 @@
+[
+  {
+    "name": "flush-sync",
+    "exitCode": 1,
+    "summary": "Test Files  1 failed (1)\n      Tests  1 failed | 3 passed (4)\n   Start at  23:14:37\n   Duration  6.92s (transform 1.80s, setup 214ms, collect 4.99s, tests 751ms, environment 651ms, prepare 97ms)",
+    "restored": true
+  },
+  {
+    "name": "attachment-guard",
+    "exitCode": 1,
+    "summary": "Test Files  1 failed (1)\n      Tests  1 failed | 3 passed (4)\n   Start at  23:14:46\n   Duration  4.80s (transform 1.34s, setup 129ms, collect 3.58s, tests 537ms, environment 330ms, prepare 66ms)",
+    "restored": true
+  },
+  {
+    "name": "late-result",
+    "exitCode": 1,
+    "summary": "Test Files  1 failed (1)\n      Tests  4 failed | 5 passed (9)\n   Start at  23:14:51\n   Duration  430ms (transform 29ms, setup 0ms, collect 29ms, tests 167ms, environment 0ms, prepare 58ms)",
+    "restored": true
+  }
+]
