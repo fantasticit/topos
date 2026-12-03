@@ -58,6 +58,10 @@ function requiredContext(context: PluginBackgroundServiceContext) {
   };
 }
 
+function reportAutomationError(message: string, error: unknown): void {
+  process.stderr.write(`[topos-plugin-automation] ${message}：${String(error)}\n`);
+}
+
 /**
  * Automation 的进程级运行时。
  *
@@ -97,11 +101,7 @@ export function createAutomationBackgroundService(
       const outcomes = startRunOutcomeWatcher({
         subscribe: runtime.agent.subscribe,
         store,
-        onError: (error: unknown) => {
-          process.stderr.write(
-            `[topos-plugin-automation] 定时任务结局落盘失败：${String(error)}\n`,
-          );
-        },
+        onError: (error) => reportAutomationError('定时任务结局落盘失败', error),
       });
       rollback.push(outcomes.stop);
       const dispatch = createAutomationDispatch(runtime, outcomes);
@@ -118,11 +118,7 @@ export function createAutomationBackgroundService(
         path: progressPath,
         intervalMs: tickIntervalMs,
         now,
-        onError: (error: unknown) => {
-          process.stderr.write(
-            `[topos-plugin-automation] 定时任务调度状态落盘失败：${String(error)}\n`,
-          );
-        },
+        onError: (error) => reportAutomationError('定时任务调度状态落盘失败', error),
       });
       rollback.push(progress.close);
       const loop: ScheduleLoopController = startScheduleLoop({
@@ -133,10 +129,7 @@ export function createAutomationBackgroundService(
         tickIntervalMs,
         ...(options.schedule === undefined ? {} : { schedule: options.schedule }),
         onRoundComplete: progress.markRoundComplete,
-        onError: (error: unknown) =>
-          void process.stderr.write(
-            `[topos-plugin-automation] 定时任务调度出错：${String(error)}\n`,
-          ),
+        onError: (error) => reportAutomationError('定时任务调度出错', error),
       });
       let closed = false;
       return {
