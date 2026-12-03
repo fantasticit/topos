@@ -79,7 +79,7 @@ class TranscriptionFlow {
       }
       this.pendingId = undefined;
       if (result.state !== 'completed' || !result.text?.trim()) {
-        throw new Error('NO_RESULT');
+        throw new Error(result.state === 'completed' ? 'NO_RESULT' : 'TRANSCRIPTION_FAILED');
       }
       this.publish({ phase: 'review', text: result.text, error: '' });
       const finish = options?.finish() ?? 'review';
