@@ -233,3 +233,140 @@ Claude 流式成形时（`content_block_start` 起），呈现层自己按前缀
 
 未变异：无人值守缺省值（有一条用例直接断言）；`descriptors()` 的转交；清单声明（清单用例直接
 断言）。
+
+## Claude 传输（S5）
+
+S5 已落地：`packages/topos-plugin-local-engines/src/providers/claude-tools.ts`，由
+`claude-session.ts` 接线。环境：Claude Agent SDK 0.3.333，Claude Code 2.1.335。
+
+### JSON Schema 怎么交
+
+方案 §3.2 的三个候选，结论是第二个，而且不用任何 MCP 库：
+
+1. **直接给 `createSdkMcpServer` 一件带原始 JSON Schema 的工具定义：不行。** 实测当场抛
+   `inputSchema must be a Zod schema or raw shape, received an unrecognized object`。SDK 内部把
+   工具登记进它自带的 `McpServer`，只认 zod 模式或 zod 原始形状（空对象 `{}` 例外，被当成空形状，
+   但那样入参会被剥成空对象）。
+2. **自建服务实例：可行，采用。** SDK 对 `{ type: 'sdk', name, instance }` 里的 `instance` 只做
+   一件事——`instance.connect(传输)`（`sdk.mjs` 的 `connectSdkMcpServer`）。传输是 SDK 自己的对象：
+   服务把 `onmessage` / `onclose` 挂上去，回信走 `send`。所以实例可以是一个只有 `connect` 的对象，
+   自己答 MCP 消息，工具清单里的 `inputSchema` 就是端口给的那一份，原样。真实程序两次验证通过
+   （见下）。`instance` 的类型是 SDK 的 `McpServer`，代码里是一处强转。
+3. 引入 zod 做转换：没有走到这一步，**没有新增依赖**。`zod` 与 `@modelcontextprotocol/sdk` 只是
+   SDK 的对等依赖，引擎包自己解析不到。
+
+服务要答的消息，全部取自真实一轮的线上记录：
+
+| 收到                                            | 来自               | 答复                                                                    |
+| ----------------------------------------------- | ------------------ | ----------------------------------------------------------------------- |
+| `initialize`（`id` 是字符串）                   | SDK 自己，建会话时 | 沿用对方的 `protocolVersion`（实测 `2025-11-25`），`capabilities.tools` |
+| `notifications/initialized`                     | SDK                | 不答                                                                    |
+| `tools/list`（不带 `params`）                   | SDK                | 每件工具 `name`、`description`、`inputSchema`、`_meta`                  |
+| `tools/call`（`id` 是数字）                     | 程序               | `{ content, isError }`，即端口 `invoke` 的结果                          |
+| `notifications/cancelled`（`params.requestId`） | 程序，中断时       | 不答；中止那次调用的取消信号                                            |
+| `ping`                                          | 未见到，按协议备着 | `{}`                                                                    |
+
+握手与清单是 SDK 在把初始化请求写给程序**之前**自己问的（请求标识带 `sdk-manifest-capture:`
+前缀），程序拿到的是 SDK 转交的清单；程序经控制请求 `mcp_message` 发来的第一条就是 `tools/call`。
+
+常驻加载：清单里每件工具带 `_meta: { 'anthropic/alwaysLoad': true }`（`createSdkMcpServer` 的
+`alwaysLoad` 选项内部就是加这一格）。**单独验证过**：不开 `strictMcpConfig`、模型面前有 42 件
+`mcp__` 工具且工具检索可用的一轮里，模型直接调用，没有先检索，轮数是 2。探针 §5.4 当时没能把
+这两个因素分开，现在分开了。
+
+`timeout` 的单位是毫秒，小于 1000 的被忽略；不设时实际无上限（`sdk.d.ts` 里
+`createSdkMcpServer` 的说明）。本片不设。
+
+### `callId` 从哪取
+
+`tools/call` 的 `params._meta['claudecode/toolUseId']`，等于事件流里工具块的 `id`（`toolu_…`）。
+自建实例直接从请求里读，不经 MCP 库的 `extra`。实测原文：
+
+```json
+{
+  "method": "tools/call",
+  "params": {
+    "name": "probe_echo",
+    "arguments": { "text": "hi" },
+    "_meta": { "claudecode/toolUseId": "toolu_01DJUJHBgYrf3Qt5eCgrVK8N", "progressToken": 2 }
+  },
+  "jsonrpc": "2.0",
+  "id": 2
+}
+```
+
+请求里没有这一格时不调端口，回 JSON-RPC 的参数不合法（`-32602`），**不用请求序号之类的值凑**。
+
+取消信号：每次调用自己开一个，两种情形中止——程序发来 `notifications/cancelled` 且
+`requestId` 对上；传输关闭（会话收场）。前者实测过：调用停着时 `query.interrupt()`，程序随即
+发来 `{ "requestId": 2, "reason": "AbortError: remote-cancel" }`。
+
+### 路由怎么做
+
+- 服务随原生会话常驻，每个原生会话（每个进程）一个；会话身份不用带，闭包里只有一格
+  「当前端口」（`ClaudeToolBridge.port`）。
+- 每一轮开始把这一格换成这一轮的 `turn.tools`（`claude-session.ts` 的 `attempt`，与登记当前
+  轮次同一处）。调用到达时读这一格，所以同一个进程里第二轮的调用落到第二轮的端口。
+- 轮次结束后这一格不清空：迟到的调用交给最近一轮的端口，由平台按认领判定（认领收回后只回
+  取消）。
+- 工具集进配置指纹（`toolSetDigest`，没有可桥接的工具时是 `null`）。服务在建会话时定死，所以
+  工具集变了、或有无之间切换，都带 `resume` 换一个进程。
+
+### 会话选项
+
+| 情形                                             | `mcpServers` | `allowedTools` | `strictMcpConfig` |
+| ------------------------------------------------ | ------------ | -------------- | ----------------- |
+| 有端口且工具表非空                               | 只有本服务   | 逐件全名       | `true`            |
+| 没有端口、工具表为空、取清单被拒（平台装配失败） | 不设         | 不设           | 不设              |
+
+SDK 落到程序上的样子（假程序用例据此断言）：`--allowedTools <逗号分隔>`、`--strict-mcp-config`，
+进程内服务名在初始化控制请求的 `sdkMcpServers` 里。
+
+### `CLAUDE_SDK_CAN_USE_TOOL_SHADOWED` 告警
+
+它是 SDK 在**宿主进程**里用 `process.emitWarning` 打的，不是 Claude 进程的标准错误；只在同时
+传了 `canUseTool` 与 `allowedTools` 时出现（即经宿主询问的档位）。引擎包的失败详情只取 Claude
+进程的标准错误尾部，所以它进不去。实测：同一轮里宿主进程收到这条告警，经 SDK 的 `stderr` 回调
+收到的子进程输出是 0 条。有一条用例钉住失败详情与事件里都没有它。没有压掉这条告警。
+
+### 验证到哪一步
+
+- 假程序（`fake-claude-cli.ts`）**接得住** SDK 与程序之间的控制协议：它本来就能向 SDK 发控制
+  请求，`mcp_message` 只是又一种 `subtype`。所以「程序发 `tools/call` → SDK 递给服务实例 → 端口 →
+  结果回到程序」这一跳有用例（真实 SDK，假进程）。
+- 「模型决定调用」这一步用真实程序跑过：一次性脚本直接驱动 `ClaudeSessions`（真实 `claude`、
+  同一会话两轮、可写工作区档）。两轮各调用一次，端口收到的 `callId` 与同一轮工具事件的 `callId`
+  相同；工具事件只有一对开始与结束，名字是工具名并带展示信息；第二轮落在第二轮的端口上；
+  调用前没有工具检索。脚本不在仓库里。
+- 没有验证：只读、自动、完全放行三档；经宿主询问（`canUseTool`）与桥接工具并存的真实一轮；
+  开发版应用里的一轮与界面截图；工具返回失败（`isError`）时真实程序的表现。
+
+### 与方案的偏离
+
+- `strictMcpConfig` 只在挂桥时设，不是方案 §3.2 写的无条件（已定的默认）。
+- 不用 `createSdkMcpServer`、不取 `extra`：自建实例直接读请求（见上）。
+- 取清单被拒按不挂桥处理，方案没有写。
+- `claude-session.ts` 超过单文件行数上限，把一次性完成信号与流式输入队列原样搬到
+  `claude-input.ts`，没有改行为。
+
+### 变异检验记录
+
+跑的是 `test/providers/claude-tools.test.ts` 与 `test/providers/claude-session-tools.test.ts`
+（共 21 条），每处改完即还原，最后与改前副本逐字节比对一致。
+
+| 改坏的地方                           | 红  |
+| ------------------------------------ | --- |
+| `allowedTools` 置空                  | 2   |
+| 配置指纹不含工具集                   | 1   |
+| 服务一直用建会话那一轮的端口         | 2   |
+| 会话每一轮不换端口                   | 3   |
+| 调用标识取请求序号而不是工具调用标识 | 5   |
+| 不把这一轮的查找表交给事件定形       | 1   |
+| `strictMcpConfig` 无条件设           | 3   |
+| 取清单被拒时不接住                   | 2   |
+| 收到撤回通知不中止                   | 2   |
+
+「会话每一轮不换端口」是把判据取反改坏的，3 条红里只有「常驻会话换了一轮」一条是冲着它的，
+另外两条是取反后在没有服务的会话上出错带出来的。
+
+未变异：握手答复与工具清单的各格（各有一条用例直接断言）；传输关闭时中止（一条用例）。
