@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>UX 初稿 · topos-browser-automation · P3</title>
+    <style>
+      /* 取值照抄平台主题变量当前的亮暗两套（调色板与 tokens.css），仅用于初稿示意；实现只许取主题变量。 */
+      :root {
+        --fg: hsl(0 0% 13%);
+        --sub: hsl(0 0% 40%);
+        --line: hsl(0 0% 85%);
+        --hair: rgb(0 0 0 / 8%);
+        --bg: hsl(60 16% 94%);
+        --card: hsl(60 56% 98%);
+        --fill: rgb(0 0 0 / 5%);
+        --warn: hsl(32 95% 38%);
+        --danger: hsl(3 79% 52%);
+        --scrim: rgb(0 0 0 / 28%);
+      }
+      .dark {
+        --fg: hsl(0 0% 93%);
+        --sub: hsl(0 0% 65%);
+        --line: hsl(0 0% 22%);
+        --hair: rgb(255 255 255 / 10%);
+        --bg: hsl(0 0% 9.4%);
+        --card: hsl(0 0% 12.2%);
+        --fill: rgb(255 255 255 / 6%);
+        --warn: hsl(38 92% 62%);
+        --danger: hsl(4 80% 66%);
+        --scrim: rgb(0 0 0 / 55%);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.5 -apple-system,
+          'PingFang SC',
+          sans-serif;
+        background: #e9e5de;
+      }
+      .screen {
+        width: 880px;
+        padding: 28px;
+        margin: 0 0 24px;
+        background: var(--bg);
+        color: var(--fg);
+        border-radius: 14px;
+      }
+      .screen.narrow {
+        width: 420px;
+        padding: 20px;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 12px;
+        color: #fff;
+        background: #5b5750;
+        padding: 2px 8px;
+        border-radius: 6px;
+        margin-bottom: 14px;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 16px;
+      }
+      h2 {
+        font-size: 13px;
+        color: var(--sub);
+        font-weight: 500;
+        margin: 18px 0 8px;
+      }
+      /* 初稿自己的标注：分帧标题、位置说明、「新增」记号。不属于产品界面。 */
+      .frame {
+        margin: 0 0 22px;
+      }
+      .frame > .cap {
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        margin: 0 0 8px;
+        padding-left: 8px;
+        border-left: 3px solid var(--fg);
+      }
+      .where {
+        font-size: 11px;
+        color: var(--sub);
+        margin: 10px 0 4px;
+      }
+      .new {
+        display: inline-block;
+        font-size: 10px;
+        line-height: 1.4;
+        padding: 0 5px;
+        margin-left: 6px;
+        border: 1px dashed var(--fg);
+        border-radius: 4px;
+        white-space: nowrap;
+        vertical-align: 1px;
+        font-weight: 400;
+      }
+      .gone {
+        text-decoration: line-through;
+        color: var(--sub);
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+      .note {
+        font-size: 12px;
+        color: var(--sub);
+        margin-top: 14px;
+        border-top: 1px dashed var(--line);
+        padding-top: 10px;
+      }
+      .note b {
+        color: var(--fg);
+      }
+      .note p {
+        margin: 0 0 6px;
+      }
+      /* 会话 */
+      .bubble {
+        background: var(--card);
+        border: 1px solid var(--hair);
+        border-radius: 12px;
+        padding: 10px 14px;
+        max-width: 520px;
+        margin: 0 0 8px;
+      }
+      .toolrow {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        flex-wrap: wrap;
+        color: var(--sub);
+        font-size: 13px;
+        padding: 4px 0;
+      }
+      .toolrow b {
+        color: var(--fg);
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .toolrow .st {
+        margin-left: auto;
+        white-space: nowrap;
+      }
+      .reason {
+        font-size: 13px;
+        margin: 0 0 6px;
+        padding-left: 10px;
+        border-left: 2px solid var(--line);
+      }
+      .reason.fail {
+        border-left-color: var(--danger);
+      }
+      .fail .st,
+      .glyph-fail {
+        color: var(--danger);
+      }
+      .say {
+        margin: 8px 0;
+        max-width: 560px;
+      }
+      /* 作答面板（平台现有位置：输入区） */
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--card);
+        padding: 12px 14px;
+        font-size: 13px;
+        max-width: 600px;
+      }
+      .panel .head {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 10px;
+      }
+      .panel .head span {
+        color: var(--sub);
+        white-space: nowrap;
+      }
+      .panel h3 {
+        font-size: 14px;
+        margin: 0 0 8px;
+      }
+      .panel p {
+        margin: 0 0 8px;
+      }
+      .panel .hint {
+        color: var(--sub);
+        font-size: 12px;
+      }
+      .panel .more {
+        color: var(--sub);
+        font-size: 12px;
+        margin: 0 0 8px;
+      }
+      .mono {
+        font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+        font-size: 12.5px;
+        overflow-wrap: anywhere;
+      }
+      .quote {
+        color: var(--sub);
+        font-size: 12.5px;
+        padding-left: 10px;
+        border-left: 2px solid var(--line);
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+        flex-wrap: wrap;
+      }
+      .btn {
+        display: inline-block;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--fg);
+        border-radius: 999px;
+        padding: 6px 14px;
+        white-space: nowrap;
+        font-size: 13px;
+      }
+      .btn.sq {
+        border-radius: 8px;
+        padding: 4px 12px;
+      }
+      .primary {
+        background: var(--fg);
+        color: var(--bg);
+        border-color: var(--fg);
+      }
+      .btn.danger {
+        background: var(--danger);
+        border-color: var(--danger);
+        color: var(--card);
+      }
+      .btn.busy {
+        color: var(--sub);
+        border-style: dashed;
+      }
+      /* 历史卡（平台现有） */
+      .record {
+        border: 1px solid var(--hair);
+        border-radius: 10px;
+        background: var(--card);
+        padding: 8px 12px;
+        font-size: 13px;
+        max-width: 560px;
+        margin: 6px 0;
+      }
+      .record .rh {
+        font-weight: 500;
+      }
+      .record p {
+        margin: 2px 0 0;
+        color: var(--sub);
+      }
+      /* 设置页 */
+      .group {
+        border: 1px solid var(--hair);
+        border-radius: 12px;
+        background: var(--card);
+      }
+      .row {
+        display: flex;
+        gap: 12px 16px;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--hair);
+        flex-wrap: wrap;
+      }
+      .row:last-child {
+        border-bottom: 0;
+      }
+      .row > div:first-child {
+        flex: 1 1 240px;
+        min-width: 0;
+      }
+      .row p {
+        margin: 2px 0 0;
+        color: var(--sub);
+        font-size: 12.5px;
+      }
+      .row .side {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        flex: 0 1 auto;
+      }
+      .narrow .row > div:first-child {
+        flex-basis: 100%;
+      }
+      .narrow .row .side {
+        align-items: flex-start;
+        flex: 1 1 100%;
+      }
+      .side small {
+        color: var(--sub);
+        font-size: 12px;
+      }
+      .empty {
+        padding: 18px 16px;
+        color: var(--sub);
+      }
+      .alert {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        margin: 0 0 10px;
+      }
+      .pop {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--card);
+        box-shadow: 0 6px 20px rgb(0 0 0 / 14%);
+        padding: 12px 14px;
+        width: 320px;
+        max-width: 100%;
+        margin: 6px 16px 12px auto;
+        font-size: 13px;
+      }
+      .pop p {
+        margin: 4px 0 0;
+        color: var(--sub);
+      }
+      .pop .actions {
+        justify-content: flex-end;
+      }
+      .stage {
+        background: var(--scrim);
+        border-radius: 12px;
+        padding: 26px 16px;
+      }
+      .modal {
+        border-radius: 12px;
+        background: var(--card);
+        box-shadow: 0 10px 30px rgb(0 0 0 / 22%);
+        padding: 18px 20px;
+        width: 420px;
+        max-width: 100%;
+        margin: 0 auto;
+      }
+      .modal b {
+        font-size: 15px;
+      }
+      .modal p {
+        margin: 8px 0 0;
+      }
+      .modal .actions {
+        justify-content: flex-end;
+        margin-top: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ───────────── S4 接管卡 ───────────── -->
+    <section class="screen" id="s4-light">
+      <span class="tag">S4 会话里 · 接管卡 · 亮 · 初稿 v1 · 2026-12-03 · 待用户批准</span>
+
+      <div class="frame">
+        <div class="cap">A　等待用户完成</div>
+        <div class="bubble">帮我把上个月的账单导出来。</div>
+        <div class="toolrow"><b>操作浏览器</b><span>http://127.0.0.1:8080/billing</span></div>
+        <div class="toolrow"><b>操作浏览器</b><span>http://127.0.0.1:8080/login</span></div>
+        <div class="where">输入区（等待期间替换输入框；平台现有的作答位置）</div>
+        <div class="panel">
+          <h3>需要您在浏览器中完成操作</h3>
+          <p>请在浏览器窗口中完成登录或验证，完成后回到此处继续。<span class="new">新增 20</span></p>
+          <p class="mono">网站：http://127.0.0.1:8080<span class="new">新增 21</span></p>
+          <p class="quote">该页面要求登录后才能查看账单。</p>
+          <div class="actions">
+            <span class="btn primary">已完成，继续</span>
+            <span class="btn">打开浏览器</span>
+            <span class="btn">取消</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame">
+        <div class="cap">B　用户完成后继续</div>
+        <div class="toolrow"><b>操作浏览器</b><span>http://127.0.0.1:8080/login</span></div>
+        <div class="record">
+          <div class="rh">已回答</div>
+          <p>需要您在浏览器中完成操作 — 已完成，继续</p>
+        </div>
+        <div class="toolrow"><b>操作浏览器</b><span>http://127.0.0.1:8080/billing</span></div>
+        <div class="say">已打开上个月的账单页面，正在导出。</div>
+      </div>
+
+      <div class="frame">
+        <div class="cap">C　用户取消 · 等待超时 · 无法显示接管卡</div>
+        <div class="cols">
+          <div>
+            <div class="where">用户取消</div>
+            <div class="record">
+              <div class="rh">⊘ 已取消</div>
+              <p>需要您在浏览器中完成操作</p>
+            </div>
+            <div class="toolrow">
+              <b>操作浏览器</b><span>http://127.0.0.1:8080/login</span><span class="st">已取消</span>
+            </div>
+            <p class="reason">您已取消在浏览器中的操作，本步骤未继续。<span class="new">新增 22</span></p>
+          </div>
+          <div>
+            <div class="where">等待超时</div>
+            <div class="record">
+              <div class="rh">提问记录</div>
+              <p>需要您在浏览器中完成操作</p>
+            </div>
+            <div class="toolrow fail">
+              <b>操作浏览器</b><span>http://127.0.0.1:8080/login</span><span class="st">⚠ 失败</span>
+            </div>
+            <p class="reason fail">
+              等待已超时：未收到您完成操作的确认，本步骤未继续。如需继续，请在对话中重新发起。<span class="new">新增 23</span>
+            </p>
+          </div>
+        </div>
+        <div class="where">无法显示接管卡（没有作答位置的会话）</div>
+        <div class="toolrow fail">
+          <b>操作浏览器</b><span>http://127.0.0.1:8080/login</span><span class="st">⚠ 失败</span>
+        </div>
+        <p class="reason fail">
+          此步骤需要您本人在浏览器窗口中完成登录或验证。请完成后在对话中告知梅莉继续。<span class="new">新增 24</span>
+        </p>
+      </div>
+
+      <div class="note">
+        <p>
+          <b>结构：</b>接管卡出现在输入区，与平台的提问、审批同一位置；等待期间工具行保持进行中。卡内自上而下：标题（已批 16）、一句固定说明、网站、梅莉给出的原因（模型原文，降一档、左侧细线，不是产品文字）、三个按钮。主按钮「已完成，继续」（已批 17）在前，「打开浏览器」沿用已批 8（把该浏览器窗口带到前台），「取消」（已批 18）在后。带虚线框的「新增 N」是初稿标注，对应待批文字清单编号，不上屏。
+        </p>
+        <p>
+          <b>状态：</b>等待 → 已回答（平台历史卡，现有）；取消 → 历史卡「已取消」加工具行「已取消」与一句原因；超时 → 工具行「失败」加一句原因；没有作答位置 → 不出卡，工具行直接给出下一步。成功不摆标记；失败与取消都有文字与图标，不只靠颜色。
+        </p>
+        <p>
+          <b>键盘与动效：</b>卡出现时焦点落在主按钮；Tab 依次经过三个按钮；Esc 等于「取消」。卡的出现与收起沿用平台作答面板现有的方式，本稿不新增动效；减少动态效果时为直接出现与直接消失，卡是否在场由输入区内容本身表达。
+        </p>
+      </div>
+    </section>
+
+    <section class="screen dark" id="s4-dark" data-clone="s4-light">
+      <span class="tag">S4 会话里 · 接管卡 · 暗 · 初稿 v1</span>
+    </section>
+
+    <section class="screen narrow" id="s4-narrow">
+      <span class="tag">S4 会话里 · 接管卡 · 窄窗 · 初稿 v1</span>
+      <div class="frame">
+        <div class="cap">A　等待用户完成</div>
+        <div class="toolrow"><b>操作浏览器</b><span>http://127.0.0.1:8080/login</span></div>
+        <div class="where">输入区</div>
+        <div class="panel">
+          <h3>需要您在浏览器中完成操作</h3>
+          <p>请在浏览器窗口中完成登录或验证，完成后回到此处继续。</p>
+          <p class="mono">网站：http://127.0.0.1:8080</p>
+          <p class="quote">该页面要求登录后才能查看账单。</p>
+          <div class="actions">
+            <span class="btn primary">已完成，继续</span>
+            <span class="btn">打开浏览器</span>
+            <span class="btn">取消</span>
+          </div>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="cap">C　等待超时</div>
+        <div class="toolrow fail">
+          <b>操作浏览器</b><span>http://127.0.0.1:8080/login</span><span class="st">⚠ 失败</span>
+        </div>
+        <p class="reason fail">等待已超时：未收到您完成操作的确认，本步骤未继续。如需继续，请在对话中重新发起。</p>
+      </div>
+      <div class="note"><b>窄窗：</b>按钮放不下时整枚换行，主按钮仍在最前；网址在任意字符处换行，不截断；状态文字跟在网址之后。</div>
+    </section>
+
+    <!-- ───────────── S5 敏感动作审批 ───────────── -->
+    <section class="screen" id="s5-light">
+      <span class="tag">S5 会话里 · 敏感动作审批 · 亮 · 初稿 v1 · 2026-12-03 · 待用户批准</span>
+
+      <div class="cols">
+        <div class="frame">
+          <div class="cap">A　普通站点审批（平台现有，对照）</div>
+          <div class="panel">
+            <div class="head"><b>⛨ 权限审批 · （平台给出的标题）</b><span>标准审批</span></div>
+            <h3>授权范围：允许一次</h3>
+            <p class="mono">http://127.0.0.1:8080</p>
+            <p class="more">▸ 更改范围（允许一次 / 本次任务期间允许此类操作 / 当前工作区始终允许此类操作 / 拒绝本次 / 当前工作区始终拒绝此类操作）</p>
+            <p class="hint">http://127.0.0.1:8080；仅本次调用，不创建规则</p>
+            <p class="hint">拒绝仅对本次调用生效，后续仍可能请求授权；处理结果会记录在审计日志。</p>
+            <p class="more">▸ 技术详情与风险来源</p>
+            <div class="actions">
+              <span class="btn primary">允许一次</span><span class="btn">拒绝本次</span><span class="btn">取消审批</span>
+            </div>
+          </div>
+        </div>
+        <div class="frame">
+          <div class="cap">B　敏感动作审批（本稿提议）</div>
+          <div class="panel">
+            <div class="head"><b>⛨ 权限审批 · （平台给出的标题）</b><span>自主审批</span></div>
+            <h3>授权范围：允许一次</h3>
+            <p>本次操作：提交包含支付信息的表单<span class="new">新增 25、27</span></p>
+            <p class="mono">http://127.0.0.1:8080</p>
+            <p class="hint">此操作每次都需要您确认，不能设为长期允许。<span class="new">新增 29</span></p>
+            <p class="hint">http://127.0.0.1:8080；仅本次调用，不创建规则</p>
+            <p class="more">▸ 技术详情与风险来源</p>
+            <div class="actions"><span class="btn primary">允许一次</span><span class="btn">取消审批</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame">
+        <div class="cap">C　同一张卡在平台今天的样子（「只认当场单次放行」已置位时，对照）</div>
+        <div class="panel">
+          <div class="head"><b>⛨ 权限审批 · （平台给出的标题）</b><span>自主审批</span></div>
+          <h3>授权范围：允许一次</h3>
+          <p class="mono">http://127.0.0.1:8080</p>
+          <p class="more gone">▸ 更改范围（只剩「允许一次」一项）</p>
+          <p class="hint">http://127.0.0.1:8080；仅本次调用，不创建规则</p>
+          <p class="hint gone">拒绝仅对本次调用生效，后续仍可能请求授权；处理结果会记录在审计日志。</p>
+          <p class="more">▸ 技术详情与风险来源</p>
+          <div class="actions"><span class="btn primary">允许一次</span><span class="btn">取消审批</span></div>
+        </div>
+      </div>
+
+      <div class="frame">
+        <div class="cap">D　处理之后（平台现有）</div>
+        <div class="cols">
+          <div>
+            <div class="record">
+              <div class="rh">已提交：允许本次</div>
+              <p>已提交选择；实际裁决与执行结果见工具记录。</p>
+            </div>
+            <div class="toolrow"><b>操作浏览器</b><span>http://127.0.0.1:8080/checkout</span></div>
+          </div>
+          <div>
+            <div class="record"><div class="rh">⊘ 已取消</div></div>
+            <div class="toolrow">
+              <b>操作浏览器</b><span>http://127.0.0.1:8080/checkout</span><span class="st">已取消</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="note">
+        <p>
+          <b>结构：</b>整张卡是平台现有的权限审批面板，位置、卡头、授权范围标题、站点、范围说明、「技术详情与风险来源」、「允许一次」「取消审批」全部不变。与普通站点审批的差别只有三处：没有任何长期选项，也没有「拒绝本次」（不同意就取消审批，操作不会执行）；多一行「本次操作」，说明这一次要做什么；多一句说明为什么只能允许一次。带「新增 N」的两行是本稿提议的新增；C 帧里划线的两行是今天会出现、但在只有一个选项时没有意义的内容，提议在这种情况下不显示。
+        </p>
+        <p>
+          <b>状态：</b>待处理 → 允许一次（历史卡「已提交：允许本次」，工具行继续）或取消审批（历史卡与工具行「已取消」）。任何审批模式下都出这张卡，右上角如实显示当前模式；审批超时与撤回的呈现沿用平台现有行为。本稿不新增动效。
+        </p>
+        <p>
+          <b>「本次操作」的三种取值：</b>提交包含密码的表单（26）、提交包含支付信息的表单（27）、上传文件 {文件名}（28）。
+        </p>
+      </div>
+    </section>
+
+    <section class="screen dark" id="s5-dark" data-clone="s5-light">
+      <span class="tag">S5 会话里 · 敏感动作审批 · 暗 · 初稿 v1</span>
+    </section>
+
+    <!-- ───────────── S6 已授权的网站 ───────────── -->
+    <section class="screen" id="s6-light">
+      <span class="tag">S6 设置页 · 已授权的网站 · 亮 · 初稿 v1 · 2026-12-03 · 待用户批准</span>
+      <h1>浏览器自动化</h1>
+
+      <div class="frame">
+        <div class="cap">A　有数据</div>
+        <h2>已授权的网站</h2>
+        <div class="group">
+          <div class="row">
+            <div>
+              <span class="mono">http://127.0.0.1:8080</span>
+              <p>任务「导出上月账单」· 本次任务期间<span class="new">新增 31</span></p>
+            </div>
+            <span class="btn sq">撤销授权</span>
+          </div>
+          <div class="row">
+            <div>
+              <span class="mono">http://localhost:3000</span>
+              <p>工作区「官网改版」· 始终允许<span class="new">新增 30</span></p>
+            </div>
+            <span class="btn sq">撤销授权</span>
+          </div>
+          <div class="row">
+            <div>
+              <span class="mono">https://127.0.0.1:8443</span>
+              <p>工作区「官网改版」· 始终允许</p>
+            </div>
+            <span class="btn sq">撤销授权</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame">
+        <div class="cap">B　点击「撤销授权」后的确认（就地气泡）</div>
+        <div class="group">
+          <div class="row">
+            <div>
+              <span class="mono">http://localhost:3000</span>
+              <p>工作区「官网改版」· 始终允许</p>
+            </div>
+            <span class="btn sq">撤销授权</span>
+          </div>
+          <div class="pop">
+            <b>撤销对 http://localhost:3000 的授权？</b><span class="new">新增 32</span>
+            <p>撤销后，梅莉再次访问该网站时会重新请您确认。<span class="new">新增 33</span></p>
+            <div class="actions"><span class="btn sq">取消</span><span class="btn sq danger">撤销授权</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cols">
+        <div class="frame">
+          <div class="cap">C　撤销之后</div>
+          <h2>已授权的网站</h2>
+          <div class="group">
+            <div class="row">
+              <div>
+                <span class="mono">http://127.0.0.1:8080</span>
+                <p>任务「导出上月账单」· 本次任务期间</p>
+              </div>
+              <span class="btn sq">撤销授权</span>
+            </div>
+            <div class="row">
+              <div>
+                <span class="mono">https://127.0.0.1:8443</span>
+                <p>工作区「官网改版」· 始终允许</p>
+              </div>
+              <span class="btn sq">撤销授权</span>
+            </div>
+          </div>
+        </div>
+        <div class="frame">
+          <div class="cap">D　空态</div>
+          <h2>已授权的网站</h2>
+          <div class="group">
+            <div class="empty">尚未授权任何网站。梅莉首次访问某个网站时会请您确认。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame">
+        <div class="cap">E　撤销失败</div>
+        <div class="alert">
+          <span><span class="glyph-fail">⚠</span> 授权未撤销，请重新读取后重试。<span class="new">新增 34</span></span>
+          <span class="btn sq">重新读取</span>
+        </div>
+        <h2>已授权的网站</h2>
+        <div class="group">
+          <div class="row">
+            <div>
+              <span class="mono">http://localhost:3000</span>
+              <p>工作区「官网改版」· 始终允许</p>
+            </div>
+            <span class="btn sq">撤销授权</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="note">
+        <p>
+          <b>结构：</b>设置页新增一组「已授权的网站」（已批 9），排在现有两组之后。每个授权一行：站点（等宽字）在上，授权范围在下、降一档；行尾一个「撤销授权」（已批 11）。列表全部列出，不折叠、不分页，多了由页面滚动。行内按钮用圆角矩形，平时与普通按钮同权重，不常驻红色；真正的确认在点击之后的气泡里，气泡的确定按钮才用危险色。
+        </p>
+        <p>
+          <b>状态：</b>有数据 → 点「撤销授权」出气泡 → 确认后该行消失、焦点落到下一行的按钮（最后一行撤销后落到空态那一句）；全部撤销后是空态（已批 10）。撤销成功不另出提示，行消失即是反馈（与平台审批规则页一致）。撤销失败时该行保留，页面顶部出一句话加「重新读取」（沿用本页读取失败的位置与按钮）。列表读取失败沿用本页现有的读取失败提示，不另写。
+        </p>
+        <p>
+          <b>键盘与动效：</b>Tab 逐行经过「撤销授权」；气泡打开后焦点在「取消」，Esc 只收起气泡并把焦点还给触发按钮。行消失不做位移动画，减少动态效果下相同。
+        </p>
+      </div>
+    </section>
+
+    <section class="screen dark" id="s6-dark" data-clone="s6-light">
+      <span class="tag">S6 设置页 · 已授权的网站 · 暗 · 初稿 v1</span>
+    </section>
+
+    <section class="screen narrow" id="s6-narrow">
+      <span class="tag">S6 设置页 · 已授权的网站 · 窄窗 · 初稿 v1</span>
+      <h1>浏览器自动化</h1>
+      <h2>已授权的网站</h2>
+      <div class="group">
+        <div class="row">
+          <div>
+            <span class="mono">http://127.0.0.1:8080</span>
+            <p>任务「导出上月账单」· 本次任务期间</p>
+          </div>
+          <span class="btn sq">撤销授权</span>
+        </div>
+        <div class="row">
+          <div>
+            <span class="mono">http://localhost:3000</span>
+            <p>工作区「官网改版」· 始终允许</p>
+          </div>
+          <span class="btn sq">撤销授权</span>
+        </div>
+        <div class="pop">
+          <b>撤销对 http://localhost:3000 的授权？</b>
+          <p>撤销后，梅莉再次访问该网站时会重新请您确认。</p>
+          <div class="actions"><span class="btn sq">取消</span><span class="btn sq danger">撤销授权</span></div>
+        </div>
+      </div>
+      <h2>已授权的网站</h2>
+      <div class="group">
+        <div class="empty">尚未授权任何网站。梅莉首次访问某个网站时会请您确认。</div>
+      </div>
+      <div class="note"><b>窄窗：</b>「撤销授权」换到站点与范围的下方、靠左；站点在任意字符处换行，不截断；气泡宽度不超过本页宽度。</div>
+    </section>
+
+    <!-- ───────────── S7 清除浏览数据 ───────────── -->
+    <section class="screen" id="s7-light">
+      <span class="tag">S7 设置页 · 清除浏览数据 · 亮 · 初稿 v1 · 2026-12-03 · 待用户批准</span>
+      <h1>浏览器自动化</h1>
+
+      <div class="frame">
+        <div class="cap">A　入口（现有「浏览器配置」那张卡里新增第二行）</div>
+        <div class="group">
+          <div class="row">
+            <div>
+              <b>浏览器配置</b>
+              <p>此浏览器使用独立的资料，与您日常使用的浏览器互不影响。在这里登录过的网站会保持登录状态。</p>
+            </div>
+            <span class="btn">打开浏览器</span>
+          </div>
+          <div class="row">
+            <div>
+              <b>浏览数据</b><span class="new">新增 35</span>
+              <p>清除后，需要在此浏览器中重新登录各网站。<span class="new">新增 36</span></p>
+            </div>
+            <span class="btn">清除浏览数据</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame">
+        <div class="cap">B　二次确认（居中对话框）</div>
+        <div class="stage">
+          <div class="modal">
+            <b>清除浏览数据？</b><span class="new">新增 37</span>
+            <p>将删除此浏览器中保存的登录状态与网站数据，此操作无法撤销。</p>
+            <div class="actions"><span class="btn">取消</span><span class="btn danger">清除浏览数据</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="frame">
+          <div class="cap">C　进行中</div>
+          <div class="group">
+            <div class="row">
+              <div>
+                <b>浏览数据</b>
+                <p>清除后，需要在此浏览器中重新登录各网站。</p>
+              </div>
+              <span class="btn busy">◌ 正在清除…<span class="new">新增 38</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="frame">
+          <div class="cap">D　完成</div>
+          <div class="group">
+            <div class="row">
+              <div>
+                <b>浏览数据</b>
+                <p>清除后，需要在此浏览器中重新登录各网站。</p>
+              </div>
+              <div class="side">
+                <span class="btn">清除浏览数据</span>
+                <small>浏览数据已清除。<span class="new">新增 39</span></small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame">
+        <div class="cap">E　失败</div>
+        <div class="alert">
+          <span><span class="glyph-fail">⚠</span> 浏览数据未清除。请关闭此浏览器的所有窗口后重试。<span class="new">新增 40</span></span>
+        </div>
+        <div class="group">
+          <div class="row">
+            <div>
+              <b>浏览数据</b>
+              <p>清除后，需要在此浏览器中重新登录各网站。</p>
+            </div>
+            <span class="btn">清除浏览数据</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="note">
+        <p>
+          <b>结构：</b>入口放在现有「浏览器配置」那张卡里，作为第二行：两行说的是同一份独立资料，一行打开它，一行清空它，不为一个按钮另立一组。行标题与一句后果说明在左，「清除浏览数据」（已批 12）在右，平时与「打开浏览器」同权重，不常驻红色。点击后出居中对话框：标题、已批 13 的那一句、「取消」与危险色的「清除浏览数据」。行内说明讲清除之后要做什么，对话框讲会删除什么，两处不是同一句话。
+        </p>
+        <p>
+          <b>状态：</b>入口 → 确认 → 进行中（按钮禁用，文字换成「正在清除…」并带转圈）→ 完成（按钮恢复，下方一句「浏览数据已清除。」，离开本页后不再显示）或失败（页面顶部一句话，说明原因与下一步，按钮恢复可重试）。取消对话框回到入口，什么都不发生。浏览器不可用时这张卡整张不显示（现有行为），入口随之不显示。
+        </p>
+        <p>
+          <b>键盘与动效：</b>对话框打开后焦点在「取消」，Esc 等于取消，关闭后焦点还给「清除浏览数据」。唯一的动效是进行中的转圈；减少动态效果时不转，「正在清除…」这几个字与禁用态仍然表达进行中。
+        </p>
+      </div>
+    </section>
+
+    <section class="screen dark" id="s7-dark" data-clone="s7-light">
+      <span class="tag">S7 设置页 · 清除浏览数据 · 暗 · 初稿 v1</span>
+    </section>
+
+    <script>
+      // 暗色屏与亮色屏是同一份内容：从亮色屏复制，保证两套文字逐字一致。
+      for (const target of document.querySelectorAll('[data-clone]')) {
+        const source = document.getElementById(target.dataset.clone);
+        for (const child of source.children) {
+          if (!child.classList.contains('tag')) {
+            target.append(child.cloneNode(true));
+          }
+        }
+      }
+    </script>
+  </body>
+</html>
