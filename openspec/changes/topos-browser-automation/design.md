@@ -40,10 +40,10 @@
 
 ### 1.3 需要的平台原语
 
-| 原语                                        | 为什么不能放在插件里                                                                                                  | 没装浏览器插件时还成立吗                                                                       | 阶段 |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---- |
-| 会话工具访问端口 `PluginSessionInput.tools` | 只有宿主知道一条会话启用了哪些工具（`packages/topos-host/src/session-tool-catalog.ts:32-51`），也只有宿主持有审批闸门 | 成立：网页访问、记忆、子代理等任何插件工具，只要贡献方在清单里为它声明了开放，都经它进引擎会话 | P2   |
-| 工具安全声明上的「只认当场单次放行」标记    | 见下                                                                                                                  | 成立：任何有不可逆外部动作的工具都用得上                                                       | P3   |
+| 原语                                                         | 为什么不能放在插件里                                                                                                  | 没装浏览器插件时还成立吗                                                                       | 阶段 |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---- |
+| 会话工具访问端口 `PluginSessionControl.tools`（落点见 §2.1） | 只有宿主知道一条会话启用了哪些工具（`packages/topos-host/src/session-tool-catalog.ts:32-51`），也只有宿主持有审批闸门 | 成立：网页访问、记忆、子代理等任何插件工具，只要贡献方在清单里为它声明了开放，都经它进引擎会话 | P2   |
+| 工具安全声明上的「只认当场单次放行」标记                     | 见下                                                                                                                  | 成立：任何有不可逆外部动作的工具都用得上                                                       | P3   |
 
 **第二项已核实确有缺口**。平台已有 `userOnce` 语义：置位后允许规则、任务预批准、审批模式、完全访问一律不代放行，只读沙箱直接拒，无人值守判无通道，否则询问且候选只有「允许一次」
 （`packages/topos-core/src/security/approval-policy.ts:336-337`、`:370-380`；`approval-policy-gate.ts:421-424`；`security/types.ts:202-207`）。
@@ -72,7 +72,7 @@ interface PluginSessionToolAccess {
 }
 ```
 
-作为 `PluginSessionInput.tools` 交出，和 `engine`、`persona`、`context` 一样只交给被点名的引擎拥有者（`packages/topos-plugin-node-api/src/session-input.ts:44-57`）。
+由会话控制端口上的 `PluginSessionControl.tools(session, options)` 交出，只交给正认领着这条会话的插件：没认领的插件调它直接抛。初稿写的是挂在会话输入上（`PluginSessionInput.tools`），落点改到控制端口的理由是：会话输入在分发时被逐字段复制并冻结，是一份数据，而工具访问要持有运行作用域、闸门与停着的审批卡，是寿命跟认领走的活对象；引擎包已有的越界申请端口也正是经会话控制端口按会话现取的（详见 `research/p2-engine-bridge-plan.md` §1.2）。
 
 宿主实现要求：
 
@@ -129,7 +129,7 @@ interface PluginSessionToolAccess {
 | 文件                                                                          | 改动                                                                                                                |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `packages/topos-plugin-node-api/src/session-tools.ts`（新）                   | 契约                                                                                                                |
-| `packages/topos-plugin-node-api/src/session-input.ts`                         | `PluginSessionInput.tools`                                                                                          |
+| `packages/topos-plugin-node-api/src/session-input.ts`                         | `PluginSessionControl.tools`（控制端口与会话输入定义在同一个文件；不挂会话输入，理由见 §2.1）                       |
 | `packages/topos-host/src/`（新文件，名字实现时定）                            | 端口实现                                                                                                            |
 | `packages/topos-plugin-local-engines/src/node/session-input/bound-session.ts` | 已核实：轮次入参在 `:124-129` 组装，`persona` 与 `context` 以「有则带」的写法并排（`:127-128`）；`tools` 加在同一处 |
 | `packages/topos-plugin-local-engines/src/ports.ts`                            | `ProviderTurn.tools`（`:76-107`）                                                                                   |
