@@ -3,13 +3,20 @@
  * 不启动浏览器、不读写磁盘。状态由地址参数 `state` 决定：
  * `main` 已找到；`empty` 未找到；`invalid` 配置的路径不可用；`disconnected` 无法启动；
  * `error` 第一次读取失败、重试成功；`loading` 一直读不回来。
+ * 「清除浏览数据」的几态（入口与确认对话框在 `main` 下点按钮即可看到）：`main` 确认后答成功；
+ * `clearing` 确认后一直不答，停在进行中；`clear-failed` 确认后答没有清除。
  */
 import { createRoot } from 'react-dom/client';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import '@topos/ui/shared/theme/tokens.css';
 import '../src/surface/surface.css';
-import { SETTINGS_READ, SETTINGS_SAVE, type BrowserSettingsView } from '../src/settings-methods.js';
+import {
+  SETTINGS_CLEAR,
+  SETTINGS_READ,
+  SETTINGS_SAVE,
+  type BrowserSettingsView,
+} from '../src/settings-methods.js';
 import { BrowserSettings } from '../src/surface/BrowserSettings.js';
 
 const SAMPLE_EXECUTABLE = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -48,6 +55,11 @@ function sampleClient(state: string): PluginSurfaceClient {
     }
     if (method === SETTINGS_READ && state === 'error' && reads++ === 0) {
       throw new Error('sample read failure');
+    }
+    if (method === SETTINGS_CLEAR) {
+      return state === 'clearing'
+        ? new Promise<never>(() => undefined)
+        : { cleared: state !== 'clear-failed' };
     }
     if (method === SETTINGS_SAVE) {
       const executable = String(params?.executable ?? '');
