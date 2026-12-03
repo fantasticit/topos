@@ -1,0 +1,71 @@
+/**
+ * 管线里一次工具调用的审批：从工具的安全声明构造审批主体，交给闸门，再叠上任务预先批准。
+ *
+ * 从 `pipeline.ts` 拆出，只为单文件行数；调用方仍只有 `pipeline.ts` 的 `attempt`。
+ */
+import { applyPreapproval } from '../security/approval.js';
+import type { ApprovalGate, ApprovalOutcome } from '../security/types.js';
+import type { ToolCallRecord } from '../session/types.js';
+import { requiresSandboxWriteApproval } from '../tools/security.js';
+import type { Tool, ToolContext } from '../tools/types.js';
+
+export interface ToolAuthorizationOptions {
+  readonly gate?: ApprovalGate | undefined;
+  readonly context?: ToolContext | undefined;
+}
+
+/**
+ * 走一次审批，再把这次运行的**任务预先批准**叠上去。
+ *
+ * ## 为什么强制点在这里
+ *
+ * 宿主拿不到"之后再决定"的钩子：管线里那个
+ * `decision !== 'allowed-once'` 当场把结局变成一条 `ok:false` 的工具结果，
+ * **工具根本没执行**；而 `TOOLS_PRE_EXECUTE` 排在审批之后，且只能 `deny` /
+ * `substitute`——它没有"把不放行改成放行"这个能力，也不该有。
+ *
+ * ## 为什么不是"给闸门配一个总是同意的应答方"
+ *
+ * 那条路绕过的正是 core 唯一的强制点，而且绕过去之后审计分不清是谁放的行：
+ * `answeredVerdict` 给放行填的固定文案是「用户本次允许该操作。」，于是机器放行与
+ * 人点头在 `ApprovalOutcome` 里逐字节不可区分。这里的做法相反——闸门照旧产生
+ * `unavailable` / `no-channel` 并归档它，`applyPreapproval` 在它之外另起一条
+ * 成因为 `preapproved` 的结局。两条记录共用同一个 `approvalId`。
+ */
+export async function authorizeToolCall(
+  options: ToolAuthorizationOptions,
+  tool: Tool,
+  call: ToolCallRecord,
+): Promise<ApprovalOutcome | undefined> {
+  const gate = options.gate;
+  if (gate === undefined) {
+    return undefined;
+  }
+  const target =
+    options.context === undefined
+      ? undefined
+      : tool.security?.target?.(call.input, options.context);
+  const effect = tool.security?.effectOf?.(call.input) ?? tool.security?.effect;
+  const outcome = await gate.authorize({
+    callId: call.callId,
+    toolName: call.name,
+    input: call.input,
+    ...(effect === undefined ? {} : { effect }),
+    ...(target === undefined ? {} : { target }),
+    pathTarget: tool.security?.pathTarget,
+    searchesDescendants: tool.security?.searchesDescendants,
+    networkAccess: tool.security?.networkAccess,
+    /*
+     * **这次运行的沙箱模式**，只给「本次任务内这个工具不再逐条问」那一档用
+     * （`ApprovalMatcher` 的 `tool`）。它不在任何目标匹配器里：`command` 只带命令哈希，
+     * `exact-call` 只带入参摘要。不交这一份，那一档候选永远生成不出来——
+     * 而它正是 78% 推不出命令模式的调用唯一的出路。
+     */
+    ...(options.context === undefined ? {} : { sandboxMode: options.context.policy.mode }),
+    requiresApproval:
+      requiresSandboxWriteApproval(target, options.context, tool.security, call.input) ||
+      (options.context?.policy.mode === 'read-only' &&
+        (effect === 'write' || effect === 'destructive')),
+  });
+  return applyPreapproval(outcome, gate.preapproval);
+}
