@@ -77,9 +77,28 @@ describe('插件清单与注册', () => {
     expect(of('tool').map((one) => one[1])).toEqual(declares.tools.map((tool) => tool.id));
     expect(of('control').map((one) => one[1])).toEqual(declares.controls);
     expect(declares.readiness?.status).toBe(of('control')[0]?.[1]);
+    expect(of('surface').map((one) => one[1])).toEqual(declares.surfaces.map((one) => one.id));
     expect(register.mock.calls).toHaveLength(
-      of('lifecycle').length + of('tool').length + of('control').length,
+      of('lifecycle').length + of('tool').length + of('control').length + of('surface').length,
     );
+  });
+
+  it('设置页界面的定义与清单逐字段一致，放在数据与安全分组，入口指向打包产物', async () => {
+    const { manifest, of } = await activated();
+    const [declared] = manifest.declares.surfaces;
+    const registered = of('surface')[0]?.[2] as {
+      definition: Record<string, unknown>;
+      entry: string;
+      export: string;
+    };
+    expect(registered.definition).toEqual(declared);
+    expect(declared).toMatchObject({
+      slot: 'settings',
+      settingsPlacement: 'pane',
+      settingsGroup: 'data-security',
+    });
+    expect(registered.entry).toBe(declared?.entry);
+    expect(Object.keys(await import('@/surface/embedded.js'))).toContain(registered.export);
   });
 
   it('运行时交出的工具与清单声明的名字、标题、图标、摘要规格一致；摘要只取网址', async () => {

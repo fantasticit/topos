@@ -42,19 +42,26 @@ function dataDirOf(runtime: ProcessContext, userId: string): string {
   return runtime.layout.user(userId).dataDir(DATA_DIR_NAME);
 }
 
+/** 该用户的设置（浏览器程序路径），存在本插件的用户数据目录里。 */
+export function browserSettingsOf(runtime: ProcessContext, userId: string) {
+  return createBrowserSettings(runtime.storage.createDocStore(dataDirOf(runtime, userId)));
+}
+
 /** 该用户此刻能用的浏览器：读设置里的路径，再问侦测器。 */
 export async function browserStatusOf(
   runtime: ProcessContext,
   userId: string,
   detector: BrowserDetector,
 ): Promise<BrowserStatus> {
-  const settings = createBrowserSettings(
-    runtime.storage.createDocStore(dataDirOf(runtime, userId)),
-  );
-  return detector.status((await settings.read()).executable);
+  return detector.status((await browserSettingsOf(runtime, userId).read()).executable);
 }
 
-async function kernelFor(
+export function runtimeDepsOf(overrides: Partial<BrowserRuntimeDeps> = {}): BrowserRuntimeDeps {
+  return { ...DEFAULT_DEPS, ...overrides };
+}
+
+/** 该用户的内核：工具与设置页的「打开浏览器」取的是同一个。浏览器不可用时给出原因。 */
+export async function kernelFor(
   runtime: ProcessContext,
   userId: string,
   deps: BrowserRuntimeDeps,
@@ -74,7 +81,7 @@ async function kernelFor(
 }
 
 export function browserToolExtension(overrides: Partial<BrowserRuntimeDeps> = {}): ToolExtension {
-  const deps = { ...DEFAULT_DEPS, ...overrides };
+  const deps = runtimeDepsOf(overrides);
   return ({ run }) => {
     const { sessionId, workspace } = run.session;
     return [

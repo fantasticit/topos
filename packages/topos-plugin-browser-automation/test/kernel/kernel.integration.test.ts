@@ -40,12 +40,32 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
 
 const run = promisify(execFile);
 
+/** macOS 当前前台应用的某一项信息（`lsappinfo`，不需要辅助功能权限）。 */
+async function frontmostInfo(key: 'pid' | 'name'): Promise<string> {
+  const front = (await run('lsappinfo', ['front'])).stdout.trim();
+  return (await run('lsappinfo', ['info', '-only', key, front])).stdout;
+}
+
 /** macOS 当前前台应用的进程号；查不到时为 undefined。 */
 async function frontmostPid(): Promise<number | undefined> {
-  const front = (await run('lsappinfo', ['front'])).stdout.trim();
-  const info = (await run('lsappinfo', ['info', '-only', 'pid', front])).stdout;
-  const pid = /=\s*(\d+)/u.exec(info)?.[1];
+  const pid = /=\s*(\d+)/u.exec(await frontmostInfo('pid'))?.[1];
   return pid === undefined ? undefined : Number(pid);
+}
+
+/**
+ * 前台应用只在 macOS 上查得到；屏幕锁定时前台固定是登录窗口，任何应用都上不来，这时
+ * 「带到前台」无从观察，只能跳过并说明原因。
+ */
+async function frontmostUnobservable(): Promise<string | undefined> {
+  if (process.platform !== 'darwin') {
+    return '不是 macOS';
+  }
+  return (await frontmostInfo('name')).includes('loginwindow') ? '屏幕已锁定' : undefined;
+}
+
+const frontmostSkipReason = executable === undefined ? undefined : await frontmostUnobservable();
+if (frontmostSkipReason !== undefined) {
+  console.warn(`跳过「带到前台」的真实浏览器用例：${frontmostSkipReason}。`);
 }
 
 function refOf(text: string | undefined, name: string): string {
@@ -240,8 +260,7 @@ describe.skipIf(executable === undefined)('真实浏览器', { timeout: 90_000 }
     expect(text).toContain('visit=yes');
   });
 
-  // 前台应用只在 macOS 上查得到（`lsappinfo`，不需要辅助功能权限）。
-  it.skipIf(process.platform !== 'darwin')(
+  it.skipIf(frontmostSkipReason !== undefined)(
     '交给用户：启动后浏览器成为前台应用，开出的页面不归任何会话',
     async () => {
       const kernel = await fresh();

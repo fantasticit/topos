@@ -3,6 +3,12 @@
  * 清单之外的句子不得写在这里。
  */
 
+/** 插件名、设置页标题（1）。 */
+export const SETTINGS_TITLE = '浏览器自动化';
+
+/** 插件说明（2）；设置页左栏那一格与表头下的一行说明也用它。 */
+export const PLUGIN_DESCRIPTION = '让梅莉在独立的浏览器中打开网页、阅读内容并完成操作。';
+
 /** 工具行标题（3）。 */
 export const TOOL_TITLE = '操作浏览器';
 

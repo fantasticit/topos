@@ -1,0 +1,94 @@
+/* 设置页的少量自有样式。颜色只取主题变量，亮暗两套由主题机制切换。 */
+.ba-settings {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  color: hsl(var(--foreground));
+  font-family: var(--font);
+  container-type: inline-size;
+}
+
+/* 读取或保存失败：一句话加「重新读取」，窄时按钮换到下一行。 */
+.ba-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: hsl(var(--danger));
+  overflow-wrap: anywhere;
+}
+
+/* 状态行：不可用时句首一个叹号图标，形状与文字各自表达状态，颜色只是第三重。 */
+.ba-status {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ba-status-glyph {
+  flex: none;
+  margin-top: 3px;
+  color: hsl(var(--tone-amber));
+}
+
+/* 路径行：输入框吃掉剩余宽度，放不下时按钮换行，不截断。 */
+.ba-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 440px;
+  max-width: 100%;
+  min-width: 0;
+}
+.ba-path .ba-path-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+.ba-path-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ba-path-error,
+.ba-path-note {
+  flex: 0 0 100%;
+  margin: 0;
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.ba-path .ba-path-error {
+  color: hsl(var(--danger));
+}
+.ba-path .ba-path-note {
+  color: hsl(var(--subtle));
+}
+
+/* 第二组：没有组标题的一张卡，外观与设置分组的卡一致。 */
+.ba-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  background: var(--surface-card);
+  min-width: 0;
+  overflow: hidden;
+}
+
+/*
+ * 窄宽度（按本页宽度，不按窗口）：带 `.ba-below` 的控件换到说明下方，说明占满整行、不被挤窄。
+ * 设置行的左右两栏是它的两个直接子元素，这里只按「哪一行装着这个控件」去找那一行。
+ */
+@container (max-width: 520px) {
+  .ba-settings div:has(> div > .ba-below) {
+    flex-wrap: wrap;
+  }
+  .ba-settings div:has(> div > .ba-below) > div {
+    flex: 1 1 100%;
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+  .ba-path {
+    width: 100%;
+  }
+}

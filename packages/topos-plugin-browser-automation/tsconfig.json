@@ -12,9 +12,12 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node"],
+    "jsx": "react-jsx",
     "paths": {
       "@/*": ["./src/*"],
       "@test/*": ["./test/*"],
+      "@topos/ui/*": ["../topos-ui/src/*"],
+      "@topos/plugin-ui-api": ["../topos-plugin-ui-api/src/index.ts"],
       // tsc 与 vitest 看同一份 core 源码：指到 dist 的话，core 的 src 改坏了本包照样过。
       // 子路径排在前面，不容易看错。
       "@topos/core/plugin-control": ["../topos-core/src/plugin/control.ts"],
@@ -34,6 +37,6 @@
     "noEmit": true,
     "verbatimModuleSyntax": false
   },
-  "include": ["src", "test"],
+  "include": ["src", "test", "../topos-ui/src/styles.d.ts"],
   "exclude": ["node_modules", "dist"]
 }
