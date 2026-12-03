@@ -75,7 +75,11 @@ export function ComposerToolbarProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const dock = replacing ? replacementDock : actionDock;
     if (actionTarget) {
+      const focused = actionTarget.ownerDocument.activeElement;
       (dock ?? parking.current)?.append(actionTarget);
+      if (dock && focused instanceof HTMLElement && actionTarget.contains(focused)) {
+        focused.focus({ preventScroll: true });
+      }
     }
   }, [actionTarget, actionDock, replacementDock, replacing]);
   const attachMenu = useCallback(

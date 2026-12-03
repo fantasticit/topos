@@ -17,7 +17,7 @@ import {
 vi.mock('@/app/routing/PluginSurfaceHost.js', () => ({ PluginSurfaceHost: () => null }));
 afterEach(cleanup);
 
-it('临时输入区独占且移动同一动作节点，不丢失贡献状态', () => {
+it('临时输入区独占且移动同一动作节点，不丢失贡献状态和焦点', () => {
   const a = {};
   const b = {};
   const disposed = vi.fn();
@@ -51,12 +51,15 @@ it('临时输入区独占且移动同一动作节点，不丢失贡献状态', (
   );
   const action = view.getByRole('button', { name: '计数动作' });
   fireEvent.click(action);
+  action.focus();
   fireEvent.click(view.getByRole('button', { name: '占用' }));
+  expect(document.activeElement).toBe(action);
   expect(action.closest('[data-composer-replacement]')).not.toBeNull();
   fireEvent.click(view.getByRole('button', { name: '竞争' }));
   fireEvent.click(view.getByRole('button', { name: '其他释放' }));
   expect(action.closest('[data-composer-replacement]')).not.toBeNull();
   fireEvent.click(view.getByRole('button', { name: '释放' }));
+  expect(document.activeElement).toBe(action);
   expect(view.getByRole('button', { name: '计数动作' })).toBe(action);
   expect(action.textContent).toBe('1');
   expect(action.closest('[data-composer-action-slot]')).not.toBeNull();
