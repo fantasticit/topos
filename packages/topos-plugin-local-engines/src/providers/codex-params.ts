@@ -13,7 +13,8 @@
 import { failureDetail } from './provider-error.js';
 import type { ExternalAccess, ProviderResult, ProviderTurn } from '../ports.js';
 import type { CodexEvents } from './codex-events.js';
-import type { EventDelivery } from './shared.js';
+import { providerEnvironment, type EventDelivery } from './shared.js';
+import { TOOL_BRIDGE_SERVER } from './tool-bridge.js';
 
 export const CODEX_INITIALIZE = Object.freeze({
   clientInfo: { name: 'topos', title: 'Topos', version: '0.0.1' },
@@ -87,30 +88,97 @@ function codexApproval(turn: ProviderTurn): {
  * **只在可写档下给**：只读档整盘可读、放行档没有限制，那两档写了也只是噪音，
  * 而噪音会让后来的人以为这一格在那两档上也起作用。
  */
-function codexWorkspaceConfig(access: ExternalAccess | undefined): {
-  readonly config?: Record<string, unknown>;
-} {
+function codexWorkspaceConfig(access: ExternalAccess | undefined): Record<string, unknown> {
   const roots = access?.extraDirs ?? [];
   if (access?.level !== 'workspace-write' || (roots.length === 0 && !access.allowNetwork)) {
     return {};
   }
   return {
-    config: {
-      sandbox_workspace_write: {
-        ...(roots.length === 0 ? {} : { writable_roots: [...roots] }),
-        ...(access.allowNetwork ? { network_access: true } : {}),
-      },
+    sandbox_workspace_write: {
+      ...(roots.length === 0 ? {} : { writable_roots: [...roots] }),
+      ...(access.allowNetwork ? { network_access: true } : {}),
     },
   };
 }
 
-/** `thread/start` / `thread/resume` 共用的 thread 级参数。 */
-export function codexThreadParams(turn: ProviderTurn): {
+/** 本机工具桥上这条会话的入口（`codex-tool-bridge.ts`）：地址带会话的路径段，令牌另走请求头。 */
+export interface CodexToolEndpoint {
+  readonly url: string;
+  readonly token: string;
+}
+
+/**
+ * 一次工具调用 Codex 最多等多久（秒）。调用停在平台审批卡上时由人决定何时结束，所以要比平台的
+ * 审批等待长；实测这一格在 0.171.0 上生效（到点即判该调用失败并撤回）。
+ */
+const TOOL_TIMEOUT_SEC = 600;
+
+/**
+ * **线程配置（等价于命令行 `-c` 的覆盖）**：至多三张表，全部嵌套写、每张表只出现一次、键里不带
+ * 点号——带引号的点路径键会被悄悄接受却不生效，同一张表混用两种写法时谁生效不确定
+ * （`research/spike-engines.md` §4.4 实测）。
+ *
+ *  - `plugins`：引擎自带的电脑操作无条件关（已裁决）。
+ *  - `mcp_servers`：只在这一轮挂了工具桥时给。`default_tools_approval_mode: approve` 让引擎这一层
+ *    对本服务不征询、不代审、不拦截，审批只剩平台闸门一道。
+ */
+function codexConfig(
+  access: ExternalAccess | undefined,
+  endpoint: CodexToolEndpoint | undefined,
+): Record<string, unknown> {
+  return {
+    ...codexWorkspaceConfig(access),
+    plugins: { 'unified-computer-use@openai-bundled': { enabled: false } },
+    ...(endpoint === undefined
+      ? {}
+      : {
+          mcp_servers: {
+            [TOOL_BRIDGE_SERVER]: {
+              url: endpoint.url,
+              http_headers: { authorization: `Bearer ${endpoint.token}` },
+              default_tools_approval_mode: 'approve',
+              tool_timeout_sec: TOOL_TIMEOUT_SEC,
+            },
+          },
+        }),
+  };
+}
+
+const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost'];
+
+function withLoopback(value: string | undefined): string {
+  const listed = (value ?? '').split(',').map((host) => host.trim());
+  const missing = LOOPBACK_HOSTS.filter((host) => !listed.includes(host));
+  return [...(value === undefined || value === '' ? [] : [value]), ...missing].join(',');
+}
+
+/**
+ * **常驻 app-server 的环境**：在共用的清理之上，让它连本机回环地址时不走代理。Codex 的 HTTP 客户端
+ * 会读系统代理却不认系统的例外清单，只认 `NO_PROXY`——不设的话，开着系统代理的机器上它永远连
+ * 不上本机工具桥（`research/spike-engines.md` §1.4 实测）。大小写两个键都给；用户已有的值保留，
+ * 只在其后追加；用户只设了其中一个时另一个沿用它。
+ */
+export function codexEnvironment(
+  env: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  const result = providerEnvironment(env);
+  return {
+    ...result,
+    NO_PROXY: withLoopback(result.NO_PROXY ?? result.no_proxy),
+    no_proxy: withLoopback(result.no_proxy ?? result.NO_PROXY),
+  };
+}
+
+/** `thread/start` / `thread/resume` 共用的 thread 级参数。`endpoint` 只在这一轮挂了工具桥时给。 */
+export function codexThreadParams(
+  turn: ProviderTurn,
+  endpoint?: CodexToolEndpoint,
+): {
   readonly cwd: string;
   readonly sandbox: string;
   readonly approvalPolicy: string;
   readonly approvalsReviewer?: string;
-  readonly config?: Record<string, unknown>;
+  readonly config: Record<string, unknown>;
   readonly model?: string;
   readonly developerInstructions?: string;
 } {
@@ -122,7 +190,7 @@ export function codexThreadParams(turn: ProviderTurn): {
      * `danger-full-access`）。引擎会话总会按档位显式给出。
      */
     sandbox: codexSandbox(turn.access),
-    ...codexWorkspaceConfig(turn.access),
+    config: codexConfig(turn.access, endpoint),
     ...(turn.profile.model === undefined ? {} : { model: turn.profile.model }),
     // 会话召唤的人格原样作为开发者指令（`ThreadStartParams` / `ThreadResumeParams` 的 `developerInstructions`）。
     ...(turn.instructions === undefined ? {} : { developerInstructions: turn.instructions }),

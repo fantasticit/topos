@@ -20,9 +20,9 @@
 import { JsonLines } from '../json-lines.js';
 import type { DuplexProcess, ProcessSupervisor, ProviderPermissionPort } from '../ports.js';
 import { readCodexModels } from './codex-models.js';
-import { CODEX_INITIALIZE } from './codex-params.js';
+import { CODEX_INITIALIZE, codexEnvironment } from './codex-params.js';
 import { JsonRpc, protocolAnswer, type RequestId, type ServerAnswer } from './json-rpc.js';
-import { errorText, providerEnvironment } from './shared.js';
+import { errorText } from './shared.js';
 
 /** 空闲多久关闭常驻进程（用户裁决）；内部策略，不是产品承诺。 */
 export const CODEX_HOST_IDLE_MS = 10 * 60_000;
@@ -236,7 +236,7 @@ export class CodexHost {
       // stdio 是 app-server 的跨版本缺省；不依赖较新版本才公开的 `--listen` 参数。
       args: ['app-server'],
       cwd: this.options.cwd,
-      env: providerEnvironment(this.options.env),
+      env: codexEnvironment(this.options.env),
       stdout: (bytes) => {
         try {
           parser.push(bytes);
