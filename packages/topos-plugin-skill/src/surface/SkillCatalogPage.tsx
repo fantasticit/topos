@@ -24,6 +24,8 @@ import { LocalSkillActions } from './LocalSkillActions.js';
 import './skill-catalog.css';
 import './skill-v6-dialogs.overlay.css';
 
+const scopeMenuClassNames = { popup: { root: 'skill-catalog-scope-menu' } };
+
 interface Listing {
   readonly status: string;
   readonly items: readonly LibraryItem[];
@@ -204,6 +206,8 @@ export function SkillCatalogPage(props: {
           <>
             <Select
               aria-label="范围"
+              classNames={scopeMenuClassNames}
+              popupMatchSelectWidth={false}
               value={scope}
               onChange={setScope}
               options={[
@@ -215,6 +219,8 @@ export function SkillCatalogPage(props: {
             {scope === 'workspace' ? (
               <Select
                 aria-label="工作区"
+                classNames={scopeMenuClassNames}
+                popupMatchSelectWidth={false}
                 variant="borderless"
                 value={workspaceId}
                 onChange={setWorkspaceId}

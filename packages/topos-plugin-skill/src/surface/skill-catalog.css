@@ -265,6 +265,14 @@
   max-width: 200px;
 }
 
+.skill-catalog-scope-menu {
+  max-inline-size: min(360px, calc(100vw - 32px));
+}
+.skill-catalog-scope-menu .ant-select-item-option-content {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .skill-v6-page [data-kind='filter'] {
   overflow-x: auto;
   flex-shrink: 0;
