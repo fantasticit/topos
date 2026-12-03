@@ -437,7 +437,10 @@ export function updateQueued(
   host.sessions.updateQueued(sessionId, id, text, images);
   host.sessions.endQueuedEdit(sessionId, id);
   host.emitQueue(sessionId);
-  if (images !== undefined && host.sessions.get(sessionId)?.phase === 'error') {
+  if (
+    host.sessions.get(sessionId)?.phase === 'error' &&
+    (images !== undefined || hasInputImages(item ?? {}))
+  ) {
     host.emitStatus(sessionId, 'queued');
   }
   pumpQueuedSessions(host);
@@ -487,9 +490,13 @@ export function promoteQueued(host: RunQueueHost, sessionId: string, id: string)
     return found;
   }
   reorderQueue(host, sessionId, [id]);
-  const live = runInFlight(host.sessions.get(sessionId)?.phase ?? 'idle');
+  const phase = host.sessions.get(sessionId)?.phase ?? 'idle';
+  const live = runInFlight(phase);
   if (live) {
     host.abortCurrentRun(sessionId, PROMOTE_STOP_REASON);
+  } else if (phase === 'error' && hasInputImages(host.sessions.queueOf(sessionId)[0] ?? {})) {
+    host.emitStatus(sessionId, 'queued');
+    pumpQueuedSessions(host);
   }
   return { ok: true, aborted: live };
 }
