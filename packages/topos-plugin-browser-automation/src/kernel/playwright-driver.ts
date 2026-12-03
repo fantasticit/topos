@@ -39,6 +39,8 @@ export interface LaunchInput {
 const LAUNCH_TIMEOUT_MS = 20_000;
 const PAGE_ARRIVAL_MS = 10_000;
 const TEXT_TIMEOUT_MS = 5_000;
+/** 交给用户的那个标签页的起始页：浏览器自己的新标签页，地址栏已聚焦，用户直接输入网址。 */
+const USER_START_URL = 'chrome://newtab/';
 
 /** 把驱动库的超时统一成内核认识的那一种。 */
 async function guarded<T>(work: Promise<T>): Promise<T> {
@@ -154,6 +156,10 @@ function driverOf(context: BrowserContext, control: CDPSession, profileDir: stri
         });
         return created.targetId;
       }),
+    showWindow: async () => {
+      // 不带 `background`：浏览器把新标签页所在的窗口带到最前（静默启动后还没有窗口时会新开一个）。
+      await control.send('Target.createTarget', { url: USER_START_URL });
+    },
     onPage: (listener) => {
       pageListeners.push(listener);
     },

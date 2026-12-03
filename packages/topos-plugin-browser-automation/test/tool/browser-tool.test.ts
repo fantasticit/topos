@@ -395,6 +395,7 @@ describe('内核错误码到工具结果', () => {
     };
     const kernel: BrowserKernel = {
       isRunning: () => false,
+      show: fail,
       open: fail,
       navigate: fail,
       list: async () => [],

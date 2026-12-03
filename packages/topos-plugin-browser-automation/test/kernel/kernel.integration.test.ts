@@ -3,9 +3,11 @@
  * （有界面、静默启动、私有管道）。资料目录是测试临时目录；每条用例结束都关闭浏览器，
  * 并核对该资料目录没有残留进程。本机找不到浏览器时整组跳过并打印原因。
  */
+import { execFile } from 'node:child_process';
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { isExecutableFile } from '@/detect.js';
 import { BrowserKernelError } from '@/kernel/errors.js';
@@ -34,6 +36,16 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
     return error instanceof BrowserKernelError ? error.code : `unexpected: ${String(error)}`;
   }
   return 'no-error';
+}
+
+const run = promisify(execFile);
+
+/** macOS 当前前台应用的进程号；查不到时为 undefined。 */
+async function frontmostPid(): Promise<number | undefined> {
+  const front = (await run('lsappinfo', ['front'])).stdout.trim();
+  const info = (await run('lsappinfo', ['info', '-only', 'pid', front])).stdout;
+  const pid = /=\s*(\d+)/u.exec(info)?.[1];
+  return pid === undefined ? undefined : Number(pid);
 }
 
 function refOf(text: string | undefined, name: string): string {
@@ -227,6 +239,23 @@ describe.skipIf(executable === undefined)('真实浏览器', { timeout: 90_000 }
     expect(text).toContain('kept=yes');
     expect(text).toContain('visit=yes');
   });
+
+  // 前台应用只在 macOS 上查得到（`lsappinfo`，不需要辅助功能权限）。
+  it.skipIf(process.platform !== 'darwin')(
+    '交给用户：启动后浏览器成为前台应用，开出的页面不归任何会话',
+    async () => {
+      const kernel = await fresh();
+      const { tab } = await kernel.open('s1', `${site.base}/form`);
+      expect(await frontmostPid()).not.toBe((await listProfileProcesses(profileDir))[0]);
+      await kernel.show();
+      await vi.waitFor(
+        async () => expect(await listProfileProcesses(profileDir)).toContain(await frontmostPid()),
+        { timeout: 10_000, interval: 100 },
+      );
+      expect((await kernel.list('s1')).map((one) => one.id)).toEqual([tab.id]);
+      expect(await kernel.list('s2')).toEqual([]);
+    },
+  );
 
   it('启动检测：能驱动的程序给出版本', async () => {
     profileDir = await mkdtemp(path.join(tmpdir(), 'topos-browser-automation-test-'));

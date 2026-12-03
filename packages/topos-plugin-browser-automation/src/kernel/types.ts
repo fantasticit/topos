@@ -109,6 +109,11 @@ export interface WaitOptions {
 
 export interface BrowserKernel {
   isRunning(): boolean;
+  /**
+   * 把浏览器交给用户：没启动就启动，然后在前台开一个新标签页。不属于任何会话，不过站点闸门。
+   * 启动失败报 `BROWSER_LAUNCH_FAILED`，窗口带不到前台报 `BROWSER_OPEN_FAILED`。
+   */
+  show(): Promise<void>;
   open(sessionId: string, url: string): Promise<TabResult>;
   navigate(sessionId: string, tabId: string, url: string): Promise<TabResult>;
   list(sessionId: string): Promise<readonly TabView[]>;

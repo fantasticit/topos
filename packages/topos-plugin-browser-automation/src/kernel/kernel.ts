@@ -81,12 +81,22 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
     return viewOf(context, tab);
   };
 
+  const show = async (): Promise<void> => {
+    const browser = await lifecycle.ensure();
+    try {
+      await browser.showWindow();
+    } catch (error) {
+      throw new BrowserKernelError('BROWSER_OPEN_FAILED', detailOf(error));
+    }
+  };
+
   /** 排进会话队列，轮到时才取标签页：排队期间标签页可能已被关掉。 */
   const onTab = <T>(sessionId: string, tabId: string, run: (tab: Tab) => Promise<T>) =>
     queue.run(sessionId, async () => run(registry.get(sessionId, tabId)));
 
   return {
     isRunning: lifecycle.isRunning,
+    show,
     open: (sessionId, url) => queue.run(sessionId, () => open(sessionId, url)),
     navigate: (sessionId, tabId, url) =>
       onTab(sessionId, tabId, (tab) => navigateTab(context, tab, url)),

@@ -101,6 +101,32 @@ describe('启动与关闭', () => {
   });
 });
 
+describe('把浏览器交给用户', () => {
+  it('没启动时先启动，再把窗口带到前台；不给任何会话登记标签页', async () => {
+    const { launcher, kernel } = setup();
+    await kernel.show();
+    expect(launcher.launches).toBe(1);
+    expect(launcher.browser.showCalls).toBe(1);
+    expect(await kernel.list('s1')).toEqual([]);
+    await kernel.show();
+    expect(launcher.launches).toBe(1);
+    expect(launcher.browser.showCalls).toBe(2);
+  });
+
+  it('启动失败报启动失败；窗口带不到前台报开页失败；关闭之后不再拉起浏览器', async () => {
+    const { launcher, kernel } = setup();
+    launcher.failure = new Error('spawn failed');
+    expect(await codeOf(kernel.show())).toBe('BROWSER_LAUNCH_FAILED');
+    launcher.failure = undefined;
+    await kernel.show();
+    launcher.browser.showFailure = new Error('no window');
+    expect(await codeOf(kernel.show())).toBe('BROWSER_OPEN_FAILED');
+    await kernel.close();
+    expect(await codeOf(kernel.show())).toBe('BROWSER_CLOSED');
+    expect(launcher.launches).toBe(2);
+  });
+});
+
 describe('标签页登记', () => {
   it('打开的标签页归发起的会话，列表给出地址与站点', async () => {
     const { kernel } = setup();

@@ -127,6 +127,9 @@ export class FakePage implements DriverPage {
 export class FakeBrowser implements DriverBrowser {
   readonly pages: FakePage[] = [];
   closeCalls = 0;
+  showCalls = 0;
+  /** 设了之后把窗口带到前台会失败。 */
+  showFailure: Error | undefined;
   private serial = 0;
   private readonly pageListeners: ((page: DriverPage) => void)[] = [];
   private readonly closedListeners: (() => void)[] = [];
@@ -144,6 +147,12 @@ export class FakeBrowser implements DriverBrowser {
   }
   async product() {
     return 'Chrome/1.2.3.4';
+  }
+  async showWindow() {
+    if (this.showFailure !== undefined) {
+      throw this.showFailure;
+    }
+    this.showCalls += 1;
   }
   async close() {
     this.closeCalls += 1;

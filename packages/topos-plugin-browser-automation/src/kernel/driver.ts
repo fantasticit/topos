@@ -53,6 +53,11 @@ export interface DriverPage {
 export interface DriverBrowser {
   /** 在后台开一个空白标签页，不把浏览器带到前台。 */
   openPage(): Promise<DriverPage>;
+  /**
+   * 在前台开一个新标签页，把浏览器窗口带到最前，交给用户自己用。这是用户主动要的，会抢焦点。
+   * 这个页面随后经 `onPage` 通知出来，没有来源页，所以不归任何会话。
+   */
+  showWindow(): Promise<void>;
   /** 不是经 `openPage` 开出来的页面出现时通知。 */
   onPage(listener: (page: DriverPage) => void): void;
   /** 浏览器断开（含自己退出）时通知。 */
