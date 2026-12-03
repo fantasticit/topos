@@ -446,6 +446,26 @@ S6 已落地：`packages/topos-plugin-local-engines/src/providers/codex-tool-bri
 先把「脚本仍在运行」交回模型。假模型在那之后直接收尾，轮次于是结束，而那次工具调用仍在途，
 轮次结束并不撤回它。真实模型会不会用 `wait` 继续等没有测，放进 S7。
 
+后续实测（2026-12-03，真实 app-server 0.171.0 加假模型为主，真实模型各一轮）补上的协议事实：
+
+- 目录内的模型都是代码模式（`tool_mode: code_mode_only`），MCP 工具经 `exec` 嵌套调用，线程配置
+  关不掉。
+- **30 秒让出**：`exec` 缺省 `yield_time_ms` 是 30000，31 秒时把带单元标识（cell ID）的「仍在
+  运行」交回模型。此刻事件流没有新条目，`mcpToolCall` 仍是进行中，桥上的连接照常开着。
+- **`wait`**：模型继续等靠 `functions.wait(cell_id)`，缺省 `yield_time_ms` 10000；也可以在 `exec`
+  首行写 `// @exec: {"yield_time_ms": N}` 一次等到底（实测 199.8 秒不让出；`wait` 设 600000 实测
+  388.9 秒不让出）。真实模型无提示时用 `wait` 轮询 11 次等了 150 秒（只一轮，不能当稳定行为）。
+- **跨轮单元**：单元跨轮存活，下一轮可以主动 `wait(cell_id)` 取结果，不会自动注入；迟到的
+  `item/completed` 带旧轮次的 `turnId`。
+- **轮次结束桥收不到信号**：调用仍在途时轮次结束，不断连、也没有撤回通知。撤回只在
+  `turn/interrupt`、`tool_timeout_sec` 到点、模型 `wait` 带 `terminate: true` 时出现；
+  `tool_timeout_sec` 与 30 秒无关，轮次结束后照样生效。
+
+据此的处理：一轮收场时（`CodexHosts.runOn` 的收尾，成功、失败、中断都经过）中止该会话在桥上
+全部在途的调用（`CodexBridgeSession.abortCalls`，登记照留，下一轮照常）；轮次结束时还开着的
+桥接工具条目由 `CodexEvents.finish` 按取消定形、不带输出，程序自带工具的行照旧由呈现层按轮次
+终态收场。
+
 ### 路由与登记
 
 - 登记键是会话键（外部任务标识）。每条会话一个路径段与一个令牌，各 32 字节随机；同一条会话
