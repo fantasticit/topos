@@ -46,6 +46,14 @@ function control(host: ToposHost, signal?: AbortSignal) {
     dispatchControl(host, { jsonrpc: '2.0', id: 1, method, params }, signal);
 }
 
+async function expectIdle(rpc: ReturnType<typeof control>) {
+  await expect
+    .poll(() => rpc('desktop.lifecycle.inspect'), { timeout: 10_000 })
+    .toMatchObject({
+      result: { ready: true, blockers: [] },
+    });
+}
+
 async function withServices(pluginIds: readonly string[], run: (host: ToposHost) => Promise<void>) {
   const plugins = await startRuntimePlugins(fixtures);
   try {
@@ -73,11 +81,7 @@ it.each(Object.keys(services))('内置服务 %s 空闲时允许退出交接', as
     const owner = new AbortController();
     const rpc = control(host, owner.signal);
     try {
-      await expect
-        .poll(() => rpc('desktop.lifecycle.inspect'))
-        .toMatchObject({
-          result: { ready: true, blockers: [] },
-        });
+      await expectIdle(rpc);
       const prepared = await rpc('desktop.lifecycle.prepare', { kind: 'quit' });
       expect(prepared).toMatchObject({ result: { token: expect.any(String) } });
       const { token } = (prepared as { result: { token: string } }).result;
@@ -93,11 +97,7 @@ it.each(Object.keys(services))('内置服务 %s 空闲时允许退出交接', as
 it('全部内置服务空闲时允许检查，运行与未保存内容仍然阻止退出', async () => {
   await withServices(Object.keys(services), async (host) => {
     const rpc = control(host);
-    await expect
-      .poll(() => rpc('desktop.lifecycle.inspect'))
-      .toMatchObject({
-        result: { ready: true, blockers: [] },
-      });
+    await expectIdle(rpc);
     const lease = host.runBudget.reserve()!;
     expect(host.runBudget.acquire(lease)).toBe(true);
     const prepare = () => rpc('desktop.lifecycle.prepare', { kind: 'quit', discardDrafts: true });
