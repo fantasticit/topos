@@ -34,7 +34,27 @@ function isMissing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException | null)?.code === 'ENOENT';
 }
 
+async function isMissingBlob(root: string, cause: unknown): Promise<boolean> {
+  if (!isMissing(cause)) {
+    return false;
+  }
+  // Windows 在普通文件下查子路径也会返回 ENOENT，读取根目录可取得实际的 ENOTDIR。
+  if (process.platform === 'win32') {
+    const info = await stat(root).catch((error: unknown) => {
+      if (!isMissing(error)) {
+        throw error;
+      }
+      return undefined;
+    });
+    if (info !== undefined && !info.isDirectory()) {
+      await readdir(root);
+    }
+  }
+  return true;
+}
+
 async function readLocalBlobRange(
+  root: string,
   filePath: string,
   locator: BlobLocator,
   offset: number,
@@ -45,8 +65,8 @@ async function readLocalBlobRange(
     throw new StoreError('INVALID_ARGUMENT', '对象读取范围无效。');
   }
   const file = await open(filePath, constants.O_RDONLY | constants.O_NOFOLLOW).catch(
-    (cause: unknown) => {
-      if (isMissing(cause)) {
+    async (cause: unknown) => {
+      if (await isMissingBlob(root, cause)) {
         throw new StoreError('BLOB_NOT_FOUND', `定位符对应的对象不存在：${locator}`, { cause });
       }
       throw cause;
@@ -106,7 +126,7 @@ export function createLocalBlobStore(options: LocalBlobStoreOptions): BlobStore 
         const buffer = await readFile(fileOf(locator));
         return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
       } catch (cause) {
-        if (isMissing(cause)) {
+        if (await isMissingBlob(options.root, cause)) {
           throw new StoreError('BLOB_NOT_FOUND', `定位符对应的对象不存在：${locator}`, { cause });
         }
         throw cause;
@@ -114,12 +134,12 @@ export function createLocalBlobStore(options: LocalBlobStoreOptions): BlobStore 
     },
 
     getRange: (locator, offset, length) =>
-      readLocalBlobRange(fileOf(locator), locator, offset, length),
+      readLocalBlobRange(options.root, fileOf(locator), locator, offset, length),
 
     async stat(locator: BlobLocator): Promise<BlobRef | undefined> {
       assertLocator(locator);
-      const found = await stat(fileOf(locator)).catch((cause: unknown) => {
-        if (isMissing(cause)) {
+      const found = await stat(fileOf(locator)).catch(async (cause: unknown) => {
+        if (await isMissingBlob(options.root, cause)) {
           return undefined;
         }
         throw cause;
@@ -157,7 +177,7 @@ export function createLocalBlobStore(options: LocalBlobStoreOptions): BlobStore 
         await unlink(fileOf(locator));
         return true;
       } catch (cause) {
-        if (isMissing(cause)) {
+        if (await isMissingBlob(options.root, cause)) {
           return false;
         }
         throw cause;

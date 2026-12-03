@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { composerModelReady } from '@/features/conversation/ui/composer/composer-model-readiness.js';
 import { ComposerDock } from '@/features/conversation/ui/composer/ComposerDock.js';
 import { initialState } from '@/app/composition/app-state.js';
 import type { ListedModel } from '@/platform/host/contracts/model-listings.js';
+import { serializeMention } from '@/shared/lib/mention.js';
 afterEach(cleanup);
 const model: ListedModel = {
   id: 'local',
@@ -99,4 +100,51 @@ it('任务模型覆盖默认模型，不使用不可用配置，模型组无需�
   expect(composerModelReady([{ ...model, available: false }], model.id, undefined)).toBe(false);
   expect(composerModelReady([model], null, { kind: 'group', groupId: 'selected' })).toBe(true);
   expect(composerModelReady([], null, { kind: 'group', groupId: 'selected' })).toBe(false);
+});
+
+it('图片提交受阻后，从提示打开支持图片的模型列表并保留附件', async () => {
+  const image = serializeMention({ kind: 'file', id: 'uploads/shot.png', label: 'shot.png' });
+  const models: ListedModel[] = [
+    model,
+    { ...model, id: 'visual', inputModalities: ['text', 'image'] },
+  ];
+  const send = vi.fn();
+  const view = render(
+    <ComposerDock
+      state={{
+        ...initialState(),
+        workspaceId: 'w1',
+        currentSessionId: 's-image',
+        pendingPrompt: `查看\n${image}`,
+      }}
+      placement="transcript"
+      dispatch={vi.fn()}
+      workspaces={[{ id: 'w1', name: '工作区' }]}
+      files={[]}
+      current={undefined}
+      lastError=""
+      submitError={{ message: '当前会话无法读取图片。', code: 'IMAGE_INPUT_UNAVAILABLE' }}
+      onSend={send}
+      onStop={vi.fn()}
+      onAnswer={vi.fn()}
+      onSelectWorkspace={vi.fn()}
+      onCreateWorkspace={vi.fn()}
+      onSelectModel={vi.fn()}
+      thinking={{ value: undefined, onChange: vi.fn() }}
+      models={models}
+      currentModelId={model.id}
+    />,
+  );
+  const action = view.container.querySelector('[data-submit-error] button:not([aria-label])')!;
+  fireEvent.click(action);
+  await waitFor(() =>
+    expect(document.querySelector('[data-model-option="visual"]')).not.toBeNull(),
+  );
+  expect(document.querySelector('[data-model-option="local"]')).toBeNull();
+  fireEvent.click(document.querySelector('[data-model-option="visual"]')!);
+  fireEvent.click(view.container.querySelector('[data-composer-send="send"]')!);
+  expect(send).toHaveBeenCalledWith(
+    expect.objectContaining({ imageAttachmentPaths: ['uploads/shot.png'] }),
+  );
+  expect(view.container.querySelector('form[data-composer] [role="alert"]')).toBeNull();
 });

@@ -7,7 +7,7 @@ import {
   purgeArchivedTasks,
   unarchiveTask,
 } from './archived-tasks.js';
-import { submitFrom } from './session-submit-rpc.js';
+import { submitFrom, updateQueuedFrom } from './session-submit-rpc.js';
 import { listSessionEngines } from './session-engines.js';
 import { readSessionEngineQuotas } from './session-engine-quota.js';
 import { sessionIsEmpty } from './session-empty.js';
@@ -41,7 +41,6 @@ import {
   promoteQueued,
   removeQueued,
   reorderQueue,
-  updateQueued,
 } from './run-queue.js';
 import { listPluginRows, setPluginEnabled, setPluginModel } from './plugin-enablement-rpc.js';
 import { pluginManagementMethods } from './plugin-install-rpc.js';
@@ -344,13 +343,7 @@ const METHODS: Record<string, MethodHandler> = {
   },
   'session.queue.remove': (host, params) =>
     removeQueued(host, requiredString(params, 'sessionId'), requiredString(params, 'id')),
-  'session.queue.update': (host, params) =>
-    updateQueued(
-      host,
-      requiredString(params, 'sessionId'),
-      requiredString(params, 'id'),
-      requiredString(params, 'text'),
-    ),
+  'session.queue.update': (host, params) => updateQueuedFrom(host, params),
   'session.queue.edit.start': (host, params) =>
     beginQueuedEdit(host, requiredString(params, 'sessionId'), requiredString(params, 'id')),
   'session.queue.edit.cancel': (host, params) =>

@@ -1,4 +1,4 @@
-import type { AgentRequest, UnattendedPreapproval } from '@topos/core';
+import type { AgentRequest, MessageAttachment, UnattendedPreapproval } from '@topos/core';
 import type { SummonRef } from '@topos/core/protocol';
 import type { PluginSessionPresentation } from '@topos/plugin-contract';
 
@@ -95,7 +95,12 @@ export interface SubmittedEngine {
   readonly selection: import('@topos/plugin-contract').PluginSessionEngineSelection;
 }
 
-export interface QueuedInput {
+export interface InputImages {
+  readonly imageAttachmentPaths?: readonly string[];
+  readonly imageAttachments?: readonly MessageAttachment[];
+}
+
+export interface QueuedInput extends InputImages {
   readonly modelGroupId?: string;
   readonly selectedModel?: import('./model-groups.js').AcceptedModelSelection;
   /** 来自插件提交端口，随队列保留。 */
@@ -143,6 +148,7 @@ export interface QueuedInput {
  * `preapproval`，它是一次无人值守运行的授权，没有任何理由出现在窗口里。
  */
 export interface QueuedItem {
+  readonly hasImageAttachments?: true;
   readonly annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   readonly id: string;
   readonly text: string;
@@ -334,7 +340,7 @@ export type { ModelProfileDoc as ModelDoc } from '@topos/core';
  * 类型本来就是宿主与 driver 之间的**协议**，不是宿主的实现细节。`host.ts` 仍然把它们
  * 原样转出，所有既有的 `from './host.js'` 一个字都不用改。
  */
-export interface RunSubmit {
+export interface RunSubmit extends InputImages {
   readonly selectedModel?: import('./model-groups.js').AcceptedModelSelection;
   readonly userFrameId?: string | undefined;
   readonly pluginPreparationComplete?: boolean;

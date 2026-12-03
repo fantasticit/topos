@@ -455,6 +455,7 @@ export type {
   WorkspaceFs,
 } from './tools/index.js';
 export { DEFAULT_TOOL_NAMES, TOOL_ERROR_CODES, ToolConfigError } from './tools/index.js';
+export { MAX_READ_IMAGE_BYTES, modelImageTypeOf } from './tools/image-read.js';
 /*
  * 长驻进程的注册表**要转出来**，与内置工具的工厂不同：它由宿主**按会话**建一份
  * （工厂造出来的东西按运行走，而"活过本轮"正是它的全部意义），因此组合根之外的
@@ -553,13 +554,10 @@ export type {
   ToolPresentationRecoveryOptions,
 } from './loop/index.js';
 export {
-  recoverPendingToolPresentations,
-  toolPresentationMaterializationSnapshot,
-} from './loop/index.js';
-export {
   AGENT_PRE_STEP,
   AGENT_REQUEST,
   AGENT_TURN_STOPPING,
+  DEFAULT_INLINE_IMAGE_BUDGET_BYTES,
   DEFAULT_MAX_RETRYABLE_FAILURES,
   DEFAULT_MAX_RUN_FIXED_FAILURES,
   DEFAULT_MAX_TRUNCATED_TOOL_STEPS,
@@ -581,6 +579,8 @@ export {
   countsAgainstRetryBudget,
   isFatalFailure,
   isRunFixedFailure,
+  recoverPendingToolPresentations,
+  toolPresentationMaterializationSnapshot,
 } from './loop/index.js';
 
 // ── 审批与提问：**部署方要实现的三个通道类型** ────────────────────────────

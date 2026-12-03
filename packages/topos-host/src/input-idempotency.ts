@@ -13,6 +13,7 @@ import { selectInputModel, assertInputModel } from './model-selection.js';
 import { modelError } from './model-management-values.js';
 import { freezeInputPreferences } from './task-preferences-snapshot.js';
 import { assertRestartAllowed } from './restart-readiness.js';
+import { prepareInputImages } from './input-images.js';
 const submissions = new WeakMap<
   object,
   Map<string, { promise: Promise<unknown>; identity?: string }>
@@ -95,10 +96,20 @@ export async function submitUserInput(
     if (input.pluginSubmission === true) {
       requireBackgroundModel(profile);
     }
+    const images = await prepareInputImages(
+      host,
+      sessionId,
+      selected.imageAttachmentPaths,
+      profile,
+    );
     await freezeInputPreferences(host, sessionId);
     assertRestartAllowed(host);
     return dispatch(
-      snapshotInput(profile, selected, selected.selectedModel?.thinkingValue ?? thinkingValue),
+      snapshotInput(
+        profile,
+        { ...selected, ...images },
+        selected.selectedModel?.thinkingValue ?? thinkingValue,
+      ),
     );
   };
   if (input.inputId === undefined) {
@@ -132,6 +143,7 @@ export type SubmitInputArgs = [
   expectedHistory?: { workspaceId: string; throughSeq: number },
   /** 点名的整会话执行引擎；给了就只交拥有者，没人认领即拒，不解析主模型。 */
   engine?: SubmittedEngine,
+  imageAttachmentPaths?: readonly string[],
 ];
 
 /** 身份与时刻只在首次提交生成，队列恢复复用已记录的输入。 */
@@ -150,6 +162,7 @@ export async function submitHostInput(
     modelGroupId,
     ,
     engine,
+    imageAttachmentPaths,
   ]: SubmitInputArgs,
   dispatch: (sessionId: string, input: QueuedInput) => Promise<HostSession>,
 ): Promise<HostSession> {
@@ -164,6 +177,7 @@ export async function submitHostInput(
       ...(pluginSubmission === undefined ? {} : { pluginSubmission }),
       ...(annotations === undefined ? {} : { annotations }),
       ...(engine === undefined ? {} : { engine }),
+      ...(imageAttachmentPaths === undefined ? {} : { imageAttachmentPaths }),
       ...(await materializePluginSessionPolicy(host.pluginContributions, {
         runtime: host.process,
         userId: host.userId,

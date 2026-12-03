@@ -18,9 +18,9 @@ export interface ComposerAddress {
   readonly holder?: string | undefined;
   annotate(owner: string, value: Readonly<Record<string, unknown>> | null): void;
   /** 输入框的模型菜单挂出来时登记「打开菜单」；返回撤销函数。 */
-  bindModelMenu?: ((open: () => void) => () => void) | undefined;
+  bindModelMenu?: ((open: (filter?: 'vision') => void) => () => void) | undefined;
   /** 打开输入框自带的模型菜单；此刻没有挂出来即 `false`。 */
-  openModelMenu?: (() => boolean) | undefined;
+  openModelMenu?: ((filter?: 'vision') => boolean) | undefined;
   /** 此刻有没有可打开的模型菜单。 */
   modelMenuAvailable?: (() => boolean) | undefined;
   /** 这一句选中的整会话执行引擎（模型菜单里某插件贡献的引擎行）；`ref` 是该插件自有的不透明串。 */
