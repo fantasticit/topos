@@ -35,6 +35,7 @@ export function useDesktopLayout(props: {
   latest.current = props;
   useWindowDraft(false, saving ? 1 : 0);
   const { call, sessionId, enabled } = props;
+  // 布局文档属于窗口；切换会话不能清空比例并重读，否则正文会先按默认列宽重排。
   useEffect(() => {
     if (!enabled) {
       return;
@@ -64,7 +65,7 @@ export function useDesktopLayout(props: {
     return () => {
       active = false;
     };
-  }, [call, enabled, sessionId]);
+  }, [call, enabled]);
   const change = (reset: boolean, ratio = 0.5, resize = false) => {
     serial.current = serial.current.then(async () => {
       const current = record.current;
