@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T04:55:55.892722+00:00",
+  "title": "Design System: 梅莉语音任务输入",
+  "extensions": {
+    "breakpoints": [
+      {
+        "name": "composer-narrow",
+        "value": "720px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "primary-button",
+      "kind": "button",
+      "description": "内置中性主题的主操作示例；自定义皮肤以共享 antd 的 actionInk 为准。",
+      "html": "<button class=\"ds-primary\">填入任务输入框</button>",
+      "css": ".ds-primary{height:32px;border:0;border-radius:9999px;padding-inline:24px;font:500 13px var(--font);background:hsl(var(--foreground));color:hsl(var(--card));box-shadow:none}.ds-primary:focus-visible{outline:2px solid hsl(var(--tone-blue));outline-offset:2px}"
+    },
+    {
+      "name": "secondary-button",
+      "kind": "button",
+      "description": "重新录音及文件选择使用的次级按钮。",
+      "html": "<button class=\"ds-secondary\">重新录音</button>",
+      "css": ".ds-secondary{height:32px;border:1px solid var(--surface-border);border-radius:9999px;padding-inline:24px;font:500 13px var(--font);background:var(--surface-control);color:hsl(var(--foreground));box-shadow:none}.ds-secondary:hover{background:var(--surface-row-hover)}.ds-secondary:focus-visible{outline:2px solid hsl(var(--tone-blue));outline-offset:2px}"
+    },
+    {
+      "name": "close-button",
+      "kind": "button",
+      "description": "宿主关闭动作，Lucide X 轮廓。",
+      "html": "<button class=\"ds-close\" aria-label=\"关闭语音输入\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"m18 6-12 12M6 6l12 12\"/></svg></button>",
+      "css": ".ds-close{border:0;background:transparent;color:hsl(var(--foreground));min-width:32px;min-height:32px;border-radius:9999px}.ds-close:hover{background:var(--surface-row-hover)}.ds-close:focus-visible{outline:2px solid hsl(var(--tone-blue));outline-offset:2px}"
+    },
+    {
+      "name": "review-input",
+      "kind": "input",
+      "description": "多行审阅区的独立静态展示；行数自动增长由产品组件负责。",
+      "html": "<textarea class=\"ds-review\" aria-label=\"转写文字\" rows=\"4\">检查并编辑任务内容。</textarea>",
+      "css": ".ds-review{width:100%;border:1px solid var(--surface-border);border-radius:8px;background:var(--surface-control);color:hsl(var(--foreground));font-family:var(--font)}.ds-review:focus-visible{outline:2px solid hsl(var(--tone-blue));outline-offset:2px}"
+    },
+    {
+      "name": "content-panel",
+      "kind": "custom",
+      "description": "阶段标题与说明的紧凑纵向结构。",
+      "html": "<section class=\"ds-content\"><h2>审阅转写结果</h2><p>检查并编辑内容，再填入任务输入框。</p></section>",
+      "css": ".ds-content{display:grid;gap:12px;padding:12px;font-family:var(--font);color:hsl(var(--foreground))}.ds-content h2{margin:0;font-size:inherit;line-height:1.5}.ds-content p{margin:0;color:hsl(var(--subtle));line-height:1.65;overflow-wrap:anywhere}"
+    }
+  ],
+  "narrative": {
+    "northStar": "安静的任务工作面",
+    "overview": "这是最终实现的局部记录，遵循已确认的 Operate 方向：工具围绕任务正文服务，用户始终掌握审阅、回填与发送的决定权。沿用宿主中性明暗主题，不创建新品牌或全局规范。文字、状态和操作优先于装饰。",
+    "keyCharacteristics": [
+      "中性实底，主题变量驱动。",
+      "紧凑纵向阅读，按钮允许换行。",
+      "状态用文字表达，审阅内容可直接编辑。"
+    ],
+    "rules": [
+      {
+        "name": "主题同源",
+        "body": "插件与宿主承载器使用既有语义色和 antd 映射，不以局部颜色字面量冻结明暗主题。",
+        "section": "colors"
+      },
+      {
+        "name": "状态可读",
+        "body": "录音、结束录音、识别、审阅和失败通过标题或状态正文表达，不能只靠颜色或旋转图形推断。",
+        "section": "typography"
+      },
+      {
+        "name": "审阅后回填",
+        "body": "回填不等于发送；浮层不新增自动发送通道。",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do 沿用宿主中性明暗主题与共享 antd 控件。",
+      "Do 保留状态文字、可见退路与可编辑审阅内容。",
+      "Do 在窄窗检查关闭、正文和操作完整可达。"
+    ],
+    "donts": [
+      "Don't 将初稿、媒体替身或供应商替身标为真实设备和真实识别验收。",
+      "Don't 将调试光标、录屏标记、一次性取消提示或验收任务内容规范化为视觉资产。",
+      "Don't 将本局部记录升级为全局品牌或其他界面的布局要求。"
+    ]
+  }
+}
