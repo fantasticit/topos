@@ -231,6 +231,11 @@ export interface PluginExpertDeclaration {
 
 export interface PluginToolDeclaration {
   readonly id: string;
+  /**
+   * 对会话工具访问开放（协议 1.16 起）：这件工具可供认领了会话的插件代会话执行方列出并调用
+   * （见 `sessionToolAccess`）。默认不开放；取值只有 `true` 或缺省。
+   */
+  readonly sessionAccess?: true | undefined;
   readonly title?: string | undefined;
   readonly icon?: { readonly kind: 'symbol'; readonly name: string } | undefined;
   readonly presentation?:

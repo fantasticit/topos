@@ -293,6 +293,24 @@ describe('统一插件清单', () => {
     }
   });
 
+  it('工具的会话访问标记与会话工具访问同一条协议下限：1.15 拒收，1.16 通过，不带标记不受限', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { protocol: string; declares: Record<string, unknown> };
+    };
+    source.toposPlugin.declares.tools = [{ id: 'fixture_open', sessionAccess: true }];
+    source.toposPlugin.protocol = '1.15';
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+    source.toposPlugin.protocol = '1.16';
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.tools).toEqual([
+      { id: 'fixture_open', sessionAccess: true },
+    ]);
+    source.toposPlugin.declares.tools = [{ id: 'fixture_open' }];
+    source.toposPlugin.protocol = '1.0';
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.tools).toEqual([
+      { id: 'fixture_open' },
+    ]);
+  });
+
   it('召唤目录只声明稳定标识；不是数组即整份拒收', () => {
     const source = JSON.parse(manifest()) as {
       toposPlugin: { declares: Record<string, unknown> };

@@ -67,11 +67,17 @@ function requireProtocol(
   }
 }
 
-/** 用了 `sessionContexts` 却声称低于 1.15、或用了 `sessionToolAccess` 却声称低于 1.16 的清单当场报错。 */
+/**
+ * 用了 `sessionContexts` 却声称低于 1.15、或用了会话工具访问那一组（`sessionToolAccess`、工具的
+ * `sessionAccess`）却声称低于 1.16 的清单当场报错。
+ */
 export function assertSessionDeclarationsProtocol(
   protocol: PluginProtocolVersion,
-  declares: Pick<SessionDeclarations, 'sessionContexts' | 'sessionToolAccess'>,
+  declares: Pick<PluginContributionDeclarations, 'sessionContexts' | 'sessionToolAccess' | 'tools'>,
 ): void {
+  if (declares.tools.some((tool) => tool.sessionAccess !== undefined)) {
+    requireProtocol(protocol, SESSION_TOOL_ACCESS_MIN_PROTOCOL, 'tools[].sessionAccess');
+  }
   if (declares.sessionContexts !== undefined) {
     requireProtocol(protocol, SESSION_CONTEXTS_MIN_PROTOCOL, 'sessionContexts');
   }

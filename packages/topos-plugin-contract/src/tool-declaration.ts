@@ -1,6 +1,6 @@
 import { PluginManifestError, type PluginToolDeclaration } from './types.js';
 
-const TOOL_KEYS = ['id', 'title', 'icon', 'presentation'] as const;
+const TOOL_KEYS = ['id', 'sessionAccess', 'title', 'icon', 'presentation'] as const;
 
 function fail(message: string): never {
   throw new PluginManifestError(message);
@@ -59,14 +59,29 @@ function summaryOf(value: unknown, name: string) {
   });
 }
 
+/** 取值只有 `true` 或缺省：写 `false` 与不写同义，留着只会让清单多一种读法。 */
+function sessionAccessOf(
+  value: unknown,
+  name: string,
+): Pick<PluginToolDeclaration, 'sessionAccess'> {
+  if (value === undefined) {
+    return {};
+  }
+  if (value !== true) {
+    return fail(`${name}.sessionAccess 只能是 true 或缺省。`);
+  }
+  return { sessionAccess: true };
+}
+
 function toolOf(value: unknown, index: number): PluginToolDeclaration {
   const name = `toposPlugin.declares.tools[${index}]`;
   const raw = objectOf(value, name);
   rejectUnknown(raw, TOOL_KEYS, name);
   const id = stringOf(raw.id, `${name}.id`);
+  const sessionAccess = sessionAccessOf(raw.sessionAccess, name);
   const presentationFields = [raw.title, raw.icon, raw.presentation];
   if (presentationFields.every((field) => field === undefined)) {
-    return Object.freeze({ id });
+    return Object.freeze({ id, ...sessionAccess });
   }
   if (presentationFields.some((field) => field === undefined)) {
     return fail(`${name} 的 title、icon、presentation 必须同时声明。`);
@@ -83,6 +98,7 @@ function toolOf(value: unknown, index: number): PluginToolDeclaration {
   }
   return Object.freeze({
     id,
+    ...sessionAccess,
     title: stringOf(raw.title, `${name}.title`),
     icon: Object.freeze({ kind: 'symbol', name: stringOf(icon.name, `${name}.icon.name`) }),
     presentation: Object.freeze({
