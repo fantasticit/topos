@@ -2,7 +2,8 @@
  * 会话工具访问用例的中性夹具：三个示例插件，平台一个都不认识。
  *
  * - 甲：认领会话输入，清单声明了会话工具访问；
- * - 乙：贡献两件示例工具（一件有外部副作用、要审批；一件只读、执行中一直等到被取消）；
+ * - 乙：贡献三件示例工具（一件有外部副作用、要审批；一件只读、执行中一直等到被取消；这两件在
+ *   清单里声明了对会话工具访问开放。第三件只读、没有声明开放）；
  * - 丙：认领会话输入，清单**没有**声明会话工具访问。
  */
 import { vi, expect } from 'vitest';
@@ -45,6 +46,8 @@ export const ACCESS: PluginSessionToolAccessOptions = {
 };
 export const GATED_TOOL = 'example_b';
 export const WAITING_TOOL = 'example_wait';
+/** 乙没有声明对会话工具访问开放的那一件。 */
+export const CLOSED_TOOL = 'example_closed';
 const SCHEMA = {
   type: 'object',
   properties: { q: { type: 'string' } },
@@ -105,11 +108,30 @@ function providerTools(fixture: Pick<ToolAccessFixture, 'executed' | 'waiting'>)
         });
       },
     },
+    {
+      // 工具对象自报开放不作数：平台只认所有者清单上的声明。
+      ...({ sessionAccess: true } as object),
+      name: CLOSED_TOOL,
+      description: '示例工具丁',
+      inputSchema: SCHEMA,
+      security: { effect: 'read' },
+      execute: async (input): Promise<ToolResult> => {
+        fixture.executed.push(input);
+        return { ok: true, output: '完成' };
+      },
+    },
   ];
 }
 
+export interface ToolAccessFixtureOptions {
+  /** 乙是否在场；缺省在场。 */
+  readonly provider?: boolean;
+  /** 乙激活时注册面是否拿到了它的清单；缺省拿到。 */
+  readonly providerManifest?: boolean;
+}
+
 export async function toolAccessFixture(
-  options: { readonly provider?: boolean } = {},
+  options: ToolAccessFixtureOptions = {},
 ): Promise<ToolAccessFixture> {
   const registry = createPluginContributionRegistry();
   const controls = new Map<string, PluginSessionControl>();
@@ -167,12 +189,19 @@ export async function toolAccessFixture(
     const manifest = syntheticPluginManifest({
       id: PROVIDER.id,
       key: PROVIDER_KEY,
-      tools: [{ id: GATED_TOOL }, { id: WAITING_TOOL }],
+      protocol: '1.16',
+      declares: {
+        tools: [
+          { id: GATED_TOOL, sessionAccess: true },
+          { id: WAITING_TOOL, sessionAccess: true },
+          { id: CLOSED_TOOL },
+        ],
+      },
     });
     manifests.push(manifest);
     const toolExtension = () => providerTools(fixture);
-    registry.beginActivation(PROVIDER, manifest);
-    for (const [index, id] of [GATED_TOOL, WAITING_TOOL].entries()) {
+    registry.beginActivation(PROVIDER, options.providerManifest === false ? undefined : manifest);
+    for (const [index, id] of [GATED_TOOL, WAITING_TOOL, CLOSED_TOOL].entries()) {
       registry.register(PROVIDER, 'tool', id, { toolExtension }, manifest.declares.tools[index]);
     }
     await registry.completeActivation(PROVIDER);

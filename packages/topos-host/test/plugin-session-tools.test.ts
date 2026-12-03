@@ -19,10 +19,12 @@ import { writeDisabledCapabilities } from '@/capability-state.js';
 import {
   ACCESS,
   CLAIMER,
+  CLOSED_TOOL,
   GATED_TOOL,
   PROVIDER_KEY,
   SESSION,
   UNDECLARED,
+  WAITING_TOOL,
   allow,
   auditOf,
   callOptions,
@@ -151,6 +153,45 @@ describe('对认领者可见的只有带归属的工具', () => {
       const outcome = await access.call(GATED_TOOL, {}, callOptions('native-1'));
 
       expect(outcome.result.ok).toBe(false);
+      expect(fixture.executed).toEqual([]);
+      expect(host.requests.list('s1')).toEqual([]);
+    }, hostOptions(fixture));
+  });
+});
+
+describe('带归属的工具里，只有所有者清单声明了开放的那几件可见', () => {
+  it('同一所有者只声明了一部分：清单只有声明的；调用没声明的与调用不存在的工具同一种结局，且不执行', async () => {
+    const fixture = await toolAccessFixture();
+    await withHost(async (host) => {
+      const control = await claimed(host, fixture);
+      const access = control.tools(SESSION, ACCESS);
+
+      const listed = await access.list();
+      const closed = await access.call(CLOSED_TOOL, { q: '示例' }, callOptions('native-1'));
+      const absent = await access.call('example_absent', {}, callOptions('native-2'));
+
+      expect(listed.map((tool) => tool.name).sort()).toEqual([GATED_TOOL, WAITING_TOOL]);
+      expect(closed.status).toBe('error');
+      expect(closed.result.ok).toBe(false);
+      expect({ status: closed.status, code: closed.result.code }).toEqual({
+        status: absent.status,
+        code: absent.result.code,
+      });
+      expect(fixture.executed).toEqual([]);
+      expect(host.requests.list('s1')).toEqual([]);
+    }, hostOptions(fixture));
+  });
+
+  it('所有者的清单不可得：它的工具一件都不可见，声明过开放的那件也调不到', async () => {
+    const fixture = await toolAccessFixture({ providerManifest: false });
+    await withHost(async (host) => {
+      const control = await claimed(host, fixture);
+      const access = control.tools(SESSION, ACCESS);
+
+      expect(await access.list()).toEqual([]);
+      const outcome = await access.call(GATED_TOOL, {}, callOptions('native-1'));
+
+      expect(outcome.status).toBe('error');
       expect(fixture.executed).toEqual([]);
       expect(host.requests.list('s1')).toEqual([]);
     }, hostOptions(fixture));

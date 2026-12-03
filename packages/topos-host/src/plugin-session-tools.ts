@@ -7,9 +7,11 @@
  *
  * 宿主在这里只补几件中性的事：
  *
- *  - **可见的只有带归属的工具**（`Tool.owner`，由注册面按受信清单盖章）。没有归属的是平台内置
- *    工具，它们的边界是平台沙箱加工作区守卫，而执行方有自己的沙箱与越界申请；两套并存，模型会挑
- *    松的那一套。判据不读任何插件标识或工具名。
+ *  - **可见的只有带归属、且所有者声明了开放的工具**。归属是 `Tool.owner`，由注册面按受信清单
+ *    盖章；没有归属的是平台内置工具，它们的边界是平台沙箱加工作区守卫，而执行方有自己的沙箱与
+ *    越界申请，两套并存，模型会挑松的那一套。开放是所有者清单里这件工具声明的 `sessionAccess`：
+ *    默认不开放，交不交给会话执行方由贡献这件工具的插件逐件决定。两道判据都不读任何插件标识，
+ *    也不按工具名分支；不可见的工具按名字调用同样按「工具不存在」结算。
  *  - **请求方由端口身份盖章**，进审批卡与两本审计账。
  *  - **同一会话一次只出一张卡**：与越界申请共用认领上的那条队尾。
  *  - **归属与代次复核**：认领收回、换绑、插件停用或换代之后，清单为空，调用以取消结算且不执行；
@@ -39,7 +41,10 @@ import {
   type PluginSessionToolDescriptor,
   type PluginSessionToolOutcome,
 } from '@topos/plugin-node-api';
-import type { ActivePluginRunContributions } from '@topos/plugin-runtime';
+import type {
+  ActivePluginRunContributions,
+  PluginContributionGenerationSnapshot,
+} from '@topos/plugin-runtime';
 
 import { execConfigOf } from './host-command-config.js';
 import { hostPermissionResponder } from './permission-responder.js';
@@ -110,9 +115,35 @@ function descriptorOf(tool: Tool): PluginSessionToolDescriptor {
   });
 }
 
-/** 归属标记是唯一判据：注册面盖过章的才对认领者可见。 */
-function ownedOnly(tools: readonly Tool[]): readonly Tool[] {
-  return tools.filter((tool) => tool.owner !== undefined);
+/**
+ * 这一份装配里，每个所有者在自己的受信清单上声明了对会话工具访问开放的工具名。读的是与工具面
+ * 同一份代次快照里的清单；清单不可得的所有者没有条目。
+ */
+function offeredToolsOf(
+  generation: PluginContributionGenerationSnapshot,
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const offered = new Map<string, ReadonlySet<string>>();
+  for (const plugin of generation.plugins) {
+    const declared = generation.registry?.manifestOf(plugin)?.declares.tools ?? [];
+    offered.set(
+      plugin.id,
+      new Set(declared.filter((tool) => tool.sessionAccess === true).map((tool) => tool.id)),
+    );
+  }
+  return offered;
+}
+
+/**
+ * 两道判据都成立才对认领者可见：注册面盖过归属章，且所有者的清单为这件工具声明了开放。
+ * 不读工具对象自报的任何字段。
+ */
+function offeredOnly(
+  offered: ReadonlyMap<string, ReadonlySet<string>>,
+): (tools: readonly Tool[]) => readonly Tool[] {
+  return (tools) =>
+    tools.filter(
+      (tool) => tool.owner !== undefined && offered.get(tool.owner)?.has(tool.name) === true,
+    );
 }
 
 /**
@@ -201,7 +232,10 @@ async function openRuntime(
     const attached = pluginRun.config as AgentConfig;
     const config: AgentConfig = {
       ...attached,
-      toolFinalizers: [...(attached.toolFinalizers ?? []), ownedOnly],
+      toolFinalizers: [
+        ...(attached.toolFinalizers ?? []),
+        offeredOnly(offeredToolsOf(pluginGeneration)),
+      ],
     };
     const runtime = createToolRuntime(run, config);
     await pluginRun.ready({ tools: runtime.tools }, config);
