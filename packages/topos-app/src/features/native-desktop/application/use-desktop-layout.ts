@@ -34,7 +34,7 @@ export function useDesktopLayout(props: {
   const serial = useRef(Promise.resolve());
   latest.current = props;
   useWindowDraft(false, saving ? 1 : 0);
-  const { call, sessionId, enabled } = props;
+  const { call, enabled } = props;
   // 布局文档属于窗口；切换会话不能清空比例并重读，否则正文会先按默认列宽重排。
   useEffect(() => {
     if (!enabled) {
@@ -69,7 +69,7 @@ export function useDesktopLayout(props: {
   const change = (reset: boolean, ratio = 0.5, resize = false) => {
     serial.current = serial.current.then(async () => {
       const current = record.current;
-      if (!current || latest.current.call !== call || latest.current.sessionId !== sessionId) {
+      if (!current || latest.current.call !== call) {
         return;
       }
       setSaving(true);
@@ -79,7 +79,7 @@ export function useDesktopLayout(props: {
           expectedRevision: current.revision,
           ...(reset ? {} : { root: splitRoot(ratio) }),
         })) as LayoutDocument;
-        if (latest.current.call !== call || latest.current.sessionId !== sessionId) {
+        if (latest.current.call !== call) {
           return;
         }
         record.current = result;

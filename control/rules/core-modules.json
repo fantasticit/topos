@@ -1,6 +1,14 @@
 {
   "vitest": [
     {
+      "sources": [
+        "packages/topos-app/src/features/native-desktop/application/use-desktop-layout.ts"
+      ],
+      "workspace": "@topos/app",
+      "windowsTests": ["test/features/native-desktop/application/use-desktop-layout.test.tsx"],
+      "tests": ["test/features/native-desktop/application/use-desktop-layout.test.tsx"]
+    },
+    {
       "sources": ["packages/topos-app/src/app/composition/use-history-durations.ts"],
       "workspace": "@topos/app",
       "windowsTests": ["test/app/composition/history-switch-stability.test.tsx"],
