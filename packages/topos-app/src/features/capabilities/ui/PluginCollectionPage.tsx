@@ -227,16 +227,6 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
             </AnchoredMenu>
           </div>
         }
-        scopeActions={
-          <>
-            <Select
-              aria-label="安装范围"
-              value="global"
-              options={[{ value: 'global', label: '当前电脑 / 全局' }]}
-              suffixIcon={<CaretDown size={13} />}
-            />
-          </>
-        }
         tabActions={
           <div className={styles.actions}>
             <InstalledSort tab={tab} value={sort} onChange={setSort} />

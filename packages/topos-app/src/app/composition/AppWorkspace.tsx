@@ -487,7 +487,8 @@ export function AppWorkspace(props: AppProps) {
                 conversationReady={
                   !bridge || (live.readySessions.has(state.currentSessionId ?? '') && historyReady)
                 }
-                {...(pluginRoute.layout === undefined ? {} : { routeLayout: pluginRoute.layout })}
+                routeLayout={pluginRoute.layout}
+                catalogPage={configCrumb === undefined && pluginRoute.catalogPage}
                 queuedItems={queue?.items ?? []}
                 onAnswer={handleAnswer}
                 sendShortcut={state.composerSendShortcut}

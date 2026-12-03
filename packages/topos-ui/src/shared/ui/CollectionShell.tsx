@@ -60,6 +60,14 @@ export function CollectionShell(props: CollectionShellProps) {
     }
     focus.current?.focus({ preventScroll: true });
   }, [showingDetail]);
+  const actions = (
+    <>
+      {props.scopeActions === undefined ? null : (
+        <div className={styles.scopeActions}>{props.scopeActions}</div>
+      )}
+      {props.actions}
+    </>
+  );
   return (
     <section
       className={styles.shell}
@@ -94,9 +102,10 @@ export function CollectionShell(props: CollectionShellProps) {
             secondary={props.secondaryAction}
             primary={props.primaryAction}
           >
-            {props.actions}
-            {props.scopeActions === undefined ? null : (
-              <div className={styles.scopeActions}>{props.scopeActions}</div>
+            {props.frame === 'catalog' ? (
+              <div className={styles.catalogActions}>{actions}</div>
+            ) : (
+              actions
             )}
           </PageToolbar>
         </header>

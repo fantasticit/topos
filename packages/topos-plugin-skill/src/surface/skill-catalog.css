@@ -1,9 +1,6 @@
 .skill-v6-page {
   height: 100%;
   min-height: 0;
-  padding: 0;
-  max-width: 920px;
-  margin-inline: auto;
   box-sizing: border-box;
   color: hsl(var(--foreground));
   font-family: var(--font);
@@ -208,9 +205,6 @@
   font: inherit;
 }
 @media (max-width: 580px) {
-  .skill-v6-page {
-    padding: 0;
-  }
   .skill-reader-layout {
     grid-template-columns: 118px minmax(0, 1fr);
   }
@@ -271,9 +265,6 @@
   max-width: 200px;
 }
 
-.skill-v6-page > section > div > header {
-  margin-bottom: 16px;
-}
 .skill-v6-page [data-kind='filter'] {
   overflow-x: auto;
   flex-shrink: 0;
