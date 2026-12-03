@@ -230,6 +230,7 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         focus={focusAfterRetry.current}
       >
         <PluginSurfaceEmbedded
+          presented={props.presented !== false && visible && connected}
           location={platform.current.location}
           exportName={session.exportName}
           fallback={

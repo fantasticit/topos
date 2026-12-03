@@ -54,6 +54,9 @@ class TranscriptionFlow {
     this.publish({ phase: 'transcribing', text: '', error: '' });
     try {
       const target = (await this.client.call('composer.captureInput')) as { ticket: unknown };
+      if (current !== this.generation) {
+        return;
+      }
       if (target.ticket === null || target.ticket === undefined) {
         throw new Error('NO_TARGET');
       }

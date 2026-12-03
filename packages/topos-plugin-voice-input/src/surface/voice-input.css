@@ -25,10 +25,7 @@
   flex: 1;
   min-width: 160px;
 }
-.voice-input-popover {
-  padding: 16px;
-  gap: 16px;
-}
+
 .voice-input-result {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -39,4 +36,23 @@
   color: var(--text-readable-secondary);
   font-size: var(--fs-settings-hint);
   line-height: 1.4;
+}
+
+.voice-input-popover {
+  width: 100%;
+  max-width: 100%;
+  gap: 12px;
+  padding: 12px;
+}
+.voice-input-popover h2 {
+  margin: 0;
+  font-size: inherit;
+  line-height: 1.5;
+}
+.voice-input-popover p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.voice-input-popover .ant-btn {
+  max-width: 100%;
 }

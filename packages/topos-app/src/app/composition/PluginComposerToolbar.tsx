@@ -119,6 +119,8 @@ function ComposerPopoverAddon(props: {
         style={{ height: `${String(report.height ?? FIRST_REPORT_HEIGHT)}px` }}
       >
         <PluginSurfaceHost
+          key={`${props.workspace?.id ?? ''}:${sessionId ?? ''}`}
+          presented={open && visible}
           active
           visible={visible}
           appearance={props.appearance}

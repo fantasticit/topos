@@ -1,0 +1,38 @@
+[
+  {
+    "mutation": "late-device-release",
+    "test": "test/surface/audio-recorder.test.ts",
+    "killed": true,
+    "summary": [
+      "Test Files  1 failed (1)",
+      "Tests  1 failed | 7 passed (8)",
+      "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯"
+    ],
+    "restoredSha256": "66957e71b6dc832ad478902752e94027174dcee54c240d9cbe53d71a6d74b006",
+    "byteIdentical": true
+  },
+  {
+    "mutation": "cancel-before-capture",
+    "test": "test/surface/transcription-flow.test.ts",
+    "killed": true,
+    "summary": [
+      "Test Files  1 failed (1)",
+      "Tests  1 failed | 5 passed (6)",
+      "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯"
+    ],
+    "restoredSha256": "7c8ef68339ad6adac07aaf2aca10d9225c5eefaf20de5867a98b1da5593ac130",
+    "byteIdentical": true
+  },
+  {
+    "mutation": "presentation-notification",
+    "test": "test/app/routing/plugin-surface-embedded-client.test.ts",
+    "killed": true,
+    "summary": [
+      "Test Files  1 failed (1)",
+      "Tests  1 failed (1)",
+      "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯"
+    ],
+    "restoredSha256": "6f577e17fe9d19c77c7434ac4f50a90105ebe87a45c53096418b419f72199fd8",
+    "byteIdentical": true
+  }
+]

@@ -90,3 +90,20 @@ it('同一次审阅正在回填时，重复确认不会再次提交', async () =
   expect(call).toHaveBeenCalledTimes(2);
   expect(flow.read().phase).toBe('applied');
 });
+it('获取草稿目标期间取消，不得继续申请麦克风或上传音频', async () => {
+  const { flow, call, callControl } = fixture();
+  let capture!: (value: { ticket: typeof ticket }) => void;
+  call.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        capture = resolve;
+      }),
+  );
+  const loadAudio = vi.fn(async () => audio);
+  const pending = flow.start(loadAudio);
+  await flow.cancel();
+  capture({ ticket });
+  await pending;
+  expect(loadAudio).not.toHaveBeenCalled();
+  expect(callControl).not.toHaveBeenCalled();
+});

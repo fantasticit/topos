@@ -51,12 +51,12 @@
     "capability": {
       "key": "voice-input",
       "title": "语音输入",
-      "description": "配置应用内语音输入；未连接转写引擎时不可录音。",
+      "description": "录音或选择音频，转写并审阅后填入任务输入框。",
       "icon": {
         "kind": "symbol",
         "name": "microphone"
       },
-      "defaultEnabled": false,
+      "defaultEnabled": true,
       "dependencies": [],
       "requires": [],
       "modelSlots": [
@@ -149,6 +149,8 @@
     "vite": "^6.0.3",
     "@vitejs/plugin-react": "^4.3.4",
     "eslint-plugin-react": "^7.37.1",
-    "eslint-plugin-react-hooks": "^4.6.2"
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "@testing-library/react": "^16.2.0",
+    "jsdom": "^26.0.0"
   }
 }
