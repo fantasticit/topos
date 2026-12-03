@@ -64,6 +64,14 @@ describe('装不装那件工具', () => {
     expect(namesOf(undefined)).toEqual([]);
   });
 
+  it('只有纯文本会话使用已绑定的备用工具', () => {
+    const fallback = toolsOf(BINDING, { modelInputModalities: ['text'] });
+    expect(fallback).toMatchObject([
+      { name: IMAGE_UNDERSTANDING_TOOL_NAME, referencedInputModalities: ['image'] },
+    ]);
+    expect(toolsOf(BINDING, { modelInputModalities: ['text', 'image'] })).toEqual([]);
+  });
+
   it('共享配置口袋里放着可解析的东西也不读它', () => {
     const resolve = vi.fn(() => BINDING);
     const tools = toolsOf(undefined, {
