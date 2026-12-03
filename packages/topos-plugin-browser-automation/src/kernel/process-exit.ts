@@ -51,7 +51,7 @@ export function listProfileProcesses(profileDir: string): Promise<number[]> {
     execFile(
       'ps',
       ['-axww', '-o', 'pid=,command='],
-      { maxBuffer: 16 * 1024 * 1024 },
+      { maxBuffer: 16 * 1024 * 1024, windowsHide: true },
       (error, stdout) => resolve(error === null ? parseProfileProcesses(stdout, profileDir) : []),
     );
   });
