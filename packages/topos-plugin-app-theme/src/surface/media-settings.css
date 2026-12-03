@@ -15,9 +15,15 @@
   border-radius: 12px;
   background: var(--surface-card);
 }
+/*
+ * 预览格一律固定宽高，不靠百分比与网格拉伸：桌面端 WebKit 曾把按钮内容按内容宽收缩，
+ * 只有图标的「无」与「自定义壁纸」缩成名字那么宽，和图片格大小不一。
+ */
 .media-grid {
+  --media-tile-width: 104px;
+  --media-tile-height: 65px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  grid-template-columns: repeat(auto-fill, var(--media-tile-width));
   align-items: start;
   gap: 8px;
   padding: 16px;
@@ -26,7 +32,7 @@
 .media-choice.ant-btn:hover,
 .media-choice.ant-btn:active {
   display: block;
-  width: 100%;
+  width: var(--media-tile-width);
   height: auto;
   min-width: 0;
   padding: 0;
@@ -34,30 +40,25 @@
   background: transparent;
   text-align: start;
 }
-/*
- * 预览框的宽度显式占满列，不靠网格的拉伸：带 aspect-ratio 的网格项在桌面端 WebKit 上不被拉伸，
- * 只有图标的「无」与「自定义壁纸」会缩成内容宽，和图片格大小不一。
- */
 .media-tile {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 20px;
+  grid-template-columns: var(--media-tile-width);
+  grid-template-rows: var(--media-tile-height) 20px;
   gap: 4px;
-  width: 100%;
-  min-width: 0;
+  width: var(--media-tile-width);
 }
 .media-thumbnail {
   display: block;
-  width: 100%;
-  min-width: 0;
-  aspect-ratio: 16 / 10;
+  width: var(--media-tile-width);
+  height: var(--media-tile-height);
 }
 .media-choice img,
 .media-blank {
   display: grid;
   place-content: center;
-  width: 100%;
-  aspect-ratio: 16 / 10;
+  box-sizing: border-box;
+  width: var(--media-tile-width);
+  height: var(--media-tile-height);
   object-fit: cover;
   border: 1px solid var(--surface-border);
   border-radius: 8px;
@@ -103,12 +104,6 @@
   line-height: 1.4;
   color: var(--text-readable-secondary);
 }
-@container appearance-page (max-width: 640px) {
-  .media-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 /* 按钮不绘制整卡外框，所有状态保持同一盒模型。 */
 .media-grid .media-choice.ant-btn {
   border-width: 1px;
@@ -220,8 +215,6 @@
 }
 
 .media-blank {
-  box-sizing: border-box;
-  height: 100%;
   border: 1px solid var(--surface-border);
 }
 
