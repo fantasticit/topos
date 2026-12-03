@@ -9,12 +9,14 @@ export const SETTINGS_READ = 'browser-automation.settings.read';
 export const SETTINGS_SAVE = 'browser-automation.settings.save';
 export const SETTINGS_REDETECT = 'browser-automation.settings.redetect';
 export const SETTINGS_OPEN = 'browser-automation.settings.open';
+export const SETTINGS_CLEAR = 'browser-automation.settings.clear';
 
 export const SETTINGS_METHODS = [
   SETTINGS_READ,
   SETTINGS_SAVE,
   SETTINGS_REDETECT,
   SETTINGS_OPEN,
+  SETTINGS_CLEAR,
 ] as const;
 
 export type ExecutableProblem = 'not-absolute' | 'not-executable';
@@ -23,4 +25,9 @@ export interface BrowserSettingsView extends BrowserSettings {
   readonly status: BrowserStatus;
   /** 只在保存被拒时有：这次填的值没有落盘。 */
   readonly rejected?: ExecutableProblem;
+}
+
+/** 「清除浏览数据」的答复：只有成与不成，不带原因（原因不是给用户看的）。 */
+export interface BrowserClearResult {
+  readonly cleared: boolean;
 }

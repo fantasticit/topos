@@ -86,7 +86,8 @@
         "browser-automation.settings.read",
         "browser-automation.settings.save",
         "browser-automation.settings.redetect",
-        "browser-automation.settings.open"
+        "browser-automation.settings.open",
+        "browser-automation.settings.clear"
       ],
       "readiness": {
         "status": "browser-automation.readiness"
