@@ -14,6 +14,10 @@ PL-05、PL-06 v5，2026-12-03，状态为初稿，设计源为 [toolbar-v5-narro
 
 ![两页超窄布局初稿](../../assets/toolbar-v5-narrow.png)
 
+PL-07、PL-08 v6，2026-12-03，状态为初稿，设计源为 [toolbar-v6-scope-options.html](../../assets/toolbar-v6-scope-options.html)。
+
+![技能范围选择初稿](../../assets/toolbar-v6-scope-options.png)
+
 #### Scenario: 同一窗口在插件与技能间切换
 
 - **WHEN** 保持窗口和侧栏尺寸，切换插件及技能
@@ -28,6 +32,11 @@ PL-05、PL-06 v5，2026-12-03，状态为初稿，设计源为 [toolbar-v5-narro
 
 - **WHEN** 在超窄窗口保持同一正文宽度，从技能切换到插件或切回，技能可处于任一范围
 - **THEN** 两页的次要操作与主操作分别占一行并靠右，页签线保持同高，长范围选项可展开查看
+
+#### Scenario: 窄窗口内选择长名称工作区
+
+- **WHEN** 在技能目录中展开范围或工作区选择，通过键盘移动到较长选项
+- **THEN** 列表浮层保持在窗口内，空间不足时选项换行并显示全名，可用回车选择或 Esc 返回
 
 #### Scenario: 键盘继续操作
 
