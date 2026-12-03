@@ -852,25 +852,7 @@
           }
         },
         {
-          "package": "@topos/plugin-side-inquiry",
-          "trusted": true,
-          "removable": true,
-          "nativeCapabilities": []
-        },
-        {
-          "package": "@topos/plugin-learning",
-          "trusted": true,
-          "removable": true,
-          "nativeCapabilities": []
-        },
-        {
           "package": "@topos/plugin-ssh",
-          "trusted": true,
-          "removable": true,
-          "nativeCapabilities": []
-        },
-        {
-          "package": "@topos/plugin-document-workshop",
           "trusted": true,
           "removable": true,
           "nativeCapabilities": []
