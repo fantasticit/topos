@@ -143,6 +143,10 @@ describe('任务工作面', () => {
     render(<BrowserTask client={client} />);
     fireEvent.click(await screen.findByRole('button', { name: '打开独立浏览器' }));
     const navigate = await screen.findByRole('button', { name: '允许并打开' });
+    // 连上后的下一步是填网址，焦点应已在网址框里。
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '页面地址' })),
+    );
     fireEvent.change(screen.getByRole('textbox', { name: '页面地址' }), {
       target: { value: 'http://127.0.0.1/project' },
     });
