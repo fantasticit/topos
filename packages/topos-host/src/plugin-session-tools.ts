@@ -1,0 +1,311 @@
+/**
+ * **会话控制端口的工具访问一半（`PluginSessionControl.tools`）。**
+ *
+ * 认领了一条会话的插件代这条会话的执行方列出并调用工具。宿主不另写一条执行路径：工具面照主运行
+ * 那样装（同一份插件装配、同一份工具执行环境、同一份边界与审批策略、同一个应答通道），执行交给
+ * core 的工具运行时——也就是平台循环执行工具的那一个分发函数。
+ *
+ * 宿主在这里只补几件中性的事：
+ *
+ *  - **可见的只有带归属的工具**（`Tool.owner`，由注册面按受信清单盖章）。没有归属的是平台内置
+ *    工具，它们的边界是平台沙箱加工作区守卫，而执行方有自己的沙箱与越界申请；两套并存，模型会挑
+ *    松的那一套。判据不读任何插件标识或工具名。
+ *  - **请求方由端口身份盖章**，进审批卡与两本审计账。
+ *  - **同一会话一次只出一张卡**：与越界申请共用认领上的那条队尾。
+ *  - **归属与代次复核**：认领收回、换绑、插件停用或换代之后，清单为空，调用以取消结算且不执行；
+ *    放行落定后再核一次，不成立即改判取消。
+ *  - **无人值守不提供工具访问**：端口这一层拿不到预先批准对象，也就没有对应的可写集合收窄。
+ *
+ * 平台不为这类调用发工具帧：工具行由认领者自己呈现，审批卡是请求帧，不构成重复。
+ */
+import { randomUUID } from 'node:crypto';
+
+import {
+  beginRun,
+  createToolRuntime,
+  openSessionContext,
+  settleCleanup,
+  toolRuntimeRefusal,
+  type AgentConfig,
+  type InputResponder,
+  type PermissionResponder,
+  type Tool,
+  type ToolRuntime,
+} from '@topos/core';
+import {
+  PluginSessionToolAccessUndeclaredError,
+  type PluginSessionToolAccess,
+  type PluginSessionToolAccessOptions,
+  type PluginSessionToolDescriptor,
+  type PluginSessionToolOutcome,
+} from '@topos/plugin-node-api';
+import type { ActivePluginRunContributions } from '@topos/plugin-runtime';
+
+import { execConfigOf } from './host-command-config.js';
+import { hostPermissionResponder } from './permission-responder.js';
+import {
+  generationActive,
+  type PermissionClaim,
+  type PluginPermissionScope,
+} from './plugin-session-permission.js';
+import { activateScopedPluginRun, toolEnvironmentOf } from './run-assembly.js';
+import { runtimeAccessOf } from './run-driver.js';
+import { runWiringOf } from './run-wiring.js';
+
+/** 认领打开的一份工具运行时；收回认领时关闭。 */
+interface RuntimeEntry {
+  readonly opened: Promise<OpenedRuntime>;
+  close(): void;
+}
+
+interface OpenedRuntime {
+  readonly runtime: ToolRuntime;
+  close(): Promise<void>;
+}
+
+/** 认领记录里与工具访问有关的那一格；由会话控制端口持有。 */
+export interface ToolAccessClaim extends PermissionClaim {
+  /** 本认领打开的工具运行时（按装配选项各一份）；收回认领时逐个关闭。 */
+  readonly toolRuntimes: Map<string, RuntimeEntry>;
+}
+
+export type PluginToolAccessScope = Omit<PluginPermissionScope, 'claim'> & {
+  readonly claim: ToolAccessClaim;
+};
+
+const SANDBOX_MODES = ['read-only', 'workspace-write', 'danger-full-access'] as const;
+
+/** 执行中的工具向用户提问本期不接：内置提问工具对认领者不可见，插件工具的提问恒回不可用。 */
+const NO_INPUT_CHANNEL: InputResponder = async () => ({ outcome: 'unavailable' });
+
+function invalid(field: string): never {
+  throw new TypeError(`会话工具访问的 ${field} 不合法。`);
+}
+
+function validated(options: PluginSessionToolAccessOptions): void {
+  if (typeof options !== 'object' || options === null) {
+    invalid('options');
+  }
+  if (!SANDBOX_MODES.includes(options.sandboxMode)) {
+    invalid('sandboxMode');
+  }
+  const name = options.requester?.name;
+  if (typeof name !== 'string' || name.trim() === '') {
+    invalid('requester');
+  }
+}
+
+function declared(scope: PluginToolAccessScope): boolean {
+  const manifest = scope.host.pluginContributions?.manifestOf(scope.plugin);
+  return manifest?.declares.sessionToolAccess === true;
+}
+
+function descriptorOf(tool: Tool): PluginSessionToolDescriptor {
+  return Object.freeze({
+    name: tool.name,
+    description: tool.description,
+    inputSchema: Object.freeze({ ...tool.inputSchema }),
+    ...(tool.kind === undefined ? {} : { kind: tool.kind }),
+    ...(tool.uiPresentation === undefined ? {} : { presentation: tool.uiPresentation }),
+  });
+}
+
+/** 归属标记是唯一判据：注册面盖过章的才对认领者可见。 */
+function ownedOnly(tools: readonly Tool[]): readonly Tool[] {
+  return tools.filter((tool) => tool.owner !== undefined);
+}
+
+/**
+ * 审批卡挂到认领的队尾：与越界申请、别的工具调用按到达顺序一张一张出。轮到时闸门已经不等了
+ * （超时、撤回）就不出卡——出了也只会是一张没人认的卡。
+ */
+function queued(claim: PermissionClaim, responder: PermissionResponder): PermissionResponder {
+  return (request, context) => {
+    const turn = claim.permissionTail.then(() =>
+      context.withdrawn?.aborted === true
+        ? ({ type: 'permission', decision: 'cancelled' } as const)
+        : responder(request, context),
+    );
+    claim.permissionTail = turn.catch(() => undefined);
+    return turn;
+  };
+}
+
+/** 逐项对应主运行的装配（`run-driver.ts` 的 `startRun`），只是没有模型、没有循环。 */
+async function openRuntime(
+  scope: PluginToolAccessScope,
+  options: PluginSessionToolAccessOptions,
+): Promise<OpenedRuntime> {
+  const { host, plugin, session, claim } = scope;
+  const { sessionId } = session;
+  const workspace = await host.workspaceOf(session.workspaceId);
+  const runId = randomUUID();
+  const sessionCtx = openSessionContext(workspace, { sessionId });
+  const run = beginRun(sessionCtx, { runId });
+  let pluginRun: ActivePluginRunContributions | undefined;
+  const close = (): Promise<void> =>
+    settleCleanup([() => pluginRun?.close(), () => run.dispose(), () => sessionCtx.dispose()], {
+      message: 'Host 会话工具访问的运行层未能完整释放。',
+    });
+  try {
+    const journal = host.journalOf(sessionId, runId);
+    const exec = execConfigOf(host, workspace.scope.root, options.sandboxMode);
+    const submit = { sessionId, sandboxMode: options.sandboxMode };
+    const { wiring, enabledPluginIds, pluginGeneration, writableRootsByMode } = await runWiringOf({
+      host,
+      run,
+      workspace,
+      env: exec.env,
+      submit,
+      journal,
+      ask: NO_INPUT_CHANNEL,
+    });
+    const access = runtimeAccessOf(host, workspace.scope.root, submit, writableRootsByMode);
+    const boundary = access.boundary;
+    const base: Partial<AgentConfig> = {
+      ...wiring,
+      ...toolEnvironmentOf(host, sessionId, options.sandboxMode, exec),
+      ...access,
+      approvalPolicy: host.security.policyFor({
+        workspaceId: session.workspaceId,
+        session: sessionCtx.log,
+        unattended: false,
+        requester: { owner: plugin.id, name: options.requester.name },
+      }),
+      ...(boundary === undefined ? {} : { boundaryForTools: () => boundary }),
+      permission: queued(
+        claim,
+        hostPermissionResponder(host, sessionId, journal, {
+          parked: (id) => claim.asks.add(id),
+        }),
+      ),
+      ask: NO_INPUT_CHANNEL,
+    };
+    pluginRun = await activateScopedPluginRun(
+      host,
+      workspace.workspaceId,
+      sessionId,
+      runId,
+      {
+        run,
+        config: base,
+        environment: host.env,
+        input: NO_INPUT_CHANNEL,
+        // 运行附件自己发的事件照主运行那样转成帧；工具帧不在其中（分发时不给事件出口）。
+        events: (event) => host.emitFrame(sessionId, journal.event(event)),
+      },
+      enabledPluginIds,
+      pluginGeneration,
+    );
+    pluginGeneration.assertCurrent();
+    const attached = pluginRun.config as AgentConfig;
+    const config: AgentConfig = {
+      ...attached,
+      toolFinalizers: [...(attached.toolFinalizers ?? []), ownedOnly],
+    };
+    const runtime = createToolRuntime(run, config);
+    await pluginRun.ready({ tools: runtime.tools }, config);
+    pluginGeneration.assertCurrent();
+    return { runtime, close };
+  } catch (error) {
+    await settleCleanup([close], {
+      primary: error,
+      message: 'Host 会话工具访问装配失败，且运行层未能完整释放。',
+    });
+    throw error;
+  }
+}
+
+function entryOf(
+  scope: PluginToolAccessScope,
+  options: PluginSessionToolAccessOptions,
+): RuntimeEntry {
+  const opened = openRuntime(scope, options);
+  return {
+    opened,
+    close() {
+      // 装到一半也要关：等它装完再释放，装配本身失败的那一支已经自己收过场。
+      void opened.then((one) => one.close()).catch(() => undefined);
+    },
+  };
+}
+
+/** 无人值守：没有工具可列，调用一律按无人可问结算。 */
+const UNATTENDED: PluginSessionToolAccess = Object.freeze({
+  list: async () => [],
+  call: async () => toolRuntimeRefusal('no-channel'),
+});
+
+/** 收回认领时关掉它打开的全部工具运行时。 */
+export function closeToolRuntimes(claim: ToolAccessClaim): void {
+  for (const entry of claim.toolRuntimes.values()) {
+    entry.close();
+  }
+  claim.toolRuntimes.clear();
+}
+
+export function pluginSessionTools(
+  scope: PluginToolAccessScope,
+  options: PluginSessionToolAccessOptions,
+): PluginSessionToolAccess {
+  const { host, plugin, claim } = scope;
+  if (!declared(scope)) {
+    throw new PluginSessionToolAccessUndeclaredError(plugin.id);
+  }
+  validated(options);
+  if (options.unattended === true) {
+    return UNATTENDED;
+  }
+  const { name, product } = options.requester;
+  const requester = { name, ...(product === undefined ? {} : { product }), owner: plugin.id };
+  const key = JSON.stringify([options.sandboxMode, name, product ?? null]);
+  const usable = (): boolean => scope.stillOwned() && generationActive(host, plugin);
+
+  /** 这份认领此刻可用的运行时；认领已收回、换绑或插件这一代不在运行即 `undefined`。 */
+  const runtimeNow = async (): Promise<ToolRuntime | undefined> => {
+    if (!usable()) {
+      return undefined;
+    }
+    let entry = claim.toolRuntimes.get(key);
+    if (entry === undefined) {
+      entry = entryOf(scope, options);
+      claim.toolRuntimes.set(key, entry);
+    }
+    try {
+      const { runtime } = await entry.opened;
+      return usable() ? runtime : undefined;
+    } catch (error) {
+      // 装配失败不留在表里：下一次调用重新装。
+      if (claim.toolRuntimes.get(key) === entry) {
+        claim.toolRuntimes.delete(key);
+      }
+      throw error;
+    }
+  };
+
+  return Object.freeze({
+    async list(): Promise<readonly PluginSessionToolDescriptor[]> {
+      const runtime = await runtimeNow();
+      return runtime === undefined ? [] : runtime.tools.map(descriptorOf);
+    },
+    async call(toolName, input, callOptions): Promise<PluginSessionToolOutcome> {
+      if (typeof callOptions?.callId !== 'string' || callOptions.callId.trim() === '') {
+        invalid('callId');
+      }
+      const runtime = await runtimeNow();
+      if (runtime === undefined) {
+        return toolRuntimeRefusal('cancelled');
+      }
+      // 停止与收回认领中止的是认领上的那个信号；与调用方自己的撤回合并。
+      const signal = AbortSignal.any([callOptions.signal, claim.permissions.signal]);
+      const outcome = await runtime.call(
+        { callId: callOptions.callId, name: toolName, input },
+        { signal, requester, revalidate: () => !signal.aborted && usable() },
+      );
+      if (outcome.approval !== undefined) {
+        claim.asks.delete(outcome.approval.approvalId);
+      }
+      return { status: outcome.status, result: outcome.result };
+    },
+  } satisfies PluginSessionToolAccess);
+}

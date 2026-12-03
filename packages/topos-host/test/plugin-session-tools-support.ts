@@ -1,0 +1,233 @@
+/**
+ * 会话工具访问用例的中性夹具：三个示例插件，平台一个都不认识。
+ *
+ * - 甲：认领会话输入，清单声明了会话工具访问；
+ * - 乙：贡献两件示例工具（一件有外部副作用、要审批；一件只读、执行中一直等到被取消）；
+ * - 丙：认领会话输入，清单**没有**声明会话工具访问。
+ */
+import { vi, expect } from 'vitest';
+
+import type { PermissionRequest, SecurityAuditEvent, Tool, ToolResult } from '@topos/core';
+import {
+  sessionInputContribution,
+  type PluginIdentity,
+  type PluginLifecycleContribution,
+  type PluginSessionControl,
+  type PluginSessionToolAccessOptions,
+} from '@topos/plugin-node-api';
+import { createPluginContributionRegistry } from '@topos/plugin-runtime';
+
+import type { ToposHost } from '@/host.js';
+
+import { provisionModel } from '@test/support.js';
+import { syntheticPluginCatalog, syntheticPluginManifest } from '@test/synthetic-plugin.js';
+
+export const CLAIMER: PluginIdentity = {
+  id: '@fixture/claimer-a',
+  version: '0.0.1',
+  generation: 1,
+};
+export const PROVIDER: PluginIdentity = {
+  id: '@fixture/provider-b',
+  version: '0.0.1',
+  generation: 1,
+};
+export const UNDECLARED: PluginIdentity = {
+  id: '@fixture/claimer-c',
+  version: '0.0.1',
+  generation: 1,
+};
+export const PROVIDER_KEY = 'provider-b';
+export const SESSION = { sessionId: 's1', workspaceId: 'w1' };
+export const ACCESS: PluginSessionToolAccessOptions = {
+  sandboxMode: 'workspace-write',
+  requester: { name: '示例执行方甲', product: 'seed-a' },
+};
+export const GATED_TOOL = 'example_b';
+export const WAITING_TOOL = 'example_wait';
+const SCHEMA = {
+  type: 'object',
+  properties: { q: { type: 'string' } },
+} as const;
+
+function claimerManifest(plugin: PluginIdentity, declared: boolean) {
+  return syntheticPluginManifest({
+    id: plugin.id,
+    key: plugin.id.split('/')[1]!,
+    protocol: '1.16',
+    lifecycles: [{ id: 'main' }],
+    declares: {
+      sessionInputs: [{ id: 'main' }],
+      ...(declared ? { sessionToolAccess: true } : {}),
+    },
+  });
+}
+
+export interface ToolAccessFixture {
+  readonly registry: ReturnType<typeof createPluginContributionRegistry>;
+  readonly catalog: ReturnType<typeof syntheticPluginCatalog>;
+  readonly controls: Map<string, PluginSessionControl>;
+  /** 示例工具乙收到的入参，按执行顺序。 */
+  readonly executed: unknown[];
+  /** 等待型工具开始执行的次数。 */
+  readonly waiting: { started: number };
+  /** 甲的运行作用域开关次数（每开一份工具运行时开一次）。 */
+  readonly runScopes: { opened: number; closed: number };
+  /** 下一句由谁认领；缺省是甲。 */
+  claimBy(plugin: PluginIdentity): void;
+  /** 认领者 `start` 里要做的事。 */
+  onStart(run: () => void): void;
+}
+
+function providerTools(fixture: Pick<ToolAccessFixture, 'executed' | 'waiting'>): Tool[] {
+  return [
+    {
+      name: GATED_TOOL,
+      description: '示例工具乙',
+      inputSchema: SCHEMA,
+      security: { effect: 'external' },
+      execute: async (input): Promise<ToolResult> => {
+        fixture.executed.push(input);
+        return { ok: true, output: '完成' };
+      },
+    },
+    {
+      name: WAITING_TOOL,
+      description: '示例工具丙',
+      inputSchema: SCHEMA,
+      security: { effect: 'read' },
+      execute: (_input, context): Promise<ToolResult> => {
+        fixture.waiting.started += 1;
+        return new Promise((resolve) => {
+          context.signal?.addEventListener('abort', () => resolve({ ok: false, output: '' }), {
+            once: true,
+          });
+        });
+      },
+    },
+  ];
+}
+
+export async function toolAccessFixture(
+  options: { readonly provider?: boolean } = {},
+): Promise<ToolAccessFixture> {
+  const registry = createPluginContributionRegistry();
+  const controls = new Map<string, PluginSessionControl>();
+  let claimant = CLAIMER.id;
+  let start: () => void = () => undefined;
+  const fixture: ToolAccessFixture = {
+    registry,
+    catalog: [],
+    controls,
+    executed: [],
+    waiting: { started: 0 },
+    runScopes: { opened: 0, closed: 0 },
+    claimBy: (plugin) => {
+      claimant = plugin.id;
+    },
+    onStart: (run) => {
+      start = run;
+    },
+  };
+  const manifests = [claimerManifest(CLAIMER, true), claimerManifest(UNDECLARED, false)];
+  for (const [index, plugin] of [CLAIMER, UNDECLARED].entries()) {
+    const lifecycle: PluginLifecycleContribution = {
+      openUser(context) {
+        if (context.sessionControl !== undefined) {
+          controls.set(plugin.id, context.sessionControl);
+        }
+        return { close() {} };
+      },
+      openRun() {
+        const counted = plugin.id === CLAIMER.id ? 1 : 0;
+        fixture.runScopes.opened += counted;
+        return {
+          close() {
+            fixture.runScopes.closed += counted;
+          },
+        };
+      },
+    };
+    registry.beginActivation(plugin, manifests[index]);
+    registry.register(plugin, 'lifecycle', 'main', lifecycle);
+    registry.register(
+      plugin,
+      'session-input',
+      'main',
+      sessionInputContribution({
+        claim: async () =>
+          claimant === plugin.id
+            ? { kind: 'claimed', start: () => start() }
+            : { kind: 'unclaimed' },
+      }),
+    );
+    await registry.completeActivation(plugin);
+  }
+  if (options.provider !== false) {
+    const manifest = syntheticPluginManifest({
+      id: PROVIDER.id,
+      key: PROVIDER_KEY,
+      tools: [{ id: GATED_TOOL }, { id: WAITING_TOOL }],
+    });
+    manifests.push(manifest);
+    const toolExtension = () => providerTools(fixture);
+    registry.beginActivation(PROVIDER, manifest);
+    for (const [index, id] of [GATED_TOOL, WAITING_TOOL].entries()) {
+      registry.register(PROVIDER, 'tool', id, { toolExtension }, manifest.declares.tools[index]);
+    }
+    await registry.completeActivation(PROVIDER);
+  }
+  return Object.assign(fixture, { catalog: syntheticPluginCatalog(manifests) });
+}
+
+/** 建工作区与会话，并让当前认领者认领一句；之后会话控制端口上的调用都在认领中。 */
+export async function claimed(host: ToposHost, fixture: ToolAccessFixture, by = CLAIMER) {
+  await host.createWorkspace('w1', 'w1');
+  host.selectWorkspace('w1');
+  await provisionModel(host);
+  await host.createSession('s1', 'w1');
+  fixture.claimBy(by);
+  await host.submit('s1', '交给认领者', 'workspace-write');
+  return fixture.controls.get(by.id)!;
+}
+
+export function hostOptions(fixture: ToolAccessFixture) {
+  return { pluginContributions: fixture.registry, pluginCatalog: fixture.catalog };
+}
+
+export function pending(host: ToposHost): readonly PermissionRequest[] {
+  return host.requests
+    .list('s1')
+    .flatMap(({ request }) => (request.type === 'permission' ? [request] : []));
+}
+
+export async function parked(host: ToposHost, count = 1) {
+  await vi.waitFor(() => expect(host.requests.list('s1')).toHaveLength(count));
+  return host.requests.list('s1');
+}
+
+/** 选卡上第一个满足条件的允许候选；缺省是「允许一次」。 */
+export function allow(
+  host: ToposHost,
+  id: string,
+  pick: (candidate: NonNullable<PermissionRequest['candidates']>[number]) => boolean = (one) =>
+    one.scope === 'call',
+): boolean {
+  const request = host.requests.get(id)?.request as PermissionRequest | undefined;
+  const candidate = request?.candidates?.find((one) => one.action === 'allow' && pick(one));
+  return host.answerRequest('s1', id, {
+    type: 'permission',
+    decision: 'allowed-once',
+    candidateId: candidate?.id ?? 'missing',
+  });
+}
+
+export async function auditOf(host: ToposHost): Promise<readonly SecurityAuditEvent[]> {
+  return [...(await host.security.audit.query()).items].sort((a, b) => a.at - b.at);
+}
+
+const never = new AbortController().signal;
+
+export function callOptions(callId: string, signal: AbortSignal = never) {
+  return { callId, signal };
+}
