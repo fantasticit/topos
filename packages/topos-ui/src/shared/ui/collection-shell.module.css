@@ -267,6 +267,54 @@
   padding-inline: 16px;
 }
 
+/* 超窄窗口按相同的顺序摆放两页的操作，主操作共用正文右边线。 */
+@container catalog-list (inline-size < 248px) {
+  .shell[data-frame='catalog'] .tools > :has(> .search) {
+    flex-basis: 100%;
+  }
+
+  .catalogActions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: end;
+  }
+
+  .catalogActions > *,
+  .catalogActions :global(.ant-btn) {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .catalogActions :global(.ant-btn) {
+    gap: min(8px, 4cqi);
+    padding-inline: min(16px, 4cqi);
+  }
+
+  .shell[data-frame='catalog'] .tabBar {
+    flex-wrap: nowrap;
+  }
+
+  .shell[data-frame='catalog'] .tabActions {
+    max-inline-size: 60%;
+  }
+
+  .shell[data-frame='catalog'] .tabActions > *,
+  .shell[data-frame='catalog'] .tabActions :global(.ant-select) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+}
+
+@container catalog-list (inline-size < 112px) {
+  .toolbar > [data-kind='segment'] :global(.ant-segmented-item-label) {
+    padding-inline: 8px;
+  }
+
+  .catalogActions :global(.ant-btn-icon) {
+    display: none;
+  }
+}
+
 .shell[data-frame='catalog'] .scopeActions {
   max-width: 100%;
 }

@@ -161,7 +161,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           onChange: setTab,
         }}
         actions={
-          <div className={styles.actions}>
+          <>
             <ActionButton
               emphasis="secondary"
               icon={<UploadSimple size={16} />}
@@ -225,7 +225,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                 添加插件 <CaretDown size={14} />
               </ActionButton>
             </AnchoredMenu>
-          </div>
+          </>
         }
         tabActions={
           <div className={styles.actions}>
