@@ -323,7 +323,7 @@ export class ClaudeSessions {
     const active: ActiveTurn = {
       delivery,
       events: new ClaudeEvents(
-        resume === undefined ? {} : { sessionId: resume },
+        { ...(resume === undefined ? {} : { sessionId: resume }), signal: turn.signal },
         delivery,
         bridgedToolsOf(tools),
       ),

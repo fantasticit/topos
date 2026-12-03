@@ -253,8 +253,16 @@ export function claudeBlockEvent(
   };
 }
 
-/** `user` 消息里的工具结果逐个定形为工具结束；一个都没有就交回 `undefined`。 */
-export function claudeUserEvents(raw: Record<string, unknown>): ProviderToolEvent[] | undefined {
+/**
+ * `user` 消息里的工具结果逐个定形为工具结束；一个都没有就交回 `undefined`。
+ *
+ * `interrupted(callId)` 为真的失败结果按取消定形、不带输出：这一轮已被用户停止时，程序会给还没
+ * 结束的调用合成一份失败结果，那段文字说的不是实际发生的事。调用方只对桥接工具这样判。
+ */
+export function claudeUserEvents(
+  raw: Record<string, unknown>,
+  interrupted: (callId: string) => boolean = () => false,
+): ProviderToolEvent[] | undefined {
   if (raw.type !== 'user') {
     return undefined;
   }
@@ -265,13 +273,19 @@ export function claudeUserEvents(raw: Record<string, unknown>): ProviderToolEven
   if (results.length === 0) {
     return undefined;
   }
-  return results.map((block) => ({
-    kind: 'tool',
-    phase: 'end',
-    callId: String(block.tool_use_id),
-    status: block.is_error === true ? 'error' : 'ok',
-    output: contentText(block.content),
-  }));
+  return results.map((block) => {
+    const callId = String(block.tool_use_id);
+    if (block.is_error === true && interrupted(callId)) {
+      return { kind: 'tool', phase: 'end', callId, status: 'cancelled', output: '' };
+    }
+    return {
+      kind: 'tool',
+      phase: 'end',
+      callId,
+      status: block.is_error === true ? 'error' : 'ok',
+      output: contentText(block.content),
+    };
+  });
 }
 
 /** 只有程序报出的数是非负安全整数才转交；说不准即缺席。 */

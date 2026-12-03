@@ -224,3 +224,46 @@ describe('呈现：开始事件自带的展示信息', () => {
     ]);
   });
 });
+
+describe('Claude：桥接工具的失败结果', () => {
+  /** 一次桥接调用收到失败结果；`stopBefore` 决定结果到达前这一轮是否已被停止。 */
+  async function failedEnd(stopBefore: boolean) {
+    const controller = new AbortController();
+    const events = await deliver((delivery) => {
+      const claude = new ClaudeEvents({ signal: controller.signal }, delivery, BRIDGED);
+      claude.receive({
+        type: 'assistant',
+        message: {
+          id: 'm1',
+          content: [
+            { type: 'tool_use', id: 'toolu-1', name: claudeBridgedName('page_open'), input: {} },
+          ],
+        },
+      });
+      if (stopBefore) {
+        controller.abort();
+      }
+      claude.receive({
+        type: 'user',
+        message: {
+          content: [
+            { type: 'tool_result', tool_use_id: 'toolu-1', is_error: true, content: 'reported' },
+          ],
+        },
+      });
+    });
+    return events.filter((event) => event.kind === 'tool' && event.phase === 'end');
+  }
+
+  it('这一轮没有被停止：工具自己的失败照旧按失败收场，带它报的正文', async () => {
+    expect(await failedEnd(false)).toEqual([
+      { kind: 'tool', phase: 'end', callId: 'toolu-1', status: 'error', output: 'reported' },
+    ]);
+  });
+
+  it('这一轮已被停止：按取消收场，不带正文', async () => {
+    expect(await failedEnd(true)).toEqual([
+      { kind: 'tool', phase: 'end', callId: 'toolu-1', status: 'cancelled', output: '' },
+    ]);
+  });
+});

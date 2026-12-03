@@ -255,6 +255,57 @@ describe('Claude Code 引擎会话：程序调用桥接工具', () => {
     await adapter.dispose?.();
   });
 
+  it('调用停着时用户停止：桥接工具行按取消收场，不采用程序在中断时合成的失败结果；程序自带的工具照旧', async () => {
+    const synthesized = 'synthesized-on-interrupt';
+    const toolResult = (id: string) => ({
+      type: 'tool_result',
+      tool_use_id: id,
+      is_error: true,
+      content: synthesized,
+    });
+    const cli = fakeClaudeCli({
+      onUser: (process) => {
+        process.send({
+          type: 'assistant',
+          message: {
+            id: 'msg-own',
+            role: 'assistant',
+            content: [{ type: 'tool_use', id: 'toolu_B', name: 'Bash', input: { command: 'pwd' } }],
+          },
+          parent_tool_use_id: null,
+          session_id: SESSION,
+        });
+        void callBridged(process, 'toolu_A', 'page_open');
+      },
+      onControl: (process, request) => {
+        if (request.subtype === 'interrupt') {
+          process.send({
+            type: 'user',
+            message: { role: 'user', content: [toolResult('toolu_A'), toolResult('toolu_B')] },
+            parent_tool_use_id: null,
+            session_id: SESSION,
+          });
+          queueMicrotask(() => process.send(resultMessage(SESSION, 'error_during_execution')));
+        }
+        return undefined;
+      },
+    });
+    const port = fakeToolsPort([PAGE], () => new Promise(() => undefined));
+    const controller = new AbortController();
+    const adapter = createClaudeAdapter(cli, {});
+    const turn = engineTurn({ tools: port, signal: controller.signal });
+    const running = adapter.run(turn);
+    await vi.waitFor(() => expect(port.calls).toHaveLength(1));
+    controller.abort();
+    expect((await running).status).toBe('cancelled');
+    await adapter.dispose?.();
+    const ends = turn.events.filter((event) => event.kind === 'tool' && event.phase === 'end');
+    expect(ends).toEqual([
+      { kind: 'tool', phase: 'end', callId: 'toolu_A', status: 'cancelled', output: '' },
+      { kind: 'tool', phase: 'end', callId: 'toolu_B', status: 'error', output: synthesized },
+    ]);
+  });
+
   it('挂了桥且经宿主询问的一轮失败：失败详情里没有 SDK 对放行名单打的那条告警', async () => {
     const cli = fakeClaudeCli({
       onUser: (process) => {

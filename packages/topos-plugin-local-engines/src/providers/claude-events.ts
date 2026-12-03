@@ -9,7 +9,7 @@ import { claudeUsage } from './usage.js';
 import type { ProviderResult, ProviderTurn, ProviderUsage } from '../ports.js';
 import { EventDelivery, record } from './shared.js';
 import { claudeBlockEvent, claudeUserEvents } from './engine-events.js';
-import { NO_BRIDGED_TOOLS, type BridgedTools } from './tool-bridge.js';
+import { bridgedClaudeTool, NO_BRIDGED_TOOLS, type BridgedTools } from './tool-bridge.js';
 
 /** stream-json 行的解析；工具与公开思考在这里直接定形（`engine-events.ts`）。 */
 export class ClaudeEvents {
@@ -29,13 +29,20 @@ export class ClaudeEvents {
   private partial = '';
   private messageId: string | undefined;
   private readonly messages = new Set<string>();
-  /** `bridged` 是这一轮的桥接工具查找表（`tool-bridge.ts`）；这一轮没挂工具服务即缺省的空表。 */
+  /** 这一轮里已开始的桥接工具调用；停止后它们的失败结果按取消定形。 */
+  private readonly bridgedCalls = new Set<string>();
+  private readonly stopped: AbortSignal | undefined;
+  /**
+   * `bridged` 是这一轮的桥接工具查找表（`tool-bridge.ts`）；这一轮没挂工具服务即缺省的空表。
+   * `turn.signal` 是这一轮的停止信号；不给即从不按停止处理。
+   */
   public constructor(
-    turn: Pick<ProviderTurn, 'sessionId'>,
+    turn: Pick<ProviderTurn, 'sessionId'> & { readonly signal?: AbortSignal },
     private readonly delivery: EventDelivery,
     private readonly bridged: BridgedTools = NO_BRIDGED_TOOLS,
   ) {
     this.sessionId = turn.sessionId;
+    this.stopped = turn.signal;
   }
 
   public receive(raw: unknown): void {
@@ -69,7 +76,9 @@ export class ClaudeEvents {
         this.error = JSON.stringify(value.errors ?? value.result ?? value.subtype);
       }
     } else {
-      for (const event of claudeUserEvents(value) ?? [
+      const interrupted = (callId: string): boolean =>
+        this.stopped?.aborted === true && this.bridgedCalls.has(callId);
+      for (const event of claudeUserEvents(value, interrupted) ?? [
         { kind: 'observation' as const, data: raw },
       ]) {
         this.delivery.emit(event);
@@ -162,6 +171,9 @@ export class ClaudeEvents {
       }
       if (key) {
         this.messages.add(key);
+      }
+      if (typeof block.id === 'string' && bridgedClaudeTool(String(block.name)) !== undefined) {
+        this.bridgedCalls.add(block.id);
       }
       this.delivery.emit(
         claudeBlockEvent(block, this.bridged) ?? { kind: 'observation', data: block },
