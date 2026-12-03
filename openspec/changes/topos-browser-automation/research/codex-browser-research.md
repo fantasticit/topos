@@ -184,7 +184,7 @@ Chrome 插件还补了一句：
 
 ### 3.3 app-server 协议 [已核实]
 
-用 `codex app-server generate-ts --experimental` 生成到 `/private/tmp/claude-501/-Users-custw-Documents-code-topos/cfd7263d-424b-4e0d-8aa6-acdf0191d43d/scratchpad/codex-schema/ts`。
+用 `codex app-server generate-ts --experimental` 生成到 `<scratch>/codex-schema/ts`。
 
 - **没有任何浏览器或 computer use 专用的方法、通知或条目类型。** 客户端请求里没有 `browser/*`、`computerUse/*`；`ThreadItem` 的类型只有 `agentMessage`、`commandExecution`、`fileChange`、`mcpToolCall`、`dynamicToolCall`、`webSearch`、`imageView`、`imageGeneration`、`reasoning`、`plan` 等。
 - 浏览器操作在协议里的样子就是普通的 **`mcpToolCall`**（server = `node_repl` 或 `cua_repl`，tool = `js`，参数是一段 JS 和一个 `title`）。
@@ -225,7 +225,7 @@ Chrome 插件还补了一句：
 
 ### 4.4 Topos 现状里一个需要马上知道的事实
 
-- Topos 启动 Codex 的参数只有 `['app-server']`，没有任何 `-c` 覆盖，用的是用户默认的 `~/.codex`（`/Users/custw/Documents/code/topos/packages/topos-plugin-local-engines/src/providers/codex-host.ts:237`、`codex.ts:79`）。[已核实]
+- Topos 启动 Codex 的参数只有 `['app-server']`，没有任何 `-c` 覆盖，用的是用户默认的 `~/.codex`（`packages/topos-plugin-local-engines/src/providers/codex-host.ts:237`、`codex.ts:79`）。[已核实]
 - 线程参数里的 `config` 只覆盖了 `sandbox_workspace_write`（`codex-params.ts`）。[已核实]
 - Topos 对「扩展服务征询」一律直接拒绝、不出卡（`codex-permission.ts` 文件头注释）。[已核实]
 - 握手声明 `experimentalApi: false`（`codex-params.ts:20`）。[已核实]

@@ -2,8 +2,8 @@
 
 ## 版本说明（以最新版为准）
 
-- **权威来源**：https://github.com/makecindy/cindy ，最新提交 `60d74021b666870e35fdac8d9b712353199e6b8b`（2026-12-03 09:52 +0800）。浅克隆在 `/private/tmp/claude-501/-Users-custw-Documents-code-topos/cfd7263d-424b-4e0d-8aa6-acdf0191d43d/scratchpad/cindy-latest`。
-- **旧快照**：`d0d6a9d3`，即 `/tmp/topos-cindy-ux-reference`。第 1–6 节最初是在旧快照上写的。
+- **权威来源**：https://github.com/makecindy/cindy ，最新提交 `60d74021b666870e35fdac8d9b712353199e6b8b`（2026-12-03 09:52 +0800）。浅克隆在 `<scratch>/cindy-latest`。
+- **旧快照**：`d0d6a9d3`，即 `<tmp>/topos-cindy-ux-reference`。第 1–6 节最初是在旧快照上写的。
 - 我逐个比对了以下文件在两个版本间的差异：
   - **完全没变**：server.ts、providers.ts、codexEnvironment.ts、plugins/types.ts、plugin-registry.ts、browser-backend-settings-store.ts，以及 external-chrome-backend / router / controller / health-service、ComputerUseSection.tsx、BrowserBackendSubsection.tsx、MAINTAINING.md。下文对这些文件引用的行号两版通用。
   - **有实质变化，以 `60d74021` 为准**：
@@ -17,8 +17,8 @@
 
 源码：Cindy 提交 `d0d6a9d3`（Apache-2.0），关键结论已经在 `60d74021` 上复核。
 
-**取证说明**：`/tmp/topos-cindy-ux-reference` 的工作区已被系统清理，只剩约 60 个文件和 `.git/objects/pack`（HEAD、refs 也没了）。本次用 alternates 指向这份 pack 建了一个临时裸库，再用 `git archive d0d6a9d3 <路径>` 把相关目录导出到
-`/private/tmp/claude-501/-Users-custw-Documents-code-topos/cfd7263d-424b-4e0d-8aa6-acdf0191d43d/scratchpad/cindy-src/`。
+**取证说明**：`<tmp>/topos-cindy-ux-reference` 的工作区已被系统清理，只剩约 60 个文件和 `.git/objects/pack`（HEAD、refs 也没了）。本次用 alternates 指向这份 pack 建了一个临时裸库，再用 `git archive d0d6a9d3 <路径>` 把相关目录导出到
+`<scratch>/cindy-src/`。
 下文路径都相对 Cindy 仓库根目录，行号以该提交为准。
 
 ---

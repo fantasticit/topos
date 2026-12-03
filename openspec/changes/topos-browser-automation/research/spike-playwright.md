@@ -44,8 +44,8 @@ true
 ### 该 profile 全部 7 个进程的 TCP 监听（lsof -iTCP -sTCP:LISTEN）
 (空：没有任何监听端口)
 ### 主进程 fd 0-4（调试管道在 fd 3 与 fd 4）
-Google    53265 custw    3u  unix 0x27bf604a4e55e8ce      0t0            ->0x3c845c5b9ea306e7
-Google    53265 custw    4u  unix 0x87c753dec3d00586      0t0            ->0x9341c405fd9b4f89
+Google    53265 <user>   3u  unix 0x27bf604a4e55e8ce      0t0            ->0x3c845c5b9ea306e7
+Google    53265 <user>   4u  unix 0x87c753dec3d00586      0t0            ->0x9341c405fd9b4f89
 ### DevToolsActivePort 文件是否存在
 false
 ```
@@ -55,7 +55,7 @@ fd 3 与 fd 4 是 Node 给子进程建的匿名本地套接字对，没有文件
 对照组（`p2b-port-mode.mjs`，自己启动 Chrome 加 `--remote-debugging-port=0`）：
 
 ```
-Google    82382 custw   60u  IPv4 0x68fc94f54a1e58de      0t0  TCP 127.0.0.1:57602 (LISTEN)
+Google    82382 <user>  60u  IPv4 0x68fc94f54a1e58de      0t0  TCP 127.0.0.1:57602 (LISTEN)
 ```
 
 ## 2. 剔除自动化标志 —— 部分成立

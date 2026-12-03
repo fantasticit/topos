@@ -7,7 +7,7 @@
 | 项           | 值                                                                                                                         |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | Cindy 最新版 | `60d74021b666870e35fdac8d9b712353199e6b8b`（浅克隆在 scratchpad 的 `cindy-latest`）                                        |
-| Cindy 旧快照 | `d0d6a9d3`。`/tmp/topos-cindy-ux-reference` 工作区已被系统清理到只剩约 60 个文件，子代理改从其 git pack 只读取证           |
+| Cindy 旧快照 | `d0d6a9d3`。`<tmp>/topos-cindy-ux-reference` 工作区已被系统清理到只剩约 60 个文件，子代理改从其 git pack 只读取证          |
 | Topos        | worktree `topos-worktrees/fix-plugin-toggle-scroll`，HEAD `fcd409569`                                                      |
 | 许可         | Cindy 根 `package.json` 为 Apache-2.0，`claude-agent-sdk` 为 Anthropic 商业条款（Topos 已作为依赖引入 0.3.333，未 vendor） |
 

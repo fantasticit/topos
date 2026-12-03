@@ -27,10 +27,10 @@ const UNAVAILABLE_LINES: Readonly<Record<Unavailable, string>> = {
   'cannot-run': '浏览器无法启动',
 };
 
-/** 状态行的那一句。可用时沿用旧页的写法：拿得到版本才带版本。 */
+/** 状态行的那一句。可用时是「设置·程序·已检测到」（4）；拿得到版本才带版本。 */
 export function statusLineOf(status: BrowserStatus): string {
   if (status.available) {
-    return `已找到 ${status.name}${status.version === undefined ? '' : ` ${status.version}`}`;
+    return `已检测到 ${status.name}${status.version === undefined ? '' : ` ${status.version}`}`;
   }
   return UNAVAILABLE_LINES[status.reason];
 }
