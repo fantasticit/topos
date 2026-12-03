@@ -117,6 +117,13 @@ describe('插件清单与注册', () => {
     expect(tool?.security).toMatchObject({ effect: 'external' });
     expect(tool?.security?.networkAccess).toBeUndefined();
   });
+
+  it('清单为这件工具声明了对会话工具访问开放：不声明的话，由别的插件执行的会话里用不到它', async () => {
+    const { manifest } = await activated();
+    expect(manifest.declares.tools.map((tool) => [tool.id, tool.sessionAccess])).toEqual([
+      ['browser_automation', true],
+    ]);
+  });
 });
 
 describe('用户作用域与浏览器的寿命', () => {
