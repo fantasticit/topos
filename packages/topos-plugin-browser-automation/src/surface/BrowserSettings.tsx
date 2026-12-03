@@ -121,7 +121,7 @@ export function BrowserSettings({ client }: { client: PluginSurfaceClient }) {
       )}
       {/* 清除失败只在入口还在时提示：浏览器不可用后入口随卡消失，这句也不再成立。 */}
       {clearFailed && view?.status.available === true ? (
-        <div className="ba-alert" role="alert" data-browser-wipe-failed>
+        <div className="ba-alert ba-alert-marked" role="alert" data-browser-wipe-failed>
           <TriangleAlert className="ba-alert-glyph" size={16} aria-hidden="true" />
           <span>{CLEAR_FAILED}</span>
         </div>

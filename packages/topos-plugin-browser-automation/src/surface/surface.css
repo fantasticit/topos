@@ -18,9 +18,13 @@
   overflow-wrap: anywhere;
 }
 
-/* 清除失败：句首一个警示图标，形状与文字各自表达失败，颜色只是第三重。 */
+/* 清除失败：句首一个警示图标，只有图标用危险色，文字用正文色；形状与文字各自表达失败。 */
+.ba-alert.ba-alert-marked {
+  color: hsl(var(--foreground));
+}
 .ba-alert-glyph {
   flex: none;
+  color: hsl(var(--danger));
 }
 
 /* 状态行：不可用时句首一个叹号图标，形状与文字各自表达状态，颜色只是第三重。 */
