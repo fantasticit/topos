@@ -248,18 +248,18 @@
 
 .catalogActions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  max-width: 100%;
+  max-width: min(100%, 400px);
   margin-inline-start: auto;
 }
 
-/* 两页共用换行宽度，切换目录时页签跟随同一行布局。 */
-@container catalog-list (inline-size < 512px) {
+/* 单行给切换、搜索和操作组预留空间，窄窗为两页共用第二行。 */
+@container catalog-list (inline-size < 640px) {
   .catalogActions {
     flex-basis: 100%;
+    max-width: 100%;
   }
 }
 
@@ -268,7 +268,6 @@
 }
 
 .shell[data-frame='catalog'] .scopeActions {
-  flex-wrap: wrap;
   max-width: 100%;
 }
 
