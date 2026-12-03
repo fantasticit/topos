@@ -182,6 +182,12 @@ export interface ToolResult {
   readonly exitCode?: number | null | undefined;
   /** 附件以定位符进入日志；只有 `modelVisible` 的那些进模型历史。 */
   readonly attachments?: readonly ToolAttachmentRef[] | undefined;
+  /**
+   * 这次调用因用户当场取消而没有完成。只在 `ok === false` 时有意义：结局记 `cancelled`，
+   * 不做失败分类、不计失败预算，正文照常交还模型，这一轮继续——与用户在审批卡上取消同一语义。
+   * 成功结果带它仍是成功。
+   */
+  readonly cancelled?: true | undefined;
 }
 
 /** 内置工具参数模式。保持封闭，避免 `requred` 一类拼写错误静默通过类型检查。 */
