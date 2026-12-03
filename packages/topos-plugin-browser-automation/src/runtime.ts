@@ -5,8 +5,8 @@
  * - 资料目录：在本插件的用户数据目录之下，每个用户一份；设置（浏览器程序路径）也在那里。
  * - 浏览器程序：设置里填了就只认它，否则自动查找。判据与就绪自报是同一个侦测器。
  *
- * 内核按用户记在 `browserKernels`，创建时取到的程序路径用到它关闭为止；改了设置要等
- * 浏览器关闭后才换成新路径。
+ * 内核按用户记在 `browserKernels`，连同它用的程序路径。每次取用都按此刻生效的路径去取：
+ * 路径没变沿用同一个内核，变了（改了设置、重新检测到别的浏览器）就关掉原来的浏览器另建。
  */
 import path from 'node:path';
 import type { ProcessContext, ToolExtension } from '@topos/core';
@@ -70,7 +70,7 @@ export async function kernelFor(
   if (!status.available) {
     return { unavailable: status.reason };
   }
-  const kernel = deps.kernels.acquire(userId, () =>
+  const kernel = await deps.kernels.acquire(userId, status.executable, () =>
     deps.createKernel({
       executable: status.executable,
       profileDir: path.join(dataDirOf(runtime, userId), 'profile'),

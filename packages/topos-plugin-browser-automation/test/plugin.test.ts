@@ -125,8 +125,8 @@ describe('用户作用域与浏览器的寿命', () => {
     const lifecycle = lifecycles[0]?.[2] as PluginLifecycleContribution;
     const mine = await runningKernel();
     const theirs = await runningKernel();
-    browserKernels.acquire('user-one', () => mine.kernel);
-    browserKernels.acquire('user-two', () => theirs.kernel);
+    await browserKernels.acquire('user-one', '/a/chrome', () => mine.kernel);
+    await browserKernels.acquire('user-two', '/a/chrome', () => theirs.kernel);
     const { context, listeners } = scopeOf('user', 'user-one');
     await lifecycle.openUser?.(context);
     expect(listeners.size).toBe(1);
@@ -140,7 +140,7 @@ describe('用户作用域与浏览器的寿命', () => {
     const { lifecycles } = await activated();
     const lifecycle = lifecycles[0]?.[2] as PluginLifecycleContribution;
     const mine = await runningKernel();
-    browserKernels.acquire('user-three', () => mine.kernel);
+    await browserKernels.acquire('user-three', '/a/chrome', () => mine.kernel);
     const { context, listeners } = scopeOf('user', 'user-three');
     const resource = await lifecycle.openUser?.(context);
     await resource?.close();
@@ -154,7 +154,7 @@ describe('会话作用域与标签页的寿命', () => {
   async function twoSessions(userId: string) {
     const launcher = fakeLauncher();
     const kernel = createBrowserKernel({ launch: launcher.launch });
-    browserKernels.acquire(userId, () => kernel);
+    await browserKernels.acquire(userId, '/a/chrome', () => kernel);
     const ending = await kernel.open('session-ending', URL_A);
     const staying = await kernel.open('session-staying', URL_A);
     sessionSites.observe('session-ending', ending.tab);

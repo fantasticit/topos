@@ -200,10 +200,38 @@ describe('打开浏览器', () => {
   it('与工具共用同一份内核登记：已有内核时不另建', async () => {
     const { call, launcher, created, kernels } = harness([CHROME]);
     const existing = createBrowserKernel({ launch: launcher.launch });
-    kernels.acquire('u1', () => existing);
+    await kernels.acquire('u1', CHROME, () => existing);
     await call(SETTINGS_OPEN);
     expect(created).toHaveLength(0);
     expect(existing.isRunning()).toBe(true);
+  });
+
+  it('保存了另一个浏览器程序：下一次打开关掉原来的浏览器，用新程序启动', async () => {
+    const { call, launcher, created } = harness([CHROME, '/opt/b/chrome']);
+    await call(SETTINGS_OPEN);
+    await call(SETTINGS_SAVE, { expectedRevision: 0, executable: '/opt/b/chrome' });
+    await call(SETTINGS_OPEN);
+    expect(created.map((input) => input.executable)).toEqual([CHROME, '/opt/b/chrome']);
+    expect(launcher.launches).toBe(2);
+    expect(launcher.browsers[0]?.closeCalls).toBe(1);
+    expect(launcher.browsers[1]).toMatchObject({ showCalls: 1, closeCalls: 0 });
+    // 清空路径回到自动查找，生效的程序又变了，同样要换。
+    await call(SETTINGS_SAVE, { expectedRevision: 1, executable: '' });
+    await call(SETTINGS_OPEN);
+    expect(created.map((input) => input.executable)).toEqual([CHROME, '/opt/b/chrome', CHROME]);
+    expect(launcher.browsers[1]?.closeCalls).toBe(1);
+  });
+
+  it('保存或重新检测后生效的程序没变：浏览器不关，沿用同一个内核', async () => {
+    const { call, launcher, created } = harness([CHROME]);
+    await call(SETTINGS_OPEN);
+    // 手填的路径与自动找到的是同一个程序。
+    await call(SETTINGS_SAVE, { expectedRevision: 0, executable: CHROME });
+    await call(SETTINGS_REDETECT);
+    await call(SETTINGS_OPEN);
+    expect(created).toHaveLength(1);
+    expect(launcher.launches).toBe(1);
+    expect(launcher.browser).toMatchObject({ showCalls: 2, closeCalls: 0 });
   });
 
   it('浏览器不可用时不启动，照实答状态', async () => {
