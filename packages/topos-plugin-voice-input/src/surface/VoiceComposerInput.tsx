@@ -13,6 +13,10 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
   const mic = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const previous = useRef(false);
+  const stop = (submit: boolean) => {
+    voice.stop(submit);
+    cancel.current?.focus();
+  };
   useEffect(() => {
     if (voice.active) {
       cancel.current?.focus();
@@ -140,7 +144,7 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
               shape="circle"
               aria-label="结束录音并转写到输入框"
               icon={<Square size={14} fill="currentColor" />}
-              onClick={() => voice.stop(false)}
+              onClick={() => stop(false)}
             />
           </Tooltip>
         ) : null}
@@ -157,7 +161,7 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
                 <LoaderCircle size={17} className="voice-composer-loading" />
               )
             }
-            onClick={() => voice.stop(true)}
+            onClick={() => stop(true)}
           />
         </Tooltip>
       </div>

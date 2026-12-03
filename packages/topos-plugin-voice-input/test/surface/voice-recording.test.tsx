@@ -179,3 +179,34 @@ it('取消转写撤销快捷发送意图，迟到结果不再提交', async () =
   });
   expect(call).not.toHaveBeenCalledWith('composer.submitInput', expect.anything());
 });
+it('键盘停止或快捷发送后，原按钮失去可聚焦性仍能用 Escape 撤销迟到结果', async () => {
+  for (const submit of [false, true]) {
+    const { view, call, callControl } = fixture();
+    await waitFor(() => expect(callControl).toHaveBeenCalledTimes(2));
+    await begin(view);
+    let resolve!: (v: { state: string; text: string }) => void;
+    callControl.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    const action = view.getByRole('button', {
+      name: submit ? '转写并发送任务' : '结束录音并转写到输入框',
+    }) as HTMLButtonElement;
+    action.focus();
+    fireEvent.click(action);
+    await waitFor(() => expect(resolve).toBeTypeOf('function'));
+    // 模拟原生 WebKit：被禁用或移除的已聚焦按钮退出焦点，不替用户跳到取消。
+    if (document.activeElement === action && (action.disabled || !action.isConnected)) {
+      action.blur();
+    }
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await act(async () => {
+      resolve({ state: 'completed', text: '迟到结果' });
+    });
+    expect(call).not.toHaveBeenCalledWith('composer.submitInput', expect.anything());
+    expect(call).not.toHaveBeenCalledWith('composer.applyInput', expect.anything());
+    view.unmount();
+  }
+});
