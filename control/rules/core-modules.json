@@ -2,6 +2,20 @@
   "vitest": [
     {
       "sources": [
+        "packages/topos-app/src/features/native-desktop/application/use-desktop-layout.ts"
+      ],
+      "workspace": "@topos/app",
+      "windowsTests": ["test/features/native-desktop/application/use-desktop-layout.test.tsx"],
+      "tests": ["test/features/native-desktop/application/use-desktop-layout.test.tsx"]
+    },
+    {
+      "sources": ["packages/topos-app/src/app/composition/use-history-durations.ts"],
+      "workspace": "@topos/app",
+      "windowsTests": ["test/app/composition/history-switch-stability.test.tsx"],
+      "tests": ["test/app/composition/history-switch-stability.test.tsx"]
+    },
+    {
+      "sources": [
         "packages/topos-app/src/features/preferences/ui/BackgroundMedia.tsx",
         "packages/topos-app/src/features/preferences/model/background-resource.ts",
         "packages/topos-app/test/wallpaper-pixels-preview.tsx",

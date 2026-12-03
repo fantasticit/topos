@@ -1,0 +1,34 @@
+[
+  {
+    "session": "fixture-session",
+    "top": 9167.5,
+    "total": 9680,
+    "width": 1257,
+    "tools": 0,
+    "summary": 4
+  },
+  {
+    "session": "second-session",
+    "top": 8990.5,
+    "total": 9504,
+    "width": 1257,
+    "tools": 0,
+    "summary": 4
+  },
+  {
+    "session": "fixture-session",
+    "top": 8990.5,
+    "total": 9504,
+    "width": 1257,
+    "tools": 0,
+    "summary": 4
+  },
+  {
+    "session": "second-session",
+    "top": 8990.5,
+    "total": 9504,
+    "width": 1257,
+    "tools": 0,
+    "summary": 4
+  }
+]

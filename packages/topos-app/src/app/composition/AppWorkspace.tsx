@@ -186,7 +186,7 @@ export function AppWorkspace(props: AppProps) {
     dispatch: dispatchLive,
   });
   const current = sessions.find((session) => session.sessionId === state.currentSessionId);
-  const historicalRuns = useHistoryRuns(
+  const { runs: historicalRuns, ready: historyReady } = useHistoryRuns(
     bridge,
     state.currentSessionId,
     state.workspaceId,
@@ -484,7 +484,9 @@ export function AppWorkspace(props: AppProps) {
               {...panelLayerPropsOf(dispatch, appearance, bridge, live.pluginCatalog, current)}
             >
               <ConversationWorkspace
-                conversationReady={!bridge || live.readySessions.has(state.currentSessionId ?? '')}
+                conversationReady={
+                  !bridge || (live.readySessions.has(state.currentSessionId ?? '') && historyReady)
+                }
                 {...(pluginRoute.layout === undefined ? {} : { routeLayout: pluginRoute.layout })}
                 queuedItems={queue?.items ?? []}
                 onAnswer={handleAnswer}
