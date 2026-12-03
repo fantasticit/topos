@@ -9,6 +9,7 @@ import { claudeUsage } from './usage.js';
 import type { ProviderResult, ProviderTurn, ProviderUsage } from '../ports.js';
 import { EventDelivery, record } from './shared.js';
 import { claudeBlockEvent, claudeUserEvents } from './engine-events.js';
+import { NO_BRIDGED_TOOLS, type BridgedTools } from './tool-bridge.js';
 
 /** stream-json 行的解析；工具与公开思考在这里直接定形（`engine-events.ts`）。 */
 export class ClaudeEvents {
@@ -28,9 +29,11 @@ export class ClaudeEvents {
   private partial = '';
   private messageId: string | undefined;
   private readonly messages = new Set<string>();
+  /** `bridged` 是这一轮的桥接工具查找表（`tool-bridge.ts`）；这一轮没挂工具服务即缺省的空表。 */
   public constructor(
     turn: Pick<ProviderTurn, 'sessionId'>,
     private readonly delivery: EventDelivery,
+    private readonly bridged: BridgedTools = NO_BRIDGED_TOOLS,
   ) {
     this.sessionId = turn.sessionId;
   }
@@ -160,7 +163,9 @@ export class ClaudeEvents {
       if (key) {
         this.messages.add(key);
       }
-      this.delivery.emit(claudeBlockEvent(block) ?? { kind: 'observation', data: block });
+      this.delivery.emit(
+        claudeBlockEvent(block, this.bridged) ?? { kind: 'observation', data: block },
+      );
     }
   }
 }

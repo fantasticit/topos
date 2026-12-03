@@ -6,10 +6,12 @@ import {
 import type { ExternalProvider, ProviderEvent } from './ports.js';
 import { record } from './providers/shared.js';
 import { claudeKind, codexActivity, contentText } from './providers/engine-events.js';
+import { bridgedClaudeTool } from './providers/tool-bridge.js';
 import {
   applyToolEvent,
   commandFailedFrames,
   createToolState as createActivityState,
+  toolRowId,
   type ToolState,
 } from './tool-activity.js';
 
@@ -17,6 +19,8 @@ import {
 interface PendingCall {
   readonly id: string;
   readonly name: string;
+  /** 桥接工具（`providers/tool-bridge.ts`）：入参收齐时不在这里开始，等适配器定形的开始事件。 */
+  readonly bridged: boolean;
   bytes: number;
   announced: number;
   readonly chunks: string[];
@@ -45,7 +49,7 @@ function pendingDelta(
   return [
     {
       type: 'tool.pending',
-      callId: `${turn}:${tool.id}`,
+      callId: toolRowId(turn, tool.id),
       name: tool.name,
       bytes: tool.bytes,
     },
@@ -93,30 +97,10 @@ export function createProviderPresentation(
     const events: AgentEvent[] = [];
     const files: string[] = [];
     if (value.type === 'content_block_start') {
-      const block = record(value.content_block);
-      if (block.type === 'tool_use' && typeof block.id === 'string') {
-        pending.set(Number(value.index), {
-          id: block.id,
-          name: String(block.name),
-          bytes: 0,
-          announced: 0,
-          chunks: [],
-        });
-        events.push({
-          type: 'tool.pending',
-          callId: `${turn}:${block.id}`,
-          name: String(block.name),
-          bytes: 0,
-        });
-        const uiPresentation = toolUiPresentationOf(String(block.name));
-        if (uiPresentation !== undefined) {
-          events.push(
-            toolPresentationReceiptEvent({
-              callId: `${turn}:${block.id}`,
-              uiPresentation,
-            }),
-          );
-        }
+      const forming = formingCall(record(value.content_block));
+      if (forming !== undefined) {
+        pending.set(Number(value.index), forming);
+        events.push(...formingFrames(turn, forming));
       }
     } else if (value.type === 'content_block_delta') {
       events.push(...pendingDelta(turn, pending.get(Number(value.index)), record(value.delta)));
@@ -169,6 +153,34 @@ export function createProviderPresentation(
   };
 }
 
+/** 一次调用开始成形（`content_block_start` 的 `tool_use` 块）；别的块交回 `undefined`。 */
+function formingCall(block: Record<string, unknown>): PendingCall | undefined {
+  if (block.type !== 'tool_use' || typeof block.id !== 'string') {
+    return undefined;
+  }
+  // 桥接工具从成形起就用工具自己的名字；它的展示信息随适配器定形的开始事件到。
+  const bridged = bridgedClaudeTool(String(block.name));
+  return {
+    id: block.id,
+    name: bridged ?? String(block.name),
+    bridged: bridged !== undefined,
+    bytes: 0,
+    announced: 0,
+    chunks: [],
+  };
+}
+
+function formingFrames(turn: string, tool: PendingCall): AgentEvent[] {
+  const callId = toolRowId(turn, tool.id);
+  const uiPresentation = tool.bridged ? undefined : toolUiPresentationOf(tool.name);
+  return [
+    { type: 'tool.pending', callId, name: tool.name, bytes: 0 },
+    ...(uiPresentation === undefined
+      ? []
+      : [toolPresentationReceiptEvent({ callId, uiPresentation })]),
+  ];
+}
+
 function createToolState(turn: string): ToolState {
   return createActivityState(turn, toolUiPresentationOf);
 }
@@ -185,7 +197,7 @@ function finishActivities(
     if (!tools.has(tool.id)) {
       events.push({
         type: 'tool.finished',
-        callId: `${turn}:${tool.id}`,
+        callId: toolRowId(turn, tool.id),
         name: tool.name,
         kind: claudeKind(tool.name),
         status: toolStatusForTurn(status),
@@ -265,9 +277,10 @@ function codexObservation(value: Record<string, unknown>, state: ToolState) {
 }
 
 function completedToolInput(
-  tool: { id: string; name: string; chunks: string[] } | undefined,
+  tool: { id: string; name: string; bridged: boolean; chunks: string[] } | undefined,
 ): Record<string, unknown> | undefined {
-  if (!tool || !tool.chunks.length) {
+  // 桥接工具的类别与展示信息只在适配器定形的开始事件里，这里先开始就会把它们挡在后面。
+  if (!tool || tool.bridged || !tool.chunks.length) {
     return undefined;
   }
   try {

@@ -5,6 +5,7 @@ import { EventDelivery, record } from './shared.js';
 import { codexItemEvents, codexUsageEvent } from './engine-events.js';
 import { providerErrorText, signedOutCause } from './provider-error.js';
 import type { FailureCause } from '../failure-cause.js';
+import { NO_BRIDGED_TOOLS, type BridgedTools } from './tool-bridge.js';
 
 export class CodexEvents {
   public readonly completed: Promise<ProviderResult['status']>;
@@ -22,7 +23,11 @@ export class CodexEvents {
   /** 已经发过开始的工具条目；完成时没见过开始才补一帧。 */
   private readonly startedTools = new Set<string>();
 
-  public constructor(private readonly delivery: EventDelivery) {
+  /** `bridged` 是这一轮的桥接工具查找表（`tool-bridge.ts`）；这一轮没挂工具服务即缺省的空表。 */
+  public constructor(
+    private readonly delivery: EventDelivery,
+    private readonly bridged: BridgedTools = NO_BRIDGED_TOOLS,
+  ) {
     this.completed = new Promise((resolve) => {
       this.resolve = resolve;
     });
@@ -94,7 +99,7 @@ export class CodexEvents {
   private notification(method: string, params: Record<string, unknown>): ProviderEvent[] {
     if (method === 'item/started') {
       const item = record(params.item);
-      const tools = codexItemEvents('started', item, false);
+      const tools = codexItemEvents('started', item, false, this.bridged);
       if (tools !== undefined) {
         this.startedTools.add(String(item.id));
         return tools;
@@ -148,7 +153,12 @@ export class CodexEvents {
       this.delivery.emit({ kind: 'text', text: remaining, messageId: String(item.id), done: true });
       return;
     }
-    const tools = codexItemEvents('completed', item, this.startedTools.has(String(item.id)));
+    const tools = codexItemEvents(
+      'completed',
+      item,
+      this.startedTools.has(String(item.id)),
+      this.bridged,
+    );
     for (const event of tools ?? [{ kind: 'observation' as const, data: item }]) {
       this.delivery.emit(event);
     }
