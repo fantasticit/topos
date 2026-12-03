@@ -888,6 +888,12 @@
           "nativeCapabilities": []
         },
         {
+          "package": "@topos/plugin-browser-automation",
+          "trusted": true,
+          "removable": true,
+          "nativeCapabilities": []
+        },
+        {
           "package": "@topos/assistant-channel-telegram",
           "trusted": true,
           "removable": true,
