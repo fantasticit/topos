@@ -1,0 +1,197 @@
+/**
+ * 窄驱动接口的真实实现。**全包只有这一个文件引入驱动库**，这里只做薄适配，不放逻辑。
+ *
+ * 几条做法都来自本 change 的探针结论（`research/spike-playwright.md`）：
+ * - 以本机浏览器起持久上下文，驱动库的默认参数全不要，参数表见 `launch-args.ts`；
+ * - 开标签页走浏览器级协议的后台开页，不用驱动库的开页接口（那会把浏览器带到前台）；
+ * - 新页面按浏览器给的目标标识认领，不按到达顺序（`target-claims.ts`）；
+ * - 关闭只走正常关闭再等进程退出，不先发终止信号（那会丢掉刚写入的 Cookie）；
+ * - 不接管宿主的进程信号：宿主怎么退出由宿主决定，管道一断浏览器自己退出。
+ */
+import { mkdir } from 'node:fs/promises';
+import {
+  chromium,
+  errors,
+  type BrowserContext,
+  type CDPSession,
+  type Locator,
+  type Page,
+} from 'playwright-core';
+import {
+  DriverTimeoutError,
+  type DriverBrowser,
+  type DriverLocator,
+  type DriverPage,
+  type FieldFacts,
+} from './driver.js';
+import { browserLaunchArgs } from './launch-args.js';
+import { waitForProfileExit } from './process-exit.js';
+import { createTargetClaims } from './target-claims.js';
+
+export interface LaunchInput {
+  readonly executable: string;
+  /** 浏览器资料目录；必须在插件自己的数据目录之下，由调用方给出。 */
+  readonly profileDir: string;
+  readonly headless?: boolean;
+  readonly launchTimeoutMs?: number;
+}
+
+const LAUNCH_TIMEOUT_MS = 20_000;
+const PAGE_ARRIVAL_MS = 10_000;
+const TEXT_TIMEOUT_MS = 5_000;
+
+/** 把驱动库的超时统一成内核认识的那一种。 */
+async function guarded<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (error) {
+    if (error instanceof errors.TimeoutError) {
+      throw new DriverTimeoutError(error.message);
+    }
+    throw error;
+  }
+}
+
+/** 在页面里执行：收集判定敏感字段要用的事实。 */
+function collectFacts(element: Element): FieldFacts {
+  const attr = (name: string) => element.getAttribute(name) ?? '';
+  const labels = [...((element as HTMLInputElement).labels ?? [])].map(
+    (label) => label.textContent ?? '',
+  );
+  return {
+    tag: element.tagName.toLowerCase(),
+    type: attr('type'),
+    autocomplete: attr('autocomplete'),
+    name: attr('name'),
+    id: element.id,
+    placeholder: attr('placeholder'),
+    label: [...labels, attr('aria-label')].join(' ').trim(),
+  };
+}
+
+function wrapLocator(locator: Locator): DriverLocator {
+  return {
+    click: (timeout) => guarded(locator.click({ timeout })),
+    fill: (text, timeout) => guarded(locator.fill(text, { timeout })),
+    press: (key, timeout) => guarded(locator.press(key, { timeout })),
+    select: async (values, timeout) => {
+      await guarded(locator.selectOption([...values], { timeout }));
+    },
+    hover: (timeout) => guarded(locator.hover({ timeout })),
+    scrollIntoView: (timeout) => guarded(locator.scrollIntoViewIfNeeded({ timeout })),
+    isVisible: () => locator.isVisible(),
+    facts: (timeout) => guarded(locator.evaluate(collectFacts, undefined, { timeout })),
+  };
+}
+
+function wrapPage(page: Page, id: string, openerId: string | undefined): DriverPage {
+  return {
+    id,
+    openerId,
+    url: () => page.url(),
+    title: () => page.title(),
+    goto: async (url, timeout) => {
+      await guarded(page.goto(url, { waitUntil: 'domcontentloaded', timeout }));
+    },
+    settle: async (timeout) => {
+      await page.waitForLoadState('domcontentloaded', { timeout }).catch(() => undefined);
+    },
+    ariaSnapshot: () => page.ariaSnapshot({ mode: 'ai' }),
+    locator: (rawRef) => wrapLocator(page.getByRef(rawRef)),
+    visibleText: () => guarded(page.locator('body').innerText({ timeout: TEXT_TIMEOUT_MS })),
+    scrollBy: (deltaY) => page.evaluate((dy) => window.scrollBy(0, dy), deltaY),
+    close: () => page.close(),
+    onMainFrameNavigated: (listener) => {
+      page.on('framenavigated', (frame) => {
+        if (frame === page.mainFrame()) {
+          listener();
+        }
+      });
+    },
+    onClosed: (listener) => {
+      page.on('close', listener);
+    },
+  };
+}
+
+interface TargetInfo {
+  readonly targetId: string;
+  readonly openerId?: string;
+}
+
+async function targetInfoOf(context: BrowserContext, page: Page): Promise<TargetInfo> {
+  const session = await context.newCDPSession(page);
+  try {
+    return (await session.send('Target.getTargetInfo')).targetInfo;
+  } finally {
+    await session.detach().catch(() => undefined);
+  }
+}
+
+function driverOf(context: BrowserContext, control: CDPSession, profileDir: string): DriverBrowser {
+  const claims = createTargetClaims<DriverPage>(PAGE_ARRIVAL_MS);
+  const pageListeners: ((page: DriverPage) => void)[] = [];
+  const adopt = async (page: Page) => {
+    let info: TargetInfo;
+    try {
+      info = await targetInfoOf(context, page);
+    } catch {
+      // 页面刚出现就没了，当它没来过。
+      return;
+    }
+    const wrapped = wrapPage(page, info.targetId, info.openerId);
+    if (!(await claims.arrived(info.targetId, wrapped))) {
+      pageListeners.forEach((listener) => listener(wrapped));
+    }
+  };
+  context.on('page', (page) => void adopt(page));
+  return {
+    openPage: () =>
+      claims.open(async () => {
+        const created = await control.send('Target.createTarget', {
+          url: 'about:blank',
+          background: true,
+        });
+        return created.targetId;
+      }),
+    onPage: (listener) => {
+      pageListeners.push(listener);
+    },
+    onClosed: (listener) => {
+      context.on('close', listener);
+    },
+    product: async () => (await control.send('Browser.getVersion')).product,
+    close: async () => {
+      await context.close().catch(() => undefined);
+      await waitForProfileExit({ profileDir });
+    },
+  };
+}
+
+export async function launchBrowser(input: LaunchInput): Promise<DriverBrowser> {
+  await mkdir(input.profileDir, { recursive: true, mode: 0o700 });
+  const headless = input.headless === true;
+  const context = await chromium.launchPersistentContext(input.profileDir, {
+    executablePath: input.executable,
+    headless,
+    // 不做视口仿真，用真实窗口尺寸。
+    viewport: null,
+    ignoreDefaultArgs: true,
+    args: browserLaunchArgs({ profileDir: input.profileDir, headless }),
+    handleSIGINT: false,
+    handleSIGTERM: false,
+    handleSIGHUP: false,
+    timeout: input.launchTimeoutMs ?? LAUNCH_TIMEOUT_MS,
+  });
+  try {
+    const browser = context.browser();
+    if (browser === null) {
+      throw new Error('browser handle unavailable');
+    }
+    return driverOf(context, await browser.newBrowserCDPSession(), input.profileDir);
+  } catch (error) {
+    await context.close().catch(() => undefined);
+    await waitForProfileExit({ profileDir: input.profileDir });
+    throw error;
+  }
+}

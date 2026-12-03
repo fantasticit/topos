@@ -1,0 +1,74 @@
+/**
+ * 内核面向的窄驱动接口。
+ *
+ * 内核逻辑（登记、排队、编号、闸门、敏感字段）只依赖这几个接口；真实实现只有
+ * `playwright-driver.ts` 一处，单元测试用假对象。接口里的时限一律是毫秒。
+ */
+
+/** 判定敏感字段要用到的元素事实；取不到的项给空串。 */
+export interface FieldFacts {
+  readonly tag: string;
+  readonly type: string;
+  readonly autocomplete: string;
+  readonly name: string;
+  readonly id: string;
+  readonly placeholder: string;
+  /** 关联标签文字与 aria-label 拼在一起。 */
+  readonly label: string;
+}
+
+export interface DriverLocator {
+  click(timeoutMs: number): Promise<void>;
+  /** 整体替换输入框内容。 */
+  fill(text: string, timeoutMs: number): Promise<void>;
+  press(key: string, timeoutMs: number): Promise<void>;
+  select(values: readonly string[], timeoutMs: number): Promise<void>;
+  hover(timeoutMs: number): Promise<void>;
+  scrollIntoView(timeoutMs: number): Promise<void>;
+  isVisible(): Promise<boolean>;
+  facts(timeoutMs: number): Promise<FieldFacts>;
+}
+
+export interface DriverPage {
+  /** 浏览器给这个页面的稳定标识。 */
+  readonly id: string;
+  /** 打开它的页面的标识；不是由别的页面打开的则没有。 */
+  readonly openerId: string | undefined;
+  url(): string;
+  title(): Promise<string>;
+  goto(url: string, timeoutMs: number): Promise<void>;
+  /** 等页面文档就绪；到时限仍未就绪不算错。 */
+  settle(timeoutMs: number): Promise<void>;
+  /** 带原始元素编号的可访问性树文本。 */
+  ariaSnapshot(): Promise<string>;
+  /** 按最近一次快照里的原始编号定位。 */
+  locator(rawRef: string): DriverLocator;
+  visibleText(): Promise<string>;
+  scrollBy(deltaY: number): Promise<void>;
+  close(): Promise<void>;
+  onMainFrameNavigated(listener: () => void): void;
+  onClosed(listener: () => void): void;
+}
+
+export interface DriverBrowser {
+  /** 在后台开一个空白标签页，不把浏览器带到前台。 */
+  openPage(): Promise<DriverPage>;
+  /** 不是经 `openPage` 开出来的页面出现时通知。 */
+  onPage(listener: (page: DriverPage) => void): void;
+  /** 浏览器断开（含自己退出）时通知。 */
+  onClosed(listener: () => void): void;
+  /** 形如 `Chrome/131.0.6778.86` 的产品串。 */
+  product(): Promise<string>;
+  /** 正常关闭并等进程真正退出。 */
+  close(): Promise<void>;
+}
+
+export type LaunchBrowser = () => Promise<DriverBrowser>;
+
+/** 驱动层把「时限内没完成」统一成这个错误，内核据此区分超时与其他失败。 */
+export class DriverTimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DriverTimeoutError';
+  }
+}

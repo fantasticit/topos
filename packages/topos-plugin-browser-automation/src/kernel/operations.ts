@@ -1,0 +1,316 @@
+/**
+ * 作用在单个标签页上的操作：导航、快照、动作、读取、等待。
+ *
+ * 归属校验与排队在 `kernel.ts`，这里拿到的已经是本会话自己的标签页。每个操作都以
+ * `viewOf` 收尾：带回标签页当前的地址与站点，并让站点闸门决定内容给不给。
+ */
+import { DriverTimeoutError, type DriverLocator } from './driver.js';
+import { BrowserKernelError, detailOf } from './errors.js';
+import { httpOriginOf, requireHttpUrl } from './origin.js';
+import { resolveRef, type RefClock } from './refs.js';
+import { classifySensitiveField, isPrintableKey } from './sensitive.js';
+import { maskFieldValues, rewriteRefs, truncateText, valuedFieldRefs } from './snapshot-text.js';
+import type { Tab } from './tab-registry.js';
+import type {
+  ActOptions,
+  BrowserAction,
+  OriginGate,
+  ReadOptions,
+  ReadResult,
+  SnapshotContent,
+  SnapshotOptions,
+  SnapshotResult,
+  TabResult,
+  WaitCondition,
+  WaitOptions,
+} from './types.js';
+
+export interface OperationContext {
+  readonly gate: OriginGate;
+  readonly clock: RefClock;
+  readonly actionTimeoutMs: number;
+  readonly navigationTimeoutMs: number;
+  readonly settleTimeoutMs: number;
+  readonly pollMs: number;
+}
+
+const SNAPSHOT_DEFAULT_CHARS = 4_000;
+const READ_DEFAULT_CHARS = 8_000;
+const READ_MAX_CHARS = 20_000;
+const WAIT_DEFAULT_MS = 10_000;
+const WAIT_MAX_MS = 30_000;
+const SCROLL_DEFAULT_DELTA = 600;
+
+function intOf(value: number | undefined, fallback: number, min: number): number {
+  const picked = value ?? fallback;
+  if (!Number.isSafeInteger(picked) || picked < min) {
+    throw new BrowserKernelError('BROWSER_INPUT_INVALID');
+  }
+  return picked;
+}
+
+/** 标签页的当前视图，以及站点闸门对「返回它的内容」的裁决。 */
+export async function viewOf(context: OperationContext, tab: Tab): Promise<TabResult> {
+  const url = tab.page.url();
+  const origin = httpOriginOf(url);
+  const allowed = await context.gate({
+    sessionId: tab.sessionId,
+    tabId: tab.id,
+    url,
+    origin,
+    phase: 'content',
+  });
+  if (!allowed) {
+    return { tab: { id: tab.id, url, origin }, blocked: true };
+  }
+  const title = await tab.page.title().catch(() => '');
+  return { tab: { id: tab.id, url, origin, title }, blocked: false };
+}
+
+/** 导航前先问闸门；不放行就不导航。返回归一后的地址。 */
+export async function admitNavigation(
+  context: OperationContext,
+  sessionId: string,
+  tabId: string | undefined,
+  url: string,
+): Promise<string> {
+  const target = requireHttpUrl(url);
+  const allowed = await context.gate({
+    sessionId,
+    tabId,
+    url: target,
+    origin: httpOriginOf(target),
+    phase: 'navigate',
+  });
+  if (!allowed) {
+    throw new BrowserKernelError('BROWSER_ORIGIN_BLOCKED');
+  }
+  return target;
+}
+
+export async function navigateTab(
+  context: OperationContext,
+  tab: Tab,
+  url: string,
+): Promise<TabResult> {
+  const target = await admitNavigation(context, tab.sessionId, tab.id, url);
+  try {
+    await tab.page.goto(target, context.navigationTimeoutMs);
+  } catch (error) {
+    throw new BrowserKernelError('BROWSER_NAVIGATION_FAILED', detailOf(error));
+  }
+  // 重定向可能把页面带到别的站点，所以落地之后再裁决一次。
+  return viewOf(context, tab);
+}
+
+/** 取快照、发新代次、给敏感字段的值打码。不做闸门裁决，由调用方负责。 */
+async function capture(
+  context: OperationContext,
+  tab: Tab,
+  options: SnapshotOptions,
+): Promise<SnapshotContent> {
+  const maxChars = intOf(options.maxChars, SNAPSHOT_DEFAULT_CHARS, 1);
+  const navigations = tab.navigations;
+  let raw: string;
+  try {
+    raw = await tab.page.ariaSnapshot();
+  } catch (error) {
+    throw new BrowserKernelError('BROWSER_ACTION_FAILED', detailOf(error));
+  }
+  const seq = context.clock.next();
+  const rewritten = rewriteRefs(raw, seq);
+  // 取到一半页面跳走了：这份快照描述的已经不是当前页面，它的编号不能生效。
+  tab.refs = tab.navigations === navigations ? { seq, refs: rewritten.refs } : undefined;
+  const sensitive = new Set<string>();
+  for (const ref of valuedFieldRefs(rewritten.text)) {
+    const rawRef = ref.slice(ref.indexOf('.') + 1);
+    // 判不出来（元素已经不在等）时按敏感处理：宁可多打码。
+    const kind = await tab.page
+      .locator(rawRef)
+      .facts(context.actionTimeoutMs)
+      .then(classifySensitiveField, () => 'unknown' as const);
+    if (kind !== undefined) {
+      sensitive.add(ref);
+    }
+  }
+  return truncateText(maskFieldValues(rewritten.text, sensitive), maxChars);
+}
+
+export async function snapshotTab(
+  context: OperationContext,
+  tab: Tab,
+  options: SnapshotOptions = {},
+): Promise<SnapshotResult> {
+  const before = await viewOf(context, tab);
+  if (before.blocked) {
+    return before;
+  }
+  const snapshot = await capture(context, tab, options);
+  // 取的过程中页面可能已经换了站点，交出之前再裁决一次。
+  const after = await viewOf(context, tab);
+  return after.blocked ? after : { ...after, snapshot };
+}
+
+/** 密码、验证码、银行卡字段：不代填，也不替它按可打印的键。 */
+async function refuseSensitiveInput(
+  context: OperationContext,
+  locator: DriverLocator,
+  action: BrowserAction,
+): Promise<void> {
+  const typing = action.kind === 'type' || (action.kind === 'press' && isPrintableKey(action.key));
+  if (!typing) {
+    return;
+  }
+  let kind: ReturnType<typeof classifySensitiveField>;
+  try {
+    kind = classifySensitiveField(await locator.facts(context.actionTimeoutMs));
+  } catch (error) {
+    throw actionError(error);
+  }
+  if (kind !== undefined) {
+    throw new BrowserKernelError('BROWSER_FIELD_SENSITIVE', kind);
+  }
+}
+
+function actionError(error: unknown): BrowserKernelError {
+  if (error instanceof BrowserKernelError) {
+    return error;
+  }
+  return new BrowserKernelError(
+    error instanceof DriverTimeoutError ? 'BROWSER_ACTION_TIMEOUT' : 'BROWSER_ACTION_FAILED',
+    detailOf(error),
+  );
+}
+
+function perform(locator: DriverLocator, action: BrowserAction, timeoutMs: number): Promise<void> {
+  switch (action.kind) {
+    case 'click':
+      return locator.click(timeoutMs);
+    case 'type':
+      return locator.fill(action.text, timeoutMs);
+    case 'press':
+      return locator.press(action.key, timeoutMs);
+    case 'select':
+      return locator.select(action.values, timeoutMs);
+    case 'hover':
+      return locator.hover(timeoutMs);
+    case 'scroll':
+      return locator.scrollIntoView(timeoutMs);
+  }
+}
+
+export async function actOnTab(
+  context: OperationContext,
+  tab: Tab,
+  action: BrowserAction,
+  options: ActOptions = {},
+): Promise<SnapshotResult> {
+  if ((await viewOf(context, tab)).blocked) {
+    throw new BrowserKernelError('BROWSER_ORIGIN_BLOCKED');
+  }
+  const ref = action.ref;
+  if (ref === undefined) {
+    // 只有整页滚动不带编号。
+    const deltaY = (action.kind === 'scroll' ? action.deltaY : undefined) ?? SCROLL_DEFAULT_DELTA;
+    if (!Number.isFinite(deltaY)) {
+      throw new BrowserKernelError('BROWSER_INPUT_INVALID');
+    }
+    await tab.page.scrollBy(deltaY).catch((error: unknown) => {
+      throw actionError(error);
+    });
+  } else {
+    const locator = tab.page.locator(resolveRef(tab.refs, ref));
+    await refuseSensitiveInput(context, locator, action);
+    await perform(locator, action, context.actionTimeoutMs).catch((error: unknown) => {
+      throw actionError(error);
+    });
+  }
+  // 动作可能引发导航；等文档就绪，带回的地址与后置快照才是新页面的。
+  await tab.page.settle(context.settleTimeoutMs).catch(() => undefined);
+  const after = await viewOf(context, tab);
+  if (after.blocked || options.snapshot === undefined) {
+    return after;
+  }
+  const snapshot = await capture(context, tab, options.snapshot);
+  const final = await viewOf(context, tab);
+  return final.blocked ? final : { ...final, snapshot };
+}
+
+export async function readTab(
+  context: OperationContext,
+  tab: Tab,
+  options: ReadOptions = {},
+): Promise<ReadResult> {
+  const maxChars = Math.min(intOf(options.maxChars, READ_DEFAULT_CHARS, 1), READ_MAX_CHARS);
+  const offset = intOf(options.offset, 0, 0);
+  const before = await viewOf(context, tab);
+  if (before.blocked) {
+    return before;
+  }
+  let full: string;
+  try {
+    full = await tab.page.visibleText();
+  } catch (error) {
+    throw actionError(error);
+  }
+  const after = await viewOf(context, tab);
+  if (after.blocked) {
+    return after;
+  }
+  const text = full.slice(offset, offset + maxChars);
+  const end = offset + text.length;
+  return {
+    ...after,
+    content: {
+      text,
+      offset,
+      totalChars: full.length,
+      ...(end < full.length ? { nextOffset: end } : {}),
+    },
+  };
+}
+
+async function conditionMet(tab: Tab, condition: WaitCondition): Promise<boolean> {
+  const wantVisible = (condition.state ?? 'visible') === 'visible';
+  if ('ref' in condition) {
+    // 每一轮都重新解析：等的过程中页面导航了，编号过期要如实报出来。
+    const visible = await tab.page.locator(resolveRef(tab.refs, condition.ref)).isVisible();
+    return visible === wantVisible;
+  }
+  return (await tab.page.visibleText()).includes(condition.text) === wantVisible;
+}
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export async function waitOnTab(
+  context: OperationContext,
+  tab: Tab,
+  condition: WaitCondition,
+  options: WaitOptions = {},
+): Promise<TabResult> {
+  const timeoutMs = Math.min(intOf(options.timeoutMs, WAIT_DEFAULT_MS, 1), WAIT_MAX_MS);
+  if ('text' in condition && condition.text === '') {
+    throw new BrowserKernelError('BROWSER_INPUT_INVALID');
+  }
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    // 未放行的站点上不做任何探测：条件成立与否本身就是页面内容。
+    const view = await viewOf(context, tab);
+    if (view.blocked) {
+      return view;
+    }
+    let met: boolean;
+    try {
+      met = await conditionMet(tab, condition);
+    } catch (error) {
+      throw actionError(error);
+    }
+    if (met) {
+      return viewOf(context, tab);
+    }
+    if (Date.now() >= deadline) {
+      throw new BrowserKernelError('BROWSER_WAIT_TIMEOUT');
+    }
+    await pause(context.pollMs);
+  }
+}
