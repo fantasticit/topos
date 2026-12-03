@@ -882,12 +882,6 @@
           "nativeCapabilities": []
         },
         {
-          "package": "@topos/plugin-browser-operation",
-          "trusted": true,
-          "removable": true,
-          "nativeCapabilities": []
-        },
-        {
           "package": "@topos/plugin-browser-automation",
           "trusted": true,
           "removable": true,
