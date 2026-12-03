@@ -108,12 +108,18 @@ export function openFds(pid) {
   return sh('lsof', ['-nP', '-a', '-p', String(pid), '-d', '0-4']).trim();
 }
 
-/** 前台应用的名字与 pid。 */
+/** 解析 lsappinfo 的输出（首行是带引号的应用名，后面有一行 pid = N），得到「名字, pid」。 */
+export function parseFront(text) {
+  const name = text.match(/^"([^"]*)"/)?.[1] || '?';
+  const pid = text.match(/pid = (\d+)/)?.[1] || '?';
+  return `${name}, ${pid}`;
+}
+
+export const FRONT_COMMAND = 'lsappinfo info "$(lsappinfo front)"';
+
+/** 前台应用的名字与 pid。lsappinfo 不需要辅助功能权限。 */
 export function frontmost() {
-  return sh('osascript', [
-    '-e',
-    'tell application "System Events" to get {name, unix id} of first application process whose frontmost is true',
-  ]).trim();
+  return parseFront(sh('sh', ['-c', FRONT_COMMAND]));
 }
 
 /** Chrome 路径里有空格，所以只取以 -- 开头的片段。 */

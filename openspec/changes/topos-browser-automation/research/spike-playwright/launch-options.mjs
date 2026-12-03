@@ -29,6 +29,34 @@ export const EXTRA_ARGS = [
   '--disable-session-crashed-bubble',
 ];
 
+/**
+ * 完全自拟的参数表：Playwright 的默认参数一个都不要。
+ * 这样做的另一个作用是让 Playwright 启动时不再等「第一个页面」，
+ * 否则不开启动窗口的参数会让 launchPersistentContext 一直等到超时。
+ */
+export const EXPLICIT_ARGS = [
+  '--remote-debugging-pipe', // 默认参数全去掉后，管道开关要自己给
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--hide-crash-restore-bubble',
+  '--disable-session-crashed-bubble',
+  '--disable-search-engine-choice-screen',
+  // 下面三个保证窗口被遮住或在后台时页面照常渲染和跑定时器
+  '--disable-background-timer-throttling',
+  '--disable-backgrounding-occluded-windows',
+  '--disable-renderer-backgrounding',
+];
+
+export function explicitOptions(userDataDir, extraArgs = []) {
+  return {
+    executablePath: CHROME,
+    headless: false,
+    viewport: null,
+    ignoreDefaultArgs: true,
+    args: [`--user-data-dir=${userDataDir}`, ...EXPLICIT_ARGS, ...extraArgs],
+  };
+}
+
 export function candidateOptions(extraArgs = []) {
   return {
     executablePath: CHROME,
