@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>插件页工具栏初稿 v1</title>
+    <script>
+      document.documentElement.dataset.scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+    </script>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 28px 40px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font: 14px/1.4 "Microsoft YaHei UI", system-ui, sans-serif;
+      }
+      h1 { margin: 0 0 20px; font-size: 20px; font-weight: 600; }
+      h2 { margin: 0 0 8px; font-size: 13px; color: var(--text-readable-secondary); font-weight: 500; }
+      article { margin-bottom: 20px; }
+      .surface { width: calc(var(--interior) + 28px); padding: 12px 13px 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); }
+      .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .segments, .field, select, button { height: 32px; }
+      .segments, .field, button, select { border: 1px solid var(--border-subtle); color: inherit; background: hsl(var(--foreground) / 0.055); }
+      .segments, .field, button { border-radius: var(--radius-pill); }
+      .segments { display: flex; align-items: center; gap: 3px; padding: 2px; }
+      .segments span { padding: 3px 10px; }
+      .segments .active { border-radius: var(--radius-pill); background: hsl(var(--foreground) / 0.12); }
+      .field { display: flex; align-items: center; gap: 7px; flex: 1 1 120px; max-width: 200px; padding: 0 12px; color: var(--text-readable-secondary); }
+      .actions { display: flex; gap: 6px; margin-inline-start: auto; }
+      button, select { display: inline-flex; align-items: center; gap: 7px; font: inherit; padding-inline: 14px; }
+      select { border-radius: var(--radius-control); padding-inline: 10px; }
+      svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      .tabs { min-height: 35px; margin-top: 12px; border-bottom: 1px solid var(--border-subtle); display: flex; align-items: stretch; gap: 21px; white-space: nowrap; }
+      .tabs span { display: inline-flex; align-items: center; gap: 4px; }
+      .tabs span:first-child { border-bottom: 2px solid currentColor; }
+      .tabs small { color: var(--text-readable-secondary); font: inherit; }
+      .tabs select { margin-inline-start: auto; }
+    </style>
+  </head>
+  <body>
+    <h1>插件页工具栏 · v1 初稿</h1>
+    <article>
+      <h2>PL-01 · 常规正文 · 工具栏同排</h2>
+      <div class="surface" style="--interior: 660px"></div>
+    </article>
+    <article>
+      <h2>PL-02 · 窄正文 · 安装范围与操作组顺序换行</h2>
+      <div class="surface" style="--interior: 410px"></div>
+    </article>
+    <template id="example">
+      <div class="toolbar">
+        <div class="segments"><span class="active">插件</span><span>技能</span></div>
+        <div class="field">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
+          搜索插件
+        </div>
+        <select aria-label="安装范围"><option>当前电脑 / 全局</option></select>
+        <div class="actions">
+          <button>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2m-3 3 3-3 3 3M2 10v4h12v-4" /></svg>
+            发布插件
+          </button>
+          <button>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+            添加插件
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
+          </button>
+        </div>
+      </div>
+      <div class="tabs">
+        <span>已安装 <small>44</small></span><span>本地插件</span>
+        <select aria-label="插件排序"><option>按名称排序</option></select>
+      </div>
+    </template>
+    <script>
+      const example = document.getElementById('example');
+      for (const surface of document.querySelectorAll('.surface')) {
+        surface.append(example.content.cloneNode(true));
+      }
+    </script>
+  </body>
+</html>
