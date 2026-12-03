@@ -99,6 +99,7 @@ async function setup(memory: boolean, advertised = memory) {
         systemPrompt: false,
         requiredEnforcement: 'full',
         deploymentMode: 'read-only',
+        ...(process.platform === 'win32' && { shell: ['powershell.exe', '-Command'] }),
       }).start({ input: userInput(input.text) });
       f.outcomes.set(input.inputId!, {
         seen: true,

@@ -29,6 +29,7 @@ async function fixture() {
   const context: PluginControlContext = {
     home,
     userId: 'local',
+    environment: { PATH: process.env.PATH ?? '' },
     runtime: createProcessContext({ home }),
     sessions: {
       exists: async () => true,

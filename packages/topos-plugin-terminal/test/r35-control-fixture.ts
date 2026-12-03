@@ -17,6 +17,7 @@ export async function r35ControlFixture() {
     home,
     runtime,
     userId: 'local',
+    environment: { PATH: process.env.PATH ?? '' },
     sessions: {
       exists: async () => true,
       list: async () => [],
