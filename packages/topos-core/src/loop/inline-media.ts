@@ -51,6 +51,18 @@ function imageBlobsNewestFirst(messages: readonly ModelMessage[]): readonly [str
   return [...seen.entries()];
 }
 
+/** 最新一条用户消息的附件先占预算，随后才取历史与本轮工具结果。 */
+function prioritizedImages(messages: readonly ModelMessage[]): ReadonlyMap<string, string> {
+  const newest = imageBlobsNewestFirst(messages);
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message?.role === 'user') {
+      return new Map([...imageBlobsNewestFirst([message]), ...newest]);
+    }
+  }
+  return new Map(newest);
+}
+
 async function load(
   locator: string,
   mediaType: string,
@@ -87,7 +99,7 @@ export async function resolveInlineMedia(
   const cache = options.cache ?? new Map();
   const media: Record<string, InlineMedia> = {};
   let used = 0;
-  for (const [locator, mediaType] of imageBlobsNewestFirst(messages)) {
+  for (const [locator, mediaType] of prioritizedImages(messages)) {
     const loaded = await load(locator, mediaType, blobs, cache);
     if (loaded === null) {
       continue;

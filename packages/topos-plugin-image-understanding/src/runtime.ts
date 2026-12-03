@@ -35,7 +35,7 @@ export const IMAGE_UNDERSTANDING_CONFIG_KEY = IMAGE_UNDERSTANDING_NAMESPACE;
  */
 export const IMAGE_UNDERSTANDING_MODEL_SLOT: ModelBindingSlot = {
   key: IMAGE_UNDERSTANDING_CONFIG_KEY,
-  label: '图像理解模型',
+  label: '备用图片理解模型',
   hint: '被查看的图片会发送到该模型档案配置的端点。',
   requirements: {
     anyOf: [{ purpose: 'chat', inputModalities: ['image'], outputModalities: ['text'] }],
@@ -63,8 +63,8 @@ export type ImageUnderstandingHostConfig = PluginPlatformHostConfig;
 export function imageUnderstandingToolExtension(
   bound: PluginResolvedModelBinding | undefined,
 ): ToolExtension {
-  return ({ run }): readonly Tool[] => {
-    if (bound === undefined) {
+  return ({ run, config }): readonly Tool[] => {
+    if (bound === undefined || config.modelInputModalities?.includes('image') === true) {
       return [];
     }
     return [

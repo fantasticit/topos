@@ -97,7 +97,7 @@ describe('运行贡献', () => {
     }
   });
 
-  it('装了识图工具时，回执的下一步把它作为退路给出', async () => {
+  it('使用实际授权的图片读取工具作为下一步', async () => {
     const workspace = makeWorkspace();
     try {
       workspace.put('a.pdf', new TextEncoder().encode('%PDF-1.4 fixture'));
@@ -106,11 +106,17 @@ describe('运行贡献', () => {
         config: {
           extensions: { [DOCUMENT_RENDER_CONFIG_KEY]: { access: fakeRenderer() } },
         } as unknown as ToolSuiteConfig,
-        knownToolNames: () => ['image_describe'],
+        knownToolNames: () => [],
       } as never);
-      const result = await tool!.execute({ path: 'a.pdf' }, workspace.context);
+      const result = await tool!.execute(
+        { path: 'a.pdf' },
+        {
+          ...workspace.context,
+          availableTools: [{ name: 'read_visual_file', referencedInputModalities: ['image'] }],
+        },
+      );
 
-      expect(result.output).toContain('image_describe');
+      expect(result.output).toContain('read_visual_file');
     } finally {
       workspace.cleanup();
     }

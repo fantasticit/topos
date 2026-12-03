@@ -128,6 +128,7 @@ export function slashSubmissionOf(
 }
 
 export interface ComposerPayload {
+  readonly imageAttachmentPaths?: readonly string[];
   readonly modelSelection?:
     import('../../features/models/model/model-selection.js').ModelSelection | undefined;
   readonly inputId?: string | undefined;

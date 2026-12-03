@@ -161,6 +161,7 @@ export function createDescribeTool(
   const budget = options.multiImageBudgetBytes ?? DEFAULT_MULTI_IMAGE_BUDGET_BYTES;
   return {
     name: NAME,
+    referencedInputModalities: ['image'],
     uiPresentation: { title: '理解图像', tone: 'rose', icon: 'image' },
     description: DESCRIPTION,
     inputSchema: SCHEMA,

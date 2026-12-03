@@ -58,6 +58,7 @@ import {
 } from './model-doc.js';
 import { selectedTransportParts, type ModelSelectionArgs } from './model-selection.js';
 import { defaultDriver } from './run-driver.js';
+import { hasInputImages } from './input-images.js';
 import { reserveAuditedRun } from './run-dispatch.js';
 import { cancelQueuedInput, drainAfterRun, pumpQueuedSessions } from './run-queue.js';
 import { wireHostServices } from './host-wiring.js';
@@ -859,7 +860,11 @@ export class ToposHost {
      * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
      * 同一句话并排出现两次。
      */
-    const frame = input.pluginPreparationComplete ? undefined : userTurnFrame(input.text, input.at);
+    const deferFrame = this.driver === defaultDriver && hasInputImages(input);
+    const frame =
+      input.pluginPreparationComplete || deferFrame
+        ? undefined
+        : userTurnFrame(input.text, input.at);
     if (frame !== undefined) {
       this.emitFrame(sessionId, frame);
     }

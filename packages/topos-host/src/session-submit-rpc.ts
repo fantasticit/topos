@@ -4,6 +4,8 @@ import { optionalString, requiredString } from './json-rpc.js';
 import { submitAnnotationsOf } from './submit-annotations.js';
 import { modelError, record, text } from './model-management-values.js';
 import { submittedEngineOf } from './session-engines.js';
+import { hasInputImages, imageAttachmentPathsOf, prepareInputImages } from './input-images.js';
+import { updateQueued } from './run-queue.js';
 
 const SELECTION_KINDS: readonly unknown[] = ['profile', 'group', 'engine'];
 
@@ -51,5 +53,32 @@ export async function submitFrom(
     groupId,
     undefined,
     engine,
+    engine === undefined ? imageAttachmentPathsOf(params.imageAttachmentPaths) : undefined,
   );
+}
+
+export async function updateQueuedFrom(host: ToposHost, params: Record<string, unknown>) {
+  const sessionId = requiredString(params, 'sessionId');
+  const id = requiredString(params, 'id');
+  const message = requiredString(params, 'text');
+  const item = host.sessions.queueOf(sessionId).find((one) => one.id === id);
+  if (item === undefined || item.preapproval !== undefined || item.engine !== undefined) {
+    return updateQueued(host, sessionId, id, message);
+  }
+  const paths = imageAttachmentPathsOf(params.imageAttachmentPaths);
+  if (paths === undefined && hasInputImages(item) && message !== item.text) {
+    return modelError('INVALID_PARAMS', '这条排队消息包含图片。请在支持图片附件的客户端修改。');
+  }
+  if (paths === undefined || JSON.stringify(paths) === JSON.stringify(item.imageAttachmentPaths)) {
+    return updateQueued(host, sessionId, id, message);
+  }
+  if (paths.length === 0) {
+    return updateQueued(host, sessionId, id, message, {
+      imageAttachmentPaths: [],
+      imageAttachments: [],
+    });
+  }
+  const { profile } = await host.requireModel(item.modelProfileId, item.selectedModel);
+  const images = await prepareInputImages(host, sessionId, paths, profile);
+  return updateQueued(host, sessionId, id, message, { imageAttachments: [], ...images }, item);
 }

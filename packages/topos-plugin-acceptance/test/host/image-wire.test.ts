@@ -40,6 +40,7 @@ import { WIKI_IMAGE_NOT_UNDERSTOOD_NOTE, WIKI_IMAGE_UNDERSTOOD_NOTE } from '@top
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
 import { ToposHost } from '@/host.js';
+import { submitFrom } from '@/session-submit-rpc.js';
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import { assignModel, openWorkspace, provisionModel, withHost } from '@host-test/support.js';
 import {
@@ -75,6 +76,7 @@ interface Configured {
   readonly vision?: boolean;
   readonly imageGen?: boolean;
   readonly disabled?: readonly string[];
+  readonly attachment?: 'native' | 'fallback';
 }
 
 /** 一个不联网的端点：说一句话就收工，并把收到的请求留下来。 */
@@ -115,10 +117,30 @@ async function requestSeenByModel(configured: Configured): Promise<TransportRequ
   await withHost(
     async (host: ToposHost) => {
       await provisionModel(host);
+      if (configured.attachment !== undefined) {
+        await host.upsertModel(
+          {
+            id: 'visual',
+            channelId: 'legacy-p1',
+            displayName: '图片模型',
+            remoteModelId: 'visual',
+            purpose: 'chat',
+            inputModalities: ['text', 'image'],
+            outputModalities: ['text'],
+            defaults: { purpose: 'chat' },
+            fillUsage: [],
+          },
+          undefined,
+        );
+      }
       // 走的是 `plugin.set-model` 那条 RPC 底下的同一个函数，
       // 不是自己往盘上写——写盘的形状对不对本身就是这条链的一段。
       if (configured.vision === true) {
-        await assignModel(host, IMAGE_UNDERSTANDING_MODEL_SLOT.key, 'p1');
+        await assignModel(
+          host,
+          IMAGE_UNDERSTANDING_MODEL_SLOT.key,
+          configured.attachment === undefined ? 'p1' : 'visual',
+        );
       }
       if (configured.imageGen === true) {
         await assignModel(host, IMAGE_GENERATION_MODEL_SLOT.key, 'p1');
@@ -128,8 +150,26 @@ async function requestSeenByModel(configured: Configured): Promise<TransportRequ
       }
       await openWorkspace(host);
       await host.createSession('s-vision', 'w1');
-      await host.submit('s-vision', '看看这张图', 'workspace-write');
-      await untilIdle(host, 's-vision');
+      const idle = untilIdle(host, 's-vision');
+      if (configured.attachment === undefined) {
+        await host.submit('s-vision', '看看这张图', 'workspace-write');
+      } else {
+        const root = (await host.workspaceOf('w1')).scope.root;
+        const upload = path.join(root, 'uploads');
+        fs.mkdirSync(upload, { recursive: true });
+        fs.writeFileSync(path.join(upload, 'shot.png'), TEST_PNG);
+        await submitFrom(
+          host,
+          {
+            sessionId: 's-vision',
+            text: '看看 uploads/shot.png',
+            modelProfileId: configured.attachment === 'native' ? 'visual' : 'p1',
+            imageAttachmentPaths: ['uploads/shot.png'],
+          },
+          'workspace-write',
+        );
+      }
+      await idle;
     },
     {
       transport,
@@ -148,7 +188,25 @@ function systemText(request: TransportRequest | undefined): string {
   return JSON.stringify(request?.messages.find((message) => message.role === 'system') ?? {});
 }
 
+const TEST_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+
 describe('指定了视觉档案的机器', () => {
+  it('多模态主模型使用原图，工具表不重复装配备用路径', async () => {
+    const request = await requestSeenByModel({ vision: true, attachment: 'native' });
+    expect(Object.values(request?.inlineMedia ?? {})).toEqual([
+      { mediaType: 'image/png', base64: TEST_PNG.toString('base64') },
+    ]);
+    expect(toolNames(request)).not.toContain(VISION_TOOL);
+  });
+
+  it('纯文本主模型使用已绑定的图片工具处理文件引用', async () => {
+    const request = await requestSeenByModel({ vision: true, attachment: 'fallback' });
+    expect(request).toBeDefined();
+    expect(toolNames(request)).toContain(VISION_TOOL);
+    expect(request?.inlineMedia).toBeUndefined();
+    expect(JSON.stringify(request?.messages)).toContain('uploads/shot.png');
+  });
+
   it('工具表里有 image_describe，而系统提示词里一个字都不提它', async () => {
     const request = await requestSeenByModel({ vision: true });
 

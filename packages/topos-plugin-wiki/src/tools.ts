@@ -92,8 +92,7 @@ export type WikiToolName = (typeof WIKI_TOOL_NAMES)[number];
  * 这行字就等于骗了用户一次。
  */
 export const WIKI_IMAGE_NOT_UNDERSTOOD_NOTE =
-  '图像理解能力未启用，该图片已存入知识库，内容尚未读取。' +
-  '需要把图片内容纳入知识库时，请让用户在「插件」页中启用「图像理解」。';
+  '该图片已存入知识库，内容尚未读取。请在可读取图片的会话中处理图片内容。';
 
 /** 图像理解开着时的对应一句：存下来了，但"读它"仍是单独的一步，不会自己发生。 */
 export const WIKI_IMAGE_UNDERSTOOD_NOTE =
@@ -475,11 +474,21 @@ async function landSource(
  * 开着就什么都不说是错的——图像理解那一块开着不等于这张图**已经**被读过，
  * 而模型会按"没消息就是好消息"往下走。
  */
-function imageNoteOf(source: PendingSource, imageUnderstanding: boolean): string | undefined {
+function imageNoteOf(
+  source: PendingSource,
+  imageUnderstanding: boolean,
+  context: ToolContext,
+): string | undefined {
   if (!source.isImage) {
     return undefined;
   }
-  return imageUnderstanding ? WIKI_IMAGE_UNDERSTOOD_NOTE : WIKI_IMAGE_NOT_UNDERSTOOD_NOTE;
+  if (context.imageInput === true && context.availableTools?.some((tool) => tool.name === 'Read')) {
+    return `该图片已存入知识库，内容尚未读取。用 Read 查看图片，再把要点写进 ${WIKI_GEN_DIR}/ 下的页面。`;
+  }
+  const readerAvailable =
+    context.availableTools?.some((tool) => tool.referencedInputModalities?.includes('image')) ??
+    imageUnderstanding;
+  return readerAvailable ? WIKI_IMAGE_UNDERSTOOD_NOTE : WIKI_IMAGE_NOT_UNDERSTOOD_NOTE;
 }
 
 /** 时间线条目。格式固定，`grep "^## \[" log.md | tail -5` 取得出最近几条（design §7）。 */
@@ -532,7 +541,7 @@ function ingestTool(options: WikiToolsOptions): Tool {
       if (landed.kind === 'rejected') {
         return landed.result;
       }
-      const imageNote = imageNoteOf(outcome.source, imageUnderstanding);
+      const imageNote = imageNoteOf(outcome.source, imageUnderstanding, context);
       return {
         ok: true,
         output: [

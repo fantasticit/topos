@@ -34,7 +34,7 @@
     "capability": {
       "key": "image-understanding",
       "title": "图像理解",
-      "description": "读取图片内容，并把问题交给已指派的图像模型。",
+      "description": "为不支持图片输入的会话模型读取工作区图片。",
       "icon": {
         "kind": "symbol",
         "name": "images"
@@ -51,7 +51,7 @@
       "modelSlots": [
         {
           "key": "topos.image-understanding",
-          "title": "图像理解模型",
+          "title": "备用图片理解模型",
           "hint": "被查看的图片会发送到该模型档案配置的端点。",
           "requirements": {
             "anyOf": [

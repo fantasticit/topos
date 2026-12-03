@@ -9,6 +9,10 @@ import { type AppAction, type AppState } from '@/app/composition/app-state.js';
 import { notifyArchived } from '@/features/archived/index.js';
 import { loadCapabilities } from '@/features/capabilities/data/index.js';
 import { startSession, submitTurn } from '@/features/conversation/data/index.js';
+import {
+  imageAttachmentPaths,
+  splitDraftAttachments,
+} from '@/features/conversation/model/attachments/attachment-text.js';
 import type { SubmitErrorProps } from '@/features/conversation/index.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
 import { modelListOf } from '@/features/models/data/index.js';
@@ -263,6 +267,7 @@ export async function sendLive(
       payload.modelSelection,
       payload.inputId,
       payload.permission,
+      payload.imageAttachmentPaths,
     );
   } catch (error) {
     if (
@@ -502,6 +507,9 @@ export async function takeoverAndResend(
       modelSelection,
       inputId,
       permission,
+      modelSelection?.kind === 'engine'
+        ? undefined
+        : imageAttachmentPaths(splitDraftAttachments(text).attachments),
     );
   } catch (error) {
     dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error), sessionId });

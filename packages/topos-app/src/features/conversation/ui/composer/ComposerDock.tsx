@@ -136,7 +136,7 @@ function useComposerAddressState(
   engineHeld: boolean,
 ) {
   const input = useRef<import('./composer-address.js').ComposerInputPort | undefined>(undefined);
-  const modelMenu = useRef<(() => void) | undefined>(undefined);
+  const modelMenu = useRef<((filter?: 'vision') => void) | undefined>(undefined);
   // 请求暂停发送的那几块扩展（键是扩展自己的口子，值是所属插件）；随扩展卸下而撤，不随作用域清。
   const [holds, setHolds] = useState<ReadonlyMap<object, string>>(() => new Map());
   const notes = useRef(new Map<string, Readonly<Record<string, unknown>>>());
@@ -173,9 +173,9 @@ function useComposerAddressState(
           }
         };
       },
-      openModelMenu() {
+      openModelMenu(filter) {
         const open = lastScope.current === scope ? modelMenu.current : undefined;
-        open?.();
+        open?.(filter);
         return open !== undefined;
       },
       modelMenuAvailable: () => lastScope.current === scope && modelMenu.current !== undefined,
@@ -279,7 +279,15 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
       data-composer-dock={placement === 'launchpad' ? 'center' : 'bottom'}
     >
       <ComposerAddressScope address={address} enginePermission={enginePermission}>
-        <SubmitError {...(props.submitError ?? { message: props.lastError })} />
+        <SubmitError
+          {...(props.submitError ?? { message: props.lastError })}
+          onChooseImageModel={() => {
+            props.submitError?.onDismiss?.();
+            if (address.openModelMenu?.('vision') !== true) {
+              props.dispatch({ type: 'open-settings', pane: 'model' });
+            }
+          }}
+        />
         {props.beforeComposer}
         {props.holder === undefined ? null : (
           <HolderNotice
@@ -346,7 +354,10 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
               workspaces={props.workspaces}
               dispatch={props.dispatch}
               onSend={(payload) => {
-                if (props.queue?.onCommitEdit(payload.text) === true) {
+                const images =
+                  payload.imageAttachmentPaths ??
+                  (props.queue?.editing?.hasImageAttachments === true ? [] : undefined);
+                if (props.queue?.onCommitEdit(payload.text, images) === true) {
                   return;
                 }
                 const annotations = annotationsFor(address, notes.current);

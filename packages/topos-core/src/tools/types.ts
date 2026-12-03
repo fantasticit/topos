@@ -14,6 +14,7 @@
  *     本模块没有、将来也不该有任何对命令文本做风险分类的代码。
  */
 import type { SandboxExecutionPolicy } from '../exec/sandbox.js';
+import type { ModelModality } from '../composition/model-profiles.js';
 import type { ApprovalMatcher } from '../protocol/requests.js';
 import type { ToolKind } from '../protocol/events.js';
 import type { ToolUiPresentation } from '../protocol/tool-presentation.js';
@@ -220,6 +221,8 @@ export interface ToolOutputBudget {
  * 同一瞬间要不同的边界，把它固定在工具上就表达不出来了。
  */
 export interface ToolContext {
+  /** 本轮装配并授权的工具，可用于给出可执行的后续操作。 */
+  readonly availableTools?: readonly Pick<Tool, 'name' | 'referencedInputModalities'>[];
   /** 分页工具可在构造结果前复用分发层的同一额度。 */
   readonly outputBudget?: ToolOutputBudget | undefined;
   /** 单次调用的取消信号，前台工具据此停止可中止的工作。 */
@@ -290,6 +293,8 @@ export interface ToolContext {
 
 export interface Tool {
   readonly name: string;
+  /** 可通过工作区文件引用处理的输入模态。 */
+  readonly referencedInputModalities?: readonly ModelModality[];
   /** 注册面按受信插件清单盖上的所有者；插件自报值会被注册面覆盖。 */
   readonly owner?: string | undefined;
   /** 写进工具事件的通用类别；插件工具由工具所有者声明，core 不按名字猜。 */

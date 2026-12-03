@@ -27,6 +27,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   appendAttachments,
+  imageAttachmentPaths,
   splitDraftAttachments,
 } from '@/features/conversation/model/attachments/attachment-text.js';
 import { AttachmentCards } from '@/features/conversation/ui/attachments/AttachmentCards.js';
@@ -848,11 +849,15 @@ export function AppComposer(props: {
               setAttemptedSend(true);
               return;
             }
+            const imagePaths = imageAttachmentPaths(attachments);
             props.onSend?.(
               buildPayload({
                 workspaceId: props.workspaceId,
                 sandboxMode: props.sandboxMode,
                 text: appendAttachments(submission.text, attachments),
+                ...(imagePaths.length === 0 || addressed
+                  ? {}
+                  : { imageAttachmentPaths: imagePaths }),
                 ...modelChoice(props.currentModelId),
                 ...(props.thinkingValue === undefined
                   ? {}

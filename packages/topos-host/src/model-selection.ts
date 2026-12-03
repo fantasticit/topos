@@ -72,6 +72,7 @@ export async function selectInputModel(
       workspaceId: host.sessions.require(sessionId).workspaceId,
     },
     await readModelDoc(host.process.docs),
+    (input.imageAttachmentPaths?.length ?? 0) > 0,
   );
   return { ...input, selectedModel, modelProfileId: selectedModel.profile.id };
 }

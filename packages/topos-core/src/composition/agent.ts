@@ -698,7 +698,13 @@ function runLoop(
     model,
     modelName: config.modelName,
     tools: suite.tools,
-    toolContext: suite.context,
+    toolContext: {
+      ...suite.context,
+      availableTools: suite.tools.map(({ name, referencedInputModalities }) => ({
+        name,
+        ...(referencedInputModalities === undefined ? {} : { referencedInputModalities }),
+      })),
+    },
     // 拦截点走进程级注册面：各类上下文注入将来挂在这里，不动主循环一行。
     bus: run.session.workspace.process.registry.events,
     gate,
