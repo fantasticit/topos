@@ -446,7 +446,8 @@ function collectionStatus(tab: string, status: string, count: number, matched: n
   if (tab !== 'installed') {
     return 'ready';
   }
-  if (status === 'loading') {
+  // 已有行时的刷新（启停后回读、上游目录换代）不换成骨架屏：列表被换掉会塌高，滚动位置随之归零。
+  if (status === 'loading' && count === 0) {
     return 'loading';
   }
   if (status === 'error') {
