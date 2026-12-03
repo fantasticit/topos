@@ -28,6 +28,8 @@ import { homeEscapePaths, runtimeCriticalPaths } from '@/scope/runtime-access';
 import { dropHome, makeHome } from './support';
 
 const homes: string[] = [];
+const commandFixture =
+  process.platform === 'win32' ? { shell: ['powershell.exe', '-Command'] } : {};
 
 afterEach(async () => {
   await Promise.all(homes.splice(0).map((home) => dropHome(home)));
@@ -59,6 +61,7 @@ describe('运行时禁区接到了组合根', () => {
       const suite = createToolSuite(run, {
         deploymentMode: 'workspace-write',
         requiredEnforcement: 'full',
+        ...commandFixture,
       } as unknown as AgentConfig);
 
       const denied = suite.context.policy.deniedWritableRoots ?? [];
@@ -93,6 +96,7 @@ describe('运行时禁区接到了组合根', () => {
         deploymentMode: 'workspace-write',
         requiredEnforcement: 'full',
         extraWritableRoots: [home],
+        ...commandFixture,
       } as unknown as AgentConfig);
 
       expect(suite.context.policy.extraWritableRoots).toContain(home);
