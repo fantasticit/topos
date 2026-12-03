@@ -60,6 +60,10 @@ export function splitDraftAttachments(text: string): ReturnType<typeof splitAtta
   };
 }
 
+export function draftImageAttachmentPaths(text: string): readonly string[] {
+  return imageAttachmentPaths(splitDraftAttachments(text).attachments);
+}
+
 export function appendAttachments(body: string, attachments: readonly Mention[]): string {
   return [body, attachments.map(serializeMention).join(' ')].filter(Boolean).join('\n');
 }
