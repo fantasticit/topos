@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-scheme="light">
   <head>
     <meta charset="utf-8" />
-    <title>插件页工具栏初稿 v1</title>
+    <title>插件页工具栏初稿 v2</title>
     <script>
       document.documentElement.dataset.scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
     </script>
@@ -40,13 +40,13 @@
     </style>
   </head>
   <body>
-    <h1>插件页工具栏 · v1 初稿</h1>
+    <h1>插件页工具栏 · v2 初稿</h1>
     <article>
       <h2>PL-01 · 常规正文 · 工具栏同排</h2>
       <div class="surface" style="--interior: 660px"></div>
     </article>
     <article>
-      <h2>PL-02 · 窄正文 · 安装范围与操作组顺序换行</h2>
+      <h2>PL-02 · 窄正文 · 操作组整体换行</h2>
       <div class="surface" style="--interior: 410px"></div>
     </article>
     <template id="example">
@@ -56,14 +56,13 @@
           <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
           搜索插件
         </div>
-        <select aria-label="安装范围"><option>当前电脑 / 全局</option></select>
         <div class="actions">
           <button>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2m-3 3 3-3 3 3M2 10v4h12v-4" /></svg>
             发布插件
           </button>
           <button>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v20M3 8h10" /></svg>
             添加插件
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
           </button>
