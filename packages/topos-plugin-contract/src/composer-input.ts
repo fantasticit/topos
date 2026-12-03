@@ -35,3 +35,8 @@ export function parseComposerInputTicket(value: unknown): ComposerInputTicket | 
     to: row.to as number,
   };
 }
+
+export interface ComposerInputSubmission {
+  readonly applied: boolean;
+  readonly accepted: boolean;
+}

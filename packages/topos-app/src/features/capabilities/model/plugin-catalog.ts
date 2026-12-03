@@ -17,7 +17,7 @@ import {
   type PluginCatalogMentionSource,
 } from './plugin-catalog-mention-sources.js';
 
-const COMPOSER_PLACEMENTS = ['above', 'top', 'bottom'] as const;
+const COMPOSER_PLACEMENTS = ['above', 'top', 'bottom', 'action'] as const;
 
 const STATES = [
   'discovered',
@@ -97,7 +97,7 @@ export interface PluginCatalogSurface {
   readonly headingOwner?: 'surface' | undefined;
   readonly settingsEntry?: string | undefined;
   /** composer-addon 槽（inline）：画在输入框上方（缺省）、框内顶部或框内底部。 */
-  readonly composerPlacement?: 'above' | 'top' | 'bottom' | undefined;
+  readonly composerPlacement?: 'above' | 'top' | 'bottom' | 'action' | undefined;
   /** composer-addon 槽：`addressed` 只在这一句交给本插件时出现。 */
   readonly composerVisibility?: 'always' | 'addressed' | 'held' | undefined;
   readonly composerTrigger?: 'status' | 'menu' | undefined;

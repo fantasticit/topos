@@ -201,7 +201,7 @@ export interface PluginSurfaceDeclaration {
   readonly composerTrigger?: 'status' | 'menu' | undefined;
 }
 
-export type PluginComposerPlacement = 'above' | 'top' | 'bottom';
+export type PluginComposerPlacement = 'above' | 'top' | 'bottom' | 'action';
 export type PluginComposerVisibility = 'always' | 'addressed' | 'held';
 
 /** CLI 宿主可发现的顶层命令；处理器只在受信 Node 入口激活后注册。 */

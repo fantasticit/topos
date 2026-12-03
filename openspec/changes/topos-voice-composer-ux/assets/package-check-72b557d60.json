@@ -1,0 +1,17 @@
+{
+  "commit": "72b557d606d100c6cf75b3c7fd0e71709c7734ac",
+  "identifier": "dev.topos.composercheck",
+  "embeddedResources": true,
+  "codesignVerified": true,
+  "nativeBinaryGate": true,
+  "binaries": {
+    "topos-desktop": "Mach-O 64-bit executable arm64",
+    "topos-host": "Mach-O 64-bit executable arm64"
+  },
+  "nodeVersion": "v24.21.0",
+  "sidecar": {
+    "triple": "aarch64-apple-darwin",
+    "node": "v24.21.0",
+    "entry": "bin/topos-host.mjs"
+  }
+}

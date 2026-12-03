@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "tree": "bb0ee48ed148de44728a83736d7ed49fd9c10c5e",
+  "head": "72b557d606d100c6cf75b3c7fd0e71709c7734ac",
+  "base": "92e503798ea4c38560e45ffe99eb7804979d3b38",
+  "plans": [
+    {
+      "script": "test:files",
+      "packages": ["@topos/app"],
+      "tests": [
+        "test/app/composition/plugin-composer-lifecycle.test.tsx",
+        "test/app/routing/plugin-surface-embedded-client.test.ts",
+        "test/app/routing/plugin-surface-renewal.test.tsx",
+        "test/app/routing/plugin-surface-token.test.ts",
+        "test/features/conversation/ui/composer/model-required.test.tsx",
+        "test/features/conversation/ui/composer/plugin-input-submit.test.tsx",
+        "test/features/conversation/ui/composer/toolbar-retention.test.tsx",
+        "test/integration/onboarding-session-navigation.test.tsx",
+        "test/integration/session-queue-wire.test.tsx",
+        "test/integration/vite-plugin-host.test.ts",
+        "test/package/module-boundaries.test.ts"
+      ]
+    },
+    {
+      "script": "test:files",
+      "packages": ["@topos/core"],
+      "tests": [
+        "test/package/command-tool-vocabulary.test.ts",
+        "test/package/windows-hide.test.ts",
+        "test/session/model-visible.test.ts"
+      ]
+    },
+    {
+      "script": "test:files",
+      "packages": ["@topos/doctor"],
+      "tests": ["test/package/single-sandbox-probe.test.ts"]
+    },
+    {
+      "script": "test:files",
+      "packages": ["@topos/host"],
+      "tests": ["test/package/dependency-audit.test.ts", "test/package/layer-boundaries.test.ts"]
+    },
+    {
+      "script": "test:files",
+      "packages": ["@topos/plugin-acceptance"],
+      "tests": ["test/package"]
+    },
+    {
+      "script": "test:files",
+      "packages": ["@topos/plugin-contract"],
+      "tests": [
+        "test/composer-input.test.ts",
+        "test/composer-popover-surface.test.ts",
+        "test/surface-bridge.test.ts"
+      ]
+    },
+    {
+      "script": "test:files",
+      "packages": ["@topos/plugin-runtime"],
+      "tests": [
+        "test/activation.test.ts",
+        "test/bundled-loader.test.ts",
+        "test/data-scopes.test.ts",
+        "test/native-capability-gate.test.ts",
+        "test/plugin-enablement.test.ts",
+        "test/plugin-peer-access.test.ts",
+        "test/protocol-negotiation.test.ts",
+        "test/runtime-dependencies.test.ts",
+        "test/scope.test.ts"
+      ]
+    },
+    {
+      "script": "test:files",
+      "packages": ["@topos/plugin-voice-input"],
+      "tests": [
+        "test/control.test.ts",
+        "test/settings.test.ts",
+        "test/surface/audio-input.test.ts",
+        "test/surface/audio-recorder.test.ts",
+        "test/surface/transcription-flow.test.ts",
+        "test/surface/voice-recording.test.tsx"
+      ]
+    },
+    {
+      "script": "typecheck",
+      "packages": ["@topos/app", "@topos/plugin-voice-input"]
+    },
+    {
+      "script": "test:bdd",
+      "packages": [],
+      "tests": [
+        "e2e/features/companion-capabilities.feature",
+        "e2e/features/session-recovery.feature",
+        "e2e/features/run-outcome.feature",
+        "e2e/features/plugin-command.feature",
+        "e2e/features/member-workflow.feature",
+        "e2e/features/session-recovery.feature",
+        "e2e/features/run-outcome.feature"
+      ]
+    },
+    {
+      "script": "test:desktop",
+      "packages": ["topos-desktop"]
+    }
+  ],
+  "finishedAt": "2026-12-03T08:33:33.641Z"
+}

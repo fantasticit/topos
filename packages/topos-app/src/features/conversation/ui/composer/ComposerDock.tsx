@@ -164,6 +164,10 @@ function useComposerAddressState(
           lastScope.current === scope ? (input.current?.captureInput() ?? null) : null,
         applyInput: (ticket, text) =>
           lastScope.current === scope && (input.current?.applyInput(ticket, text) ?? false),
+        submitInput: (ticket, text) =>
+          lastScope.current === scope
+            ? (input.current?.submitInput?.(ticket, text) ?? { applied: false, accepted: false })
+            : { applied: false, accepted: false },
       },
       bindModelMenu(open) {
         modelMenu.current = open;
