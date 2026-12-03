@@ -6,7 +6,7 @@ draw = ImageDraw.Draw(image)
 font_path = '/System/Library/Fonts/STHeiti Medium.ttc'
 font = ImageFont.truetype(font_path, 21)
 small = ImageFont.truetype(font_path, 17)
-draw.text((40, 24), 'S1 · 任务切换布局稳定性 · v1 · 2026-12-03 · 交互初稿', fill='#242b31', font=font)
+draw.text((40, 24), 'S1 · 任务切换布局稳定性 · v2 · 2026-12-03 · 交互初稿', fill='#242b31', font=font)
 for index, title in enumerate(['切换前：任务 A', '切换中：目标内容加载', '切换后：任务 B']):
     x = 40 + index * 490
     draw.text((x, 90), title, fill='#242b31', font=font)
@@ -22,5 +22,5 @@ for index, title in enumerate(['切换前：任务 A', '切换中：目标内容
     draw.rounded_rectangle((x + 110, 460, x + 310, 540), 12, outline='#89959c', width=2)
     draw.text((x + 124, 485), '输入任务描述', fill='#33454f', font=small)
     draw.text((x + 100, 595), '列宽与输入框位置保持稳定', fill='#33454f', font=small)
-draw.text((40, 650), '保留当前视觉与开合行为；不因切换任务重读窗口布局，不添加淡入或位移动画。', fill='#33454f', font=font)
+draw.text((40, 650), '已收起的处理记录不再展开；列宽保持稳定；首次读取前保留原对话，不新增动画。', fill='#33454f', font=font)
 image.save(Path(__file__).with_name('task-switch-design.png'))
