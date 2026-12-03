@@ -1,6 +1,7 @@
 id: behavior
 dispatchGroup: general
-description: 核对改动范围、实际调用路径和有区分力的验收证据。
+description: 核对实际行为、状态不变量、适用的界面验收与验证证据。
+requireEvidence: true
 items:
   - id: scope-and-accounting
     question: 改动是否只解决本次需求，提交与任务说明中的完成项能否逐项在实现中找到？
@@ -11,3 +12,29 @@ items:
   - id: discriminating-evidence
     question: 测试与人工核对是否能区分正确实现和关键错误，未覆盖的风险是否如实说明？
     pass: 相关行为用例、变异验证或实际运行证据针对失效模式；测试不只断言文案、颜色或内部实现，结论不超过证据范围。
+  - id: D1
+    question: 本次改动是否保持对应领域的状态、权限和数据不变量，并覆盖异常与回滚路径？
+    pass: 对照项目正式规格、判例和业务代码逐项核对；指出适用规则、调用路径及反例或验证证据；反例限于正式规格与判例声明的不变量，范围外按已声明的保守行为处理即可通过
+    scope: ['zone:business']
+  - id: design-evidence
+    question: 若改动会改变产品界面，是否有事前 UX 初稿、对应 change 记录，并与实现逐项对照？
+    pass: 产品界面的行为或视觉变化能找到可核对的初稿与设计记录，偏离处有理由；开发命令与钩子的终端反馈在用户流程及措辞条目核对，纯注释等无界面变化须举证，存量补录不得冒充事前设计。
+  - id: user-flow
+    question: 若改动影响用户流程，用户能否看懂下一步并完成操作，窄窗、空态、失败态与键盘路径是否成立？
+    pass: 从真实入口核对受影响的状态、操作与反馈；关键动作可发现、可恢复，信息不重复且不只靠颜色区分；无用户流程变化须举证。
+  - id: copy-and-theme
+    question: 若改动影响文字或样式，是否遵守产品措辞、主题和减少动态效果的约束？
+    pass: 受影响内容不暴露内部标识或口语化提示；亮暗主题、颜色 token、运动降级与焦点反馈有对应实现或验证；未改变文字样式须举证。
+  - id: A1
+    question: 本次改动是否触及界面路径（packages/topos-app/src、packages/topos-ui/src、任何插件 src 下的 .css/.tsx 或 surface* 目录）？若触及，change 的 assets 里是否有满足 control/rules/ux-design-workflow.md「真机证据」的桌面端真机截图或录屏，且 tasks.md 引用了它们？
+    pass: >-
+      先按上述路径表列出适用性依据。触及界面路径时，逐项核对 change 目录 assets/ 里的真机证据（规则正文只有一份：control/rules/ux-design-workflow.md「真机证据」）：
+      必须是 macOS 或 Windows 桌面端原生窗口的截图或录屏，亮、暗主题各至少一张、窄窗至少一张；文件名或 tasks.md 标注拍摄时的构建提交短 SHA；tasks.md 引用这些文件。
+      浏览器夹具截图、模拟宿主 DOM、Chromium/WebKit 自动化用例的产物一律不算真机证据。缺任一项即判 fail 并定位到缺失项；
+      不得以「推送后补」「pr-report 时再附」「夹具已通过」为由判 pass。核对构建是待评审内容或其祖先，evidence 字段列出文件名与构建 SHA。
+      创建 PR 后在描述中引用已核查的证据，并用 pr-report --attach 上传；PR 报告门禁核对当前 head 的附件。
+    scope:
+      - packages/topos-app/src/**
+      - packages/topos-ui/src/**
+      - packages/topos-plugin-*/src/**/*.{css,tsx}
+      - packages/topos-plugin-*/src/**/surface*/**

@@ -1,0 +1,23 @@
+id: quality
+dispatchGroup: general
+description: 核对架构、代码质量与任务范围
+requireEvidence: true
+areaDepth: 1
+items:
+  - id: Q1
+    question: 平台中立性、插件公开契约、运行期依赖及 control 规则执行者是否符合项目约定？
+    pass: 按 control/rules/project-architecture.md 与 control/rules/plugin-boundary.md 核对平台中立性、插件数据所有权、公开契约、声明依赖和真实装配路径；对照具体 manifest 与调用方举证；本次新增或修改的治理规则有执行者并接入检查或评审，存量未改动规则不算本次覆盖
+    scope: ['zone:business', 'control/**', 'AGENTS.md']
+  - id: Q2
+    question: 改动是否保持清晰职责、命名、依赖方向和可维护的错误边界？
+    pass: 核对具体代码路径与调用方；指出重复逻辑、隐藏副作用和跨层依赖的反例或排除依据
+    scope: ['**']
+  - id: Q3
+    question: 本次新增与改动的业务代码是否符合 ESLint、Prettier 无法判定的编程规则？
+    pass: >-
+      逐项核对新增与改动行，机检已覆盖的规则不重复判定，只判下列规则：postMessage 发送时 targetOrigin 不为 *，接收时校验 origin；单个条件的子条件不超过 3 个，超过时提取为谓词；&& 与 ||、位运算与算术运算混用时写括号；令牌、会话、防猜测文件名等安全用途使用密码学安全随机数；不保留被注释掉的代码；代码与注释不含个人姓名、邮箱、手机号、本机用户目录和内部账号；浮点结果不直接判等，时间、坐标、金额经统一的容差或取整函数比较；可选成员与参数写成 name?: T，不写 name: T | undefined，确需区分缺省与显式 undefined 的协议字段注明原因；不给数组挂字符串键属性；数组遍历优先用 Array 方法，热路径可保留索引循环；遍历数组时不增删该数组；复制数组用展开语法、concat 或 slice；字符串转数字用 Number 并校验结果；浏览器存储、Web SQL 与 IndexedDB 不存敏感数据，状态持久化只写白名单字段。项目有 control/rules/codecheck.md 时，例外以其为准
+    scope: ['zone:business']
+  - id: Q4
+    question: 改动是否限于任务与 change 声明的范围，是否引入未被要求的抽象、配置项、防御逻辑或范围外的边界处理？
+    pass: 对照任务与 change 声明的支持范围及项目常设边界；实现“不处理”场景判 fail，要求删除；超出范围且增加复杂度的改动判 fail，要求删除或拆为后续，不要求继续扩展；抽象、配置开关、重试、锁或缓存须有范围内真实反例或用户要求驱动
+    scope: ['**']

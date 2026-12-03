@@ -46,33 +46,38 @@ steps:
         - { id: affected-tests, step: tests/affected-receipt, required: true }
   - use: core/agent-drift
   - use: gov/protected-paths
+  # 日常仅派发 quality 与 behavior；细分专项只在 full 档运行。
+  - id: review/quality
+    use: review/rubric
+    with: { rubric: quality, validationStep: review/validation }
+    when: tier >= runtime and step:review/validation == pass
   - id: review/ux
     use: review/rubric
     with: { rubric: ux, mode: advisory, validationStep: review/validation }
-    when: tier >= runtime and step:review/validation == pass
+    when: tier >= full and step:review/validation == pass
   - id: review/plugin-boundary
     use: review/rubric
     with: { rubric: plugin-boundary, mode: advisory }
-    when: tier >= runtime and step:review/validation == pass
+    when: tier >= full and step:review/validation == pass
   - id: review/architecture
     use: review/rubric
-    when: tier >= runtime and step:review/validation == pass
+    when: tier >= full and step:review/validation == pass
     with:
       rubric: architecture
   - id: review/clean-code
     use: review/rubric
-    when: tier >= runtime and step:review/validation == pass
+    when: tier >= full and step:review/validation == pass
     with:
       rubric: clean-code
   - id: review/device-acceptance
     use: review/rubric
-    when: tier >= runtime and step:review/validation == pass
+    when: tier >= full and step:review/validation == pass
     with:
       rubric: device-acceptance
       validationStep: review/validation
   - id: review/domain
     use: review/rubric
-    when: tier >= runtime and step:review/validation == pass
+    when: tier >= full and step:review/validation == pass
     with:
       rubric: domain
   - id: review/security
