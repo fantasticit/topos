@@ -162,8 +162,11 @@ export class FakeBrowser implements DriverBrowser {
     }
     this.showCalls += 1;
   }
+  /** 设了之后关闭会停在这里，直到测试放行（模拟进程还没退完）。 */
+  closeGate: Promise<void> | undefined;
   async close() {
     this.closeCalls += 1;
+    await this.closeGate;
   }
 
   /** 不是内核开的页面出现了（点链接开的新标签页，或用户自己开的）。 */
@@ -210,6 +213,42 @@ export function fakeLauncher() {
     },
   };
   return state;
+}
+
+/** 由测试推进的时钟：实现内核的定时接口，`advance` 按到期先后触发，不依赖真实时间。 */
+export function manualTimers() {
+  let now = 0;
+  let serial = 0;
+  const pending = new Map<number, { readonly at: number; readonly run: () => void }>();
+  return {
+    set(run: () => void, ms: number): unknown {
+      serial += 1;
+      pending.set(serial, { at: now + ms, run });
+      return serial;
+    },
+    clear(handle: unknown): void {
+      pending.delete(handle as number);
+    },
+    /** 还没到期也没被取消的定时器个数。 */
+    get armed(): number {
+      return pending.size;
+    },
+    advance(ms: number): void {
+      const until = now + ms;
+      for (;;) {
+        const due = [...pending.entries()]
+          .filter(([, timer]) => timer.at <= until)
+          .sort(([, a], [, b]) => a.at - b.at)[0];
+        if (due === undefined) {
+          break;
+        }
+        pending.delete(due[0]);
+        now = due[1].at;
+        due[1].run();
+      }
+      now = until;
+    },
+  };
 }
 
 /** 可由测试手动放行的闸。 */

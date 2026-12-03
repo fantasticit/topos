@@ -11,7 +11,8 @@ import { promisify } from 'node:util';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { isExecutableFile } from '@/detect.js';
 import { BrowserKernelError } from '@/kernel/errors.js';
-import { createLocalBrowserKernel } from '@/kernel/index.js';
+import { createBrowserKernel, createLocalBrowserKernel } from '@/kernel/index.js';
+import { launchBrowser } from '@/kernel/playwright-driver.js';
 import { listProfileProcesses } from '@/kernel/process-exit.js';
 import type { BrowserKernel, OriginGate } from '@/kernel/types.js';
 import { locateBrowser } from '@/locate.js';
@@ -293,6 +294,38 @@ describe.skipIf(executable === undefined)('真实浏览器', { timeout: 90_000 }
     const { tab } = await second.open('s1', `${site.base}/show-cookie`);
     await second.wait('s1', tab.id, { text: 'cookies:' });
     const text = (await second.read('s1', tab.id)).content?.text ?? '';
+    expect(text).toContain('kept=yes');
+    expect(text).toContain('visit=yes');
+  });
+
+  it('空闲回收：到点后浏览器进程退出；再次打开重新启动，登录状态仍在', async () => {
+    profileDir = await mkdtemp(path.join(tmpdir(), 'topos-browser-automation-test-'));
+    // 时限由注入的定时器缩短：内核要等 10 分钟的地方，这里先只等 300 毫秒。
+    let idleMs = 300;
+    const kernel = createBrowserKernel({
+      launch: () => launchBrowser({ executable: executable as string, profileDir }),
+      timers: {
+        set: (run) => setTimeout(run, idleMs),
+        clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      },
+    });
+    kernels.push(kernel);
+    const { tab } = await kernel.open('s1', `${site.base}/set-cookie`);
+    await vi.waitFor(
+      async () => {
+        expect(kernel.isRunning()).toBe(false);
+        expect(await listProfileProcesses(profileDir)).toEqual([]);
+      },
+      { timeout: 30_000, interval: 100 },
+    );
+    expect(await codeOf(kernel.snapshot('s1', tab.id))).toBe('BROWSER_TAB_NOT_FOUND');
+
+    // 重新启动之后不再回收，免得它在下面几步之间又被关掉。
+    idleMs = 3_600_000;
+    const again = await kernel.open('s1', `${site.base}/show-cookie`);
+    expect(kernel.isRunning()).toBe(true);
+    await kernel.wait('s1', again.tab.id, { text: 'cookies:' });
+    const text = (await kernel.read('s1', again.tab.id)).content?.text ?? '';
     expect(text).toContain('kept=yes');
     expect(text).toContain('visit=yes');
   });

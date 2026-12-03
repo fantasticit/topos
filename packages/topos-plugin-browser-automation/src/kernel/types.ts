@@ -2,6 +2,7 @@
  * 内核对外的类型。接口说明见本 change 的 `research/kernel-interface.md`。
  */
 import type { LaunchBrowser } from './driver.js';
+import type { KernelTimers } from './idle-recycle.js';
 
 /** 标签页的对外视图。`title` 属于页面内容，站点未放行时不给。 */
 export interface TabView {
@@ -41,6 +42,8 @@ export interface BrowserKernelOptions {
   readonly settleTimeoutMs?: number;
   /** `wait` 的轮询间隔。 */
   readonly pollMs?: number;
+  /** 空闲回收用的定时器；缺省是真实定时器。 */
+  readonly timers?: KernelTimers;
 }
 
 export interface SnapshotContent {
@@ -107,6 +110,11 @@ export interface WaitOptions {
   readonly timeoutMs?: number;
 }
 
+/**
+ * 空闲回收：没有在途的调用、距最后一次调用结束（含 `show`）满 10 分钟，内核正常关闭浏览器并等
+ * 进程退出；窗口里有用户自己开的页面时不关，顺延一个时限再查。回收不是终态：各会话原来的
+ * 标签页此后按 `BROWSER_TAB_NOT_FOUND` 处理，下一次 `open` 或 `show` 重新启动浏览器。
+ */
 export interface BrowserKernel {
   isRunning(): boolean;
   /**

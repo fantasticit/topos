@@ -4,11 +4,13 @@
  * - 启动与关闭见 `browser-lifecycle.ts`。
  * - 同一会话的调用串行排队，不同会话互不阻塞。
  * - 带取消信号的调用在信号中止时立刻以 `BROWSER_CANCELLED` 结算（见 `serial-queue.ts`）。
+ * - 没有在途调用满 `IDLE_RECYCLE_MS` 就关掉浏览器，下一次调用重新启动（见 `idle-recycle.ts`）。
  * - 内核不做授权判断，只在导航前与交出内容前问站点闸门（见 `types.ts` 的 `OriginGate`）。
  */
 import { createBrowserLifecycle } from './browser-lifecycle.js';
 import type { DriverPage } from './driver.js';
 import { BrowserKernelError, detailOf, throwIfCancelled } from './errors.js';
+import { createIdleRecycle, IDLE_RECYCLE_MS, SYSTEM_TIMERS } from './idle-recycle.js';
 import {
   actOnTab,
   admitNavigation,
@@ -50,10 +52,11 @@ async function tabViews(context: OperationContext, tabs: readonly Tab[]): Promis
   return views;
 }
 
-export function createBrowserKernel(options: BrowserKernelOptions): BrowserKernel {
+/** 标签页登记、浏览器进程与空闲回收：三样连在一起，页面出现时分归属，浏览器不在了全部作废。 */
+function createBrowserState(options: BrowserKernelOptions) {
   const registry = createTabRegistry();
-  const queue = createSerialQueue();
-  const context = contextOf(options);
+  /** 没有归属的页面：用户自己在这个窗口里开的。有它们在就不回收浏览器。 */
+  const unowned = new Set<DriverPage>();
   const lifecycle = createBrowserLifecycle({
     launch: options.launch,
     /** 页面打开的新标签页归来源页所属的会话；找不到来源的不登记，对任何会话都不可见。 */
@@ -61,10 +64,35 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
       const opener = page.openerId === undefined ? undefined : registry.byPageId(page.openerId);
       if (opener !== undefined) {
         registry.add(opener.sessionId, page);
+        return;
       }
+      unowned.add(page);
+      page.onClosed(() => unowned.delete(page));
     },
-    onGone: () => registry.clear(),
+    onGone() {
+      registry.clear();
+      unowned.clear();
+    },
   });
+  const idle = createIdleRecycle({
+    idleMs: IDLE_RECYCLE_MS,
+    timers: options.timers ?? SYSTEM_TIMERS,
+    isRunning: lifecycle.isRunning,
+    held: () => unowned.size > 0,
+    recycle: lifecycle.recycle,
+  });
+  return { registry, lifecycle, idle };
+}
+
+export function createBrowserKernel(options: BrowserKernelOptions): BrowserKernel {
+  const { registry, lifecycle, idle } = createBrowserState(options);
+  const serial = createSerialQueue();
+  const context = contextOf(options);
+  /** 排进会话队列；轮到并真正在跑的那一段记为在途，期间不做空闲回收。 */
+  const queue = {
+    run: <T>(sessionId: string, task: () => Promise<T>, signal?: AbortSignal) =>
+      serial.run(sessionId, () => idle.track(task), signal),
+  };
 
   const closePage = async (tab: Tab) => {
     registry.remove(tab);
@@ -127,7 +155,8 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
 
   return {
     isRunning: lifecycle.isRunning,
-    show,
+    // 交给用户也算一次使用：结束后空闲时限重新起算。
+    show: () => idle.track(show),
     open: (sessionId, url, signal) =>
       queue.run(sessionId, () => open(sessionId, url, signal), signal),
     navigate: (sessionId, tabId, url, signal) =>
@@ -151,6 +180,9 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
           await closePage(tab);
         }
       }),
-    close: lifecycle.close,
+    close() {
+      idle.dispose();
+      return lifecycle.close();
+    },
   };
 }
