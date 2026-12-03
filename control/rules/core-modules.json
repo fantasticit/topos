@@ -1020,6 +1020,33 @@
       "tests": ["test/native/", "test/restart-readiness.test.ts", "test/preference-rpc.test.ts"]
     },
     {
+      "sources": [
+        "packages/topos-host/src/native/lifecycle.ts",
+        "packages/topos-host/src/plugin-background-services.ts",
+        "packages/topos-host/src/restart-readiness.ts",
+        "packages/topos-plugin-app-theme/src/plugin.ts",
+        "packages/topos-plugin-assistant-channels/src/channel-runtime.ts",
+        "packages/topos-plugin-assistant-channels/src/engine.ts",
+        "packages/topos-plugin-automation/src/node/background-service.ts",
+        "packages/topos-plugin-automation/src/node/loop.ts",
+        "packages/topos-plugin-calendar/src/node/sync-control.ts",
+        "packages/topos-plugin-calendar/src/node/sync-service.ts",
+        "packages/topos-plugin-calendar/src/plugin.ts",
+        "packages/topos-plugin-companions/src/background.ts",
+        "packages/topos-plugin-companions/src/plugin.ts",
+        "packages/topos-plugin-document-render/src/warmup.ts",
+        "packages/topos-plugin-local-engines/src/node/profile-check-control.ts",
+        "packages/topos-plugin-memory/src/proposal-execution-pool.ts",
+        "packages/topos-plugin-memory/src/proposal-owner.ts",
+        "packages/topos-plugin-memory/src/work-executor.ts",
+        "packages/topos-plugin-node-api/src/background-lifecycle.ts",
+        "packages/topos-plugin-team/src/node/definition-reference-runtime.ts"
+      ],
+      "workspace": "@topos/plugin-acceptance",
+      "windowsTests": ["test/host/background-exit-wire.test.ts"],
+      "tests": ["test/host/background-exit-wire.test.ts"]
+    },
+    {
       "sources": ["packages/topos-plugin-ui-api/src/surface-lifecycle.ts"],
       "workspace": "@topos/plugin-ui-api",
       "windowsTests": ["test/surface-lifecycle.test.ts"],
