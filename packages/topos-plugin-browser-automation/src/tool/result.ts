@@ -106,6 +106,8 @@ const EXPLANATIONS: Readonly<Record<BrowserResultCode, Explanation>> = {
     kind: 'timeout',
     text: 'The condition was not met within the time limit.',
   },
+  // 只有码、没有说明句：取消的结局由分发层按取消信号认定，这里不另写一句话。
+  BROWSER_CANCELLED: { kind: 'invalid-input', text: '' },
   BROWSER_UNAVAILABLE: {
     kind: 'launch-failed',
     text: 'No usable browser is available on this computer. Retrying will not help; tell the user to check the browser automation settings.',
@@ -120,7 +122,7 @@ const EXPLANATIONS: Readonly<Record<BrowserResultCode, Explanation>> = {
 export function browserFailure(code: BrowserResultCode, detail?: string): ToolResult {
   const explanation = EXPLANATIONS[code];
   const lines = [
-    `${code}: ${explanation.text}${detail === undefined ? '' : ` ${detail}`}`,
+    [`${code}:`, explanation.text, detail ?? ''].filter((part) => part !== '').join(' '),
     ...(explanation.userNote === undefined ? [] : [explanation.userNote]),
   ];
   return toolFailure(explanation.kind, lines.join('\n'));

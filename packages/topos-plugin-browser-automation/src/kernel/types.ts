@@ -114,23 +114,41 @@ export interface BrowserKernel {
    * 启动失败报 `BROWSER_LAUNCH_FAILED`，窗口带不到前台报 `BROWSER_OPEN_FAILED`。
    */
   show(): Promise<void>;
-  open(sessionId: string, url: string): Promise<TabResult>;
-  navigate(sessionId: string, tabId: string, url: string): Promise<TabResult>;
-  list(sessionId: string): Promise<readonly TabView[]>;
-  closeTab(sessionId: string, tabId: string): Promise<void>;
-  snapshot(sessionId: string, tabId: string, options?: SnapshotOptions): Promise<SnapshotResult>;
+  /*
+   * 以下按会话的调用都可以在末位带一个取消信号。信号中止时这次调用立刻以
+   * `BROWSER_CANCELLED` 失败：还没轮到的不执行；已经在进行的不再做后续步骤，但已交给
+   * 浏览器的那一步撤不回来，它落地或超时之前本会话的下一次调用排在后面。取消不影响
+   * 内核与标签页之后的使用；`open` 途中被取消不留下标签页。
+   */
+  open(sessionId: string, url: string, signal?: AbortSignal): Promise<TabResult>;
+  navigate(sessionId: string, tabId: string, url: string, signal?: AbortSignal): Promise<TabResult>;
+  list(sessionId: string, signal?: AbortSignal): Promise<readonly TabView[]>;
+  closeTab(sessionId: string, tabId: string, signal?: AbortSignal): Promise<void>;
+  snapshot(
+    sessionId: string,
+    tabId: string,
+    options?: SnapshotOptions,
+    signal?: AbortSignal,
+  ): Promise<SnapshotResult>;
   act(
     sessionId: string,
     tabId: string,
     action: BrowserAction,
     options?: ActOptions,
+    signal?: AbortSignal,
   ): Promise<SnapshotResult>;
-  read(sessionId: string, tabId: string, options?: ReadOptions): Promise<ReadResult>;
+  read(
+    sessionId: string,
+    tabId: string,
+    options?: ReadOptions,
+    signal?: AbortSignal,
+  ): Promise<ReadResult>;
   wait(
     sessionId: string,
     tabId: string,
     condition: WaitCondition,
     options?: WaitOptions,
+    signal?: AbortSignal,
   ): Promise<TabResult>;
   /** 关掉这个会话的全部标签页。 */
   endSession(sessionId: string): Promise<void>;

@@ -3,11 +3,12 @@
  *
  * - 启动与关闭见 `browser-lifecycle.ts`。
  * - 同一会话的调用串行排队，不同会话互不阻塞。
+ * - 带取消信号的调用在信号中止时立刻以 `BROWSER_CANCELLED` 结算（见 `serial-queue.ts`）。
  * - 内核不做授权判断，只在导航前与交出内容前问站点闸门（见 `types.ts` 的 `OriginGate`）。
  */
 import { createBrowserLifecycle } from './browser-lifecycle.js';
 import type { DriverPage } from './driver.js';
-import { BrowserKernelError, detailOf } from './errors.js';
+import { BrowserKernelError, detailOf, throwIfCancelled } from './errors.js';
 import {
   actOnTab,
   admitNavigation,
@@ -21,7 +22,7 @@ import {
 import { createRefClock } from './refs.js';
 import { createSerialQueue } from './serial-queue.js';
 import { createTabRegistry, type Tab } from './tab-registry.js';
-import type { BrowserKernel, BrowserKernelOptions, TabResult } from './types.js';
+import type { BrowserKernel, BrowserKernelOptions, TabResult, TabView } from './types.js';
 
 const DEFAULTS = {
   actionTimeoutMs: 5_000,
@@ -39,6 +40,14 @@ function contextOf(options: BrowserKernelOptions): OperationContext {
     settleTimeoutMs: options.settleTimeoutMs ?? DEFAULTS.settleTimeoutMs,
     pollMs: options.pollMs ?? DEFAULTS.pollMs,
   };
+}
+
+async function tabViews(context: OperationContext, tabs: readonly Tab[]): Promise<TabView[]> {
+  const views = [];
+  for (const tab of tabs) {
+    views.push((await viewOf(context, tab)).tab);
+  }
+  return views;
 }
 
 export function createBrowserKernel(options: BrowserKernelOptions): BrowserKernel {
@@ -62,8 +71,13 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
     await tab.page.close().catch(() => undefined);
   };
 
-  const open = async (sessionId: string, url: string): Promise<TabResult> => {
+  const open = async (
+    sessionId: string,
+    url: string,
+    signal: AbortSignal | undefined,
+  ): Promise<TabResult> => {
     const target = await admitNavigation(context, sessionId, undefined, url);
+    throwIfCancelled(signal);
     const browser = await lifecycle.ensure();
     let page: DriverPage;
     try {
@@ -78,6 +92,11 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
       await closePage(tab);
       throw new BrowserKernelError('BROWSER_NAVIGATION_FAILED', detailOf(error));
     }
+    if (signal?.aborted === true) {
+      // 调用方已经按取消结算，拿不到这个标签页的标识；留着它就成了没人知道的标签页。
+      await closePage(tab);
+    }
+    throwIfCancelled(signal);
     return viewOf(context, tab);
   };
 
@@ -90,33 +109,42 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
     }
   };
 
-  /** 排进会话队列，轮到时才取标签页：排队期间标签页可能已被关掉。 */
-  const onTab = <T>(sessionId: string, tabId: string, run: (tab: Tab) => Promise<T>) =>
-    queue.run(sessionId, async () => run(registry.get(sessionId, tabId)));
+  /**
+   * 排进会话队列，轮到时才取标签页：排队期间标签页可能已被关掉。`run` 拿到的操作上下文
+   * 带着这一次调用的取消信号。
+   */
+  const onTab = <T>(
+    sessionId: string,
+    tabId: string,
+    signal: AbortSignal | undefined,
+    run: (tab: Tab, scoped: OperationContext) => Promise<T>,
+  ) =>
+    queue.run(
+      sessionId,
+      async () => run(registry.get(sessionId, tabId), { ...context, signal }),
+      signal,
+    );
 
   return {
     isRunning: lifecycle.isRunning,
     show,
-    open: (sessionId, url) => queue.run(sessionId, () => open(sessionId, url)),
-    navigate: (sessionId, tabId, url) =>
-      onTab(sessionId, tabId, (tab) => navigateTab(context, tab, url)),
-    list: (sessionId) =>
-      queue.run(sessionId, async () => {
-        const views = [];
-        for (const tab of registry.ofSession(sessionId)) {
-          views.push((await viewOf(context, tab)).tab);
-        }
-        return views;
-      }),
-    closeTab: (sessionId, tabId) => onTab(sessionId, tabId, closePage),
-    snapshot: (sessionId, tabId, snapshotOptions) =>
-      onTab(sessionId, tabId, (tab) => snapshotTab(context, tab, snapshotOptions)),
-    act: (sessionId, tabId, action, actOptions) =>
-      onTab(sessionId, tabId, (tab) => actOnTab(context, tab, action, actOptions)),
-    read: (sessionId, tabId, readOptions) =>
-      onTab(sessionId, tabId, (tab) => readTab(context, tab, readOptions)),
-    wait: (sessionId, tabId, condition, waitOptions) =>
-      onTab(sessionId, tabId, (tab) => waitOnTab(context, tab, condition, waitOptions)),
+    open: (sessionId, url, signal) =>
+      queue.run(sessionId, () => open(sessionId, url, signal), signal),
+    navigate: (sessionId, tabId, url, signal) =>
+      onTab(sessionId, tabId, signal, (tab, scoped) => navigateTab(scoped, tab, url)),
+    list: (sessionId, signal) =>
+      queue.run(sessionId, () => tabViews(context, registry.ofSession(sessionId)), signal),
+    closeTab: (sessionId, tabId, signal) => onTab(sessionId, tabId, signal, closePage),
+    snapshot: (sessionId, tabId, snapshotOptions, signal) =>
+      onTab(sessionId, tabId, signal, (tab, scoped) => snapshotTab(scoped, tab, snapshotOptions)),
+    act: (sessionId, tabId, action, actOptions, signal) =>
+      onTab(sessionId, tabId, signal, (tab, scoped) => actOnTab(scoped, tab, action, actOptions)),
+    read: (sessionId, tabId, readOptions, signal) =>
+      onTab(sessionId, tabId, signal, (tab, scoped) => readTab(scoped, tab, readOptions)),
+    wait: (sessionId, tabId, condition, waitOptions, signal) =>
+      onTab(sessionId, tabId, signal, (tab, scoped) =>
+        waitOnTab(scoped, tab, condition, waitOptions),
+      ),
     endSession: (sessionId) =>
       queue.run(sessionId, async () => {
         for (const tab of registry.ofSession(sessionId)) {

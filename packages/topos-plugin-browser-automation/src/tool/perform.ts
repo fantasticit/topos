@@ -12,6 +12,8 @@ export interface PerformContext {
   readonly kernel: BrowserKernel;
   readonly sites: SessionSites;
   readonly sessionId: string;
+  /** 平台给这次调用的取消信号，原样交给内核。 */
+  readonly signal?: AbortSignal | undefined;
 }
 
 type InputOf<A extends BrowserInput['action']> = Extract<BrowserInput, { readonly action: A }>;
@@ -24,49 +26,51 @@ type Handlers = {
 };
 
 const HANDLERS: Handlers = {
-  async open({ kernel, sites, sessionId }, input) {
-    const opened = await kernel.open(sessionId, input.url);
+  async open({ kernel, sites, sessionId, signal }, input) {
+    const opened = await kernel.open(sessionId, input.url, signal);
     sites.observe(sessionId, opened.tab);
     return tabResult(opened, 'Opened a new tab.');
   },
-  async navigate({ kernel, sites, sessionId }, input) {
-    const landed = await kernel.navigate(sessionId, input.tabId, input.url);
+  async navigate({ kernel, sites, sessionId, signal }, input) {
+    const landed = await kernel.navigate(sessionId, input.tabId, input.url, signal);
     sites.observe(sessionId, landed.tab);
     return tabResult(landed, 'Navigated.');
   },
-  async tabs({ kernel, sites, sessionId }) {
-    const tabs = await kernel.list(sessionId);
+  async tabs({ kernel, sites, sessionId, signal }) {
+    const tabs = await kernel.list(sessionId, signal);
     sites.observeAll(sessionId, tabs);
     return tabsResult(tabs);
   },
-  async close({ kernel, sites, sessionId }, input) {
-    await kernel.closeTab(sessionId, input.tabId);
+  async close({ kernel, sites, sessionId, signal }, input) {
+    await kernel.closeTab(sessionId, input.tabId, signal);
     sites.forgetTab(sessionId, input.tabId);
     return { ok: true, output: `Closed tab ${input.tabId}.` };
   },
-  async snapshot({ kernel, sites, sessionId }, input) {
+  async snapshot({ kernel, sites, sessionId, signal }, input) {
     const options = input.maxChars === undefined ? {} : { maxChars: input.maxChars };
-    const taken = await kernel.snapshot(sessionId, input.tabId, options);
+    const taken = await kernel.snapshot(sessionId, input.tabId, options, signal);
     sites.observe(sessionId, taken.tab);
     return snapshotResult(taken);
   },
-  async act({ kernel, sites, sessionId }, input) {
+  async act({ kernel, sites, sessionId, signal }, input) {
     // 动作之后总是带回一份新快照：模型下一步要用的编号只能来自它。
-    const acted = await kernel.act(sessionId, input.tabId, input.step, { snapshot: {} });
+    const options = { snapshot: {} };
+    const acted = await kernel.act(sessionId, input.tabId, input.step, options, signal);
     sites.observe(sessionId, acted.tab);
     return snapshotResult(acted, `Done: ${input.step.kind}.`);
   },
-  async read({ kernel, sites, sessionId }, input) {
-    const content = await kernel.read(sessionId, input.tabId, {
+  async read({ kernel, sites, sessionId, signal }, input) {
+    const options = {
       ...(input.maxChars === undefined ? {} : { maxChars: input.maxChars }),
       ...(input.offset === undefined ? {} : { offset: input.offset }),
-    });
+    };
+    const content = await kernel.read(sessionId, input.tabId, options, signal);
     sites.observe(sessionId, content.tab);
     return readResult(content);
   },
-  async wait({ kernel, sites, sessionId }, input) {
+  async wait({ kernel, sites, sessionId, signal }, input) {
     const options = input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs };
-    const waited = await kernel.wait(sessionId, input.tabId, input.condition, options);
+    const waited = await kernel.wait(sessionId, input.tabId, input.condition, options, signal);
     sites.observe(sessionId, waited.tab);
     return tabResult(waited, 'Condition met.');
   },

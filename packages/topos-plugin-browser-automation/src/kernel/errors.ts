@@ -32,6 +32,8 @@ export const BROWSER_ERROR_CODES = [
   'BROWSER_ACTION_FAILED',
   /** 等待的条件在时限内没有满足。 */
   'BROWSER_WAIT_TIMEOUT',
+  /** 调用方的取消信号已中止：这次调用没有执行，或在中途放弃。 */
+  'BROWSER_CANCELLED',
 ] as const;
 
 export type BrowserErrorCode = (typeof BROWSER_ERROR_CODES)[number];
@@ -44,6 +46,13 @@ export class BrowserKernelError extends Error {
   ) {
     super(detail === undefined ? code : `${code}: ${detail}`);
     this.name = 'BrowserKernelError';
+  }
+}
+
+/** 取消信号已中止就以 `BROWSER_CANCELLED` 抛出；没有信号即不可取消。 */
+export function throwIfCancelled(signal: AbortSignal | undefined): void {
+  if (signal?.aborted === true) {
+    throw new BrowserKernelError('BROWSER_CANCELLED');
   }
 }
 

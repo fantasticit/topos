@@ -31,6 +31,14 @@ const kernel: BrowserKernel = browserKernels.acquire(userId, () =>
 
 所有方法的第一个参数都是 `sessionId`。同一个 `sessionId` 的调用串行排队，不同 `sessionId` 互不阻塞。
 
+**取消**：`open`、`navigate`、`list`、`closeTab`、`snapshot`、`act`、`read`、`wait` 都可以在末位再带一个
+`signal?: AbortSignal`（下面的签名里省略）。信号中止时这次调用立刻以 `BROWSER_CANCELLED` 失败：
+
+- 还没轮到的调用不必等前面的调用，轮到时也不执行。
+- 已经在进行的调用不再做后续步骤（动作还没发到页面的不发，不再取后置快照，`wait` 不再探测）；已经交给浏览器的
+  那一步撤不回来，它落地或到自己的时限（导航 30 秒、按编号的动作 5 秒）之前，本会话的下一次调用排在它后面。
+- `open` 途中被取消不留下标签页。取消不影响内核与其余标签页之后的使用。
+
 ```ts
 interface BrowserKernel {
   isRunning(): boolean;
@@ -207,6 +215,7 @@ isPrintableKey(key: string): boolean;
 | `BROWSER_ACTION_TIMEOUT`    | 动作在时限内没完成：元素不在、被遮挡或不可操作       | 重新取快照                 |
 | `BROWSER_ACTION_FAILED`     | 动作、快照或读取出错（非超时），含浏览器中途退出     | 如实告知                   |
 | `BROWSER_WAIT_TIMEOUT`      | 等待的条件在时限内没有满足                           | 如实告知                   |
+| `BROWSER_CANCELLED`         | 调用方的取消信号已中止：没有执行，或在中途放弃       | 以失败结果返回，只带码     |
 
 浏览器侦测与设置沿用搬入代码里的四个普通 `Error` 文本码：`BROWSER_SETTINGS_INVALID`、`BROWSER_SETTINGS_CONFLICT`、
 `BROWSER_LOCK_UNAVAILABLE`、`BROWSER_EXECUTABLE_INVALID`。
@@ -239,7 +248,7 @@ isPrintableKey(key: string): boolean;
 ## 10. 本期没有做的
 
 - 空闲回收（10 分钟无调用关闭浏览器）。
-- 取消：方法不接受 `AbortSignal`，一次 `wait` 最长占用会话队列 30 秒。
+- 撤回已经交给浏览器的那一步：取消只让调用方立刻结算，在途的导航或动作仍跑到落地或超时（见第 2 节）。
 - 等导航（`wait` 只支持文字与元素）。
 - 截图、坐标点击、上传、下载、对话框、拖拽。
 - 接管时把窗口带到前台。
