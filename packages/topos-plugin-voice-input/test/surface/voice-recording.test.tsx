@@ -142,3 +142,42 @@ it('组件卸载期间取消授权，迟到的音轨被释放且不转写', asyn
   await waitFor(() => expect(track.stop).toHaveBeenCalledTimes(1));
   expect(callControl).toHaveBeenCalledTimes(2);
 });
+
+it('切换草稿隐藏后回收迟到授权，驻留界面再次录音只回填新草稿', async () => {
+  const { view, getUserMedia, track, callControl, call, ticket, visibility } = fixture();
+  let grant!: (stream: { getTracks(): unknown[] }) => void;
+  getUserMedia.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        grant = resolve;
+      }),
+  );
+  await waitFor(() => expect(callControl).toHaveBeenCalledTimes(2));
+  fireEvent.click(view.getByRole('checkbox'));
+  fireEvent.click(view.getByRole('button', { name: '开始录音' }));
+  await waitFor(() => expect(grant).toBeTypeOf('function'));
+  await act(async () => visibility(false));
+  grant({ getTracks: () => [track] });
+  await waitFor(() => expect(track.stop).toHaveBeenCalledTimes(1));
+  const nextTrack = { stop: vi.fn() };
+  const nextTicket = { ...ticket, draftId: 'next' };
+  getUserMedia.mockResolvedValue({ getTracks: () => [nextTrack] });
+  call.mockImplementation(async (method: string) =>
+    method === 'composer.captureInput' ? { ticket: nextTicket } : { accepted: true },
+  );
+  await act(async () => visibility(true));
+  fireEvent.click(view.getByRole('button', { name: '开始录音' }));
+  fireEvent.click(await view.findByRole('button', { name: '停止并转写' }));
+  await view.findByRole('textbox');
+  fireEvent.click(view.getByRole('button', { name: '填入任务输入框' }));
+  await waitFor(() =>
+    expect(call).toHaveBeenCalledWith('composer.applyInput', {
+      ticket: nextTicket,
+      text: '识别出的任务',
+    }),
+  );
+  expect(nextTrack.stop).toHaveBeenCalledTimes(1);
+  expect(
+    callControl.mock.calls.filter(([method]) => method === 'voice-input.transcription.start'),
+  ).toHaveLength(1);
+});

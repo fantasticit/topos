@@ -1,7 +1,9 @@
 import { MAX_AUDIO_BYTES } from './audio-recorder.js';
 const MEDIA_TYPES = ['audio/wav', 'audio/webm', 'audio/mpeg', 'audio/mp4', 'audio/ogg'];
 export async function audioInput(blob: Blob) {
-  const mediaType = blob.type.split(';')[0] ?? '';
+  const reportedType = blob.type.split(';')[0] ?? '';
+  // macOS WebView 的文件选择器将 WAV 标为 audio/x-wav。
+  const mediaType = reportedType === 'audio/x-wav' ? 'audio/wav' : reportedType;
   if (blob.size === 0 || blob.size > MAX_AUDIO_BYTES || !MEDIA_TYPES.includes(mediaType)) {
     throw new Error('VOICE_AUDIO_INVALID');
   }

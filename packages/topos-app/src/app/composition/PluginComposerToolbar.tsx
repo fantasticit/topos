@@ -95,16 +95,34 @@ function ComposerPopoverAddon(props: {
    */
   useEffect(() => {
     setReport({});
-  }, [sessionId]);
+    setOpen(false);
+  }, [sessionId, props.workspace?.id]);
   const onReport = useCallback((next: SurfaceReport) => {
     setReport((previous) => ({ ...previous, ...next }));
   }, []);
+  const restoreFocus = () => {
+    const destination =
+      surface.composerTrigger === 'status'
+        ? trigger.current
+        : toolbar.target?.closest('form')?.querySelector<HTMLButtonElement>('[data-plus-toggle]');
+    destination?.focus();
+  };
   const close = () => {
     setOpen(false);
-    trigger.current?.focus();
+    restoreFocus();
   };
   const content = (
-    <div className={styles.panel} data-composer-popover={surface.id}>
+    <div
+      className={styles.panel}
+      data-composer-popover={surface.id}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }
+      }}
+    >
       <header className={styles.header}>
         <strong>{surface.title}</strong>
         <Button
@@ -119,7 +137,6 @@ function ComposerPopoverAddon(props: {
         style={{ height: `${String(report.height ?? FIRST_REPORT_HEIGHT)}px` }}
       >
         <PluginSurfaceHost
-          key={`${props.workspace?.id ?? ''}:${sessionId ?? ''}`}
           presented={open && visible}
           active
           visible={visible}
@@ -145,13 +162,14 @@ function ComposerPopoverAddon(props: {
   // 不满足显示条件时触发钮隐藏、浮层合上，界面常驻不卸载（B 类）：条件切换不再重新加载。
   const element = (
     <Popover
+      classNames={{ root: styles.popover ?? '' }}
       trigger="click"
       placement="topRight"
       open={open && visible}
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) {
-          trigger.current?.focus();
+          restoreFocus();
         }
       }}
       /*
@@ -159,6 +177,8 @@ function ComposerPopoverAddon(props: {
        * 浮层关闭只是把它藏起来（`forceRender` + 不随隐藏销毁），不卸载。
        */
       forceRender
+      // 关闭后仍更新展示状态，使驻留模块及时释放交互资源。
+      fresh
       destroyOnHidden={false}
       content={content}
     >

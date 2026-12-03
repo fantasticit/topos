@@ -34,5 +34,13 @@
     ],
     "restoredSha256": "6f577e17fe9d19c77c7434ac4f50a90105ebe87a45c53096418b419f72199fd8",
     "byteIdentical": true
+  },
+  {
+    "mutation": "hidden-content-cache",
+    "test": "test/app/composition/plugin-composer-lifecycle.test.tsx",
+    "killed": true,
+    "summary": ["Test Files  1 failed (1)", "Tests  3 failed (3)"],
+    "restoredSha256": "4b2dbc10a638c17cced47af0f2a2712ac1af3fe70ab8e7d9134348087e0c4376",
+    "byteIdentical": true
   }
 ]
