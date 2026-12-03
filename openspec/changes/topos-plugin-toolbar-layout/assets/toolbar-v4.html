@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-scheme="light">
   <head>
     <meta charset="utf-8" />
-    <title>插件与技能工具栏 v3 初稿</title>
+    <title>插件与技能工具栏 v4 初稿</title>
     <script>
       document.documentElement.dataset.scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
     </script>
@@ -14,7 +14,7 @@
       h2 { margin: 0 0 6px; font-size: 13px; color: var(--text-readable-secondary); font-weight: 500; }
       article { margin-bottom: 16px; }
       .narrow { display: flex; flex-wrap: wrap; gap: 16px; }
-      .surface { width: 920px; padding: var(--space-title-tabs) 0 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); }
+      .surface { width: 920px; padding: 16px 0 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); }
       .surface.compact { width: 410px; }
       .inset { margin-inline: var(--space-page-inline); }
       .toolbar, .actions, .segments, .field { display: flex; align-items: center; gap: 8px; }
@@ -39,7 +39,7 @@
     </style>
   </head>
   <body>
-    <h1>插件与技能工具栏 · v3 初稿</h1>
+    <h1>插件与技能工具栏 · v4 初稿</h1>
     <article>
       <h2>PL-01 · 宽窗插件页</h2>
       <div class="surface" data-page="plugins"></div>

@@ -2,13 +2,13 @@
 
 ### Requirement: 插件与技能共用目录工具栏对齐方式
 
-两页的工具栏、页签线和列表 SHALL 对齐宿主的页边距。资源切换及搜索在左，管理操作组靠右，技能范围选择置于导入前。窄正文按焦点顺序换行。插件页 SHALL 在支持工作区级插件管理后再提供安装范围选择。
+两页的工具栏、页签线和列表 SHALL 对齐宿主的页边距。主面板上沿至工具栏上沿 SHALL 留出 16 CSS px。资源切换及搜索在左，管理操作组靠右，技能范围选择置于导入前。窄正文按焦点顺序换行。插件页 SHALL 在支持工作区级插件管理后再提供安装范围选择。
 
-设计为 PL-01 至 PL-04 v3，2026-12-03，状态为初稿，设计源为 [toolbar-v3.html](../../assets/toolbar-v3.html)。
+设计为 PL-01 至 PL-04 v4，2026-12-03，状态为初稿，设计源为 [toolbar-v4.html](../../assets/toolbar-v4.html)。
 
-![两页亮色初稿](../../assets/toolbar-v3-light.png)
+![两页亮色初稿](../../assets/toolbar-v4-light.png)
 
-![两页暗色初稿](../../assets/toolbar-v3-dark.png)
+![两页暗色初稿](../../assets/toolbar-v4-dark.png)
 
 #### Scenario: 同一窗口在插件与技能间切换
 
