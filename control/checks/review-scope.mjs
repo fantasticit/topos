@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
 import { touchesInterface } from '../../tools/check-pr-report.mjs';
 
 const cases = [
@@ -25,26 +26,59 @@ const launcher = 'node_modules/@fantasticit/sumi/dist/bin.js';
 const problems = [];
 const flow = readFileSync('control/flows/check.flow.yaml', 'utf8');
 
-// 评审引用的测试证据只能来自 review/validation；ux 与 behavior 必须绑定它，plugin-boundary 不引用测试。
-const VALIDATION_BOUND = new Map([
-  ['ux', 'validationStep: review/validation'],
-  ['plugin-boundary', null],
-  ['behavior', 'validationStep: review/validation'],
-]);
-
-for (const [rubric, validation] of VALIDATION_BOUND) {
-  const source = readFileSync(`control/rubrics/${rubric}.yaml`, 'utf8');
-  if (/^\s+scope:/m.test(source)) {
-    problems.push(`${rubric} 评审被路径范围限制，不能覆盖完整变更。`);
+// 日常只保留两个结论，专项留在 full；所有评审仍须先核对本次验证回执。
+const RUNTIME_RUBRICS = ['quality', 'behavior'];
+const FULL_RUBRICS = [
+  'ux',
+  'plugin-boundary',
+  'architecture',
+  'clean-code',
+  'device-acceptance',
+  'domain',
+  'security',
+  'omission',
+];
+const steps = parse(flow).steps;
+const reviewSteps = steps.filter((step) => step.use === 'review/rubric');
+const runtime = reviewSteps.filter((step) => step.when?.includes('tier >= runtime'));
+if (
+  JSON.stringify(runtime.map((step) => step.with.rubric).toSorted()) !==
+  JSON.stringify(RUNTIME_RUBRICS.toSorted())
+) {
+  problems.push('runtime 必须且只能派发 quality 与 behavior 两个评审结论。');
+}
+for (const rubric of [...RUNTIME_RUBRICS, ...FULL_RUBRICS]) {
+  const step = reviewSteps.find((candidate) => candidate.id === `review/${rubric}`);
+  const tier = RUNTIME_RUBRICS.includes(rubric) ? 'runtime' : 'full';
+  if (step?.when !== `tier >= ${tier} and step:review/validation == pass`) {
+    problems.push(`${rubric} 未在 ${tier} 档以 review/validation 通过为前提。`);
   }
-  const step = [
-    `  - id: review/${rubric}`,
-    '    use: review/rubric',
-    `    with: { rubric: ${rubric}, mode: advisory${validation ? `, ${validation}` : ''} }`,
-    '    when: tier >= runtime and step:review/validation == pass',
-  ].join('\n');
-  if (!flow.includes(step)) {
-    problems.push(`${rubric} 的必需 runtime 评审步骤未接入 check 流程。`);
+}
+for (const rubric of RUNTIME_RUBRICS) {
+  const step = reviewSteps.find((candidate) => candidate.id === `review/${rubric}`);
+  if (step?.with.validationStep !== 'review/validation' || step.required === false) {
+    problems.push(`${rubric} 必须绑定验证回执且不得降为非必需评审。`);
+  }
+}
+const behavior = parse(readFileSync('control/rubrics/behavior.yaml', 'utf8'));
+const fullItems = new Map(behavior.items.map((item) => [item.id, item]));
+for (const id of [
+  'scope-and-accounting',
+  'end-to-end-wire',
+  'discriminating-evidence',
+  'D1',
+  'design-evidence',
+  'user-flow',
+  'copy-and-theme',
+  'A1',
+]) {
+  if (!fullItems.has(id)) {
+    problems.push(`behavior 缺少日常验收条目 ${id}。`);
+  }
+}
+for (const id of ['scope-and-accounting', 'end-to-end-wire', 'discriminating-evidence']) {
+  if (fullItems.get(id)?.scope !== undefined) {
+    problems.push(`behavior 的 ${id} 不得限制路径范围。`);
   }
 }
 
@@ -53,6 +87,8 @@ const RECEIPT_WIRING = [
   ['tests/affected-receipt', 'argv: [node, tools/affected-tests-receipt.mjs, verify]'],
   ['review/validation', '- { id: affected-tests, step: tests/affected-receipt, required: true }'],
   ['review/validation', '- { id: review-scope, step: review-scope, required: true }'],
+  ['review/quality', 'validationStep: review/validation'],
+  ['review/behavior', 'validationStep: review/validation'],
   ['review/device-acceptance', 'validationStep: review/validation'],
   ['review/omission', 'auditOf: review/behavior'],
   ['review/omission', 'validationStep: review/validation'],
@@ -66,7 +102,7 @@ for (const [stepId, fragment] of RECEIPT_WIRING) {
   }
 }
 const DISPATCH_GROUPS = {
-  general: ['ux', 'plugin-boundary', 'architecture', 'clean-code', 'domain', 'behavior'],
+  general: ['quality', 'ux', 'plugin-boundary', 'architecture', 'clean-code', 'domain', 'behavior'],
   interface: ['device-acceptance'],
 };
 for (const [group, rubrics] of Object.entries(DISPATCH_GROUPS)) {
@@ -75,17 +111,6 @@ for (const [group, rubrics] of Object.entries(DISPATCH_GROUPS)) {
     if (!source.split('\n').includes(`dispatchGroup: ${group}`)) {
       problems.push(`${rubric} 未接入 ${group} 评审分组。`);
     }
-  }
-}
-
-// 机检先于评审：每个 LLM 评审步骤都以 review/validation 通过为前提。机检不过时评审判不适用、不派代理，
-// 总结论由 validation 的 blocked 决定。
-for (const match of flow.matchAll(
-  /^ {2}- id: (review\/[\w-]+)\n {4}use: review\/rubric\n[\s\S]*?(?=^ {2}- |(?![\s\S]))/gmu,
-)) {
-  const tier = ['review/security', 'review/omission'].includes(match[1]) ? 'full' : 'runtime';
-  if (!match[0].includes(`when: tier >= ${tier} and step:review/validation == pass`)) {
-    problems.push(`${match[1]} 未在 ${tier} 档以 review/validation 通过为前提。`);
   }
 }
 
@@ -98,12 +123,15 @@ for (const path of cases) {
     continue;
   }
   const refs = JSON.parse(run.stdout).items.map((item) => item.ref);
-  for (const rubric of VALIDATION_BOUND.keys()) {
+  for (const rubric of [...RUNTIME_RUBRICS, 'ux', 'plugin-boundary']) {
     if (!refs.some((ref) => ref.startsWith(`rubric:${rubric}#`))) {
       problems.push(`${path} 未命中 ${rubric} 评审。`);
     }
   }
   const deviceReview = refs.includes('rubric:device-acceptance#A1');
+  if (refs.includes('rubric:behavior#A1') !== deviceReview) {
+    problems.push(`${path} 的日常真机评审范围与专项不一致。`);
+  }
   if (deviceReview !== touchesInterface([path])) {
     problems.push(`${path} 的真机评审范围与 PR 附件门禁不一致。`);
   }
