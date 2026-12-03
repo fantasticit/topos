@@ -8,11 +8,8 @@ export async function openBrowserBackend(
 ): Promise<BrowserBackend> {
   const pipe = await launchChromium(executable, profile);
   try {
-    const target = (await pipe.command('Target.createTarget', { url: 'about:blank' })) as {
-      targetId: string;
-    };
     const attach = (await pipe.command('Target.attachToTarget', {
-      targetId: target.targetId,
+      targetId: await pageTargetOf(pipe),
       flatten: true,
     })) as { sessionId: string };
     const call = (method: string, params: Record<string, unknown>, signal?: AbortSignal) =>
@@ -49,6 +46,23 @@ export async function openBrowserBackend(
     pipe.close();
     throw error;
   }
+}
+/**
+ * 启动参数已经开了一个页面，接管它；只有启动页还没出现时才新建。
+ * 否则窗口里会多一个谁都不控制的空白标签，用户在那个标签里操作不会被看到。
+ */
+async function pageTargetOf(pipe: Awaited<ReturnType<typeof launchChromium>>): Promise<string> {
+  const listed = (await pipe.command('Target.getTargets', {})) as {
+    targetInfos?: readonly { targetId: string; type: string }[];
+  };
+  const page = listed.targetInfos?.find((target) => target.type === 'page');
+  if (page !== undefined) {
+    return page.targetId;
+  }
+  const created = (await pipe.command('Target.createTarget', { url: 'about:blank' })) as {
+    targetId: string;
+  };
+  return created.targetId;
 }
 function expressionOf(
   action: Exclude<BrowserAction, { kind: 'navigate' }>,

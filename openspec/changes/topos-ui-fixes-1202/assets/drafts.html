@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>UX 初稿 · topos-ui-fixes-1202</title>
+<style>
+  :root { --fg:#1f1d1a; --sub:#6b6760; --line:#d9d5ce; --bg:#f6f3ee; --card:#fffdf9; --danger:#b4342c; --focus:#3b6fd6; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 14px/1.5 -apple-system, "PingFang SC", sans-serif; color:var(--fg); background:#e9e5de; }
+  .screen { width: 960px; padding: 28px; margin: 0 0 24px; background: var(--bg); border-radius: 14px; }
+  .tag { display:inline-block; font-size:12px; color:#fff; background:#5b5750; padding:2px 8px; border-radius:6px; margin-bottom:12px; }
+  .note { font-size:12px; color:var(--sub); margin-top:14px; border-top:1px dashed var(--line); padding-top:10px; }
+  .note b { color: var(--fg); }
+  .head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+  h2 { margin:0 0 6px; font-size:24px; }
+  .meta { color:var(--sub); margin:0; }
+  .actions { display:flex; gap:8px; align-items:center; }
+  .btn { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:7px 16px; font-size:14px; white-space:nowrap; }
+  .btn.muted { color:#9a958d; }
+  .btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+  .btn.icon { padding:7px 11px; }
+  .hl { outline: 2px dashed #d08a1e; outline-offset: 3px; }
+  .runs { margin-top:22px; border:1px solid var(--line); border-radius:12px; background:var(--card); }
+  .run { padding:14px 18px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; }
+  .run:last-child { border-bottom:0; }
+  .menu { position:absolute; right:0; top:44px; width:180px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.12); padding:6px; }
+  .menu div { padding:8px 10px; border-radius:6px; }
+  .menu .danger { color:var(--danger); }
+  .rel { position:relative; }
+  .dialog { margin:18px auto 0; width:420px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; box-shadow:0 12px 32px rgba(0,0,0,.14); }
+  .dialog h3 { margin:0 0 8px; font-size:16px; }
+  .dialog .row { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  .fill-danger { background:var(--danger); color:#fff; border-color:var(--danger); }
+  .panel { width: 520px; }
+  .toolbar { display:flex; gap:8px; }
+  .input { flex:1; border:1px solid var(--line); border-radius:10px; background:var(--card); padding:8px 12px; color:#9a958d; }
+  .input.focus { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent); }
+  .check { margin-top:12px; }
+  .hint { color:var(--sub); margin:10px 0 0; font-size:13px; }
+  .cols { display:flex; gap:28px; }
+</style>
+</head>
+<body>
+
+<section class="screen" id="s-auto-a">
+  <span class="tag">S-AUTO-01 方案甲 · 初稿 v1 · 2026-12-02 · 待确认</span>
+  <div class="head">
+    <div>
+      <h2>每日简报</h2>
+      <p class="meta">每天 09:00 · 沿用默认模型 · 新任务</p>
+      <p class="meta">未绑定工作区</p>
+    </div>
+    <div class="actions">
+      <span class="btn muted">▷ 立即运行</span>
+      <span class="btn">✎ 编辑</span>
+      <span class="btn">▷ 启用</span>
+      <span class="btn danger hl">删除</span>
+    </div>
+  </div>
+  <div class="runs">
+    <div class="run"><b>每日简报</b><span>失败</span></div>
+    <div class="run"><b>每日简报</b><span>失败</span></div>
+  </div>
+  <div class="note"><b>改动：</b>「删除」从详情页最底部（排在全部运行记录之后）移到顶部操作行末尾，用危险色描边区分；原底部按钮去掉，同一动作只出现一次。点击后沿用现有确认框（见 S-AUTO-03），文字不变。<b>窄窗：</b>操作行沿用现有换行规则，删除始终排在最后。</div>
+</section>
+
+<section class="screen" id="s-auto-b">
+  <span class="tag">S-AUTO-02 方案乙 · 初稿 v1 · 2026-12-02 · 待确认</span>
+  <div class="head">
+    <div>
+      <h2>每日简报</h2>
+      <p class="meta">每天 09:00 · 沿用默认模型 · 新任务</p>
+      <p class="meta">未绑定工作区</p>
+    </div>
+    <div class="actions rel">
+      <span class="btn muted">▷ 立即运行</span>
+      <span class="btn">✎ 编辑</span>
+      <span class="btn">▷ 启用</span>
+      <span class="btn icon hl" aria-label="更多操作">⋯</span>
+      <div class="menu"><div class="danger">删除自动化</div></div>
+    </div>
+  </div>
+  <div class="runs" style="margin-top:60px">
+    <div class="run"><b>每日简报</b><span>失败</span></div>
+  </div>
+  <div class="note"><b>改动：</b>顶部操作行末尾加「更多操作」按钮，菜单里只有「删除自动化」；原底部按钮去掉。<b>代价：</b>菜单里只有一项，多点一次；好处是危险操作不和常用按钮并排。键盘：Enter/Space 打开菜单，Esc 关闭并把焦点还给按钮。</div>
+</section>
+
+<section class="screen" id="s-auto-c">
+  <span class="tag">S-AUTO-03 删除确认（两方案共用，沿用现有）· 初稿 v1 · 2026-12-02</span>
+  <div class="dialog">
+    <h3>删除自动化</h3>
+    <p style="margin:0">删除后无法恢复，已有运行记录会保留。</p>
+    <div class="row"><span class="btn">取消</span><span class="btn fill-danger">删除</span></div>
+  </div>
+  <div class="note"><b>沿用：</b>现有 DangerConfirmation 与文字，不改。删除成功后回到列表并选中下一项；失败沿用现有 actionError 提示。</div>
+</section>
+
+<section class="screen" id="s-browser">
+  <span class="tag">S-BROWSER-01 浏览器操作第二步引导 · 初稿 v1 · 2026-12-02 · 待确认</span>
+  <div class="cols">
+    <div class="panel">
+      <p class="meta" style="margin-bottom:8px">现状</p>
+      <div class="toolbar"><span class="input">&nbsp;</span><span class="btn muted">允许并打开</span></div>
+      <div class="check">☑ 允许点击和填写普通字段</div>
+    </div>
+    <div class="panel">
+      <p class="meta" style="margin-bottom:8px">改为</p>
+      <div class="toolbar"><span class="input focus hl">输入要打开的网址</span><span class="btn muted">允许并打开</span></div>
+      <div class="check">☑ 允许点击和填写普通字段</div>
+    </div>
+  </div>
+  <div class="note"><b>改动：</b>①浏览器连接成功、进入这一步时，焦点自动移到网址框；②网址框加占位文字「输入要打开的网址」（<b>新增文字，待批</b>）。其余文字与布局不变；「允许并打开」在网址为空时仍禁用。<b>不含：</b>助手驱动浏览器与逐次授权（规格 G54，属新功能，另行立项）。</div>
+</section>
+
+</body>
+</html>

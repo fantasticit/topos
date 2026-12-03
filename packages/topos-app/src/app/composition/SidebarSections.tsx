@@ -10,6 +10,7 @@ import {
   type PluginCatalogSurface,
 } from '@/features/capabilities/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import {
   ShellContributionsProvider,
   useShellContributions,
@@ -38,6 +39,8 @@ export function useSidebarRouteInput(surface: PluginCatalogSurface, workspaceId?
 export function SidebarSectionsProvider(props: {
   catalog: readonly PluginCatalogRow[];
   bridge: HostBridge | undefined;
+  /** 侧栏抽屉里挂载的插件界面与会话内入口拿同一个外观端口；必填，漏接在编译期暴露。 */
+  appearance: AppearancePlatformPort | undefined;
   workspaceId: string;
   sessionId?: string | null | undefined;
   activeRoute?: string | undefined;
@@ -73,6 +76,7 @@ export function SidebarSectionsProvider(props: {
                   key={`${scope}:${sectionTarget(surface)}`}
                   surface={surface}
                   bridge={props.bridge}
+                  appearance={props.appearance}
                   workspaceId={scope}
                   selected={props.activeRoute === surface.id ? selection : null}
                   sessionId={props.activeRoute === 'transcript' ? props.sessionId : null}
@@ -104,6 +108,7 @@ export function SidebarSectionsProvider(props: {
 function SidebarSection(props: {
   surface: PluginCatalogSurface;
   bridge: HostBridge | undefined;
+  appearance: AppearancePlatformPort | undefined;
   workspaceId: string;
   selected: Selection | null;
   sessionId?: string | null | undefined;
@@ -274,6 +279,7 @@ function SidebarSection(props: {
           title={drawer.title}
           input={drawer.input}
           bridge={props.bridge}
+          appearance={props.appearance}
           workspaceId={props.workspaceId}
           open
           onClose={() => setDrawer(undefined)}

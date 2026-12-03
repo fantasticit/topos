@@ -344,3 +344,20 @@
     box-shadow: inset 2px 0 0 0 hsl(var(--accent));
   }
 }
+
+/*
+ * 标题行与右侧入口都是 antd 按钮。全局按钮几何（定高 32px、胶囊圆角）与上面的单类名规则特异性打平，
+ * 生产包里它排在后面就会赢：标题行被压到 32px、内容被卡片裁掉，入口分隔线弯成弧。
+ * 用同级以上特异性把这两处的几何钉住，不依赖打包顺序。
+ */
+.card > .head:global(.ant-btn) {
+  height: auto;
+  min-height: var(--inline-head-band);
+  border-radius: 0;
+}
+
+.card .inlineActions > :global(.ant-btn) {
+  height: 36px;
+  min-height: 36px;
+  border-radius: 0;
+}

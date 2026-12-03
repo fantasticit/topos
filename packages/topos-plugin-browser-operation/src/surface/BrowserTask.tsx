@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Checkbox, Input, Skeleton } from 'antd';
+import { Button, Checkbox, Input, Skeleton, type InputRef } from 'antd';
 import { SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { authorizeNavigation, type TaskIdentity } from './browser-actions.js';
@@ -29,6 +29,14 @@ export function BrowserTask({ client }: { client: PluginSurfaceClient }) {
   }, []);
   const lock = useRef(false);
   const taskRef = useRef<TaskIdentity | undefined>(undefined);
+  const addressRef = useRef<InputRef>(null);
+  const ready = status?.ready === true;
+  // 连上浏览器后下一步是填网址：焦点直接放进网址框，免得用户以为网站已在打开（S-BROWSER-01）。
+  useEffect(() => {
+    if (ready) {
+      addressRef.current?.focus();
+    }
+  }, [ready]);
   const refresh = useCallback(async () => {
     const current = ++generation.current;
     try {
@@ -151,7 +159,9 @@ export function BrowserTask({ client }: { client: PluginSurfaceClient }) {
         <>
           <div className="q4-product-toolbar">
             <Input
+              ref={addressRef}
               aria-label="页面地址"
+              placeholder="输入要打开的网址"
               value={address}
               disabled={busy}
               onChange={(event) => {

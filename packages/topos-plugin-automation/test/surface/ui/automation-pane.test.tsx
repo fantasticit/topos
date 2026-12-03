@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { emptyAutomationDraft } from '@/surface/model/automation-draft.js';
 import { AUTOMATION_TEMPLATES } from '@/surface/model/automation-templates.js';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AutomationPane } from '@/surface/ui/AutomationPane.js';
 import type { AutomationPort } from '@/surface/application/use-automation.js';
@@ -263,4 +263,36 @@ it('已有新建草稿返回模板页后仍保留，选择模板清除脚本执�
       binding: undefined,
     }),
   );
+});
+it('删除入口在详情顶部操作行，确认后才调用删除端口，取消不删除', async () => {
+  const remove = vi.fn();
+  const port: AutomationPort = {
+    service: { state: 'running', detail: '' },
+    tasks: [task],
+    runs: Array.from({ length: 40 }, (_, index) => ({
+      runId: `run-${index}`,
+      taskId: 'one',
+      status: 'failed',
+      startedAt: index,
+    })) as unknown as AutomationPort['runs'],
+    error: '',
+    onDelete: remove,
+  };
+  const { container } = render(<AutomationPane automation={port} />);
+  const entry = container.querySelector(
+    '[data-automation-detail="one"] > header [data-automation-delete="one"]',
+  );
+  expect(entry).not.toBeNull();
+  expect(container.querySelectorAll('[data-automation-delete]')).toHaveLength(1);
+  fireEvent.click(entry!);
+  // antd 会在两字按钮文字中间插空格，按钮名用宽松匹配，并限定在确认框内查找。
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: /取\s*消/ }),
+  );
+  expect(remove).not.toHaveBeenCalled();
+  fireEvent.click(entry!);
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: /删\s*除/ }),
+  );
+  await waitFor(() => expect(remove).toHaveBeenCalledWith('one'));
 });

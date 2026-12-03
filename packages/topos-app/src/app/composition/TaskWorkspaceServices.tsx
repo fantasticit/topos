@@ -15,6 +15,7 @@ import type { RuntimeTaskControlPort } from '@/features/conversation/model/index
 import { useDesktopOpenTask } from '@/platform/desktop/open-task-window.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
 import { useNavigationGuard } from '@/shared/ui/NavigationGuard.js';
 import { useCallback, useState, type ComponentProps, type ReactNode } from 'react';
 import type { AppAction } from './app-state.js';
@@ -29,6 +30,7 @@ export function TaskWorkspaceServices(props: {
   ) => Promise<boolean>;
   runtimeControls?: RuntimeTaskControlPort | undefined;
   bridge: HostBridge | undefined;
+  appearance: AppearancePlatformPort | undefined;
   workspaceId: string;
   sessionId: string | null;
   activeRoute: string;
@@ -183,6 +185,7 @@ export function TaskWorkspaceServices(props: {
           <SidebarSectionsProvider
             catalog={props.live.pluginCatalog}
             bridge={bridge}
+            appearance={props.appearance}
             workspaceId={workspaceId}
             sessionId={props.sessionId}
             activeRoute={props.activeRoute}

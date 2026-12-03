@@ -19,6 +19,8 @@
 
 .toolbar {
   flex-wrap: wrap;
+  /* 资料库这一行没有页签撑高，控件会贴住下方分隔线，留出与有页签页面相当的间距。 */
+  padding-block-end: 8px;
 }
 
 .toolbar,

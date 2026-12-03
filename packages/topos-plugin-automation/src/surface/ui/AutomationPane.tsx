@@ -371,6 +371,15 @@ function AutomationDetail({
           >
             {task.enabled ? '停用' : '启用'}
           </ActionButton>
+          {/* 删除排在操作行末尾：放在运行记录之后时，记录一多就看不到（S-AUTO-01）。 */}
+          <ActionButton
+            danger
+            disabled={port.onDelete === undefined}
+            data-automation-delete={task.taskId}
+            onClick={() => setDeleting(true)}
+          >
+            删除
+          </ActionButton>
         </div>
       </header>
       <AutomationMissedNote task={task} />
@@ -386,14 +395,6 @@ function AutomationDetail({
           bridge={executionBridge}
         />
       </section>
-      <ActionButton
-        danger
-        disabled={port.onDelete === undefined}
-        data-automation-delete={task.taskId}
-        onClick={() => setDeleting(true)}
-      >
-        删除自动化
-      </ActionButton>
       {deleting ? (
         <DangerConfirmation
           open

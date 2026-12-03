@@ -54,7 +54,13 @@ describe('真实壳侧栏装配', () => {
     const bridge = { call } as unknown as HostBridge;
     const open = vi.fn();
     const view = render(
-      <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w1" onOpen={open}>
+      <SidebarSectionsProvider
+        appearance={undefined}
+        catalog={catalog}
+        bridge={bridge}
+        workspaceId="w1"
+        onOpen={open}
+      >
         <Harness />
       </SidebarSectionsProvider>,
     );
@@ -68,7 +74,13 @@ describe('真实壳侧栏装配', () => {
       params: { workspaceId: 'w1' },
     });
     view.rerender(
-      <SidebarSectionsProvider catalog={[]} bridge={bridge} workspaceId="w1" onOpen={open}>
+      <SidebarSectionsProvider
+        appearance={undefined}
+        catalog={[]}
+        bridge={bridge}
+        workspaceId="w1"
+        onOpen={open}
+      >
         <Harness />
       </SidebarSectionsProvider>,
     );
@@ -83,20 +95,38 @@ describe('真实壳侧栏装配', () => {
     } as unknown as HostBridge;
     const open = vi.fn();
     const view = render(
-      <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w1" onOpen={open}>
+      <SidebarSectionsProvider
+        appearance={undefined}
+        catalog={catalog}
+        bridge={bridge}
+        workspaceId="w1"
+        onOpen={open}
+      >
         <Harness />
       </SidebarSectionsProvider>,
     );
     await waitFor(() => expect(view.container.querySelector('[data-sidebar-item]')).not.toBeNull());
     fireEvent.click(view.container.querySelector('[data-sidebar-item]')!);
     view.rerender(
-      <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w2" onOpen={open}>
+      <SidebarSectionsProvider
+        appearance={undefined}
+        catalog={catalog}
+        bridge={bridge}
+        workspaceId="w2"
+        onOpen={open}
+      >
         <Harness />
       </SidebarSectionsProvider>,
     );
     expect((view.container.querySelector('[data-picked]') as HTMLInputElement).value).toBe('');
     view.rerender(
-      <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w1" onOpen={open}>
+      <SidebarSectionsProvider
+        appearance={undefined}
+        catalog={catalog}
+        bridge={bridge}
+        workspaceId="w1"
+        onOpen={open}
+      >
         <Harness />
       </SidebarSectionsProvider>,
     );
@@ -114,12 +144,24 @@ describe('真实壳侧栏装配', () => {
     });
     const bridge = { call } as unknown as HostBridge;
     const view = render(
-      <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w1" onOpen={vi.fn()}>
+      <SidebarSectionsProvider
+        appearance={undefined}
+        catalog={catalog}
+        bridge={bridge}
+        workspaceId="w1"
+        onOpen={vi.fn()}
+      >
         <Harness />
       </SidebarSectionsProvider>,
     );
     view.rerender(
-      <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w2" onOpen={vi.fn()}>
+      <SidebarSectionsProvider
+        appearance={undefined}
+        catalog={catalog}
+        bridge={bridge}
+        workspaceId="w2"
+        onOpen={vi.fn()}
+      >
         <Harness />
       </SidebarSectionsProvider>,
     );
@@ -154,6 +196,7 @@ it('准备期间保留同一卡片，切换工作区后旧准备结果不能导�
   const navigate = vi.fn();
   const element = (workspaceId: string) => (
     <SidebarSectionsProvider
+      appearance={undefined}
       catalog={catalog}
       bridge={bridge}
       workspaceId={workspaceId}
@@ -186,7 +229,13 @@ it('空分区保留唯一创建动作，原样传回贡献路由输入', async (
   } as unknown as HostBridge;
   const open = vi.fn();
   const view = render(
-    <SidebarSectionsProvider catalog={catalog} bridge={bridge} workspaceId="w1" onOpen={open}>
+    <SidebarSectionsProvider
+      appearance={undefined}
+      catalog={catalog}
+      bridge={bridge}
+      workspaceId="w1"
+      onOpen={open}
+    >
       <Harness />
     </SidebarSectionsProvider>,
   );
@@ -254,6 +303,7 @@ it('会话卡片准备目标后经统一导航进入会话，失败可重试且�
     });
     return (
       <SidebarSectionsProvider
+        appearance={undefined}
         catalog={catalog}
         bridge={bridge}
         workspaceId="w1"
@@ -318,6 +368,7 @@ it('导航重挂载优先显示同一作用域缓存，首次占位与卡片共�
   const bridge = { call } as unknown as HostBridge;
   const content = () => (
     <SidebarSectionsProvider
+      appearance={undefined}
       catalog={catalog}
       bridge={bridge}
       workspaceId="stable"
@@ -355,6 +406,7 @@ it('连接身份变化不显示旧连接缓存，旧请求也不能回填', asyn
   } as unknown as HostBridge;
   const renderSection = (bridge: HostBridge) => (
     <SidebarSectionsProvider
+      appearance={undefined}
       catalog={catalog}
       bridge={bridge}
       workspaceId="isolated"
@@ -380,6 +432,7 @@ it('离开对话路由后清除当前条目标记，返回时按会话身份恢�
   } as unknown as HostBridge;
   const content = (activeRoute: string) => (
     <SidebarSectionsProvider
+      appearance={undefined}
       catalog={catalog}
       bridge={bridge}
       workspaceId="route-scope"
