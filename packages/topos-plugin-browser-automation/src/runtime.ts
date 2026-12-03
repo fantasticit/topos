@@ -70,10 +70,12 @@ export async function kernelFor(
   if (!status.available) {
     return { unavailable: status.reason };
   }
+  const dataDir = dataDirOf(runtime, userId);
   const kernel = await deps.kernels.acquire(userId, status.executable, () =>
     deps.createKernel({
       executable: status.executable,
-      profileDir: path.join(dataDirOf(runtime, userId), 'profile'),
+      profileDir: path.join(dataDir, 'profile'),
+      dataDir,
       gate: deps.sites.gate,
     }),
   );

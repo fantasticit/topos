@@ -44,6 +44,11 @@ export interface BrowserKernelOptions {
   readonly pollMs?: number;
   /** 空闲回收用的定时器；缺省是真实定时器。 */
   readonly timers?: KernelTimers;
+  /**
+   * 清空这份资料：`clearData` 在浏览器退出之后调它。缺省什么都不删（自带驱动的内核没有
+   * 资料目录）；本机内核给的是 `profile-wipe.ts` 的 `wipeProfile`。
+   */
+  readonly wipeProfile?: () => Promise<void>;
 }
 
 export interface SnapshotContent {
@@ -160,6 +165,14 @@ export interface BrowserKernel {
   ): Promise<TabResult>;
   /** 关掉这个会话的全部标签页。 */
   endSession(sessionId: string): Promise<void>;
+  /**
+   * 清除浏览数据：正常关闭浏览器并等进程退出，然后清空资料目录，使之回到全新状态。不是终态：
+   * 各会话原来的标签页此后按 `BROWSER_TAB_NOT_FOUND` 处理，下一次 `open` 或 `show` 重新启动
+   * 浏览器。清除期间到来的 `open` 与 `show` 排在清除之后才启动，不与清空资料并发；清除开始时
+   * 正在进行的调用随浏览器关闭而失败。浏览器关不掉或资料清不掉时以原始错误拒绝（没有错误码，
+   * 不是给用户看的）；内核已关闭时报 `BROWSER_CLOSED`。
+   */
+  clearData(): Promise<void>;
   /** 关闭浏览器并等进程退出。终态：之后需要页面的调用以 `BROWSER_CLOSED` 失败。 */
   close(): Promise<void>;
 }

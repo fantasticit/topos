@@ -4,7 +4,7 @@
  * 并核对该资料目录没有残留进程。本机找不到浏览器时整组跳过并打印原因。
  */
 import { execFile } from 'node:child_process';
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -86,6 +86,7 @@ describe.skipIf(executable === undefined)('真实浏览器', { timeout: 90_000 }
     const kernel = createLocalBrowserKernel({
       executable: executable as string,
       profileDir,
+      dataDir: path.dirname(profileDir),
       ...(gate === undefined ? {} : { gate }),
     });
     kernels.push(kernel);
@@ -328,6 +329,33 @@ describe.skipIf(executable === undefined)('真实浏览器', { timeout: 90_000 }
     const text = (await kernel.read('s1', again.tab.id)).content?.text ?? '';
     expect(text).toContain('kept=yes');
     expect(text).toContain('visit=yes');
+  });
+
+  it('清除浏览数据：进程退出、资料目录清空；再打开时登录状态不在了，浏览器照常可用', async () => {
+    const kernel = await fresh();
+    await kernel.open('s1', `${site.base}/set-cookie`);
+    // 先确认 Cookie 确实在：否则下面的「不在了」什么都证明不了。
+    const before = await kernel.open('s1', `${site.base}/show-cookie`);
+    await kernel.wait('s1', before.tab.id, { text: 'cookies:' });
+    expect((await kernel.read('s1', before.tab.id)).content?.text).toContain('kept=yes');
+
+    await kernel.clearData();
+    expect(kernel.isRunning()).toBe(false);
+    expect(await listProfileProcesses(profileDir)).toEqual([]);
+    expect(await readdir(profileDir)).toEqual([]);
+    expect(await codeOf(kernel.snapshot('s1', before.tab.id))).toBe('BROWSER_TAB_NOT_FOUND');
+
+    const after = await kernel.open('s1', `${site.base}/show-cookie`);
+    expect(kernel.isRunning()).toBe(true);
+    await kernel.wait('s1', after.tab.id, { text: 'cookies:' });
+    const text = (await kernel.read('s1', after.tab.id)).content?.text ?? '';
+    expect(text).not.toContain('kept=yes');
+    expect(text).not.toContain('visit=yes');
+    // 全新的资料上照常能写入：再登录一次，状态又在了。
+    await kernel.open('s1', `${site.base}/set-cookie`);
+    const again = await kernel.open('s1', `${site.base}/show-cookie`);
+    await kernel.wait('s1', again.tab.id, { text: 'cookies:' });
+    expect((await kernel.read('s1', again.tab.id)).content?.text).toContain('kept=yes');
   });
 
   it.skipIf(frontmostSkipReason !== undefined)(

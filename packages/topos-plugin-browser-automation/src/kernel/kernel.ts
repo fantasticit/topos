@@ -180,6 +180,8 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
           await closePage(tab);
         }
       }),
+    // 记为在途：期间不做空闲回收；结束时浏览器已不在运行，不再挂定时器。
+    clearData: () => idle.track(() => lifecycle.clear(options.wipeProfile ?? (async () => {}))),
     close() {
       idle.dispose();
       return lifecycle.close();

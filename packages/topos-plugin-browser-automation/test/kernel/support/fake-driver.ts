@@ -164,9 +164,14 @@ export class FakeBrowser implements DriverBrowser {
   }
   /** 设了之后关闭会停在这里，直到测试放行（模拟进程还没退完）。 */
   closeGate: Promise<void> | undefined;
+  /** 设了之后关闭会失败（模拟进程关不掉）。 */
+  closeFailure: Error | undefined;
   async close() {
     this.closeCalls += 1;
     await this.closeGate;
+    if (this.closeFailure !== undefined) {
+      throw this.closeFailure;
+    }
   }
 
   /** 不是内核开的页面出现了（点链接开的新标签页，或用户自己开的）。 */
