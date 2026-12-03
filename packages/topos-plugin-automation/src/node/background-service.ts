@@ -1,6 +1,7 @@
 import { cancelScriptRuns } from './script-runner.js';
 import {
   backgroundServiceContribution,
+  createBackgroundLifecycle,
   type PluginBackgroundServiceContext,
 } from '@topos/plugin-node-api';
 import { daemonHeartbeatPath, readHealth } from '@topos/core/health';
@@ -104,11 +105,12 @@ export function createAutomationBackgroundService(
       });
       rollback.push(outcomes.stop);
       const dispatch = createAutomationDispatch(runtime, outcomes);
+      const lifecycle = createBackgroundLifecycle(() => loop.busy);
       const revokeDispatch = provideAutomationDispatch(owner, dispatch);
       rollback.push(revokeDispatch);
-      const revokeManualRun = provideAutomationManualRun(
-        owner,
-        createManualRun({ store, dispatch, now }),
+      const manualRun = createManualRun({ store, dispatch, now });
+      const revokeManualRun = provideAutomationManualRun(owner, (taskId) =>
+        lifecycle.run(() => manualRun(taskId)),
       );
       rollback.push(revokeManualRun);
       const tickIntervalMs = options.tickIntervalMs ?? AUTOMATION_SCHEDULE_TICK_MS;
@@ -127,6 +129,7 @@ export function createAutomationBackgroundService(
         store,
         now,
         dispatch,
+        paused: () => lifecycle.frozen,
         tickIntervalMs,
         ...(options.schedule === undefined ? {} : { schedule: options.schedule }),
         onRoundComplete: progress.markRoundComplete,
@@ -136,6 +139,7 @@ export function createAutomationBackgroundService(
       });
       let closed = false;
       return {
+        lifecycle,
         async close() {
           if (closed) {
             return;

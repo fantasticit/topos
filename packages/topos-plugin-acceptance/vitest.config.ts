@@ -21,6 +21,19 @@ export default defineConfig({
           __dirname,
           '../topos-plugin-assistant-channels/src/index.ts',
         ),
+        '@test-plugin/assistant-channels': path.resolve(
+          __dirname,
+          '../topos-plugin-assistant-channels/src/plugin.ts',
+        ),
+        '@test-plugin/calendar': path.resolve(__dirname, '../topos-plugin-calendar/src/plugin.ts'),
+        '@test-plugin/document-render': path.resolve(
+          __dirname,
+          '../topos-plugin-document-render/src/plugin.ts',
+        ),
+        '@test-plugin/local-engines': path.resolve(
+          __dirname,
+          '../topos-plugin-local-engines/src/plugin.ts',
+        ),
         '@test-plugin/companions': path.resolve(
           __dirname,
           '../topos-plugin-companions/src/plugin.ts',

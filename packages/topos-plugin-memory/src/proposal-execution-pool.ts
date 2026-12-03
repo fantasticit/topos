@@ -1,3 +1,4 @@
+import { createBackgroundLifecycle } from '@topos/plugin-node-api';
 import type { WorkItem } from '@topos/plugin-work';
 
 import { sameMemoryWorkAttempt } from './memory-work-attempt.js';
@@ -9,6 +10,7 @@ interface MemoryProposalExecution {
 }
 
 export interface MemoryProposalExecutionPool {
+  readonly lifecycle: ReturnType<typeof createBackgroundLifecycle>;
   start(item: WorkItem): MemoryProposalExecution | undefined;
   isRunning(item: WorkItem): boolean;
   wait(item: WorkItem): Promise<void>;
@@ -30,8 +32,13 @@ export function createMemoryProposalExecutionPool(): MemoryProposalExecutionPool
       readonly settle: () => void;
     }
   >();
+  const lifecycle = createBackgroundLifecycle(() => entries.size > 0);
   return {
+    lifecycle,
     start(item) {
+      if (lifecycle.frozen) {
+        throw new Error('应用正在准备退出。请取消退出后重试。');
+      }
       if (closedReason !== undefined || entries.has(item.id)) {
         return undefined;
       }

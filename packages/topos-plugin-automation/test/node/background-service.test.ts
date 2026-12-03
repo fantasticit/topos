@@ -16,6 +16,7 @@ import {
   automationDowntimeFor,
   automationManualRunFor,
   automationSchedulerProbeFor,
+  automationStoreFor,
 } from '@/node/host-state.js';
 import { resolveSchedulerStatus } from '@/node/wiring.js';
 import { readSchedulerProgress, schedulerProgressPath } from '@/node/scheduler-progress.js';
@@ -118,6 +119,73 @@ describe('Automation 标准后台服务贡献', () => {
     expect(ticks).toHaveLength(0);
     const closed = readSchedulerProgress(schedulerProgressPath(process.layout, owner.userId));
     expect(closed.kind === 'present' ? closed.record.lifecycle : null).toBe('closed');
+  });
+
+  it('运行中的手动任务阻止退出，退出准备暂停新任务并可解除', async () => {
+    const process = await runtime();
+    const { agent } = agentAccess();
+    const owner = { process, userId: 'local' };
+    let markEntered!: () => void;
+    let finish!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      markEntered = resolve;
+    });
+    const finished = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const submit = vi.fn(async () => {
+      markEntered();
+      await finished;
+    });
+    const store = automationStoreFor(owner);
+    const taskId = 'manual-exit-test';
+    await store.writeTask({
+      taskId,
+      name: '检查退出保护',
+      enabled: true,
+      workspaceId: 'w1',
+      prompt: '核对结果',
+      approvedMode: 'read-only',
+      networkRead: false,
+      timeZone: 'UTC',
+      graceSeconds: 300,
+      effectiveRange: { fromDate: null, untilDate: null },
+      trigger: { kind: 'calendar', cadence: { unit: 'daily' }, at: { hour: 9, minute: 0 } },
+    });
+    const handle = await createAutomationBackgroundService({
+      schedule: () => () => undefined,
+    }).start({
+      home: process.home,
+      runtime: process,
+      userId: owner.userId,
+      agent: { ...agent, submit },
+    });
+    const lifecycle = handle.lifecycle!;
+    const run = automationManualRunFor(owner)!;
+    let work: Promise<string> | undefined;
+    try {
+      expect(await lifecycle.read()).toEqual([]);
+      work = run(taskId);
+      await Promise.race([entered, work]);
+      expect(await lifecycle.read()).not.toEqual([]);
+      finish();
+      await work;
+      expect(await lifecycle.read()).toEqual([]);
+
+      const release = await lifecycle.prepare();
+      try {
+        await expect(run(taskId)).rejects.toThrow();
+        expect(await store.listRuns(taskId)).toHaveLength(1);
+      } finally {
+        release();
+      }
+      await expect(run(taskId)).resolves.toEqual(expect.any(String));
+      expect(submit).toHaveBeenCalledTimes(2);
+    } finally {
+      finish();
+      await work?.catch(() => undefined);
+      await handle.close();
+    }
   });
 
   it('缺少运行时、用户或 Agent 端口时拒绝伪启动', async () => {

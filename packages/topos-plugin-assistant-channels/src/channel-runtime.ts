@@ -101,12 +101,15 @@ export function createAssistantChannelRuntimeContributions(): AssistantChannelRu
       stopRefreshing,
       ready: Promise.resolve(),
     };
-    instance.ready = manager.engine.start().then(() => {
+    const lifecycle = manager.engine.lifecycle;
+    instance.ready = lifecycle.run(async () => {
+      await manager.engine.start();
       instance.stopPendingDeliveries = startPendingDeliveries(instance);
     });
     void instance.ready.catch(() => undefined);
     active = instance;
     return {
+      lifecycle,
       async close() {
         if (active !== instance) {
           return;
@@ -123,10 +126,11 @@ export function createAssistantChannelRuntimeContributions(): AssistantChannelRu
     [...CONNECTOR_CONTROL_METHODS, ...SUMMARY_CONTROL_METHODS],
     async (context, method, params) => {
       const runtime = await requireActive();
-      if ((SUMMARY_CONTROL_METHODS as readonly string[]).includes(method)) {
-        return handleSummaryControl(runtime.summaries, method, params, context.signal);
-      }
-      return connectorControl(runtime, method, params);
+      return runtime.manager.engine.lifecycle.run(() =>
+        (SUMMARY_CONTROL_METHODS as readonly string[]).includes(method)
+          ? handleSummaryControl(runtime.summaries, method, params, context.signal)
+          : connectorControl(runtime, method, params),
+      );
     },
   );
   const run = runContribution({
@@ -450,12 +454,14 @@ function outboundPort(runtime: ActiveRuntime, workspaceId: string) {
 function startPendingDeliveries(runtime: ActiveRuntime): () => Promise<void> {
   let running: Promise<void> = Promise.resolve();
   let busy = false;
+  const lifecycle = runtime.manager.engine.lifecycle;
   const tick = (): void => {
-    if (busy) {
+    if (busy || lifecycle.frozen) {
       return;
     }
     busy = true;
-    running = flushPendingDeliveries(runtime)
+    running = lifecycle
+      .run(() => flushPendingDeliveries(runtime))
       .catch(() => undefined)
       .finally(() => {
         busy = false;
