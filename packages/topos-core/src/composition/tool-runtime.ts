@@ -18,6 +18,8 @@
 import { defaultToolKind, dispatchToolCalls } from '../loop/index.js';
 import type { ToolCallOutcome, ToolKindResolver } from '../loop/index.js';
 import type { PermissionRequester } from '../protocol/requests.js';
+import { CANCELLED } from '../loop/pipeline.js';
+import { NO_CHANNEL } from '../security/approval-verdict.js';
 import type { ApprovalGate } from '../security/index.js';
 import type { ToolCallRecord } from '../session/index.js';
 import type { Tool } from '../tools/index.js';
@@ -40,8 +42,6 @@ export interface ToolRuntimeConfig extends ToolSuiteConfig, ApprovalGateConfig {
   readonly availableToolNames?: readonly string[] | undefined;
   readonly kindOf?: ToolKindResolver | undefined;
   readonly now?: (() => number) | undefined;
-  /** 放行落定后、执行之前的复核；不成立即改判取消，工具不执行。 */
-  readonly revalidate?: (() => boolean) | undefined;
 }
 
 export interface ToolRuntimeCallOptions {
@@ -49,6 +49,24 @@ export interface ToolRuntimeCallOptions {
   readonly signal: AbortSignal;
   /** 发起方身份，原样进审批请求与审计；缺省即没有请求方。 */
   readonly requester?: PermissionRequester | undefined;
+  /** 放行落定后、执行之前的复核；不成立即改判取消，工具不执行。 */
+  readonly revalidate?: (() => boolean) | undefined;
+}
+
+/**
+ * 调用方不经运行时就得出的两种结局，工具都不执行：`cancelled` 是调用方已失去调用资格
+ * （运行时没装或已关），`no-channel` 是这类调用方此刻无人可问。结果取分发管线与闸门的
+ * 同一份，不另写一句——与走链路得到的结局逐字段相同。
+ */
+export function toolRuntimeRefusal(
+  kind: 'cancelled' | 'no-channel',
+): Pick<ToolCallOutcome, 'status' | 'result'> {
+  return kind === 'cancelled'
+    ? { status: 'cancelled', result: CANCELLED }
+    : {
+        status: 'rejected',
+        result: { ok: false, code: 'invalid-input', output: NO_CHANNEL.modelText },
+      };
 }
 
 export interface ToolRuntime {
@@ -94,7 +112,7 @@ export function createToolRuntime(run: RunContext, config: ToolRuntimeConfig): T
         gate: requestedBy(
           approvalGateOf(run, config, tools, {
             signal: options.signal,
-            revalidate: config.revalidate,
+            revalidate: options.revalidate,
           }),
           options.requester,
         ),

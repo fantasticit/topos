@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createToolRuntime, type ToolRuntimeConfig } from '@/composition/index';
+import { createToolRuntime, toolRuntimeRefusal, type ToolRuntimeConfig } from '@/composition/index';
 import { TOOLS_PRE_EXECUTE, type ToolPreDecision } from '@/loop/events';
 import type { PermissionRequest } from '@/protocol/requests';
 import type { ApprovalContext, ApprovalPolicyRuntime } from '@/security/types';
@@ -236,15 +236,47 @@ describe('取消与复核', () => {
 
   it('放行落定后复核不成立：改判取消，工具不执行', async () => {
     const probe = probeTool('example_a');
-    const { runtime, asked } = await runtimeOf([probe.tool], allowOnce, {
-      revalidate: () => false,
-    });
+    const { runtime, asked } = await runtimeOf([probe.tool], allowOnce);
 
-    const outcome = await runtime.call({ callId: 'c1', name: 'example_a' }, { signal: never });
+    const outcome = await runtime.call(
+      { callId: 'c1', name: 'example_a' },
+      { signal: never, revalidate: () => false },
+    );
 
     expect(asked).toHaveLength(1);
     expect(outcome.status).toBe('cancelled');
     expect(probe.inputs).toEqual([]);
+  });
+});
+
+describe('运行时之外的两种结局与链路上的同形', () => {
+  it('取消：与已中止的调用走链路得到的结局相同', async () => {
+    const { runtime } = await runtimeOf([probeTool('example_a').tool], allowOnce);
+
+    const outcome = await runtime.call(
+      { callId: 'c1', name: 'example_a' },
+      { signal: AbortSignal.abort() },
+    );
+
+    expect(toolRuntimeRefusal('cancelled')).toEqual({
+      status: outcome.status,
+      result: outcome.result,
+    });
+  });
+
+  it('无通道：与没有应答通道时闸门给出的结局相同', async () => {
+    const { runtime } = await runtimeOf([probeTool('example_a').tool], allowOnce, {
+      permission: undefined,
+      approvalPolicy: undefined,
+      boundary: () => ({ kind: 'tool.side-effect', tool: 'example_a', effect: 'external' }),
+    });
+
+    const outcome = await runtime.call({ callId: 'c1', name: 'example_a' }, { signal: never });
+
+    expect(toolRuntimeRefusal('no-channel')).toEqual({
+      status: outcome.status,
+      result: outcome.result,
+    });
   });
 });
 
