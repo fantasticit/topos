@@ -9,6 +9,7 @@ import type {
   ProviderEvent,
   ProviderResult,
   ProviderToolDescriptor,
+  ProviderToolResult,
   ProviderToolsPort,
   ProviderTurn,
 } from '@/ports.js';
@@ -306,6 +307,53 @@ describe('调用落到当前这一轮', () => {
     const reply = await invoke(mount, turn.threadId, turn.turnId, 'call-after');
     expect(reply.json).toMatchObject({ error: { code: -32600 } });
     expect(port.calls).toEqual([]);
+  });
+
+  it('一轮正常结束时调用仍在途：那次调用的信号中止并得到结算，工具事件按取消收场，下一轮照常', async () => {
+    const { server, hosts } = rig({ hold: true });
+    // 端口的约定：取消不拒绝，信号中止时交回一份错误结果。
+    const port = fakeToolsPort(
+      [PAGE],
+      (call) =>
+        new Promise<ProviderToolResult>((resolve) => {
+          call.signal.addEventListener('abort', () => resolve({ content: [], isError: true }));
+        }),
+    );
+    const said = say(hosts, { key: 's1', tools: port });
+    const turn = await turnsStarted(server, 1);
+    const mount = mountOf(configsOf(server, 'thread/start')[0])!;
+    const callId = 'exec-still-open';
+    server.processes[0]!.notify('item/started', {
+      ...turn,
+      item: {
+        type: 'mcpToolCall',
+        id: callId,
+        server: TOOL_BRIDGE_SERVER,
+        tool: 'page_open',
+        status: 'inProgress',
+        arguments: { url: 'u' },
+      },
+    });
+    const reply = invoke(mount, turn.threadId, turn.turnId, callId);
+    await vi.waitFor(() => expect(port.calls).toHaveLength(1));
+    expect(port.calls[0]!.signal.aborted).toBe(false);
+
+    finish(server, turn);
+    expect(await said.result).toMatchObject({ status: 'completed' });
+    expect(port.calls[0]!.signal.aborted).toBe(true);
+    expect((await reply).json).toMatchObject({ result: { isError: true } });
+    expect(said.events.filter((event) => event.kind === 'tool' && event.phase === 'end')).toEqual([
+      { kind: 'tool', phase: 'end', callId, status: 'cancelled', output: '' },
+    ]);
+
+    const next = fakeToolsPort([PAGE]);
+    const again = say(hosts, { key: 's1', tools: next });
+    const turn2 = await turnsStarted(server, 2);
+    const fresh = await invoke(mount, turn2.threadId, turn2.turnId, 'exec-next');
+    expect(fresh.json).toMatchObject({ result: { isError: false } });
+    expect(next.calls[0]!.signal.aborted).toBe(false);
+    finish(server, turn2);
+    await again.result;
   });
 
   it('两条会话各挂各的：拿一条的调用去另一条的路径不执行', async () => {

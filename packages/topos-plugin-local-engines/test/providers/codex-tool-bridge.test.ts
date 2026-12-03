@@ -13,6 +13,7 @@ import {
 import {
   fakeToolsPort,
   portText,
+  type FakePortCall,
   type FakeToolsPort,
 } from '@test/fixtures/engine/fake-tools-port.js';
 import { callMeta, mcpPost, mcpSend, toolCall } from '@test/fixtures/engine/mcp-http-client.js';
@@ -369,6 +370,38 @@ describe('撤回与收场', () => {
     const { signal } = await hanging(bridge);
     bridge.release('s1');
     expect(signal.aborted).toBe(true);
+  });
+
+  it('中止一条会话的在途调用：信号中止、请求得到结算，另一条会话不受影响，随后的调用照常', async () => {
+    const bridge = newBridge();
+    // 端口的约定：取消不拒绝，信号中止时交回一份错误结果。
+    const untilAborted = (one: FakePortCall) =>
+      new Promise<ProviderToolResult>((resolve) => {
+        one.signal.addEventListener('abort', () =>
+          resolve({ content: [{ type: 'text', text: portText(one) }], isError: true }),
+        );
+      });
+    const first = await mount(bridge, 's1', { thread: 'thread-1', answer: untilAborted });
+    const second = await mount(bridge, 's2', { thread: 'thread-2', answer: untilAborted });
+    const mine = call(first, callMeta('thread-1', TURN, 'call-1'));
+    const theirs = call(second, callMeta('thread-2', TURN, 'call-2'));
+    theirs.catch(() => undefined);
+    await vi.waitFor(() => {
+      expect(first.port.calls).toHaveLength(1);
+      expect(second.port.calls).toHaveLength(1);
+    });
+
+    first.session.abortCalls();
+    expect(first.port.calls[0]!.signal.aborted).toBe(true);
+    expect((await mine).json).toMatchObject({ id: 2, result: { isError: true } });
+    expect(second.port.calls[0]!.signal.aborted).toBe(false);
+
+    // 登记还在：同一会话的下一次调用照常执行。
+    const next = fakeToolsPort([PAGE]);
+    first.session.turn(next, [PAGE]);
+    const reply = await call(first, callMeta('thread-1', TURN, 'call-3'), 3);
+    expect(reply.json).toMatchObject({ id: 3, result: { isError: false } });
+    expect(next.calls[0]!.signal.aborted).toBe(false);
   });
 
   it('收场：在途调用中止，监听关闭，之后不再接受登记', async () => {

@@ -267,3 +267,69 @@ describe('Claude：桥接工具的失败结果', () => {
     ]);
   });
 });
+
+describe('Codex：轮次结束时还没收场的工具行', () => {
+  const COMMAND = { id: 'item-1', type: 'commandExecution', command: 'ls', status: 'inProgress' };
+
+  /** 一条条目开始后（`completes` 为真则先正常完成）轮次以 `status` 结束；交回这一行的结束帧。 */
+  async function finishedRows(
+    item: Record<string, unknown>,
+    status: 'completed' | 'failed',
+    completes = false,
+  ) {
+    const events = await deliver((delivery) => {
+      const codex = new CodexEvents(delivery, BRIDGED);
+      codex.start();
+      codex.receive('item/started', { item });
+      if (completes) {
+        codex.receive('item/completed', { item: { ...item, status: 'completed' } });
+      }
+      codex.receive('turn/completed', { turn: { id: 'turn-1', status, error: null } });
+    });
+    const presentation = createProviderPresentation('codex', 'turn-a');
+    return [
+      ...events.flatMap((event) => presentation.project(event).events),
+      ...presentation.finish(status),
+    ].filter((frame) => frame.type === 'tool.finished');
+  }
+
+  it('桥接工具：轮次正常结束，这一行按取消收场，只收一次', async () => {
+    const rows = await finishedRows(
+      codexItem(TOOL_BRIDGE_SERVER, 'page_open', 'inProgress'),
+      'completed',
+    );
+    expect(rows).toEqual([
+      expect.objectContaining({ callId: toolRowId('turn-a', 'item-1'), status: 'cancelled' }),
+    ]);
+  });
+
+  it('桥接工具：轮次失败结束，这一行同样按取消收场', async () => {
+    const rows = await finishedRows(
+      codexItem(TOOL_BRIDGE_SERVER, 'page_open', 'inProgress'),
+      'failed',
+    );
+    expect(rows.map((row) => row.status)).toEqual(['cancelled']);
+  });
+
+  it('桥接工具已经正常完成：照旧按成功收场，轮次结束不再补一帧', async () => {
+    const rows = await finishedRows(
+      codexItem(TOOL_BRIDGE_SERVER, 'page_open', 'inProgress'),
+      'completed',
+      true,
+    );
+    expect(rows.map((row) => row.status)).toEqual(['ok']);
+  });
+
+  it('程序自带的工具：照旧按轮次终态收场', async () => {
+    expect((await finishedRows(COMMAND, 'completed')).map((row) => row.status)).toEqual(['ok']);
+    expect((await finishedRows(COMMAND, 'failed')).map((row) => row.status)).toEqual(['error']);
+  });
+
+  it('别的服务上的工具：照旧按轮次终态收场', async () => {
+    const rows = await finishedRows(
+      codexItem('other_server', 'page_open', 'inProgress'),
+      'completed',
+    );
+    expect(rows.map((row) => row.status)).toEqual(['ok']);
+  });
+});

@@ -2,7 +2,7 @@ import { codexUsage, subtractUsage } from './usage.js';
 import type { ProviderEvent, ProviderUsage } from '../ports.js';
 import type { ProviderResult } from '../ports.js';
 import { EventDelivery, record } from './shared.js';
-import { codexItemEvents, codexUsageEvent } from './engine-events.js';
+import { codexBridgedItem, codexItemEvents, codexUsageEvent } from './engine-events.js';
 import { providerErrorText, signedOutCause } from './provider-error.js';
 import type { FailureCause } from '../failure-cause.js';
 import { NO_BRIDGED_TOOLS, type BridgedTools } from './tool-bridge.js';
@@ -22,6 +22,8 @@ export class CodexEvents {
   private readonly partials = new Map<string, string>();
   /** 已经发过开始的工具条目；完成时没见过开始才补一帧。 */
   private readonly startedTools = new Set<string>();
+  /** 开始了还没完成的桥接工具调用；轮次结束时它们按取消收场。 */
+  private readonly openBridged = new Set<string>();
 
   /** `bridged` 是这一轮的桥接工具查找表（`tool-bridge.ts`）；这一轮没挂工具服务即缺省的空表。 */
   public constructor(
@@ -33,9 +35,19 @@ export class CodexEvents {
     });
   }
 
+  /**
+   * 这一轮收场。还开着的桥接工具调用在这里按取消定形、不带输出：程序在轮次结束时不撤回它们，
+   * 也不再报它们的完成（迟到的完成带着旧轮次，已不收），而这一轮收场时本插件会在桥上中止它们
+   * （`codex-thread.ts`）——它们没有执行完，不该随轮次终态记成成功。程序自带工具的行不在这里
+   * 收，照旧由呈现层按轮次终态收场。
+   */
   public finish(status: ProviderResult['status']): void {
     if (!this.settled) {
       this.settled = true;
+      for (const callId of this.openBridged) {
+        this.delivery.emit({ kind: 'tool', phase: 'end', callId, status: 'cancelled', output: '' });
+      }
+      this.openBridged.clear();
       this.resolve(status);
     }
   }
@@ -102,6 +114,9 @@ export class CodexEvents {
       const tools = codexItemEvents('started', item, false, this.bridged);
       if (tools !== undefined) {
         this.startedTools.add(String(item.id));
+        if (codexBridgedItem(item)) {
+          this.openBridged.add(String(item.id));
+        }
         return tools;
       }
     } else if (method === 'item/commandExecution/outputDelta' && typeof params.delta === 'string') {
@@ -153,6 +168,7 @@ export class CodexEvents {
       this.delivery.emit({ kind: 'text', text: remaining, messageId: String(item.id), done: true });
       return;
     }
+    this.openBridged.delete(String(item.id));
     const tools = codexItemEvents(
       'completed',
       item,

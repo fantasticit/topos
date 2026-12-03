@@ -118,6 +118,11 @@ export function claudeKind(name: string): ToolKind {
   return ['Grep', 'Glob'].includes(name) ? 'search' : 'other';
 }
 
+/** 条目是不是本插件挂的工具服务上的一次调用（桥接工具）。 */
+export function codexBridgedItem(item: Record<string, unknown>): boolean {
+  return item.type === 'mcpToolCall' && item.server === TOOL_BRIDGE_SERVER;
+}
+
 /**
  * `bridged` 是这一轮的桥接工具查找表：`mcpToolCall` 的 `server` 是本插件挂的工具服务时，类别与
  * 展示信息取表里的那一份（名字本来就是工具名）。
@@ -153,11 +158,10 @@ export function codexActivity(
   }
   if (item.type === 'mcpToolCall' || item.type === 'dynamicToolCall') {
     const name = String(item.tool ?? '外部工具');
-    const ours = item.type === 'mcpToolCall' && item.server === TOOL_BRIDGE_SERVER;
     return {
       name,
       kind: 'other',
-      ...(ours ? bridgedFacts(bridged, name) : {}),
+      ...(codexBridgedItem(item) ? bridgedFacts(bridged, name) : {}),
       input: item.arguments,
       files: [],
       output: contentText(record(item.result).content),

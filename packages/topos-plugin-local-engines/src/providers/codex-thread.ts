@@ -283,6 +283,8 @@ export class CodexHosts {
     } catch (error) {
       events.error ??= errorText(error);
     } finally {
+      // 轮次结束时程序不撤回仍在途的工具调用：这里中止，免得它挂到工具超时。
+      tools.session?.abortCalls();
       if (thread?.events === events) {
         thread.events = undefined;
         thread.permission = undefined;

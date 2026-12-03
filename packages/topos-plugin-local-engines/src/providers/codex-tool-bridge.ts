@@ -48,6 +48,11 @@ export interface CodexBridgeSession {
   turn(port: ProviderToolsPort, descriptors: readonly ProviderToolDescriptor[]): void;
   /** 线程建好或续接之后：记下线程号，以及「该线程当前轮次」的取法。 */
   thread(threadId: string, activeTurn: () => string | undefined): void;
+  /**
+   * 中止这条会话全部在途的调用，登记照留。一轮收场时调：程序在轮次结束时不撤回仍在途的调用
+   * （不断连、不发撤回通知），不中止它就一直挂到工具超时。
+   */
+  abortCalls(): void;
 }
 
 interface Entry {
@@ -112,6 +117,13 @@ function bodyOf(request: IncomingMessage): Promise<string | undefined> {
   });
 }
 
+/** 中止一条登记上全部在途的调用；各自的应答由端口按取消结算后照常写回。 */
+function abortPending(entry: Entry): void {
+  for (const { controller } of entry.pending) {
+    controller.abort();
+  }
+}
+
 function listed(descriptors: readonly ProviderToolDescriptor[]): unknown {
   return {
     tools: descriptors.map((descriptor) => ({
@@ -159,6 +171,7 @@ export class CodexToolBridge {
         entry.threadId = threadId;
         entry.activeTurn = activeTurn;
       },
+      abortCalls: () => abortPending(entry),
     };
   }
 
@@ -183,9 +196,7 @@ export class CodexToolBridge {
     }
     this.byKey.delete(key);
     this.byPath.delete(entry.path);
-    for (const { controller } of entry.pending) {
-      controller.abort();
-    }
+    abortPending(entry);
     entry.pending.clear();
   }
 
