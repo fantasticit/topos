@@ -27,6 +27,8 @@ export interface DriverLocator {
   scrollIntoView(timeoutMs: number): Promise<void>;
   isVisible(): Promise<boolean>;
   facts(timeoutMs: number): Promise<FieldFacts>;
+  /** 这个元素是内嵌框架时，它里面那份文档的地址；不是框架或查不到则没有。 */
+  frameUrl(timeoutMs: number): Promise<string | undefined>;
 }
 
 export interface DriverPage {
@@ -47,6 +49,8 @@ export interface DriverPage {
   scrollBy(deltaY: number): Promise<void>;
   close(): Promise<void>;
   onMainFrameNavigated(listener: () => void): void;
+  /** 各级框架（含主框架）累计的导航次数，用来发现「取快照途中有框架换了文档」。 */
+  frameNavigations(): number;
   onClosed(listener: () => void): void;
 }
 

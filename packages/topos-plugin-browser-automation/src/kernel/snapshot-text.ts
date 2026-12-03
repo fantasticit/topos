@@ -55,8 +55,14 @@ function inlineValueAt(line: string, refEnd: number): number | undefined {
   return match === null ? undefined : refEnd + 1 + match[0].length;
 }
 
-function roleOf(line: string): string {
+export function roleOf(line: string): string {
   return /^\s*- ([a-z]+)/u.exec(line)?.[1] ?? '';
+}
+
+/** 一行里引号外的那个原始编号；没有则没有。 */
+export function lineRefOf(line: string): string | undefined {
+  const found = scanLine(line);
+  return found === undefined || found.value === '' ? undefined : found.value;
 }
 
 /** 把原始编号改写成带快照序号的对外编号，并收集出现过的原始编号。 */

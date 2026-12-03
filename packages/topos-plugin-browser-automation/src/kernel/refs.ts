@@ -14,6 +14,8 @@ export interface RefGeneration {
   readonly seq: number;
   /** 这次快照里出现过的全部原始编号。 */
   readonly refs: ReadonlySet<string>;
+  /** 这次快照里因为落在未获准站点的内嵌框架里而没有给出的原始编号。 */
+  readonly withheld: ReadonlySet<string>;
 }
 
 export function createRefClock() {
@@ -43,6 +45,9 @@ export function resolveRef(current: RefGeneration | undefined, ref: string): str
   }
   if (current === undefined || Number(match[1]) !== current.seq) {
     throw new BrowserKernelError('BROWSER_REF_STALE');
+  }
+  if (current.withheld.has(rawRef)) {
+    throw new BrowserKernelError('BROWSER_FRAME_BLOCKED');
   }
   if (!current.refs.has(rawRef)) {
     throw new BrowserKernelError('BROWSER_REF_INVALID');

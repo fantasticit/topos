@@ -31,6 +31,10 @@ export class FakePage implements DriverPage {
   /** 这些原始编号的动作一律超时，模拟元素已不在页面上。 */
   readonly missing = new Set<string>();
   readonly hidden = new Set<string>();
+  /** 按内嵌框架元素的原始编号登记它里面那份文档的地址；没登记的查不到。 */
+  readonly frameUrls = new Map<string, string>();
+  /** 各级框架累计的导航次数；测试直接改它来模拟子框架换了文档。 */
+  frameNavigationCount = 0;
   readonly calls: string[] = [];
   /** 设了之后 goto 会停在这里，直到测试放行。 */
   gotoGate: Promise<void> | undefined;
@@ -85,7 +89,11 @@ export class FakePage implements DriverPage {
       scrollIntoView: () => act('scrollIntoView'),
       isVisible: async () => !this.hidden.has(rawRef) && !this.missing.has(rawRef),
       facts: async () => this.fields.get(rawRef) ?? PLAIN_FIELD,
+      frameUrl: async () => this.frameUrls.get(rawRef),
     };
+  }
+  frameNavigations() {
+    return this.frameNavigationCount;
   }
   async visibleText() {
     this.calls.push('text');

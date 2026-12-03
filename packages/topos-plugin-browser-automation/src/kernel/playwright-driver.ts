@@ -83,10 +83,22 @@ function wrapLocator(locator: Locator): DriverLocator {
     scrollIntoView: (timeout) => guarded(locator.scrollIntoViewIfNeeded({ timeout })),
     isVisible: () => locator.isVisible(),
     facts: (timeout) => guarded(locator.evaluate(collectFacts, undefined, { timeout })),
+    frameUrl: async (timeout) => {
+      const element = await guarded(locator.elementHandle({ timeout }));
+      try {
+        return (await element.contentFrame())?.url();
+      } finally {
+        await element.dispose().catch(() => undefined);
+      }
+    },
   };
 }
 
 function wrapPage(page: Page, id: string, openerId: string | undefined): DriverPage {
+  let frameNavigations = 0;
+  page.on('framenavigated', () => {
+    frameNavigations += 1;
+  });
   return {
     id,
     openerId,
@@ -110,6 +122,7 @@ function wrapPage(page: Page, id: string, openerId: string | undefined): DriverP
         }
       });
     },
+    frameNavigations: () => frameNavigations,
     onClosed: (listener) => {
       page.on('close', listener);
     },

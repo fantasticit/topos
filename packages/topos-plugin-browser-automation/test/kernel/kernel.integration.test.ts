@@ -246,6 +246,43 @@ describe.skipIf(executable === undefined)('真实浏览器', { timeout: 90_000 }
     expect(await codeOf(kernel.open('s1', `${site.otherOrigin}/`))).toBe('BROWSER_ORIGIN_BLOCKED');
   });
 
+  it('内嵌的别站框架：内容不进快照与读取结果，里面的编号不可操作；同站框架照常', async () => {
+    profileDir = await mkdtemp(path.join(tmpdir(), 'topos-browser-automation-test-'));
+    const kernel = kernelOn((visit) => visit.origin === site.origin);
+    const sameHost = new URL(site.origin).host;
+    const otherHost = new URL(site.otherOrigin).host;
+    const { tab } = await kernel.open('s1', `${site.base}/framed`);
+    // 两个框架都加载完再取快照：否则「没有别站内容」可能只是它还没加载出来。
+    await kernel.wait('s1', tab.id, { text: `loaded:${sameHost}` });
+    await kernel.wait('s1', tab.id, { text: `loaded:${otherHost}` });
+
+    const { snapshot } = await kernel.snapshot('s1', tab.id);
+    expect(snapshot?.text).not.toContain(`embedded:${otherHost}`);
+    expect(snapshot?.text).not.toContain(`Press ${otherHost}`);
+    expect(snapshot?.text).toContain(site.otherOrigin);
+    expect(snapshot?.text).toContain(`embedded:${sameHost}`);
+    expect(snapshot?.text).toContain('button "Inline button"');
+    expect((await kernel.read('s1', tab.id)).content?.text).not.toContain(`embedded:${otherHost}`);
+
+    // 别站框架里那个按钮的编号没有给出来，只能猜：两份被嵌页面结构相同，编号只差框架前缀。
+    const same = refOf(snapshot?.text, `Press ${sameHost}`);
+    const guesses = Array.from({ length: 9 }, (_, index) =>
+      same.replace(/\.f\d+/u, `.f${String(index + 1)}`),
+    ).filter((ref) => ref !== same);
+    const refused: string[] = [];
+    for (const ref of guesses) {
+      refused.push(await codeOf(kernel.act('s1', tab.id, { kind: 'click', ref })));
+    }
+    expect(refused).toContain('BROWSER_FRAME_BLOCKED');
+    expect(refused.filter((code) => !/^BROWSER_(FRAME_BLOCKED|REF_INVALID)$/u.test(code))).toEqual(
+      [],
+    );
+
+    await kernel.act('s1', tab.id, { kind: 'click', ref: same });
+    await kernel.wait('s1', tab.id, { text: `clicked:${sameHost}` });
+    expect((await kernel.read('s1', tab.id)).content?.text).not.toContain(`clicked:${otherHost}`);
+  });
+
   it('写入 Cookie 后正常关闭，再启动仍然在（含会话级 Cookie）', async () => {
     const first = await fresh();
     await first.open('s1', `${site.base}/set-cookie`);

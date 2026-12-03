@@ -18,6 +18,8 @@ export const BROWSER_ERROR_CODES = [
   'BROWSER_REF_INVALID',
   /** 编号所属的快照已作废（页面导航过、取过新快照，或拿到别的标签页用）。须重新取快照。 */
   'BROWSER_REF_STALE',
+  /** 编号落在一个未获准站点的内嵌框架里（或就是那个框架元素），内核拒绝操作。 */
+  'BROWSER_FRAME_BLOCKED',
   /** 目标是密码、一次性验证码或银行卡字段，内核拒绝代填。 */
   'BROWSER_FIELD_SENSITIVE',
   /** 站点闸门不放行：导航未发生，或拒绝在未放行的站点上执行动作。 */

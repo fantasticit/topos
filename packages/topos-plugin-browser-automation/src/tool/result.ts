@@ -73,6 +73,10 @@ const EXPLANATIONS: Readonly<Record<BrowserResultCode, Explanation>> = {
     kind: 'invalid-input',
     text: `The page changed after this ref was issued. ${RESNAPSHOT}`,
   },
+  BROWSER_FRAME_BLOCKED: {
+    kind: 'invalid-input',
+    text: 'This ref is inside an embedded frame from a site that is not approved for this call, so nothing was done. Content and elements of such frames are not available; do not retry or guess other refs.',
+  },
   BROWSER_FIELD_SENSITIVE: {
     kind: 'invalid-input',
     text: 'The target is a password, verification-code or payment-card field. Nothing was entered. It must be filled in by the user in person in the browser window; do not retry or work around it. Ask the user to complete it, then continue.',

@@ -6,6 +6,7 @@
  */
 import { DriverTimeoutError, type DriverLocator } from './driver.js';
 import { BrowserKernelError, detailOf } from './errors.js';
+import { withholdForeignFrames, type FrameFilterResult } from './frame-filter.js';
 import { httpOriginOf, requireHttpUrl } from './origin.js';
 import { resolveRef, type RefClock } from './refs.js';
 import { classifySensitiveField, isPrintableKey } from './sensitive.js';
@@ -103,6 +104,29 @@ export async function navigateTab(
   return viewOf(context, tab);
 }
 
+/**
+ * 取原始快照，并拿掉不属于顶层页面那个站点的内嵌框架（见 `frame-filter.ts`）。闸门放行的
+ * 只是顶层页面的站点，框架里是别的站点的内容。
+ */
+async function captureOwnSite(context: OperationContext, tab: Tab): Promise<FrameFilterResult> {
+  const origin = httpOriginOf(tab.page.url());
+  const frameNavigations = tab.page.frameNavigations();
+  let raw: string;
+  try {
+    raw = await tab.page.ariaSnapshot();
+  } catch (error) {
+    throw new BrowserKernelError('BROWSER_ACTION_FAILED', detailOf(error));
+  }
+  const filtered = await withholdForeignFrames(raw, origin, (rawRef) =>
+    tab.page.locator(rawRef).frameUrl(context.actionTimeoutMs),
+  );
+  if (tab.page.frameNavigations() === frameNavigations) {
+    return filtered;
+  }
+  // 取的过程中有框架换了文档：查到的地址未必是快照里那份内容的地址，所有框架都不给。
+  return withholdForeignFrames(raw, origin, async () => undefined);
+}
+
 /** 取快照、发新代次、给敏感字段的值打码。不做闸门裁决，由调用方负责。 */
 async function capture(
   context: OperationContext,
@@ -111,16 +135,14 @@ async function capture(
 ): Promise<SnapshotContent> {
   const maxChars = intOf(options.maxChars, SNAPSHOT_DEFAULT_CHARS, 1);
   const navigations = tab.navigations;
-  let raw: string;
-  try {
-    raw = await tab.page.ariaSnapshot();
-  } catch (error) {
-    throw new BrowserKernelError('BROWSER_ACTION_FAILED', detailOf(error));
-  }
+  const own = await captureOwnSite(context, tab);
   const seq = context.clock.next();
-  const rewritten = rewriteRefs(raw, seq);
+  const rewritten = rewriteRefs(own.text, seq);
   // 取到一半页面跳走了：这份快照描述的已经不是当前页面，它的编号不能生效。
-  tab.refs = tab.navigations === navigations ? { seq, refs: rewritten.refs } : undefined;
+  tab.refs =
+    tab.navigations === navigations
+      ? { seq, refs: rewritten.refs, withheld: own.withheld }
+      : undefined;
   const sensitive = new Set<string>();
   for (const ref of valuedFieldRefs(rewritten.text)) {
     const rawRef = ref.slice(ref.indexOf('.') + 1);

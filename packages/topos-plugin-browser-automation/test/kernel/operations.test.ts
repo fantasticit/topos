@@ -333,6 +333,64 @@ describe('站点闸门', () => {
     expect(acted).toEqual({ blocked: true, tab: { id: tabId, url: B, origin: ORIGIN_B } });
   });
 
+  const FRAMED = [
+    '- heading "Outer" [ref=e1]',
+    '- iframe [ref=e2]:',
+    '  - button "Same site" [ref=f1e1]',
+    '- iframe [ref=e3]:',
+    '  - textbox "Other field" [ref=f2e1]: other value',
+    '  - button "Other button" [ref=f2e2]',
+  ].join('\n');
+
+  async function framedSetup() {
+    const { gate } = recordingGate(new Set([ORIGIN_A]));
+    const made = await setup(gate);
+    made.page.snapshotText = FRAMED;
+    made.page.frameUrls.set('e2', `${ORIGIN_A}/inner`).set('e3', B);
+    return made;
+  }
+
+  it('内嵌的别站框架：内容不进快照，里面的编号和框架元素本身都不可操作', async () => {
+    const { kernel, tabId, page } = await framedSetup();
+    const { snapshot } = await kernel.snapshot('s1', tabId);
+    expect(snapshot?.text).not.toContain('Other');
+    expect(snapshot?.text).not.toContain('other value');
+    expect(snapshot?.text).toContain(ORIGIN_B);
+    for (const ref of ['1.f2e2', '1.f2e1', '1.e3']) {
+      expect(await codeOf(kernel.act('s1', tabId, { kind: 'click', ref }))).toBe(
+        'BROWSER_FRAME_BLOCKED',
+      );
+      expect(await codeOf(kernel.wait('s1', tabId, { ref }))).toBe('BROWSER_FRAME_BLOCKED');
+    }
+    expect(page.calls.filter((call) => call.startsWith('click'))).toEqual([]);
+    // 动作之后带回的快照同样不含它。
+    const acted = await kernel.act(
+      's1',
+      tabId,
+      { kind: 'click', ref: refOf(snapshot?.text, 'Same site') },
+      { snapshot: {} },
+    );
+    expect(page.calls).toContain('click f1e1');
+    expect(acted.snapshot?.text).not.toContain('Other');
+    expect(acted.snapshot?.text).toContain('button "Same site"');
+  });
+
+  it('取快照途中有框架换了文档：所有内嵌框架的内容都不给', async () => {
+    const { kernel, tabId, page } = await framedSetup();
+    // 取的时候那个框架还在别的站点，查地址之前它已经换回本站。
+    page.duringSnapshot = () => {
+      page.frameNavigationCount += 1;
+      page.frameUrls.set('e3', `${ORIGIN_A}/inner`);
+    };
+    const { snapshot } = await kernel.snapshot('s1', tabId);
+    expect(snapshot?.text).not.toContain('Other');
+    expect(snapshot?.text).not.toContain('Same site');
+    expect(snapshot?.text).toContain('heading "Outer"');
+    expect(await codeOf(kernel.act('s1', tabId, { kind: 'click', ref: '1.f2e2' }))).toBe(
+      'BROWSER_FRAME_BLOCKED',
+    );
+  });
+
   it('放行的站点照常返回内容与标题', async () => {
     const { gate } = recordingGate(new Set([ORIGIN_A]));
     const { kernel, tabId, page } = await setup(gate);
