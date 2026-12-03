@@ -1,0 +1,130 @@
+{
+  "verdicts": [
+    {
+      "item": "Q1",
+      "verdict": "pass",
+      "reason": "按发行清单、manifest、公开请求解析器、dispatcher、插件入口和 control 逐层核查。平台动作位、输入凭证、展示状态表达通用机制；语音领域留在插件。检索新增引用未见插件读取宿主内部或跨用户数据；control 继续使用当前用户 dataDir 与既有 modelCalls。未修改治理规则，无新增规则执行者需要接线。",
+      "evidence": "distribution/topos-plugin-bundles.json\npackages/topos-plugin-voice-input/package.json\npackages/topos-plugin-voice-input/src/control.ts\npackages/topos-plugin-contract/src/surface-composer-requests.ts\npackages/topos-app/src/app/routing/plugin-surface-hosting.ts",
+      "areaEvidence": [
+        {
+          "area": "distribution",
+          "evidence": "distribution/topos-plugin-bundles.json：仅在既有发行列表加入 trusted/removable 的插件包，未新增专用装配分支。"
+        },
+        {
+          "area": "packages",
+          "evidence": "packages/topos-app/src/app/composition/PluginComposerToolbar.tsx、packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts 与 packages/topos-plugin-voice-input/src/surface/transcription-flow.ts：声明驱动装配、原表单提交、插件内部录音和取消生命周期分工。"
+        }
+      ]
+    },
+    {
+      "item": "Q2",
+      "verdict": "pass",
+      "reason": "按新增和替换代码的调用方核查：平台管理挂载、作用域和原表单；录音器管理音轨与编码；转写流管理凭证与迟到结果；插件界面负责同意提示及操作。检索 captureInput/applyInput/submitInput/presentInput、bindInput、onVisibility 的定义和调用，确认该链有实际消费者。错误边界保留失败音频与审阅文字，取消撤销意图。Q3 的条件拆分为可维护性后续项，不构成错误结果的阻断反例。",
+      "evidence": "packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts\npackages/topos-plugin-voice-input/src/surface/audio-recorder.ts\npackages/topos-plugin-voice-input/src/surface/transcription-flow.ts\nopenspec/changes/topos-voice-composer-ux/implementation.md",
+      "quotes": [
+        {
+          "file": "packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts",
+          "line": 37,
+          "text": "flushSync(() => {"
+        },
+        {
+          "file": "packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts",
+          "line": 68,
+          "text": "form.current?.requestSubmit();"
+        },
+        {
+          "file": "packages/topos-app/src/app/composition/plugin-composer-port.ts",
+          "line": 45,
+          "text": "issued = null;"
+        },
+        {
+          "file": "packages/topos-plugin-voice-input/src/surface/transcription-flow.ts",
+          "line": 60,
+          "text": "if (current !== this.generation) {"
+        },
+        {
+          "file": "packages/topos-plugin-voice-input/src/surface/use-voice-composer.ts",
+          "line": 86,
+          "text": "finish: () => 'apply',"
+        }
+      ],
+      "areaEvidence": [
+        {
+          "area": "distribution",
+          "evidence": "distribution/topos-plugin-bundles.json：仅在既有发行列表加入 trusted/removable 的插件包，未新增专用装配分支。"
+        },
+        {
+          "area": "openspec",
+          "evidence": "openspec/changes/topos-voice-composer-ux/design.md 与 openspec/changes/topos-voice-composer-ux/verification.md：两阶段边界明确，v2 明确覆盖第一阶段不自动发送；设备、供应商、平台限制保留。"
+        },
+        {
+          "area": "packages",
+          "evidence": "packages/topos-app/src/app/composition/PluginComposerToolbar.tsx、packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts 与 packages/topos-plugin-voice-input/src/surface/transcription-flow.ts：声明驱动装配、原表单提交、插件内部录音和取消生命周期分工。"
+        },
+        {
+          "area": "pnpm-lock.yaml",
+          "evidence": "pnpm-lock.yaml：变化仅为语音插件 importer 的 @testing-library/react 与 jsdom 开发依赖，与其 package.json 和新增 TSX 行为用例对应。"
+        }
+      ]
+    },
+    {
+      "item": "Q3",
+      "verdict": "fail",
+      "classification": "follow-up",
+      "reason": "可维护性后续项：新增 supportsAudioRecording 的同一条件含 4 个 && 子条件；新增 submitInput 拒绝条件含 4 个 || 子条件，VoiceComposerInput 的弹层条件也有 4 个子条件，超过本条最多 3 个的要求。建议在对应包内提取命名谓词，保持当前行为。不构成真实入口错误结果、数据丢失或安全问题，因此不阻断。其余新增行按本条清单核查：未新增 window postMessage，随机请求 ID 使用既有密码学随机函数；未新增浏览器敏感持久化或被注释代码。该问题属于准则列明的可维护性改进，没有对应“不处理/可接受的异常”反例，故不虚填 boundary。",
+      "evidence": "packages/topos-plugin-voice-input/src/surface/audio-recorder.ts:17\npackages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts:52\npackages/topos-plugin-voice-input/src/surface/VoiceComposerInput.tsx:53",
+      "file": "packages/topos-plugin-voice-input/src/surface/audio-recorder.ts",
+      "files": [
+        "packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts",
+        "packages/topos-plugin-voice-input/src/surface/VoiceComposerInput.tsx"
+      ],
+      "line": 17,
+      "quotes": [
+        {
+          "file": "packages/topos-plugin-voice-input/src/surface/audio-recorder.ts",
+          "line": 17,
+          "text": "typeof navigator !== 'undefined' &&"
+        },
+        {
+          "file": "packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts",
+          "line": 54,
+          "text": "!canSubmit ||"
+        }
+      ],
+      "areaEvidence": [
+        {
+          "area": "distribution",
+          "evidence": "distribution/topos-plugin-bundles.json：仅在既有发行列表加入 trusted/removable 的插件包，未新增专用装配分支。"
+        },
+        {
+          "area": "packages",
+          "evidence": "packages/topos-app/src/app/composition/PluginComposerToolbar.tsx、packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts 与 packages/topos-plugin-voice-input/src/surface/transcription-flow.ts：声明驱动装配、原表单提交、插件内部录音和取消生命周期分工。 条件复杂度问题定位见该条 file/files。"
+        }
+      ]
+    },
+    {
+      "item": "Q4",
+      "verdict": "pass",
+      "reason": "相对请求 base 核对 packages、发行清单、锁文件及两个 change。录音、文件退路、停止编辑、显式箭头发送、失败重试与键盘取消均在 v2 支持边界内；公开输入接缝为这些路径所需。新增测试依赖仅服务新增界面行为用例，未发现核心任务运行时、流式字幕、持续对话或全局快捷键等范围外实现。v2 的显式快捷发送覆盖第一阶段“不自动发送”，不将其误判为越界。",
+      "evidence": "openspec/changes/topos-voice-composer-ux/design.md\nopenspec/changes/topos-voice-composer-ux/implementation.md\npackages/topos-plugin-voice-input/package.json\npnpm-lock.yaml",
+      "areaEvidence": [
+        {
+          "area": "distribution",
+          "evidence": "distribution/topos-plugin-bundles.json：仅在既有发行列表加入 trusted/removable 的插件包，未新增专用装配分支。"
+        },
+        {
+          "area": "openspec",
+          "evidence": "openspec/changes/topos-voice-composer-ux/design.md 与 openspec/changes/topos-voice-composer-ux/verification.md：两阶段边界明确，v2 明确覆盖第一阶段不自动发送；设备、供应商、平台限制保留。"
+        },
+        {
+          "area": "packages",
+          "evidence": "packages/topos-app/src/app/composition/PluginComposerToolbar.tsx、packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts 与 packages/topos-plugin-voice-input/src/surface/transcription-flow.ts：声明驱动装配、原表单提交、插件内部录音和取消生命周期分工。"
+        },
+        {
+          "area": "pnpm-lock.yaml",
+          "evidence": "pnpm-lock.yaml：变化仅为语音插件 importer 的 @testing-library/react 与 jsdom 开发依赖，与其 package.json 和新增 TSX 行为用例对应。"
+        }
+      ]
+    }
+  ]
+}

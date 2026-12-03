@@ -1,0 +1,119 @@
+{
+  "verdicts": [
+    {
+      "item": "scope-and-accounting",
+      "verdict": "pass",
+      "reason": "独立对照两阶段任务、v2 覆盖边界与相对 base 的变更。发行入口、通用动作位/单次提交契约、原生麦克风权限和插件录音恢复路径对应已声明需求；未见夹带任务运行时或其他插件改造。测试和验收主张保留为其证据覆盖范围，不扩大成真实供应商或全平台保证。",
+      "evidence": "openspec/changes/topos-voice-composer-ux/design.md\nopenspec/changes/topos-voice-composer-ux/tasks.md\nopenspec/changes/topos-voice-task-input/tasks.md\ndistribution/topos-plugin-bundles.json\npackages/topos-plugin-voice-input/package.json"
+    },
+    {
+      "item": "end-to-end-wire",
+      "verdict": "pass",
+      "reason": "沿发行清单→manifest inline action→PluginComposerToolbar→嵌入模块→录音/转写 control→输入凭证→原表单追踪。自行检索输入端口写入方、票据消费方、音轨释放方和展示状态生产/订阅方：临时区按 owner 管理，输入票据受作用域、编辑版本和附件版本约束；快捷提交先同步回填再 requestSubmit。取消/隐藏/卸载递增 generation，失败重试固定 apply；证据覆盖这些实际接线，不证明远端供应商行为。",
+      "evidence": "packages/topos-app/src/app/composition/PluginComposerInputAction.tsx\npackages/topos-app/src/app/composition/plugin-composer-port.ts\npackages/topos-app/src/features/conversation/ui/composer/ComposerDock.tsx\npackages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts\npackages/topos-plugin-voice-input/src/surface/voice-composer-lifecycle.ts\nopenspec/changes/topos-voice-composer-ux/assets/native-focus-calls-72b557d60.json",
+      "quotes": [
+        {
+          "file": "packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts",
+          "line": 37,
+          "text": "flushSync(() => {"
+        },
+        {
+          "file": "packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts",
+          "line": 68,
+          "text": "form.current?.requestSubmit();"
+        },
+        {
+          "file": "packages/topos-app/src/app/composition/plugin-composer-port.ts",
+          "line": 45,
+          "text": "issued = null;"
+        },
+        {
+          "file": "packages/topos-plugin-voice-input/src/surface/transcription-flow.ts",
+          "line": 60,
+          "text": "if (current !== this.generation) {"
+        },
+        {
+          "file": "packages/topos-plugin-voice-input/src/surface/use-voice-composer.ts",
+          "line": 86,
+          "text": "finish: () => 'apply',"
+        }
+      ]
+    },
+    {
+      "item": "discriminating-evidence",
+      "verdict": "pass",
+      "reason": "读取现有受影响测试回执和 validation：11 个计划已有通过回执；614 项是 verification 记录的既有执行统计，本轮未重跑。抽查真实 AppComposer 表单行为用例，断言发送 payload、附件保留、过期票据拒绝、模型拒绝时草稿保留；取消用例断言无 apply/submit。五个既有变异分别使 1/1/4/1/1 项失败并记载 restored，直接针对同步渲染、附件、迟到结果和两处焦点保护。核对原生调用计数仅支持本机替身链路，不能外推识别质量。",
+      "evidence": "packages/topos-app/test/features/conversation/ui/composer/plugin-input-submit.test.tsx\npackages/topos-plugin-voice-input/test/surface/voice-recording.test.tsx\nopenspec/changes/topos-voice-composer-ux/assets/affected-tests-72b557d60.json\nopenspec/changes/topos-voice-composer-ux/assets/mutation-results.json\nopenspec/changes/topos-voice-composer-ux/verification.md",
+      "testEvidence": ["review-scope", "affected-tests"]
+    },
+    {
+      "item": "D1",
+      "verdict": "pass",
+      "reason": "对正式输入规格逐项核对：旧作用域端口不接受新作用域提交，编辑器消费版本票据，附件变更阻止自动发送；停止和失败重试无发送授权，箭头显式提交走原表单模型/锁定/上传门禁；取消拒收迟到结果，音轨释放由录音器统一处理。检索 bindInput、inputLease、capturedAttachments、finish、generation 的写入与转换，未发现支持范围内违反已声明不变量的反例。现有节点侧转写与存储布局未被此次接线改写。",
+      "evidence": "openspec/changes/topos-voice-composer-ux/specs/voice-input/spec.md\npackages/topos-app/src/features/conversation/ui/composer/ComposerDock.tsx\npackages/topos-app/src/features/conversation/ui/composer/ComposerEditor.tsx\npackages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts\npackages/topos-plugin-voice-input/src/surface/transcription-flow.ts\npackages/topos-plugin-voice-input/src/surface/audio-recorder.ts",
+      "quotes": [
+        {
+          "file": "packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts",
+          "line": 37,
+          "text": "flushSync(() => {"
+        },
+        {
+          "file": "packages/topos-app/src/features/conversation/ui/composer/use-composer-input-port.ts",
+          "line": 68,
+          "text": "form.current?.requestSubmit();"
+        },
+        {
+          "file": "packages/topos-app/src/app/composition/plugin-composer-port.ts",
+          "line": 45,
+          "text": "issued = null;"
+        },
+        {
+          "file": "packages/topos-plugin-voice-input/src/surface/transcription-flow.ts",
+          "line": 60,
+          "text": "if (current !== this.generation) {"
+        },
+        {
+          "file": "packages/topos-plugin-voice-input/src/surface/use-voice-composer.ts",
+          "line": 86,
+          "text": "finish: () => 'apply',"
+        }
+      ]
+    },
+    {
+      "item": "design-evidence",
+      "verdict": "pass",
+      "reason": "通过 git show 核对初稿独立提交 49345b582、659019148，均先于各阶段界面实现；已查看 v2 初稿并与原生录音、待发送、失败恢复图片对照。首次同意提示、文件入口和动作位加载等差异写在 implementation/final-design；后续验收记录未被冒称为事前初稿。",
+      "evidence": "openspec/changes/topos-voice-task-input/design.md\nopenspec/changes/topos-voice-composer-ux/design.md\nopenspec/changes/topos-voice-composer-ux/assets/voice-composer-dark-v2.png\nopenspec/changes/topos-voice-composer-ux/implementation.md\nopenspec/changes/topos-voice-composer-ux/final-design.md"
+    },
+    {
+      "item": "user-flow",
+      "verdict": "pass",
+      "reason": "从麦克风入口核对初次同意、录音、停止编辑、箭头待发送、失败恢复和 Escape 取消。已查看 620px 原生亮暗录音及最终键盘取消、发送图片，停止与快捷发送使用独立按钮及无障碍名称。取消按钮获得焦点，挂载点移动后恢复焦点；转写错误保留重试、返回草稿与文件入口。原生图片和既有行为/请求计数支持这些路径；首次系统权限、设备选择与 Windows 未独立验收，不包含在通过结论中。",
+      "evidence": "packages/topos-plugin-voice-input/src/surface/VoiceComposerInput.tsx\npackages/topos-app/src/features/conversation/ui/composer/composer-toolbar-context.tsx\npackages/topos-plugin-voice-input/test/surface/voice-recording.test.tsx\nopenspec/changes/topos-voice-composer-ux/assets/native-stop-cancel-72b557d60.png\nopenspec/changes/topos-voice-composer-ux/assets/native-sent-72b557d60.png\nopenspec/changes/topos-voice-composer-ux/verification.md",
+      "quotes": [
+        {
+          "file": "packages/topos-plugin-voice-input/src/surface/VoiceComposerInput.tsx",
+          "line": 18,
+          "text": "cancel.current?.focus();"
+        },
+        {
+          "file": "packages/topos-app/src/features/conversation/ui/composer/composer-toolbar-context.tsx",
+          "line": 81,
+          "text": "focused.focus({ preventScroll: true });"
+        }
+      ]
+    },
+    {
+      "item": "copy-and-theme",
+      "verdict": "pass",
+      "reason": "核对改动文字和样式：用户操作以语音输入、转写、任务与原草稿表达；录音/发送/失败以文本、图标和禁用态区分。主题使用既有 token/Antd 主题，查看原生亮暗截图；减少动态效果 CSS 限制波形高度并停止旋转，原生静态点线图与实现一致。未将截图外推为全面无障碍认证或其他平台验收。",
+      "evidence": "packages/topos-plugin-voice-input/src/surface/VoiceComposerInput.tsx\npackages/topos-plugin-voice-input/src/surface/voice-input.css\npackages/topos-plugin-voice-input/src/surface/embedded.tsx\nopenspec/changes/topos-voice-composer-ux/assets/native-light-d80798187.png\nopenspec/changes/topos-voice-composer-ux/assets/native-dark-d80798187.png\nopenspec/changes/topos-voice-composer-ux/assets/native-reduced-motion-686934ad3.png"
+    },
+    {
+      "item": "A1",
+      "verdict": "pass",
+      "reason": "适用：改动涉及 packages/topos-app/src 与插件 surface 的 TSX/CSS。已实际查看并核对两个 change 的原生亮暗及窄窗图、tasks 引用和构建 SHA。第一阶段 918a198f3，v2 d80798187（亮/暗、620×800），补充 686934ad3 与最终 72b557d60 均经 git merge-base --is-ancestor 核对为 HEAD 或祖先；最终 package-check 标明内置资源和 arm64。浏览器截图不计入真机证据。仅证明已保存的 macOS 原生窗口状态及既有验收记录，不证明 Windows、供应商效果或后续 PR 附件已上传。",
+      "evidence": "openspec/changes/topos-voice-task-input/tasks.md\nopenspec/changes/topos-voice-task-input/assets/native-final-ready-light-918a198f3.png\nopenspec/changes/topos-voice-task-input/assets/native-final-ready-dark-918a198f3.png\nopenspec/changes/topos-voice-task-input/assets/native-final-narrow-review-918a198f3.png\nopenspec/changes/topos-voice-composer-ux/tasks.md\nopenspec/changes/topos-voice-composer-ux/assets/native-light-d80798187.png\nopenspec/changes/topos-voice-composer-ux/assets/native-dark-d80798187.png\nopenspec/changes/topos-voice-composer-ux/assets/native-stop-cancel-72b557d60.png\nopenspec/changes/topos-voice-composer-ux/assets/package-check-72b557d60.json"
+    }
+  ]
+}

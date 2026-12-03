@@ -1,0 +1,17 @@
+{
+  "sourceCommit": "72b557d606d100c6cf75b3c7fd0e71709c7734ac",
+  "tier": "runtime",
+  "runId": "r20261203090028479-e2d795",
+  "exitCode": 0,
+  "verdict": "PASS",
+  "reviewRunId": "r20261203085021778-82941e",
+  "acceptedReviewRequests": 2,
+  "blocking": 0,
+  "followUp": 1,
+  "tests": {
+    "vitest": 614,
+    "bddScenarios": 14,
+    "bddSteps": 116,
+    "receiptTree": "bb0ee48ed148de44728a83736d7ed49fd9c10c5e"
+  }
+}
