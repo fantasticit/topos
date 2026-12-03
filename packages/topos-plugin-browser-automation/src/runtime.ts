@@ -1,0 +1,88 @@
+/**
+ * 把工具接进一次运行：从运行上下文取会话与用户，给工具备好该用户的内核。
+ *
+ * - 会话：内核按会话隔离标签页，用的就是这次运行所在会话的标识。
+ * - 资料目录：在本插件的用户数据目录之下，每个用户一份；设置（浏览器程序路径）也在那里。
+ * - 浏览器程序：设置里填了就只认它，否则自动查找。判据与就绪自报是同一个侦测器。
+ *
+ * 内核按用户记在 `browserKernels`，创建时取到的程序路径用到它关闭为止；改了设置要等
+ * 浏览器关闭后才换成新路径。
+ */
+import path from 'node:path';
+import type { ProcessContext, ToolExtension } from '@topos/core';
+import { sessionSites, type SessionSites } from './authority/session-sites.js';
+import { createBrowserDetector, type BrowserDetector, type BrowserStatus } from './detect.js';
+import { browserKernels, type KernelRegistry } from './kernel-registry.js';
+import { createLocalBrowserKernel, type LocalKernelInput } from './kernel/index.js';
+import type { BrowserKernel } from './kernel/types.js';
+import { createBrowserSettings } from './settings.js';
+import { createBrowserTool, type KernelAccess } from './tool/browser-tool.js';
+
+/** 清单 `declares.storage` 里声明的那个数据目录名。 */
+export const DATA_DIR_NAME = 'browser-automation';
+
+/** 本插件进程内唯一的侦测器：工具与就绪自报共用它记下的启动检测结果。 */
+export const browserDetector = createBrowserDetector();
+
+export interface BrowserRuntimeDeps {
+  readonly detector: BrowserDetector;
+  readonly kernels: KernelRegistry;
+  readonly sites: SessionSites;
+  readonly createKernel: (input: LocalKernelInput) => BrowserKernel;
+}
+
+const DEFAULT_DEPS: BrowserRuntimeDeps = {
+  detector: browserDetector,
+  kernels: browserKernels,
+  sites: sessionSites,
+  createKernel: createLocalBrowserKernel,
+};
+
+function dataDirOf(runtime: ProcessContext, userId: string): string {
+  return runtime.layout.user(userId).dataDir(DATA_DIR_NAME);
+}
+
+/** 该用户此刻能用的浏览器：读设置里的路径，再问侦测器。 */
+export async function browserStatusOf(
+  runtime: ProcessContext,
+  userId: string,
+  detector: BrowserDetector,
+): Promise<BrowserStatus> {
+  const settings = createBrowserSettings(
+    runtime.storage.createDocStore(dataDirOf(runtime, userId)),
+  );
+  return detector.status((await settings.read()).executable);
+}
+
+async function kernelFor(
+  runtime: ProcessContext,
+  userId: string,
+  deps: BrowserRuntimeDeps,
+): Promise<KernelAccess> {
+  const status = await browserStatusOf(runtime, userId, deps.detector);
+  if (!status.available) {
+    return { unavailable: status.reason };
+  }
+  const kernel = deps.kernels.acquire(userId, () =>
+    deps.createKernel({
+      executable: status.executable,
+      profileDir: path.join(dataDirOf(runtime, userId), 'profile'),
+      gate: deps.sites.gate,
+    }),
+  );
+  return { kernel };
+}
+
+export function browserToolExtension(overrides: Partial<BrowserRuntimeDeps> = {}): ToolExtension {
+  const deps = { ...DEFAULT_DEPS, ...overrides };
+  return ({ run }) => {
+    const { sessionId, workspace } = run.session;
+    return [
+      createBrowserTool({
+        sessionId,
+        sites: deps.sites,
+        kernel: () => kernelFor(workspace.process, workspace.userId, deps),
+      }),
+    ];
+  };
+}

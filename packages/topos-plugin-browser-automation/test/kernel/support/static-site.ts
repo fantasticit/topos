@@ -43,7 +43,8 @@ document.getElementById('jar').textContent = 'cookies:' + document.cookie;
 </script>`,
 );
 
-export async function startStaticSite() {
+/** `otherSite` 给了，首页上「Other site」链接就指向它（例如另一个端口上的站点）。 */
+export async function startStaticSite(options: { readonly otherSite?: string } = {}) {
   const server = http.createServer((request, response) => {
     const { port } = server.address() as AddressInfo;
     const path = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
@@ -52,7 +53,7 @@ export async function startStaticSite() {
       response.end(body);
     };
     if (path === '/') {
-      send(home(`http://localhost:${port}`));
+      send(home(options.otherSite ?? `http://localhost:${port}`));
     } else if (path === '/next') {
       send(page('Next', '<h1>Second page</h1><button>Greet</button>'));
     } else if (path === '/popup') {

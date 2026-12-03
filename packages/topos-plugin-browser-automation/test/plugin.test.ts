@@ -1,17 +1,22 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it, vi } from 'vitest';
+import type { Tool, ToolExtension } from '@topos/core';
 import { parseToposPluginManifest } from '@topos/plugin-contract';
 import type {
+  PluginDataScopeKind,
   PluginLifecycleContribution,
   PluginRegistrar,
   PluginScopeContext,
+  ToolExtensionContribution,
 } from '@topos/plugin-node-api';
+import { sessionSites } from '@/authority/session-sites.js';
 import { browserKernels } from '@/kernel-registry.js';
 import { createBrowserKernel } from '@/kernel/kernel.js';
 import plugin from '@/plugin.js';
 import { fakeLauncher } from '@test/kernel/support/fake-driver.js';
 
 const URL_A = 'http://127.0.0.1:8001/a';
+const ORIGIN_A = 'http://127.0.0.1:8001';
 
 /** 一个已经起了浏览器的内核。 */
 async function runningKernel() {
@@ -21,28 +26,37 @@ async function runningKernel() {
   return { kernel, launcher };
 }
 
-/** 激活插件，取出它登记的生命周期贡献。 */
+/** 激活插件，按种类取出它登记的贡献。 */
 async function activated() {
   const register = vi.fn();
   await plugin.activate({ register } as unknown as PluginRegistrar);
   const manifest = parseToposPluginManifest(await readFile('package.json', 'utf8'));
-  const lifecycles = register.mock.calls.filter(([kind]) => kind === 'lifecycle');
-  return { manifest, lifecycles, register };
+  const of = (kind: string) => register.mock.calls.filter(([registered]) => registered === kind);
+  return { manifest, register, of, lifecycles: of('lifecycle') };
 }
 
-function userScope(userId: string) {
+function scopeOf<K extends PluginDataScopeKind>(kind: K, id: string) {
   const listeners = new Set<() => void>();
   const context = {
-    kind: 'user',
+    kind,
     scope: {
-      assertActive: () => ({ id: userId }),
+      assertActive: () => ({ id }),
       onInvalidate: (listener: () => void) => {
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
     },
-  } as unknown as PluginScopeContext<'user'>;
+  } as unknown as PluginScopeContext<K>;
   return { context, listeners };
+}
+
+/** 对登记的工具贡献求值，取出它交给平台的工具。 */
+function toolsOf(contribution: unknown): readonly Tool[] {
+  const extension = (contribution as ToolExtensionContribution).toolExtension;
+  const context = {
+    run: { session: { sessionId: 'manifest-check', workspace: { userId: 'u', process: {} } } },
+  } as unknown as Parameters<ToolExtension>[0];
+  return extension(context);
 }
 
 describe('插件清单与注册', () => {
@@ -55,11 +69,34 @@ describe('插件清单与注册', () => {
   });
 
   it('注册的贡献与清单声明逐项一致', async () => {
-    const { manifest, lifecycles, register } = await activated();
-    expect(lifecycles.map((one) => one[1])).toEqual(
-      (manifest.declares.lifecycles ?? []).map((one) => (one as { id: string }).id),
+    const { manifest, register, of } = await activated();
+    const declares = manifest.declares;
+    expect(of('lifecycle').map((one) => one[1])).toEqual(
+      (declares.lifecycles ?? []).map((one) => (one as { id: string }).id),
     );
-    expect(register.mock.calls).toHaveLength(lifecycles.length);
+    expect(of('tool').map((one) => one[1])).toEqual(declares.tools.map((tool) => tool.id));
+    expect(of('control').map((one) => one[1])).toEqual(declares.controls);
+    expect(declares.readiness?.status).toBe(of('control')[0]?.[1]);
+    expect(register.mock.calls).toHaveLength(
+      of('lifecycle').length + of('tool').length + of('control').length,
+    );
+  });
+
+  it('运行时交出的工具与清单声明的名字、标题、图标、摘要规格一致；摘要只取网址', async () => {
+    const { manifest, of } = await activated();
+    const tools = toolsOf(of('tool')[0]?.[2]);
+    expect(tools.map((tool) => tool.name)).toEqual(manifest.declares.tools.map((tool) => tool.id));
+    const [tool] = tools;
+    const [declared] = manifest.declares.tools;
+    expect(tool?.uiPresentation).toEqual({
+      title: declared?.title,
+      icon: declared?.icon?.name,
+      tone: declared?.presentation?.tone,
+      summary: declared?.presentation?.summary,
+    });
+    expect(tool?.uiPresentation?.summary?.fields).toEqual(['url']);
+    expect(tool?.security).toMatchObject({ effect: 'external' });
+    expect(tool?.security?.networkAccess).toBeUndefined();
   });
 });
 
@@ -71,7 +108,7 @@ describe('用户作用域与浏览器的寿命', () => {
     const theirs = await runningKernel();
     browserKernels.acquire('user-one', () => mine.kernel);
     browserKernels.acquire('user-two', () => theirs.kernel);
-    const { context, listeners } = userScope('user-one');
+    const { context, listeners } = scopeOf('user', 'user-one');
     await lifecycle.openUser?.(context);
     expect(listeners.size).toBe(1);
     listeners.forEach((listener) => listener());
@@ -85,10 +122,55 @@ describe('用户作用域与浏览器的寿命', () => {
     const lifecycle = lifecycles[0]?.[2] as PluginLifecycleContribution;
     const mine = await runningKernel();
     browserKernels.acquire('user-three', () => mine.kernel);
-    const { context, listeners } = userScope('user-three');
+    const { context, listeners } = scopeOf('user', 'user-three');
     const resource = await lifecycle.openUser?.(context);
     await resource?.close();
     expect(mine.launcher.browser.closeCalls).toBe(1);
     expect(listeners.size).toBe(0);
+  });
+});
+
+describe('会话作用域与标签页的寿命', () => {
+  /** 一个用户的浏览器里，两个会话各开一个标签页，并各有站点登记。 */
+  async function twoSessions(userId: string) {
+    const launcher = fakeLauncher();
+    const kernel = createBrowserKernel({ launch: launcher.launch });
+    browserKernels.acquire(userId, () => kernel);
+    const ending = await kernel.open('session-ending', URL_A);
+    const staying = await kernel.open('session-staying', URL_A);
+    sessionSites.observe('session-ending', ending.tab);
+    sessionSites.observe('session-staying', staying.tab);
+    return { kernel, launcher, ending, staying };
+  }
+
+  it('会话资源关闭时关掉它的标签页并忘掉它的站点登记；浏览器与别的会话不动', async () => {
+    const { lifecycles } = await activated();
+    const lifecycle = lifecycles[0]?.[2] as PluginLifecycleContribution;
+    const { kernel, launcher, ending, staying } = await twoSessions('user-four');
+    const { context, listeners } = scopeOf('session', 'session-ending');
+    const resource = await lifecycle.openSession?.(context);
+    expect(listeners.size).toBe(1);
+    await resource?.close();
+    expect(listeners.size).toBe(0);
+    expect(await kernel.list('session-ending')).toEqual([]);
+    expect(sessionSites.originOfTab('session-ending', ending.tab.id)).toBeUndefined();
+    expect(await kernel.list('session-staying')).toHaveLength(1);
+    expect(sessionSites.originOfTab('session-staying', staying.tab.id)).toBe(ORIGIN_A);
+    expect(launcher.browser.closeCalls).toBe(0);
+    sessionSites.endSession('session-staying');
+    await browserKernels.closeUser('user-four');
+  });
+
+  it('会话作用域失效时同样收回', async () => {
+    const { lifecycles } = await activated();
+    const lifecycle = lifecycles[0]?.[2] as PluginLifecycleContribution;
+    const { kernel, launcher } = await twoSessions('user-five');
+    const { context, listeners } = scopeOf('session', 'session-ending');
+    await lifecycle.openSession?.(context);
+    listeners.forEach((listener) => listener());
+    await vi.waitFor(() => expect(launcher.browser.pages[0]?.closed).toBe(true));
+    expect(await kernel.list('session-staying')).toHaveLength(1);
+    sessionSites.endSession('session-staying');
+    await browserKernels.closeUser('user-five');
   });
 });

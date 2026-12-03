@@ -19,6 +19,13 @@ export function createKernelRegistry() {
       kernels.set(userId, created);
       return created;
     },
+    /**
+     * 会话结束：关掉它的全部标签页，浏览器继续运行。会话标识本身不重复，所以不必知道它
+     * 属于哪个用户，逐个内核问一遍即可；没有这个会话标签页的内核什么都不做。
+     */
+    async endSession(sessionId: string): Promise<void> {
+      await Promise.all([...kernels.values()].map((kernel) => kernel.endSession(sessionId)));
+    },
     /** 关掉该用户的浏览器并等它退出；没有内核时什么都不做。 */
     async closeUser(userId: string): Promise<void> {
       const kernel = kernels.get(userId);

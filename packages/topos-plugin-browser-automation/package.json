@@ -67,8 +67,33 @@
       }
     },
     "declares": {
-      "controls": [],
-      "tools": [],
+      "controls": [
+        "browser-automation.readiness"
+      ],
+      "readiness": {
+        "status": "browser-automation.readiness"
+      },
+      "tools": [
+        {
+          "id": "browser_automation",
+          "title": "操作浏览器",
+          "icon": {
+            "kind": "symbol",
+            "name": "app-window"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "cyan",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "url"
+              ]
+            }
+          }
+        }
+      ],
       "surfaces": [],
       "events": [],
       "lifecycles": [

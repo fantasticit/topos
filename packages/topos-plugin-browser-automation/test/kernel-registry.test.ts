@@ -26,4 +26,19 @@ describe('每个用户一份内核', () => {
     await registry.closeUser('nobody');
     expect(second.launcher.browser.closeCalls).toBe(0);
   });
+
+  it('会话结束时关掉它在各内核里的标签页，别的会话与浏览器不受影响', async () => {
+    const registry = createKernelRegistry();
+    const one = await runningKernel();
+    const two = await runningKernel();
+    registry.acquire('user-one', () => one.kernel);
+    registry.acquire('user-two', () => two.kernel);
+    await two.kernel.open('s2', 'http://127.0.0.1:8001/b');
+    await registry.endSession('s1');
+    expect(await one.kernel.list('s1')).toEqual([]);
+    expect(await two.kernel.list('s1')).toEqual([]);
+    expect(await two.kernel.list('s2')).toHaveLength(1);
+    expect(one.launcher.browser.closeCalls).toBe(0);
+    expect(two.launcher.browser.closeCalls).toBe(0);
+  });
 });
