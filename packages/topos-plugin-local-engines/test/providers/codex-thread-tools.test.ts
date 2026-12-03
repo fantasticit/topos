@@ -421,6 +421,31 @@ describe('令牌不外泄', () => {
     expect(leaked(said, result, secretsOf(server))).toEqual([]);
   });
 
+  it('程序自己的错误文字带着完整地址：进失败详情与观察事件之前路径段已打码，端口照留', async () => {
+    const { server, hosts } = rig({ hold: true });
+    const said = say(hosts, { key: 's1', tools: fakeToolsPort([PAGE]) });
+    const turn = await turnsStarted(server, 1);
+    const mount = mountOf(configsOf(server, 'thread/start')[0])!;
+    const origin = `${new URL(mount.url).origin}/`;
+    const process = server.processes[0]!;
+    process.notify('mcpServer/startupStatus/updated', {
+      threadId: turn.threadId,
+      name: TOOL_BRIDGE_SERVER,
+      status: 'failed',
+      error: `connect failed: ${mount.url}`,
+    });
+    process.launch.stderr(new TextEncoder().encode(`transport closed: ${mount.url}\n`));
+    process.exit(1);
+    const result = await said.result;
+    const observed = JSON.stringify(said.events.filter((event) => event.kind === 'observation'));
+
+    expect(result.status).toBe('failed');
+    expect(leaked(said, result, secretsOf(server))).toEqual([]);
+    // 打码的是路径段：两处都还认得出是哪个本机端口。
+    expect(result.error).toContain(origin);
+    expect(observed).toContain(origin);
+  });
+
   it('建线程超时：失败详情与事件里没有令牌与路径段', async () => {
     const { server, hosts } = rig({ silent: ['thread/start'] }, { requestTimeoutMs: 20 });
     const said = say(hosts, { key: 's1', tools: fakeToolsPort([PAGE]) });

@@ -37,7 +37,11 @@ import type { CodexRequest } from './codex-models.js';
 import { codexAsksHost, codexThreadParams, defaultEffortOf, settleCodex } from './codex-params.js';
 import { CodexExecutions, codexServerRequests } from './codex-permission.js';
 import { prepareCodexSession } from './codex-session.js';
-import type { CodexBridgeSession, CodexToolBridge } from './codex-tool-bridge.js';
+import {
+  maskedObservation,
+  type CodexBridgeSession,
+  type CodexToolBridge,
+} from './codex-tool-bridge.js';
 import { errorText, EventDelivery, record } from './shared.js';
 import { bridgedToolsOf, toolSetDigest, turnToolDescriptors } from './tool-bridge.js';
 
@@ -256,7 +260,12 @@ export class CodexHosts {
   private async runOn(host: CodexHost, turn: ProviderTurn): Promise<ProviderResult> {
     // 启动失败（含平台拒绝码）原样抛出，由任务执行分类，与每轮进程那条路一致。
     const generation = await host.open();
-    const delivery = new EventDelivery(turn);
+    // 程序自己的错误文字可能带着工具桥的完整地址：进观察事件与失败详情之前先把路径段打码。
+    const masked = (text: string): string => this.options.toolBridge?.masked(text) ?? text;
+    const delivery = new EventDelivery({
+      ...turn,
+      emit: (event) => turn.emit(maskedObservation(event, masked)),
+    });
     const tools = await this.mount(turn);
     const events = new CodexEvents(delivery, bridgedToolsOf(tools.descriptors));
     let thread: HostedThread | undefined;
@@ -288,7 +297,8 @@ export class CodexHosts {
     } else if (events.error !== undefined) {
       status = 'failed';
     }
-    return settleCodex(delivery, events, status, generation.diagnostics);
+    events.error = events.error === undefined ? undefined : masked(events.error);
+    return settleCodex(delivery, events, status, masked(generation.diagnostics));
   }
 
   /**

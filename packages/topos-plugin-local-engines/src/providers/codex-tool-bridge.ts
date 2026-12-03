@@ -24,7 +24,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import type { ProviderToolDescriptor, ProviderToolsPort } from '../ports.js';
+import type { ProviderEvent, ProviderToolDescriptor, ProviderToolsPort } from '../ports.js';
 import type { RequestId } from './json-rpc.js';
 import { record } from './shared.js';
 import { JSON_RPC_ERRORS, mcpInitializeResult, type McpAnswer } from './tool-bridge.js';
@@ -33,6 +33,8 @@ import { JSON_RPC_ERRORS, mcpInitializeResult, type McpAnswer } from './tool-bri
 export const CODEX_BRIDGE_BODY_LIMIT = 4 * 1024 * 1024;
 
 const LOOPBACK = '127.0.0.1';
+/** 打码后顶替路径段的固定占位。 */
+const MASKED_SEGMENT = '***';
 const SECRET_BYTES = 32;
 
 /** 一条会话在桥上的登记：交给线程配置的地址与令牌，以及每一轮要换上的东西。 */
@@ -59,6 +61,25 @@ interface Entry {
   activeTurn: (() => string | undefined) | undefined;
   /** 还没答复的调用：请求标识与各自的取消开关。 */
   readonly pending: Set<{ readonly id: RequestId; readonly controller: AbortController }>;
+}
+
+/**
+ * 观察事件落盘前过一遍打码（`mask` 即 {@link CodexToolBridge.masked}）；别的事件、以及不含要打码
+ * 内容的观察事件原样交回。观察的载荷是程序的原生通知，按它的 JSON 文本整体替换。
+ */
+export function maskedObservation(
+  event: ProviderEvent,
+  mask: (text: string) => string,
+): ProviderEvent {
+  if (event.kind !== 'observation') {
+    return event;
+  }
+  const text = JSON.stringify(event.data);
+  if (text === undefined) {
+    return event;
+  }
+  const masked = mask(text);
+  return masked === text ? event : { kind: 'observation', data: JSON.parse(masked) as unknown };
 }
 
 function digest(text: string): Buffer {
@@ -105,6 +126,8 @@ function listed(descriptors: readonly ProviderToolDescriptor[]): unknown {
 export class CodexToolBridge {
   private readonly byKey = new Map<string, Entry>();
   private readonly byPath = new Map<string, Entry>();
+  /** 发出过的全部路径段（含已注销的）：打码用，见 {@link CodexToolBridge.masked}。 */
+  private readonly issued = new Set<string>();
   /** 没登记的路径拿它来比：照样做一次定长比较，但永远对不上。 */
   private readonly nobody = digest(secret());
   private server: Server | undefined;
@@ -139,6 +162,19 @@ export class CodexToolBridge {
     };
   }
 
+  /**
+   * 把文字里本桥地址的路径段换成固定占位，端口照留。连接层失败时 Codex 会把完整地址写进自己的
+   * 标准错误与通知，而路径段是防线之一，不该跟着进失败详情与任务日志。已注销的路径段也认：
+   * 失败收场时登记往往已经先注销了。只认本桥发出过的路径段，不做通用脱敏。
+   */
+  public masked(text: string): string {
+    let result = text;
+    for (const segment of this.issued) {
+      result = result.replaceAll(segment, MASKED_SEGMENT);
+    }
+    return result;
+  }
+
   /** 注销：此后同一路径一律 401，在途的调用中止。 */
   public release(key: string): void {
     const entry = this.byKey.get(key);
@@ -170,8 +206,10 @@ export class CodexToolBridge {
 
   private enter(key: string): Entry {
     const token = secret();
+    const segment = secret();
+    this.issued.add(segment);
     const entry: Entry = {
-      path: `/${secret()}`,
+      path: `/${segment}`,
       token,
       authorization: digest(`Bearer ${token}`),
       port: undefined,
