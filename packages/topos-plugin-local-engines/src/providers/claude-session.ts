@@ -43,10 +43,15 @@ import {
   type TaskOutputChannel,
   type TaskOutputTimers,
 } from './claude-task-output.js';
-import { claudeToolBridge, claudeTurnTools, type ClaudeToolBridge } from './claude-tools.js';
+import { claudeToolBridge, type ClaudeToolBridge } from './claude-tools.js';
 import { failureDetail } from './provider-error.js';
 import { errorText, EventDelivery, providerEnvironment, record } from './shared.js';
-import { bridgedToolsOf, TOOL_BRIDGE_SERVER, toolSetDigest } from './tool-bridge.js';
+import {
+  bridgedToolsOf,
+  TOOL_BRIDGE_SERVER,
+  toolSetDigest,
+  turnToolDescriptors,
+} from './tool-bridge.js';
 
 /** 空闲多久关闭常驻进程（用户裁决）；内部策略，不是产品承诺。 */
 export const CLAUDE_SESSION_IDLE_MS = 10 * 60_000;
@@ -203,7 +208,7 @@ export class ClaudeSessions {
       return { status: 'cancelled' };
     }
     const delivery = new EventDelivery(turn);
-    const tools = await claudeTurnTools(turn);
+    const tools = await turnToolDescriptors(turn);
     let live = await this.acquire(turn, turn.sessionId, tools);
     let active = await this.attempt(live, turn, delivery, turn.sessionId, tools);
     if (this.resumeFailed(live, turn, active)) {

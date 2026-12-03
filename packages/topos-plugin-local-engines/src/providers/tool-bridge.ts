@@ -9,10 +9,43 @@ import { createHash } from 'node:crypto';
 
 import type { PluginSessionToolOutcome } from '@topos/plugin-node-api';
 
-import type { ProviderToolDescriptor, ProviderToolResult } from '../ports.js';
+import type { ProviderToolDescriptor, ProviderToolResult, ProviderTurn } from '../ports.js';
 
 /** 挂给本机程序的工具服务名；它会出现在程序给模型的工具名里。 */
 export const TOOL_BRIDGE_SERVER = 'topos_tools';
+
+/** JSON-RPC 的标准错误（协议常量，不是产品文字）。 */
+export const JSON_RPC_ERRORS = Object.freeze({
+  invalidRequest: Object.freeze({ code: -32600, message: 'Invalid Request' }),
+  methodNotFound: Object.freeze({ code: -32601, message: 'Method not found' }),
+  invalidParams: Object.freeze({ code: -32602, message: 'Invalid params' }),
+  internalError: Object.freeze({ code: -32603, message: 'Internal error' }),
+});
+
+/** 一条 MCP 请求的答复：结果或协议错误。 */
+export type McpAnswer =
+  | { readonly result: unknown }
+  | { readonly error: { readonly code: number; readonly message: string } };
+
+/** MCP 握手的答复：沿用对方的协议版本，只声明工具能力。 */
+export function mcpInitializeResult(params: Record<string, unknown>): Record<string, unknown> {
+  return {
+    protocolVersion: params.protocolVersion,
+    capabilities: { tools: {} },
+    serverInfo: { name: TOOL_BRIDGE_SERVER, version: '1.0.0' },
+  };
+}
+
+/** 这一轮要桥接的工具：没有端口、平台装配失败（端口拒绝）都按没有工具，这一轮照常进行。 */
+export async function turnToolDescriptors(
+  turn: Pick<ProviderTurn, 'tools'>,
+): Promise<readonly ProviderToolDescriptor[]> {
+  try {
+    return (await turn.tools?.descriptors()) ?? [];
+  } catch {
+    return [];
+  }
+}
 
 const CLAUDE_PREFIX = `mcp__${TOOL_BRIDGE_SERVER}__`;
 

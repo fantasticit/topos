@@ -6,8 +6,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ProviderToolDescriptor, ProviderToolResult } from '@/ports.js';
-import { claudeToolBridge, claudeTurnTools } from '@/providers/claude-tools.js';
-import { claudeBridgedName, TOOL_BRIDGE_SERVER } from '@/providers/tool-bridge.js';
+import { claudeToolBridge } from '@/providers/claude-tools.js';
+import {
+  claudeBridgedName,
+  TOOL_BRIDGE_SERVER,
+  turnToolDescriptors,
+} from '@/providers/tool-bridge.js';
 import { fakeToolsPort, portText } from '@test/fixtures/engine/fake-tools-port.js';
 
 const PAGE: ProviderToolDescriptor = {
@@ -201,12 +205,12 @@ describe('进程内工具服务：调用', () => {
 
 describe('这一轮要桥接的工具', () => {
   it('有端口：就是端口给的那一份', async () => {
-    expect(await claudeTurnTools({ tools: fakeToolsPort([PAGE, NOTE]) })).toEqual([PAGE, NOTE]);
+    expect(await turnToolDescriptors({ tools: fakeToolsPort([PAGE, NOTE]) })).toEqual([PAGE, NOTE]);
   });
 
   it('没有端口，或平台装配失败（端口拒绝）：都是空表', async () => {
     const failing = fakeToolsPort(() => Promise.reject(new Error('assembly failed')));
-    expect(await claudeTurnTools({})).toEqual([]);
-    expect(await claudeTurnTools({ tools: failing })).toEqual([]);
+    expect(await turnToolDescriptors({})).toEqual([]);
+    expect(await turnToolDescriptors({ tools: failing })).toEqual([]);
   });
 });

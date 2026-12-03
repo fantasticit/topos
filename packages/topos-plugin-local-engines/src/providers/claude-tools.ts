@@ -14,20 +14,16 @@
  */
 import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk';
 
-import type {
-  ProviderToolDescriptor,
-  ProviderToolResult,
-  ProviderToolsPort,
-  ProviderTurn,
-} from '../ports.js';
+import type { ProviderToolDescriptor, ProviderToolResult, ProviderToolsPort } from '../ports.js';
 import type { RequestId } from './json-rpc.js';
 import { record } from './shared.js';
-import { claudeBridgedName, TOOL_BRIDGE_SERVER } from './tool-bridge.js';
-
-/** JSON-RPC 的标准错误（协议常量，不是产品文字）。 */
-const METHOD_NOT_FOUND = { code: -32601, message: 'Method not found' };
-const INVALID_PARAMS = { code: -32602, message: 'Invalid params' };
-const INTERNAL_ERROR = { code: -32603, message: 'Internal error' };
+import {
+  claudeBridgedName,
+  JSON_RPC_ERRORS,
+  mcpInitializeResult,
+  TOOL_BRIDGE_SERVER,
+  type McpAnswer as Answer,
+} from './tool-bridge.js';
 
 export interface ClaudeToolBridge {
   /** 挂进会话选项 `mcpServers` 的那一份。 */
@@ -47,21 +43,6 @@ interface McpTransport {
   onclose?: () => void;
   start(): Promise<void>;
   send(message: unknown): Promise<void>;
-}
-
-type Answer =
-  | { readonly result: unknown }
-  | { readonly error: { readonly code: number; readonly message: string } };
-
-/** 这一轮要桥接的工具：没有端口、平台装配失败（端口拒绝）都按没有工具，这一轮照常进行。 */
-export async function claudeTurnTools(
-  turn: Pick<ProviderTurn, 'tools'>,
-): Promise<readonly ProviderToolDescriptor[]> {
-  try {
-    return (await turn.tools?.descriptors()) ?? [];
-  } catch {
-    return [];
-  }
 }
 
 export function claudeToolBridge(
@@ -104,7 +85,7 @@ function serve(
   const invoke = async (id: RequestId, params: Record<string, unknown>): Promise<Answer> => {
     const callId = record(params._meta)['claudecode/toolUseId'];
     if (typeof params.name !== 'string' || typeof callId !== 'string' || callId === '') {
-      return { error: INVALID_PARAMS };
+      return { error: JSON_RPC_ERRORS.invalidParams };
     }
     const controller = new AbortController();
     pending.set(id, controller);
@@ -115,7 +96,7 @@ function serve(
       });
       return { result };
     } catch {
-      return { error: INTERNAL_ERROR };
+      return { error: JSON_RPC_ERRORS.internalError };
     } finally {
       pending.delete(id);
     }
@@ -127,13 +108,7 @@ function serve(
     params: Record<string, unknown>,
   ): Promise<Answer> => {
     if (method === 'initialize') {
-      return {
-        result: {
-          protocolVersion: params.protocolVersion,
-          capabilities: { tools: {} },
-          serverInfo: { name: TOOL_BRIDGE_SERVER, version: '1.0.0' },
-        },
-      };
+      return { result: mcpInitializeResult(params) };
     }
     if (method === 'tools/list') {
       return { result: listed(descriptors) };
@@ -141,7 +116,7 @@ function serve(
     if (method === 'tools/call') {
       return invoke(id, params);
     }
-    return method === 'ping' ? { result: {} } : { error: METHOD_NOT_FOUND };
+    return method === 'ping' ? { result: {} } : { error: JSON_RPC_ERRORS.methodNotFound };
   };
 
   transport.onmessage = (raw) => {
