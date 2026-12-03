@@ -214,6 +214,7 @@
   width: 100%;
 }
 .shell[data-frame='catalog'] .listFrame {
+  container: catalog-list / inline-size;
   gap: 0;
 }
 
@@ -253,6 +254,13 @@
   gap: 8px;
   max-width: 100%;
   margin-inline-start: auto;
+}
+
+/* 两页共用换行宽度，切换目录时页签跟随同一行布局。 */
+@container catalog-list (inline-size < 512px) {
+  .catalogActions {
+    flex-basis: 100%;
+  }
 }
 
 .catalogActions :global(.ant-btn) {
