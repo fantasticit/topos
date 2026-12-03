@@ -255,7 +255,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         shell: bash
-        run: pnpm exec tauri build --target ${{ matrix.triple }} --config .build-stamps/updater.conf.json --config "$(node scripts/product-name.mjs config)"
+        run: |
+          configs=(--config .build-stamps/updater.conf.json)
+          # macOS 27 上，非 ASCII 的包内主程序名会让 WebKit 在初始化时崩溃。
+          if [[ "$RUNNER_OS" != macOS ]]; then
+            configs+=(--config "$(node scripts/product-name.mjs config)")
+          fi
+          pnpm exec tauri build --target "$TOPOS_TARGET_TRIPLE" "${configs[@]}"
 
       - name: 核对安装包并设置下载文件名
         shell: bash
@@ -272,6 +278,14 @@ jobs:
           if [[ ${#bundles[@]} != 1 || ! -s "${bundles[0]}" ]]; then
             echo "::error::缺少唯一且完整的 $PLATFORM 安装包"
             exit 1
+          fi
+          if [[ "$PLATFORM" == macos-* ]]; then
+            app="packages/topos-desktop/src-tauri/target/$TRIPLE/release/bundle/macos/$PRODUCT.app"
+            executable=$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")
+            if [[ "$executable" != topos-desktop || ! -x "$app/Contents/MacOS/$executable" ]]; then
+              echo "::error::macOS 安装包缺少可启动的 topos-desktop 主程序"
+              exit 1
+            fi
           fi
           mkdir -p release-assets
           cp "${bundles[0]}" "release-assets/$PRODUCT-$VERSION-$PLATFORM.$EXTENSION"
