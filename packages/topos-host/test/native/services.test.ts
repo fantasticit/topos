@@ -111,16 +111,24 @@ describe('原生能力控制面', () => {
         }),
       ).rejects.toThrow();
       expect((await rpc(host, 'desktop.resources.read')).revision).toBe(0);
+      const isWindows = process.platform === 'win32';
+      if (isWindows) {
+        await expect(
+          rpc(host, 'desktop.resources.preset', { expectedRevision: 0, preset: 'background' }),
+        ).rejects.toThrow('RESOURCE_PRIORITY_UNAVAILABLE');
+        expect((await rpc(host, 'desktop.resources.read')).revision).toBe(0);
+      }
       const result = await rpc(host, 'desktop.resources.preset', {
         expectedRevision: 0,
-        preset: 'background',
+        preset: isWindows ? 'full' : 'background',
       });
       expect(result).toMatchObject({
         revision: 1,
-        maxConcurrentCommands: 2,
-        priority: 'lowest',
-        capToolchainThreads: true,
+        maxConcurrentCommands: isWindows ? null : 2,
+        priority: isWindows ? 'normal' : 'lowest',
+        capToolchainThreads: !isWindows,
       });
+      expect(await rpc(host, 'desktop.resources.read')).toEqual(result);
     });
   });
   it('摘要不伪造余额和用量，监视器缺适配器明确降级', async () => {
