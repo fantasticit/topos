@@ -142,8 +142,9 @@ it('图片提交受阻后，从提示打开支持图片的模型列表并保留�
   );
   expect(document.querySelector('[data-model-option="local"]')).toBeNull();
   fireEvent.click(document.querySelector('[data-model-option="visual"]')!);
-  fireEvent.submit(view.container.querySelector('form[data-composer]')!);
+  fireEvent.click(view.container.querySelector('[data-composer-send="send"]')!);
   expect(send).toHaveBeenCalledWith(
     expect.objectContaining({ imageAttachmentPaths: ['uploads/shot.png'] }),
   );
+  expect(view.container.querySelector('form[data-composer] [role="alert"]')).toBeNull();
 });

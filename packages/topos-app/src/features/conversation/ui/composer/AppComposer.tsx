@@ -864,6 +864,7 @@ export function AppComposer(props: {
                   : { thinkingValue: props.thinkingValue }),
               }),
             );
+            setAttemptedSend(false);
             setAttachments([]);
             editorRef.current?.noteDraftEdit();
             editorRef.current?.clear();
