@@ -92,12 +92,14 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
     );
   }
   const failed = voice.state.phase === 'failed' || voice.state.phase === 'review';
-  let label = '正在转写';
+  let label = voice.submitting ? '正在转写，完成后发送' : '正在转写';
+  let actionLabel = voice.recording ? '转写并发送任务' : '正在处理音频';
   if (voice.preparing) {
     label = '正在请求麦克风权限';
   }
   if (failed) {
     label = '语音输入未完成';
+    actionLabel = label;
   }
   if (voice.recording) {
     label = `正在录音 ${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, '0')}`;
@@ -142,14 +144,14 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
             />
           </Tooltip>
         ) : null}
-        <Tooltip title={voice.recording ? '转写并发送任务' : '正在处理音频'}>
+        <Tooltip title={actionLabel}>
           <Button
             shape="circle"
             type="primary"
-            aria-label={voice.recording ? '转写并发送任务' : '正在处理音频'}
+            aria-label={actionLabel}
             disabled={!voice.recording}
             icon={
-              voice.recording ? (
+              voice.recording || failed ? (
                 <ArrowUp size={19} />
               ) : (
                 <LoaderCircle size={17} className="voice-composer-loading" />

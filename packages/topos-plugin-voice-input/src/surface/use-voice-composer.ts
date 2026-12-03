@@ -23,9 +23,8 @@ export function useVoiceComposer(client: PluginSurfaceClient) {
   const audio = useRef<Blob | undefined>(undefined);
   const finish = useRef<'apply' | 'submit'>('apply');
   const generation = useRef(0);
-  const levels = useAudioLevels(
-    capture.phase === 'recording' ? recorder.currentStream() : undefined,
-  );
+  const stream = recorder.currentStream();
+  const levels = useAudioLevels(capture.phase === 'recording' ? stream : undefined);
   const close = useCallback(() => {
     setActive(false);
     void client.call('composer.presentInput', { active: false }).catch(() => undefined);
@@ -101,6 +100,7 @@ export function useVoiceComposer(client: PluginSurfaceClient) {
     seconds,
     levels,
     recording: capture.phase === 'recording',
+    submitting: finish.current === 'submit',
     preparing: capture.phase === 'requesting',
     error: error || (capture.phase === 'failed' ? recordingError(capture.error) : state.error),
     canRecord: supportsAudioRecording(),
