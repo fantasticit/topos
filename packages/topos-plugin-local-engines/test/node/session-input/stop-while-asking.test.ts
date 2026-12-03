@@ -82,6 +82,9 @@ it('审批卡停着时按停止：卡被撤回，相位等回合结束才回空�
           } as unknown as PluginPermissionAnswer),
         );
       }),
+    tools: () => {
+      throw new Error('本用例不取会话工具访问');
+    },
     onStop(session, listener) {
       stops.set(session.sessionId, listener);
       return () => stops.delete(session.sessionId);

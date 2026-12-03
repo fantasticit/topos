@@ -54,6 +54,9 @@ function fakeControl(
     askPermission: async () => {
       throw new Error('本用例不申请权限');
     },
+    tools: () => {
+      throw new Error('本用例不取会话工具访问');
+    },
     onStop(session, listener) {
       stops.set(session.sessionId, listener);
       return () => stops.delete(session.sessionId);

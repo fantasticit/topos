@@ -50,6 +50,10 @@ function control(): PluginSessionControl {
     askPermission: async () => {
       throw new Error('本用例不申请权限');
     },
+    // 协议 1.16 起端口必有的会话工具访问；本用例不取它，调到即说明路径错了。
+    tools: () => {
+      throw new Error('本用例不取会话工具访问');
+    },
     onStop: () => () => undefined,
     publishQueue: () => undefined,
     settled: async (session) => void owned.delete(session.sessionId),

@@ -277,6 +277,22 @@ describe('统一插件清单', () => {
     expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
   });
 
+  it('会话工具访问只认 true，需要协议 1.16；低于它或写成别的值即整份拒收', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { protocol: string; declares: Record<string, unknown> };
+    };
+    source.toposPlugin.declares.sessionToolAccess = true;
+    source.toposPlugin.protocol = '1.15';
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+    source.toposPlugin.protocol = '1.16';
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.sessionToolAccess).toBe(true);
+    expect(parseToposPluginManifest(manifest()).declares.sessionToolAccess).toBeUndefined();
+    for (const value of [false, 'yes', 1, []]) {
+      source.toposPlugin.declares.sessionToolAccess = value;
+      expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+    }
+  });
+
   it('召唤目录只声明稳定标识；不是数组即整份拒收', () => {
     const source = JSON.parse(manifest()) as {
       toposPlugin: { declares: Record<string, unknown> };

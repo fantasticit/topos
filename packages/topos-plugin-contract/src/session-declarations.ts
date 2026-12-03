@@ -11,13 +11,31 @@ export const SESSION_CONTEXTS_MIN_PROTOCOL: PluginProtocolVersion = Object.freez
   minor: 15,
 });
 
+/** 会话工具访问（`sessionToolAccess`）引入的最低协议次版本：只加不改，抬次版本。 */
+export const SESSION_TOOL_ACCESS_MIN_PROTOCOL: PluginProtocolVersion = Object.freeze({
+  major: 1,
+  minor: 16,
+});
+
 type SessionDeclarations = Pick<
   PluginContributionDeclarations,
-  'sessionInputs' | 'sessionContexts' | 'summonProviders'
+  'sessionInputs' | 'sessionContexts' | 'summonProviders' | 'sessionToolAccess'
 >;
+
+/** 取值只有 `true` 或缺省：写 `false` 与不写同义，留着只会让清单多一种读法。 */
+function toolAccessOf(value: unknown): Pick<SessionDeclarations, 'sessionToolAccess'> {
+  if (value === undefined) {
+    return {};
+  }
+  if (value !== true) {
+    return fail('toposPlugin.declares.sessionToolAccess 只能是 true 或缺省。');
+  }
+  return { sessionToolAccess: true };
+}
 
 export function sessionDeclarationsOf(raw: Record<string, unknown>): SessionDeclarations {
   return {
+    ...toolAccessOf(raw.sessionToolAccess),
     ...(raw.sessionInputs === undefined
       ? {}
       : { sessionInputs: arrayOf(raw.sessionInputs, 'toposPlugin.declares.sessionInputs') }),
@@ -34,19 +52,30 @@ export function sessionDeclarationsOf(raw: Record<string, unknown>): SessionDecl
   };
 }
 
-/** 用了 `sessionContexts` 却声称低于 1.15 的清单当场报错。 */
-export function assertSessionContextsProtocol(
+function requireProtocol(
   protocol: PluginProtocolVersion,
-  contexts: readonly unknown[] | undefined,
+  floor: PluginProtocolVersion,
+  field: string,
 ): void {
-  const floor = SESSION_CONTEXTS_MIN_PROTOCOL;
   if (
-    contexts !== undefined &&
-    (protocol.major < floor.major ||
-      (protocol.major === floor.major && protocol.minor < floor.minor))
+    protocol.major < floor.major ||
+    (protocol.major === floor.major && protocol.minor < floor.minor)
   ) {
     fail(
-      `toposPlugin.declares.sessionContexts 需要 toposPlugin.protocol 至少为 ${String(floor.major)}.${String(floor.minor)}。`,
+      `toposPlugin.declares.${field} 需要 toposPlugin.protocol 至少为 ${String(floor.major)}.${String(floor.minor)}。`,
     );
+  }
+}
+
+/** 用了 `sessionContexts` 却声称低于 1.15、或用了 `sessionToolAccess` 却声称低于 1.16 的清单当场报错。 */
+export function assertSessionDeclarationsProtocol(
+  protocol: PluginProtocolVersion,
+  declares: Pick<SessionDeclarations, 'sessionContexts' | 'sessionToolAccess'>,
+): void {
+  if (declares.sessionContexts !== undefined) {
+    requireProtocol(protocol, SESSION_CONTEXTS_MIN_PROTOCOL, 'sessionContexts');
+  }
+  if (declares.sessionToolAccess !== undefined) {
+    requireProtocol(protocol, SESSION_TOOL_ACCESS_MIN_PROTOCOL, 'sessionToolAccess');
   }
 }

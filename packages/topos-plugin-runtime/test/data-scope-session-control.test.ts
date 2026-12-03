@@ -82,6 +82,13 @@ async function fixture() {
           recordExecution: async () => 'not-required',
         }
       ),
+      tools: () => (
+        note('tools'),
+        {
+          list: async () => [],
+          call: async () => ({ status: 'cancelled', result: { ok: false, output: '' } }),
+        }
+      ),
       onStop: () => (note('onStop'), () => {}),
       publishQueue: () => note('publishQueue'),
       settled: async () => void note('settled'),
@@ -103,10 +110,12 @@ describe('生命周期上下文签发会话控制端口', () => {
       seen.get(OWNER.id)!.setPhase(TARGET, 'running');
       seen.get(OTHER.id)!.publishQueue(TARGET, undefined);
       await seen.get(OWNER.id)!.askPermission(TARGET, {} as never);
+      seen.get(OWNER.id)!.tools(TARGET, {} as never);
       expect(calls).toEqual([
         { plugin: OWNER.id, method: 'setPhase' },
         { plugin: OTHER.id, method: 'publishQueue' },
         { plugin: OWNER.id, method: 'askPermission' },
+        { plugin: OWNER.id, method: 'tools' },
       ]);
     } finally {
       await user.close();
@@ -139,6 +148,7 @@ describe('生命周期上下文签发会话控制端口', () => {
       () => stale.setPhase(TARGET, 'idle'),
       () => stale.ask(TARGET, { type: 'input', prompt: '确认' } as never),
       () => stale.askPermission(TARGET, {} as never),
+      () => stale.tools(TARGET, {} as never),
       () => stale.onStop(TARGET, () => {}),
       () => stale.publishQueue(TARGET, []),
       () => stale.settled(TARGET),
