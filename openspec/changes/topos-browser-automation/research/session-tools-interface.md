@@ -370,3 +370,164 @@ SDK 落到程序上的样子（假程序用例据此断言）：`--allowedTools 
 另外两条是取反后在没有服务的会话上出错带出来的。
 
 未变异：握手答复与工具清单的各格（各有一条用例直接断言）；传输关闭时中止（一条用例）。
+
+## Codex 传输（S6）
+
+S6 已落地：`packages/topos-plugin-local-engines/src/providers/codex-tool-bridge.ts`，由
+`codex-thread.ts` 接线，实例由 `node/host-runtime.ts` 建与收。环境：codex-cli 0.171.0，本机开着
+系统代理。探针脚本是一次性的，不在仓库里；留在仓库里的只有驱动产品代码的那一份
+（`spike-engines/codex-06-product-bridge.mjs`）。
+
+### 前置核实的结论
+
+1. **常驻进程的环境是直通，清单策略管不到它。** 引擎运行时的进程监督口有两个来源
+   （`node/host-runtime.ts` 的 `ownedProcessAccess`）：宿主交来的 `PluginUserRuntime.launch`，或
+   本插件自己建的本机监督器。前者在宿主里是一句转交
+   （`topos-host/src/plugin-user-runtime.ts`，`supervisor.launch(options)`），而且桌面组合根
+   （`topos-host/src/main.ts` 的 `createDesktopHost`）建宿主时没有给 `processSupervisor`，所以生产
+   路径走的是后者；两条路上环境都是插件给什么就是什么。清单里的 `env.literalKeys` 只约束声明式
+   启动（`PluginProcessLaunch`，本插件只有 `local-engines-check` 这一条检查请求在用），而那条路把
+   `literalKeys` 写死成空表。所以：**清单与发行清单都没有改**，改了也不起作用；平台包没有动。
+2. **手写的最小 HTTP MCP 服务，真实 app-server 认。** 每条 JSON-RPC 消息一个 POST；带 `id` 的回
+   `200` 加 `content-type: application/json` 的一份 JSON，通知回 `202` 空正文。握手、列工具、
+   调用都通，没有用到 SSE、会话头与 `GET`。线上记录：
+
+   | 收到                                                         | 答复                                           |
+   | ------------------------------------------------------------ | ---------------------------------------------- |
+   | `initialize`（`id: 0`，`protocolVersion` 实测 `2025-06-18`） | 沿用对方的协议版本，`capabilities.tools`       |
+   | `notifications/initialized`                                  | `202`                                          |
+   | `tools/list`                                                 | 每件工具 `name`、`description`、`inputSchema`  |
+   | `tools/call`                                                 | `{ content, isError }`，即端口 `invoke` 的结果 |
+   | `notifications/cancelled`（`params.requestId`）              | `202`；中止对上标识的那次调用                  |
+   | `ping`                                                       | 未见到，按协议备着，`{}`                       |
+
+   请求头：`user-agent: codex-mcp-client/0.171.0`、`accept: text/event-stream, application/json`、
+   `host: 127.0.0.1:<端口>`、线程配置里下发的 `authorization`；握手之后多一个
+   `mcp-protocol-version`。**没有 `Origin` 头**，所以「带 `Origin` 一律拒」不误伤它。
+
+3. **调用请求里三样都拿得到。** `params._meta.callId`（`exec-…`）等于事件流里 `mcpToolCall` 条目的
+   `id`；`params._meta.threadId` 等于线程号；`params._meta['x-codex-turn-metadata'].turn_id` 等于
+   `turn/start` 应答里的轮次标识。撤回时桥这边**两样都看到**：那条调用的连接被掐断（应答没写完
+   就关闭），紧接着另一个 POST 发来 `notifications/cancelled`，
+   `{ "requestId": 2, "reason": "MCP request cancelled by caller" }`。中断轮次与工具超时都是这个
+   样子。实现两样都认，以连接断开为主。
+4. **`tool_timeout_sec` 生效。** 设 3、工具挂 10 秒：条目在 3.0 秒以 `failed` 结束，
+   `error.message` 是 `timed out awaiting tools/call after 3s`，桥这边同时收到断开与撤回通知。
+   不设时缺省是 300 秒（宿主直调 `mcpServer/tool/call`、工具挂 420 秒，302.9 秒时断开）——恰好
+   等于平台的审批等待，所以设成 600。
+   **线程配置指纹与令牌**：指纹只在内存里比较（`codex-thread.ts` 的 `HostedThread.config`），
+   本插件没有把它或线程参数写进日志、诊断、失败详情的路径（JSON-RPC 的超时与错误文字只带方法名
+   与程序回的错误）。程序那一侧：握手被 401 拒绝时，标准错误与启动状态通知里都没有地址与令牌；
+   **连接层失败时两处都带完整地址（含路径段，不含令牌）**，原文形如
+   `error sending request for url (http://127.0.0.1:<端口>/<路径段>)`。令牌始终没有出现。
+5. **`local-engines-process-deployment` 守的是**：发行清单里本插件的进程上限与清单里的进程请求
+   声明逐项相等。两边都没改，不涉及。
+
+另外看到、方案里没有的一件事：模型经 `exec`（代码执行工具）调用嵌套工具，`exec` 等约 30 秒后会
+先把「脚本仍在运行」交回模型。假模型在那之后直接收尾，轮次于是结束，而那次工具调用仍在途，
+轮次结束并不撤回它。真实模型会不会用 `wait` 继续等没有测，放进 S7。
+
+### 路由与登记
+
+- 登记键是会话键（外部任务标识）。每条会话一个路径段与一个令牌，各 32 字节随机；同一条会话
+  再登记交回同一份，所以连续两轮的线程配置逐字节相同、不退订不重连。
+- 每一轮开始时（`CodexHosts.runOn`）：取这一轮的工具表；有端口且非空就登记并把**这一轮**的端口
+  换上去，否则注销此前的登记。线程建好或续接之后登记线程号与「当前轮次」的取法
+  （`HostedThread.activeTurn()`，与原生审批请求用的是同一个判据）。
+- 注销：这一轮不挂；线程没建成；线程所在的一代退役（含空闲回收）；宿主收场；运行时收场时
+  整个桥关闭。**认领收回没有单独的时机**——适配器这一层收不到那个通知；那之后该线程没有在跑
+  的轮次，调用被轮次复核拒掉。
+- 配置指纹是「线程参数加工具集摘要」。工具集不在线程参数里，但变了要让程序重新连一次、重新
+  列一次，所以算进指纹（与 S5 同一个考虑）。
+- 握手与列工具只凭路径段与令牌：它们发生在 `thread/start` 返回之前，那时没有线程号。
+
+### 线程配置
+
+| 情形                                       | `plugins`（关电脑操作） | `mcp_servers.topos_tools` |
+| ------------------------------------------ | ----------------------- | ------------------------- |
+| 有端口且工具表非空                         | 有                      | 有                        |
+| 没有端口、工具表为空、取清单被拒、桥不可用 | 有                      | 没有                      |
+
+服务条目四格：`url`、`http_headers.authorization`、`default_tools_approval_mode: "approve"`、
+`tool_timeout_sec: 600`。真实一轮里产品代码发出的原文（令牌与路径段打码）：
+
+```json
+{
+  "cwd": "…",
+  "approvalPolicy": "never",
+  "sandbox": "read-only",
+  "config": {
+    "plugins": { "unified-computer-use@openai-bundled": { "enabled": false } },
+    "mcp_servers": {
+      "topos_tools": {
+        "url": "http://127.0.0.1:59603/***(43)",
+        "http_headers": { "authorization": "Bearer ***(43)" },
+        "default_tools_approval_mode": "approve",
+        "tool_timeout_sec": 600
+      }
+    }
+  }
+}
+```
+
+### 验证到哪一步
+
+- 假 app-server：发出的线程参数、进程环境、续接带同一份、指纹稳定；连桥这一步由用例自己用
+  Node 的 HTTP 客户端按上面的请求形状去做，地址与令牌取自发给假 app-server 的线程配置。
+- 真实 app-server 加假模型，驱动产品代码里的 `CodexHosts` 与 `CodexToolBridge`
+  （`codex-06-product-bridge.mjs`；它只在途中给线程请求补上假模型供应方与 `ephemeral`）：
+  同一会话两轮，只有一次 `thread/start`；两轮各调用一次，各落在各自那一轮的端口上；端口收到的
+  `callId` 与同一轮工具事件的 `callId` 相同；工具事件一对开始与结束，名字是工具名、类别与展示
+  信息取自端口；只读档下没有征询；进程环境里 `NO_PROXY` 与 `no_proxy` 都是
+  `127.0.0.1,localhost`，开着系统代理的本机连得上。中断场景：调用停着时中止轮次，端口的取消
+  信号随即中止，轮次以取消结算。跑完没有留下 Codex 进程与监听端口。
+- 没有验证：真实模型的一轮；可写、自动、完全放行三档下用产品代码里的桥；开发版应用里的一轮与
+  界面截图；同一进程上退订后续接是否重新握手；没装 ChatGPT 桌面应用的机器；工具返回失败时
+  真实模型的表现。
+
+### 与方案的偏离
+
+- 不加依赖：方案 §3.3 写「先按加依赖做」，实测手写的最小实现真实程序认，所以没有引入 MCP 库。
+- 清单与发行清单不改（见前置核实 1）；方案 §3.3 写的是给 `literalKeys` 加两个键。
+- 配置指纹多算一格工具集摘要；方案没有写。
+- 取清单被拒、桥不可用按不挂处理；取清单的那个函数从 `claude-tools.ts` 挪到 `tool-bridge.ts`
+  共用，改名 `turnToolDescriptors`，JSON-RPC 的协议常量与握手答复也一并共用。
+- 认领收回时不注销（见「路由与登记」）。
+- 免代理键：用户只设了大小写其中一个时，另一个沿用它再追加，免得把用户的免代理清单在另一个
+  键上弄丢；已含本机回环地址的不重复追加。
+- 请求体上限 4 MiB，超限回 413；方案只说「设上限」。
+
+### 变异检验记录
+
+跑的是 `test/providers/codex-tool-bridge.test.ts`、`codex-thread-tools.test.ts`、
+`codex-params.test.ts`、`codex-permission.test.ts` 与 `test/engine/s6-codex-tools-wire.test.ts`
+（共 92 条，其中本片新增 61 条），每处改完即还原，最后与改前副本逐字节比对一致。
+
+| 改坏的地方                         | 红  |
+| ---------------------------------- | --- |
+| 去掉令牌比较                       | 3   |
+| 去掉注销                           | 8   |
+| 去掉 `default_tools_approval_mode` | 1   |
+| 常驻进程环境去掉两个免代理键       | 1   |
+| `plugins` 写成带引号的点路径键     | 9   |
+| 路径段与令牌每次登记重新生成       | 4   |
+| 一直用第一次换上的端口             | 2   |
+| 调用标识取请求序号                 | 9   |
+| 去掉轮次复核                       | 3   |
+| 去掉线程号核对                     | 1   |
+| 去掉 `Origin` 检查                 | 1   |
+| 去掉 `Host` 检查                   | 1   |
+| 对端断开连接时不中止               | 1   |
+| 不把这一轮的查找表交给事件定形     | 1   |
+| 配置指纹不含工具集                 | 1   |
+| 运行时不把桥交给宿主               | 1   |
+| 运行时收场不关桥                   | 1   |
+| 收到撤回通知不中止                 | 1   |
+| 请求体上限放宽一倍                 | 1   |
+
+「去掉 `default_tools_approval_mode`」只有配置形状那一条用例守着：假 app-server 不执行审批策略，
+它起不起作用只有真实程序说了算（探针 §2.4 测过四档）。
+
+未变异：失败详情与事件里不含令牌的两条用例（本插件没有把线程参数写进任何文字的路径，找不到
+一处「改坏一行就泄漏」的地方，这两条是防将来的）；握手答复与工具清单的各格（各有一条用例
+直接断言）；线程所在一代退役时的注销单独没有变异（「去掉注销」那一处连带红了它）。
