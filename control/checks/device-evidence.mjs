@@ -8,19 +8,17 @@ const evidenceFiles = touchesInterface(checked)
   : [];
 
 const inject = evidenceFiles.length
-  ? [
-      {
-        step: 'review/device-acceptance',
-        obligations: [
-          {
-            id: 'device-evidence-files',
-            type: 'rubric-item',
-            target: { rubric: 'device-acceptance', item: 'A1', files: evidenceFiles },
-            required: false,
-          },
-        ],
-      },
-    ]
+  ? ['behavior', 'device-acceptance'].map((rubric) => ({
+      step: `review/${rubric}`,
+      obligations: [
+        {
+          id: `${rubric}-device-evidence-files`,
+          type: 'rubric-item',
+          target: { rubric, item: 'A1', files: evidenceFiles },
+          required: false,
+        },
+      ],
+    }))
   : [];
 
 process.stdout.write(

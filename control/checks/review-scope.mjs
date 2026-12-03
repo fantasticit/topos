@@ -147,11 +147,21 @@ for (const path of [
   });
   const expected = touchesInterface([path]) ? deviceEvidence.toSorted() : [];
   const injected = run.status === 0 ? JSON.parse(run.stdout).plan.inject : null;
-  const files = injected?.flatMap((injection) =>
-    injection.obligations.flatMap((obligation) => obligation.target.files),
-  );
-  if (JSON.stringify(files) !== JSON.stringify(expected)) {
-    problems.push(`${path} 的真机证据未正确进入评审范围。`);
+  const expectedInjections = expected.length
+    ? ['behavior', 'device-acceptance'].map((rubric) => ({
+        step: `review/${rubric}`,
+        obligations: [
+          {
+            id: `${rubric}-device-evidence-files`,
+            type: 'rubric-item',
+            target: { rubric, item: 'A1', files: expected },
+            required: false,
+          },
+        ],
+      }))
+    : [];
+  if (JSON.stringify(injected) !== JSON.stringify(expectedInjections)) {
+    problems.push(`${path} 的真机证据未同时进入日常行为评审与 full 专项。`);
   }
 }
 
