@@ -105,7 +105,7 @@ export function createAutomationBackgroundService(
       });
       rollback.push(outcomes.stop);
       const dispatch = createAutomationDispatch(runtime, outcomes);
-      const lifecycle = createBackgroundLifecycle(() => loop.busy);
+      const lifecycle = createBackgroundLifecycle(() => loop.busy || outcomes.writing);
       const revokeDispatch = provideAutomationDispatch(owner, dispatch);
       rollback.push(revokeDispatch);
       const manualRun = createManualRun({ store, dispatch, now });
@@ -133,9 +133,10 @@ export function createAutomationBackgroundService(
         tickIntervalMs,
         ...(options.schedule === undefined ? {} : { schedule: options.schedule }),
         onRoundComplete: progress.markRoundComplete,
-        onError: (error: unknown) => {
-          process.stderr.write(`[topos-plugin-automation] 定时任务调度出错：${String(error)}\n`);
-        },
+        onError: (error: unknown) =>
+          void process.stderr.write(
+            `[topos-plugin-automation] 定时任务调度出错：${String(error)}\n`,
+          ),
       });
       let closed = false;
       return {
@@ -152,6 +153,7 @@ export function createAutomationBackgroundService(
           revokeManualRun();
           revokeDispatch();
           outcomes.stop();
+          await outcomes.waitForWrites();
           revokeScheduler();
           revokeDowntime();
         },
