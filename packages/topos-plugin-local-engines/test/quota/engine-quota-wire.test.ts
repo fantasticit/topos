@@ -95,6 +95,8 @@ describe('额度 control', () => {
 
 describe('用户运行时', () => {
   it('门面读两个引擎的额度：各经组合根注入的启动口在主目录起一次探测，答复剩余；其他引擎没有额度', async () => {
+    // 录制里的重置时刻是固定的；钟停在它之前，这份录制才算「窗口还没重置」。只换 Date，不动定时器。
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-02T00:00:00Z') });
     const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-quota-'));
     const processContext = createProcessContext({ home, homedir: home });
     const claude = fakeClaudeCli({
@@ -158,6 +160,7 @@ describe('用户运行时', () => {
       await runtime.close();
       processContext.dispose();
       await rm(home, { recursive: true, force: true });
+      vi.useRealTimers();
     }
   });
 });
