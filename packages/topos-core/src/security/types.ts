@@ -203,8 +203,14 @@ export interface ApprovalSubject {
    * **只认人工当场的单次放行。** 置位后：强制保护与拒绝规则照常裁决；允许规则、任务预批准、
    * 审批模式与完全访问一律不代放行；沙箱为只读时直接拒绝（只读执行方不得申请越界）；
    * 无人值守判 `no-channel`；否则询问，且候选只有「允许一次」那一项。
+   *
+   * 两个置位处：执行方的越界申请恒置位；管线按工具声明的 `userOnceOf` 逐次置位。
    */
   readonly userOnce?: true | undefined;
+  /** 这一次调用要做什么的一句话（工具声明的 `actionOf`，已规整为单行并截断）；原样进请求与中央审计。 */
+  readonly action?: string | undefined;
+  /** 工具的展示名（`Tool.uiPresentation.title`）；原样带进请求，供界面取卡片标题。 */
+  readonly toolTitle?: string | undefined;
 }
 
 export interface LoadedApprovalPolicy {
@@ -269,6 +275,8 @@ export interface ApprovalAuditRuntime {
     readonly context: ApprovalContext;
     readonly policy: PreparedApprovalPolicy;
     readonly violation: BoundaryViolation | undefined;
+    /** 审批主体的操作说明（`ApprovalSubject.action`）；只进中央审计，会话日志的摘要事件不带。 */
+    readonly action?: string | undefined;
   }): Promise<string>;
   resolved(outcome: ApprovalOutcome): Promise<void>;
   execution?(

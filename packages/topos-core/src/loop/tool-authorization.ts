@@ -3,11 +3,46 @@
  *
  * 从 `pipeline.ts` 拆出，只为单文件行数；调用方仍只有 `pipeline.ts` 的 `attempt`。
  */
+import type { ToolEffect } from '../security/approval-policy.js';
 import { applyPreapproval } from '../security/approval.js';
 import type { ApprovalGate, ApprovalOutcome } from '../security/types.js';
 import type { ToolCallRecord } from '../session/types.js';
 import { requiresSandboxWriteApproval } from '../tools/security.js';
 import type { Tool, ToolContext } from '../tools/types.js';
+
+/** 操作说明（`ToolSecurityDeclaration.actionOf`）的长度上限，按字符（码点）计。 */
+export const TOOL_ACTION_MAX_LENGTH = 120;
+
+/** 规整成单行：换行折成空格、去掉首尾空白、截到上限；规整后为空即没有。 */
+function actionLineOf(raw: string | undefined): string | undefined {
+  if (typeof raw !== 'string') {
+    return undefined;
+  }
+  const line = raw.replace(/[\r\n\p{Zl}\p{Zp}]+/gu, ' ').trim();
+  return line === '' ? undefined : Array.from(line).slice(0, TOOL_ACTION_MAX_LENGTH).join('');
+}
+
+interface DeclaredFacts {
+  readonly effect: ToolEffect | undefined;
+  readonly userOnce: boolean;
+  readonly action: string | undefined;
+}
+
+/**
+ * 按入参读工具声明的三个方法。任何一个抛错都原样抛出——调用方把它折成「审批失败、不执行」。
+ *
+ * **单次放行的封口**：只读调用不穿越审批边界，闸门会按「未穿越边界」静默放行、不出卡，
+ * 单次放行就落了空。所以置位而副作用是只读或未声明时同样抛出，按审批失败处理（fail-closed）。
+ */
+function declaredFactsOf(tool: Tool, call: ToolCallRecord): DeclaredFacts {
+  const security = tool.security;
+  const effect = security?.effectOf?.(call.input) ?? security?.effect;
+  const userOnce = security?.userOnceOf?.(call.input) === true;
+  if (userOnce && (effect === undefined || effect === 'read')) {
+    throw new TypeError(`工具 ${call.name} 声明了单次放行，但这次调用的副作用是只读或未声明。`);
+  }
+  return { effect, userOnce, action: actionLineOf(security?.actionOf?.(call.input)) };
+}
 
 export interface ToolAuthorizationOptions {
   readonly gate?: ApprovalGate | undefined;
@@ -45,11 +80,15 @@ export async function authorizeToolCall(
     options.context === undefined
       ? undefined
       : tool.security?.target?.(call.input, options.context);
-  const effect = tool.security?.effectOf?.(call.input) ?? tool.security?.effect;
+  const { effect, userOnce, action } = declaredFactsOf(tool, call);
+  const toolTitle = tool.uiPresentation?.title;
   const outcome = await gate.authorize({
     callId: call.callId,
     toolName: call.name,
     input: call.input,
+    ...(toolTitle === undefined ? {} : { toolTitle }),
+    ...(action === undefined ? {} : { action }),
+    ...(userOnce ? { userOnce: true } : {}),
     ...(effect === undefined ? {} : { effect }),
     ...(target === undefined ? {} : { target }),
     pathTarget: tool.security?.pathTarget,

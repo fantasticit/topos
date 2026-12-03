@@ -328,6 +328,23 @@ export interface ToolSecurityDeclaration {
    * 如实声明这次调用做什么，是工具自己的责任。
    */
   effectOf?(input: unknown): ToolEffect | undefined;
+  /**
+   * 按入参判定这一次调用是否**只认人工当场的单次放行**；返回真即本次审批主体置
+   * `userOnce`（语义见 `ApprovalSubject.userOnce`：允许规则、任务预批准、审批模式与完全访问
+   * 一律不代放行，候选只有「允许一次」）。给「同一件工具里个别动作不可逆、不该被任何长期
+   * 授权代放行」的形态用。
+   *
+   * **不得抛错**（抛了即按审批失败处理，这次调用不执行）。**置位的调用，其细化后的副作用
+   * 不得是 `read`**：只读调用不穿越任何审批边界，闸门会直接放行、不出卡，单次放行就落了空；
+   * 因此这种组合（以及副作用缺失）一律按审批失败处理，调用不执行。
+   */
+  userOnceOf?(input: unknown): boolean | undefined;
+  /**
+   * 这一次调用要做什么的一句话，原样上审批卡与中央审计；core 不解释内容。
+   * core 只做规整：换行折成空格、去掉首尾空白、截到 120 个字符（`loop/tool-authorization.ts` 的 `TOOL_ACTION_MAX_LENGTH`），
+   * 规整后为空即视为没有。**不得抛错**（抛了即按审批失败处理，这次调用不执行）。
+   */
+  actionOf?(input: unknown): string | undefined;
   /** 文件调用的长期候选可建议父目录；匹配和单次执行仍使用完整目标。 */
   readonly pathTarget?: 'file' | 'directory' | undefined;
   /** 搜索可能读取目标目录下任意后代；拒绝规则必须检查覆盖范围。 */

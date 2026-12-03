@@ -101,6 +101,8 @@ function csvOf(events: readonly SecurityAuditEvent[]): string {
     'executionStatus',
     'code',
     'exitCode',
+    // 新列只往末尾加，已有列的位置不动。
+    'action',
   ] as const;
   const rows = events.map((event) =>
     [
@@ -119,6 +121,7 @@ function csvOf(events: readonly SecurityAuditEvent[]): string {
       event.execution?.status,
       event.execution?.code,
       event.execution?.exitCode,
+      event.action,
     ]
       .map(csvCell)
       .join(','),
