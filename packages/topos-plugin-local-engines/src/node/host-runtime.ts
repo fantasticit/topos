@@ -34,6 +34,7 @@ type ServicePorts = Pick<
   | 'notify'
   | 'audit'
   | 'permissionFor'
+  | 'toolsFor'
 >;
 
 export interface ExternalOwnedRuntimeOptions extends ServicePorts {
@@ -60,11 +61,11 @@ export type ExternalRuntimeBaseOptions = Omit<
 
 /**
  * 组合根交来的那一半：会话与工作区打开、审计、工作项帧等宿主 I/O。呈现经平台呈现端口自建；
- * 任务状态汇报与越界权限经平台会话控制端口自建（`session-input/`），都不由宿主实现。
+ * 任务状态汇报、越界权限与会话工具经平台会话控制端口自建（`session-input/`），都不由宿主实现。
  */
 export type ExternalRuntimeHostOptions = Omit<
   ExternalRuntimeBaseOptions,
-  'notify' | 'abortConversations' | 'permissionFor'
+  'notify' | 'abortConversations' | 'permissionFor' | 'toolsFor'
 >;
 
 /**
@@ -157,6 +158,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     workspace: createNodeWorkspaceManager({ docs: options.context.docs }),
     adapters,
     ...(options.permissionFor === undefined ? {} : { permissionFor: options.permissionFor }),
+    ...(options.toolsFor === undefined ? {} : { toolsFor: options.toolsFor }),
     openSession: sessions.open,
     ...(options.observeExecution === undefined
       ? {}

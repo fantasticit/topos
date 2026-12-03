@@ -33,6 +33,7 @@ import { heldByThisPlugin, sessionBusy } from './claim-gate.js';
 import { lastTurnRanHere } from './last-turn.js';
 import { createExternalSessionInputContext, type ExternalSessionInputPorts } from './context.js';
 import { enginePermissionPort } from './engine-permission.js';
+import { engineToolsPort } from './engine-tools.js';
 import { publishHeldQueues } from './held-queues.js';
 import { actOnExternalQueue } from './queue.js';
 import type { ExternalRuntimeBaseOptions, ExternalRuntimeHostOptions } from '../host-runtime.js';
@@ -71,6 +72,8 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
     },
     /** 引擎会话执行方经平台申请越界权限（`engine-permission.ts`）。 */
     permissionFor: (task: ExternalTask) => enginePermissionPort(host, task),
+    /** 引擎会话执行方这一轮可用的会话工具（`engine-tools.ts`）。 */
+    toolsFor: (task: ExternalTask, turn: string) => engineToolsPort(host, task, turn),
     /** 按轮执行：最近一轮是不是本插件的引擎跑的（会话展示据此决定投不投引擎绑定）。 */
     async lastTurnRanHere(session: PluginSessionRef): Promise<boolean> {
       const runtime = ports.runtime();
@@ -207,7 +210,7 @@ export function externalSessionProjection(
 }
 
 /**
- * 宿主交来的 I/O 端口拼上本插件的会话输入：任务通知与越界权限都经平台会话控制端口。
+ * 宿主交来的 I/O 端口拼上本插件的会话输入：任务通知、越界权限与会话工具都经平台会话控制端口。
  * 组合根没签发控制端口时，通知只记不报。
  */
 export function withSessionInputs(
@@ -218,6 +221,8 @@ export function withSessionInputs(
     ...host,
     notify: (task, event) => inputs?.observe(task, event),
     abortConversations: () => inputs?.quiesce(),
-    ...(inputs === undefined ? {} : { permissionFor: inputs.permissionFor }),
+    ...(inputs === undefined
+      ? {}
+      : { permissionFor: inputs.permissionFor, toolsFor: inputs.toolsFor }),
   };
 }

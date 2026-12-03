@@ -250,6 +250,8 @@ async function claimBound(
         context.turn.runId,
       );
       listenForStop(scope, session);
+      // 这一轮的会话工具访问据它决定给不给（`engine-tools.ts`）。
+      host.markUnattended(session.sessionId, context.input.preapproved);
       if (controller.signal.aborted) {
         submission.reject(new Error(CANCELLED_SUBMISSION));
         settleTurn(host, session, { cancelled: true }, 'interrupted');
