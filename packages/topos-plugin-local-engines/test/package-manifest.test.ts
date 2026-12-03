@@ -35,7 +35,9 @@ describe('本机编程助手插件清单', () => {
     // 走平台的清单解析：brandIcon 必须命中 brandIcons，models / quota 必须已登记在 controls。
     const text = await manifestText();
     const parsed = parseToposPluginManifest(text);
-    expect(JSON.parse(text).toposPlugin.protocol).toBe('1.14');
+    // 会话工具访问（协议 1.16）：不声明的话平台不给引擎会话工具端口，引擎轮次就没有会话工具。
+    expect(JSON.parse(text).toposPlugin.protocol).toBe('1.16');
+    expect(parsed.declares.sessionToolAccess).toBe(true);
     expect(parsed.declares.sessionEngines).toEqual(
       EXTERNAL_ENGINES.map((engine) => ({
         id: engine.id,

@@ -42,11 +42,11 @@ function scope(): PluginDataScopeHandle {
 const context = { userScope: scope(), workspaceId: 'workspace-a' } as PluginControlContext;
 
 describe('清单声明', () => {
-  it('协议 1.14；两个引擎都声明额度 control，且已登记在 controls 里', async () => {
+  // 清单此刻的协议版本只在 `test/package-manifest.test.ts` 钉一处；平台解析通过即不低于 1.14。
+  it('两个引擎都声明额度 control，且已登记在 controls 里', async () => {
     const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
     const parsed = parseToposPluginManifest(text);
 
-    expect(JSON.parse(text).toposPlugin.protocol).toBe('1.14');
     const quotas = parsed.declares.sessionEngines?.map((engine) => [engine.id, engine.quota]);
     expect(quotas).toEqual([
       ['codex', 'local-engines.engines.codex.quota'],

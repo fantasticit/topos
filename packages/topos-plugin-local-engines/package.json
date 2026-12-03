@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "本机编程助手",
   "toposPlugin": {
-    "protocol": "1.14",
+    "protocol": "1.16",
     "runtime": {
       "entry": "dist/plugin.js",
       "nativeCapabilities": [
@@ -284,6 +284,7 @@
           "id": "local-engines-session"
         }
       ],
+      "sessionToolAccess": true,
       "providedSlots": [],
       "consumedSlots": [],
       "internalTerms": []
