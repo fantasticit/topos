@@ -127,7 +127,17 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .voice-composer-wave i {
+    max-height: 2px;
+  }
   .voice-composer-loading {
     animation: none;
   }
+}
+
+[data-motion='reduce'] .voice-composer-wave i {
+  max-height: 2px;
+}
+[data-motion='reduce'] .voice-composer-loading {
+  animation: none;
 }
