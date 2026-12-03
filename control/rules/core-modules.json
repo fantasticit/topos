@@ -811,26 +811,8 @@
       "tests": ["test/"]
     },
     {
-      "sources": ["packages/topos-plugin-side-inquiry/src/"],
-      "workspace": "@topos/plugin-side-inquiry",
-      "windowsTests": ["test/"],
-      "tests": ["test/"]
-    },
-    {
-      "sources": ["packages/topos-plugin-learning/src/"],
-      "workspace": "@topos/plugin-learning",
-      "windowsTests": ["test/"],
-      "tests": ["test/"]
-    },
-    {
       "sources": ["packages/topos-plugin-ssh/src/"],
       "workspace": "@topos/plugin-ssh",
-      "windowsTests": ["test/"],
-      "tests": ["test/"]
-    },
-    {
-      "sources": ["packages/topos-plugin-document-workshop/src/"],
-      "workspace": "@topos/plugin-document-workshop",
       "windowsTests": ["test/"],
       "tests": ["test/"]
     },
