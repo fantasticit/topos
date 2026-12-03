@@ -69,6 +69,29 @@ describe('历史图内联', () => {
     expect(second).toEqual(first);
   });
 
+  it('首个请求包含用户附件，后续请求优先内联本轮新读到的图片', async () => {
+    const store = storeOf({ first: png(400), second: png(400), third: png(400), read: png(500) });
+    const user: SessionEvent = {
+      type: 'user.message',
+      text: '查看附件和另一张工作区图片',
+      attachments: ['first', 'second', 'third'].map((locator) => ({
+        locator,
+        mediaType: 'image/png',
+      })),
+    };
+    const options = { budgetBytes: 1_600 };
+
+    const first = await resolveInlineMedia(messagesOf([user]), store, options);
+    const later = await resolveInlineMedia(
+      messagesOf([user, ...readResult('c1', 'read')]),
+      store,
+      options,
+    );
+
+    expect(Object.keys(first).sort()).toEqual(['first', 'second', 'third']);
+    expect(Object.keys(later).sort()).toEqual(['read', 'second', 'third']);
+  });
+
   it('取不到的对象跳过，不抛', async () => {
     const media = await resolveInlineMedia(messagesOf(HISTORY), storeOf({ new: png(10) }));
 

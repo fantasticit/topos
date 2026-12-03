@@ -64,7 +64,7 @@ export function imageUnderstandingToolExtension(
   bound: PluginResolvedModelBinding | undefined,
 ): ToolExtension {
   return ({ run, config }): readonly Tool[] => {
-    if (bound === undefined || config.modelInputModalities?.includes('image') === true) {
+    if (bound === undefined) {
       return [];
     }
     return [
@@ -73,6 +73,7 @@ export function imageUnderstandingToolExtension(
           fetchImpl: fetch,
           signal: run.signal,
         }),
+        { nativeImageInput: config.modelInputModalities?.includes('image') === true },
       ),
     ];
   };

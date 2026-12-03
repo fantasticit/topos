@@ -34,7 +34,7 @@
     "capability": {
       "key": "image-understanding",
       "title": "图像理解",
-      "description": "为不支持图片输入的会话模型读取工作区图片。",
+      "description": "当会话模型无法直接读取工作区图片时，使用已配置的备用模型。",
       "icon": {
         "kind": "symbol",
         "name": "images"

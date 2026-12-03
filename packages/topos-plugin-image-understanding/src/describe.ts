@@ -151,6 +151,7 @@ function overBudget(images: readonly ImageBytes[], budgetBytes: number): ToolRes
 export interface DescribeToolOptions {
   /** 多图时原图分片的总字节预算，超出才退回联系表。缺省 20 MiB。 */
   readonly multiImageBudgetBytes?: number | undefined;
+  readonly nativeImageInput?: boolean;
 }
 
 /** 造出 `image_describe`。**给了本包那份配置就有它，没给就整块不装**（`runtime.ts` 判）。 */
@@ -163,7 +164,12 @@ export function createDescribeTool(
     name: NAME,
     referencedInputModalities: ['image'],
     uiPresentation: { title: '理解图像', tone: 'rose', icon: 'image' },
-    description: DESCRIPTION,
+    description:
+      options.nativeImageInput === true
+        ? `已随会话收到的图片可直接查看。读取工作区图片时优先使用 Read，格式或大小不支持，或 Read 不可用时才使用本工具。${
+            DESCRIPTION
+          }`
+        : DESCRIPTION,
     inputSchema: SCHEMA,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const paths = pathsOf(input);

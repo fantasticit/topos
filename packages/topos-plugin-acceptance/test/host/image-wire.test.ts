@@ -191,12 +191,12 @@ function systemText(request: TransportRequest | undefined): string {
 const TEST_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
 
 describe('指定了视觉档案的机器', () => {
-  it('多模态主模型使用原图，工具表不重复装配备用路径', async () => {
+  it('多模态主模型直接收到原图，同时保留已配置的备用工具', async () => {
     const request = await requestSeenByModel({ vision: true, attachment: 'native' });
     expect(Object.values(request?.inlineMedia ?? {})).toEqual([
       { mediaType: 'image/png', base64: TEST_PNG.toString('base64') },
     ]);
-    expect(toolNames(request)).not.toContain(VISION_TOOL);
+    expect(toolNames(request)).toContain(VISION_TOOL);
   });
 
   it('纯文本主模型使用已绑定的图片工具处理文件引用', async () => {
