@@ -282,7 +282,8 @@ function emitRemedy(
 export function runtimeAccessOf(
   host: ToposHost,
   workspaceRoot: string,
-  submit: Pick<RunSubmit, 'sandboxMode' | 'preapproval'>,
+  // 只读沙箱档与预先批准两格；其余字段照旧可以一并传进来。
+  submit: Pick<RunSubmit, 'sandboxMode' | 'preapproval'> & Partial<Omit<RunSubmit, 'budgetLease'>>,
   writableRootsByMode: WritableRootsByMode,
 ): Pick<
   AgentConfig,
