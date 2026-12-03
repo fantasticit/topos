@@ -9,6 +9,9 @@ export function permissionFrameRequest(request: PermissionRequest): PermissionRe
     ...(request.command === undefined ? {} : { command: request.command }),
     ...(request.callId === undefined ? {} : { callId: request.callId }),
     ...(request.toolName === undefined ? {} : { toolName: request.toolName }),
+    ...(request.toolTitle === undefined ? {} : { toolTitle: request.toolTitle }),
+    ...(request.action === undefined ? {} : { action: request.action }),
+    ...(request.userOnce === true ? { userOnce: true } : {}),
     ...(request.candidates === undefined ? {} : { candidates: request.candidates }),
     ...(request.approvalMode === undefined ? {} : { approvalMode: request.approvalMode }),
     ...(request.approvalModeSource === undefined
