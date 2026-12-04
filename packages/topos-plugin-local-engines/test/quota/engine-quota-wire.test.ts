@@ -124,6 +124,10 @@ describe('用户运行时', () => {
     };
     const open = (workspaceId: string) =>
       openWorkspaceContext(processContext, { userId: 'local', workspaceId, createIfMissing: true });
+    // 录制里的重置时刻是录制后一两天；运行时在构造时取走时钟，所以先把墙钟钉在录制时刻，
+    // 否则过了那天额度会被判为已过期。
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(1796132881724);
     const runtime = createExternalOwnedRuntime({
       context: processContext,
       userId: 'local',
@@ -155,6 +159,7 @@ describe('用户运行时', () => {
       expect(codex.processes[0]!.stops).toBe(1);
       await expect(facade.readEngineQuota('unknown')).resolves.toEqual([]);
     } finally {
+      vi.useRealTimers();
       await runtime.close();
       processContext.dispose();
       await rm(home, { recursive: true, force: true });
