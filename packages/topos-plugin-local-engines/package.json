@@ -53,7 +53,9 @@
                     "XDG_CACHE_HOME",
                     "XDG_DATA_HOME"
                   ],
-                  "literalKeys": [],
+                  "literalKeys": [
+                    "CODEX_HOME"
+                  ],
                   "secretSlots": []
                 },
                 "cwd": {
