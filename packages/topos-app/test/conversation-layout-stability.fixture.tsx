@@ -16,6 +16,7 @@ import { ThumbnailSourceProvider } from '@/features/conversation/ui/transcript/t
 import type { ListedModel } from '@/platform/host/contracts/model-listings.js';
 import layout from '@/shared/ui/layout.module.css';
 
+import { useHistoryRuns } from '@/app/composition/use-history-durations.js';
 import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.js';
 import { WorkspaceHeader } from '@/app/composition/WorkspaceHeader.js';
 import { initialState } from '@/app/composition/app-state.js';
@@ -47,6 +48,21 @@ function rejectWith(code: string): never {
 const bridge = {
   async call(method: string, params: Record<string, unknown> = {}) {
     const path = String(params['path'] ?? '');
+    if (method === 'session.replay' && query.get('history') === 'true') {
+      await new Promise((resolve) => window.setTimeout(resolve, 180));
+      return {
+        events: 48,
+        runs: Array.from({ length: 24 }, () => ({
+          status: 'ok',
+          durationMs: 1200,
+          entries: [{ kind: 'assistant', text: '已核对', toolCalls: [] }],
+        })),
+      };
+    }
+    if (method === 'desktop.layout.read' && query.get('switchTasks') === 'true') {
+      await new Promise((resolve) => window.setTimeout(resolve, 180));
+      return { revision: 1, root: { kind: 'split', axis: 'x', ratios: [0.65, 0.35] } };
+    }
     if (method === 'workspace.browser.list') {
       const prefix = path === '' ? '' : `${path}/`;
       const names = new Map<string, 'file' | 'directory'>();
@@ -93,6 +109,24 @@ const rows = Array.from({ length: 24 }, (_, index) => [
     text: `第 ${index} 段。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。这是一段足够长的回答，用来让正文在对话列变窄时重新折行，从而改变每一行的高度。`,
   },
 ]).flat();
+if (query.get('history') === 'true') {
+  for (let index = rows.length - 1; index >= 0; index -= 2) {
+    rows.splice(
+      index,
+      0,
+      ...(Array.from({ length: 8 }, (_, step) => ({
+        id: `tool-${index}-${step}`,
+        kind: 'tool',
+        frozen: true,
+        seq: index,
+        callId: `call-${index}-${step}`,
+        name: 'Inspect',
+        status: 'completed',
+        preview: '读取执行记录',
+      })) as never[]),
+    );
+  }
+}
 const imageCount = Number(query.get('images') ?? '0');
 if (imageCount > 0) {
   rows.push(
@@ -108,6 +142,13 @@ if (imageCount > 0) {
   );
 }
 const transcript = { lastSeq: 48, seen: new Set<string>(), rows } as unknown as TranscriptState;
+
+const secondTranscript: TranscriptState = {
+  ...transcript,
+  rows: transcript.rows.map((row) =>
+    row.kind === 'text' ? { ...row, text: `核对任务：${row.text}` } : row,
+  ),
+};
 
 const MODELS = [
   {
@@ -434,15 +475,32 @@ function poster() {
 }
 
 function Fixture() {
-  const column = useWorkspaceFileColumn(state, bridge);
+  const [sessionId, setSessionId] = useState(state.currentSessionId);
+  const switchTasks = query.get('switchTasks') === 'true';
+  const selected = { ...state, currentSessionId: sessionId };
+  const { runs, ready } = useHistoryRuns(
+    query.get('history') === 'true' ? bridge : undefined,
+    sessionId,
+    state.workspaceId,
+    'idle',
+  );
+  const current = switchTasks
+    ? { sessionId, workspaceId: state.workspaceId, phase: 'idle' as const, pendingRequests: [] }
+    : undefined;
+  const column = useWorkspaceFileColumn(selected, bridge);
   return (
     <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
       <ConversationWorkspace
         composerPlacement="transcript"
+        workspace={{ id: state.workspaceId, name: '验收工作区' }}
+        conversationReady={ready}
+        historicalStatuses={runs.map((run) => run.status)}
+        historicalDurations={runs.map((run) => run.durationMs)}
         onThumbnail={async () => ({ state: 'ready', mediaType: 'image/png', bytes: poster() })}
         userName="我"
-        current={undefined}
-        transcript={transcript}
+        current={current}
+        {...(switchTasks ? { overlays: { bridge, surfaces: [], catalog: [] } } : {})}
+        transcript={sessionId === state.currentSessionId ? transcript : secondTranscript}
         files={[]}
         filesOmitted={0}
         fileActions={{
@@ -452,16 +510,34 @@ function Fixture() {
           canDownloadOriginal: () => false,
         }}
         route="transcript"
-        sessionId="fixture-session"
+        sessionId={sessionId}
         management={null}
         header={({ inspectorOpen, onToggleInspector }) => (
-          <WorkspaceHeader
-            connected
-            current={{ sessionId: 'fixture-session', preview: '重做插图' }}
-            navigation={{ state }}
-            inspectorOpen={inspectorOpen}
-            onToggleInspector={onToggleInspector}
-          />
+          <>
+            {switchTasks ? (
+              <button
+                type="button"
+                data-switch-task
+                onClick={() =>
+                  setSessionId((id) =>
+                    id === state.currentSessionId ? 'second-session' : state.currentSessionId,
+                  )
+                }
+              >
+                切换任务
+              </button>
+            ) : null}
+            <WorkspaceHeader
+              connected
+              current={{
+                sessionId,
+                preview: sessionId === state.currentSessionId ? '重做插图' : '核对任务',
+              }}
+              navigation={{ state: selected }}
+              inspectorOpen={inspectorOpen}
+              onToggleInspector={onToggleInspector}
+            />
+          </>
         )}
         composer={<Dock />}
         error={null}

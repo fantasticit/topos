@@ -22,6 +22,7 @@ import {
   type ModelStopReason,
   type ModelStreamChunk,
   type ModelUsage,
+  type ReasoningReplay,
   type UsageField,
 } from './types.js';
 
@@ -112,6 +113,7 @@ interface ReaderState {
   /** 端点原样回的终止原因；`reason` 表达不完它时才有值（见 `ModelStreamChunk`）。 */
   rawStopReason: string | undefined;
   usage: ModelUsage | undefined;
+  reasoningReplay: ReasoningReplay | undefined;
   readonly pending: Map<string, PendingToolCall>;
   readonly toolCalls: ToolCallRecord[];
 }
@@ -220,6 +222,21 @@ function degenerateOutput(channel: MessageChannel, loop: RepetitionLoop): ModelE
   );
 }
 
+/** 用量分块：记下用量，并把传输层要说的两句提醒原样转达（说不说由传输层的闸门决定）。 */
+function takeUsage(
+  state: ReaderState,
+  chunk: Extract<ModelStreamChunk, { type: 'usage' }>,
+  options: StreamReaderOptions,
+): void {
+  state.usage = chunk.usage;
+  if (chunk.fillNotice !== undefined && chunk.fillNotice.length > 0) {
+    options.onFillNotice?.(chunk.fillNotice);
+  }
+  if (chunk.cacheScopeNotice === true) {
+    options.onCacheScopeNotice?.(chunk.usage);
+  }
+}
+
 /**
  * 消费一条分块流，返回校验过的调用结果。
  *
@@ -238,6 +255,7 @@ export async function readModelStream(
     stopReason: undefined,
     rawStopReason: undefined,
     usage: undefined,
+    reasoningReplay: undefined,
     pending: new Map(),
     toolCalls: [],
   };
@@ -298,13 +316,10 @@ export async function readModelStream(
         state.rawStopReason = chunk.rawReason;
         break;
       case 'usage':
-        state.usage = chunk.usage;
-        if (chunk.fillNotice !== undefined && chunk.fillNotice.length > 0) {
-          options.onFillNotice?.(chunk.fillNotice);
-        }
-        if (chunk.cacheScopeNotice === true) {
-          options.onCacheScopeNotice?.(chunk.usage);
-        }
+        takeUsage(state, chunk, options);
+        break;
+      case 'reasoning_replay':
+        state.reasoningReplay = chunk.replay;
         break;
       case 'unknown':
         // 逃生舱：认不出的块被忽略。端点加一个新块类型不该把所有运行打挂。

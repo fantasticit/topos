@@ -48,15 +48,11 @@ export function createVoiceControl() {
         (await context.models?.isBound?.(VOICE_MODEL_SLOT)) === true;
       if (method === 'voice-input.readiness') {
         return {
-          ready: false,
+          ready,
           transcriptionReady: ready,
-          recordingReady: false,
-          ...(ready
-            ? {
-                needsConfig:
-                  '转写模型已绑定，本机音频端口尚未连接。可通过文件转写接口处理音频，录音输入暂不可用。',
-              }
-            : { needsConfig: '尚未绑定可用的转写模型。请配置语音输入模型，您仍可使用键盘输入。' }),
+          ...(!ready
+            ? { needsConfig: '尚未绑定可用的转写模型。请配置语音输入模型，您仍可使用键盘输入。' }
+            : {}),
         };
       }
       const docs = docsOf(context);

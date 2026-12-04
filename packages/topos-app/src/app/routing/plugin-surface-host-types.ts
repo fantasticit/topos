@@ -13,6 +13,8 @@ export interface PluginSurfaceHostProps {
   readonly active: boolean;
   /** 缓存的路由页可保留会话，但隐藏时必须结束仍在等待确认的授权。 */
   readonly visible?: boolean | undefined;
+  /** 浮层等驻留界面此刻是否真正展示，不改变后台装载与订阅。 */
+  readonly presented?: boolean | undefined;
   readonly appearance?: AppearancePlatformPort | undefined;
   readonly assets?: readonly unknown[] | undefined;
   readonly bridge?: PluginSurfaceBridge | undefined;

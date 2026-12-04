@@ -3,6 +3,13 @@ import { DEFAULT_UPLOADS_DIRNAME } from '@topos/core/protocol';
 import { parseMentions, serializeMention, type Mention } from '@/shared/lib/mention.js';
 
 const UPLOAD_PREFIX = `${DEFAULT_UPLOADS_DIRNAME}/`;
+const IMAGE_EXTENSION = /\.(?:png|jpe?g|webp|gif|bmp|svg|heic|heif|avif|tiff?|ico|apng)$/iu;
+
+export function imageAttachmentPaths(attachments: readonly Mention[]): readonly string[] {
+  return attachments
+    .filter((attachment) => isAttachment(attachment) && IMAGE_EXTENSION.test(attachment.id))
+    .map((attachment) => attachment.id);
+}
 
 export function isAttachment(mention: Mention): boolean {
   if (mention.kind !== 'file' || !mention.id.startsWith(UPLOAD_PREFIX)) {
@@ -51,6 +58,10 @@ export function splitDraftAttachments(text: string): ReturnType<typeof splitAtta
     body: lastBreak === -1 ? '' : text.slice(0, lastBreak),
     attachments: lastLine.attachments,
   };
+}
+
+export function draftImageAttachmentPaths(text: string): readonly string[] {
+  return imageAttachmentPaths(splitDraftAttachments(text).attachments);
 }
 
 export function appendAttachments(body: string, attachments: readonly Mention[]): string {

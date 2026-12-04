@@ -284,14 +284,19 @@ export class SessionTable {
   }
 
   /** 就地改掉那一项的文本，**位置不动**；回答"改到了没有"。 */
-  updateQueued(sessionId: string, id: string, text: string): boolean {
+  updateQueued(
+    sessionId: string,
+    id: string,
+    text: string,
+    images?: import('./types.js').InputImages,
+  ): boolean {
     const queue = this.sessions.get(sessionId)?.inputQueue;
     const at = queue?.findIndex((item) => item.id === id) ?? -1;
     const current = at < 0 ? undefined : queue?.[at];
     if (queue === undefined || current === undefined) {
       return false;
     }
-    queue[at] = { ...current, text };
+    queue[at] = { ...current, text, ...images };
     return true;
   }
 

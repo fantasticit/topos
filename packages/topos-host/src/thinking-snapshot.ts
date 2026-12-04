@@ -21,6 +21,8 @@ export function snapshotInput(
     | 'pluginPreparationComplete'
     | 'selectedModel'
     | 'modelGroupId'
+    | 'imageAttachmentPaths'
+    | 'imageAttachments'
   >,
   selected?: string,
 ): QueuedInput {

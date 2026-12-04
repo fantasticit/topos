@@ -1,7 +1,8 @@
-import type {
-  PluginBackgroundServiceContribution,
-  PluginControlContribution,
-  PluginControlContext,
+import {
+  createBackgroundLifecycle,
+  type PluginBackgroundServiceContribution,
+  type PluginControlContribution,
+  type PluginControlContext,
 } from '@topos/plugin-node-api';
 import { companionStore } from './store.js';
 import type { Conversation } from './types.js';
@@ -9,6 +10,7 @@ import type { Conversation } from './types.js';
 /** 终态事件驱动对账；启动读取持久账本，关闭只取消本插件创建的执行。 */
 export function companionBackground(
   control: PluginControlContribution,
+  lifecycle = createBackgroundLifecycle(),
 ): PluginBackgroundServiceContribution {
   return {
     async start(context) {
@@ -39,11 +41,14 @@ export function companionBackground(
           await control.handle(env, 'companions.ensure-main', { id: one.id });
         }
       }
-      const off = context.agent?.subscribe(() => {
-        queue = queue.then(recover).catch(() => undefined);
+      const off = context.agent?.subscribe((event) => {
+        if (event.type !== 'desktop' && !lifecycle.frozen) {
+          queue = lifecycle.run(() => queue.then(recover)).catch(() => undefined);
+        }
       });
       await recover();
       return {
+        lifecycle,
         async close() {
           closed = true;
           off?.();

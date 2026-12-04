@@ -17,7 +17,9 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import type { ToposHost } from '@/host.js';
+import { dispatchControl } from '@/control.js';
+import { HostError } from '@/errors.js';
+import type { RunDriver, ToposHost } from '@/host.js';
 import {
   beginQueuedEdit,
   promoteQueued,
@@ -94,6 +96,65 @@ async function withQueued(
     { driver: held.driver },
   );
 }
+
+describe('恢复失败的图片队列项', () => {
+  it.each(['edit', 'promote'])('保留原附件并重新派发（%s）', async (action) => {
+    const held = drainingDriver();
+    const imageAttachmentPaths = ['uploads/shot.png'];
+    let enabled = false;
+    const driver: RunDriver = async (host, submit) => {
+      if (!enabled) {
+        throw new HostError('IMAGE_INPUT_UNAVAILABLE', '当前会话无法读取图片。');
+      }
+      expect(submit.imageAttachmentPaths).toEqual(imageAttachmentPaths);
+      await held.driver(host, submit);
+    };
+    await withHost(
+      async (host) => {
+        await provisionModel(host);
+        await openWorkspace(host);
+        await host.createSession('s1', 'w1');
+        const rpc = (method: string, params: Record<string, unknown>) =>
+          dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: 1,
+            method,
+            params: { sessionId: 's1', ...params },
+          });
+        const hold = host.runBudget.reserve();
+        expect(hold).toBeDefined();
+        if (hold === undefined) {
+          throw new Error('未占用队列测试所需的预算');
+        }
+        expect(
+          await rpc('session.submit', { text: '查看图片', imageAttachmentPaths }),
+        ).toHaveProperty('result');
+        const id = idAt(host, 's1', 0);
+        host.runBudget.cancelReservation(hold);
+        await waitFor('图片队列项失败后保留原项', () => host.sessions.get('s1')?.phase === 'error');
+        expect(idAt(host, 's1', 0)).toBe(id);
+        enabled = true;
+        if (action === 'edit') {
+          expect(await rpc('session.queue.edit.start', { id })).toMatchObject({
+            result: { ok: true },
+          });
+          expect(
+            await rpc('session.queue.update', { id, text: '重新查看图片', imageAttachmentPaths }),
+          ).toMatchObject({ result: { ok: true } });
+        } else {
+          expect(await rpc('session.queue.promote', { id })).toMatchObject({
+            result: { ok: true },
+          });
+        }
+        await waitFor('原图重新派发', () => held.started.length === 1);
+        expect(held.started).toEqual([action === 'edit' ? '重新查看图片' : '查看图片']);
+        expect(host.sessions.queueOf('s1')).toEqual([]);
+        held.finish('s1');
+      },
+      { driver, maxConcurrentRuns: 1 },
+    );
+  });
+});
 
 describe('改序', () => {
   it('按给定的身份顺序重排', async () => {

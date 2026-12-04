@@ -29,6 +29,7 @@
  * 既有代价，`AgentEnvelope` 同一处境。
  */
 export interface QueuedItem {
+  readonly hasImageAttachments?: true;
   readonly annotations?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   readonly id: string;
   readonly text: string;
@@ -68,11 +69,12 @@ export function queuedItemsFrom(value: unknown): readonly QueuedItem[] | undefin
     if (typeof raw !== 'object' || raw === null) {
       return undefined;
     }
-    const { id, text, at, annotations } = raw as {
+    const { id, text, at, annotations, hasImageAttachments } = raw as {
       id?: unknown;
       text?: unknown;
       at?: unknown;
       annotations?: unknown;
+      hasImageAttachments?: unknown;
     };
     if (typeof id !== 'string' || typeof text !== 'string' || typeof at !== 'number') {
       return undefined;
@@ -81,7 +83,13 @@ export function queuedItemsFrom(value: unknown): readonly QueuedItem[] | undefin
     if (notes === null) {
       return undefined;
     }
-    items.push({ id, text, at, ...(notes === undefined ? {} : { annotations: notes }) });
+    items.push({
+      id,
+      text,
+      at,
+      ...(notes === undefined ? {} : { annotations: notes }),
+      ...(hasImageAttachments === true ? { hasImageAttachments: true } : {}),
+    });
   }
   return items;
 }

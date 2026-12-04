@@ -1,8 +1,29 @@
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { selectNativeDependencies } from '../scripts/stage-native-dependencies.mjs';
+
+// Windows 无法在临时文件上保存 Unix 执行位。夹具记录本次真实 chmod 的执行位，
+// 原生 macOS 用例继续读取真实权限。
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs/promises')>();
+  const executableModes = new Map<string, number>();
+  return {
+    ...fs,
+    chmod: async (file: string, mode: number) => {
+      await fs.chmod(file, mode);
+      if (process.platform === 'win32') {
+        executableModes.set(file, mode & 0o111);
+      }
+    },
+    stat: async (file: string) => {
+      const info = await fs.stat(file);
+      info.mode |= executableModes.get(file) ?? 0;
+      return info;
+    },
+  };
+});
 
 const foreignMac = `darwin-${process.arch === 'arm64' ? 'x64' : 'arm64'}`;
 it.each([foreignMac, 'win32-x64'])('铺包仅保留目标 %s 的原生运行文件', async (target) => {

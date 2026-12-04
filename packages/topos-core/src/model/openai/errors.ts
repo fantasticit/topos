@@ -155,6 +155,18 @@ export function toEndpointError(raw: unknown, options: EndpointErrorOptions): un
     return raw;
   }
   const safe = (text: string): string => redactSecrets(text, { secrets: [options.apiKey] });
+  if (raw instanceof OpenAIEndpointError) {
+    // 本层自己从事件里转出来的失败（`response.failed`）：结构化字段已齐，只补一道脱敏。
+    // 走下面的兜底分支会把小写的端点错误码当成不是 errno 而丢掉。
+    return new OpenAIEndpointError(safe(raw.message), {
+      status: raw.status,
+      code: raw.code,
+      type: raw.type,
+      param: raw.param,
+      requestId: raw.requestId,
+      retryAfterMs: raw.retryAfterMs,
+    });
+  }
   const sdk = loadedOpenAISdk();
   if (sdk !== undefined && raw instanceof sdk.APIUserAbortError) {
     return new OpenAIEndpointError(safe(raw.message), { code: 'MODEL_ABORTED' });

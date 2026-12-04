@@ -13,7 +13,9 @@
  *     下层已经给出的码原样带上来，不被替换成本模块最近的泛化分类。
  */
 import type { AgentEvent, ToposError } from '../protocol/events.js';
-import type { ModelMessage, ToolCallRecord } from '../session/types.js';
+import type { ModelMessage, ReasoningReplay, ToolCallRecord } from '../session/types.js';
+
+export type { ReasoningReplay } from '../session/types.js';
 
 // ── 终止原因与用量 ────────────────────────────────────────────────────────
 
@@ -343,6 +345,8 @@ export type ModelStreamChunk =
        */
       readonly cacheScopeNotice?: true;
     }
+  /** 推理续传状态（对 core 不透明），一次调用至多一块；读取端原样放进结果。 */
+  | { readonly type: 'reasoning_replay'; readonly replay: ReasoningReplay }
   | { readonly type: 'unknown'; readonly raw: unknown };
 
 // ── 请求与结果 ────────────────────────────────────────────────────────────
@@ -442,6 +446,8 @@ export interface ModelCallResponse {
   readonly fillNotice?: readonly UsageField[];
   /** 与 `ModelStreamChunk` 的 `cacheScopeNotice` 同义：非流式那条路的同一件事。 */
   readonly cacheScopeNotice?: true;
+  /** 与 `reasoning_replay` 分块同义：非流式那条路的同一件事。 */
+  readonly reasoningReplay?: ReasoningReplay;
 }
 
 /** 校验通过的一次调用结果。用量与终止原因在这里是必填。 */
@@ -459,6 +465,8 @@ export interface ModelCallResult {
    */
   readonly rawStopReason: string | undefined;
   readonly usage: ModelUsage;
+  /** 传输层交出的推理续传状态；循环原样写进 `assistant.message`。 */
+  readonly reasoningReplay?: ReasoningReplay;
 }
 
 /**

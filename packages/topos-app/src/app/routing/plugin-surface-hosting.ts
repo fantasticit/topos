@@ -3,12 +3,20 @@
  * 附注、请求暂停发送（`composer.*`）；打开本插件自己的面板、面板读回打开它时交的参数（`surface.openPanel` /
  * `surface.panel`）。**一律按调用方插件取它自己的那一份**，归属由平台按界面会话所属插件定。
  */
-import type { SurfacePlatformRequest, ComposerInputTicket } from '@topos/plugin-contract';
+import type {
+  SurfacePlatformRequest,
+  ComposerInputSubmission,
+  ComposerInputTicket,
+} from '@topos/plugin-contract';
 
 /** 输入框扩展那一路：由承载它的输入框按调用方插件绑定好再交进来。 */
 export interface SurfaceComposerPort {
   captureInput?: (() => ComposerInputTicket | null) | undefined;
   applyInput?: ((ticket: ComposerInputTicket, text: string) => boolean) | undefined;
+  submitInput?:
+    ((ticket: ComposerInputTicket, text: string) => ComposerInputSubmission) | undefined;
+  ownsInput?: (() => boolean) | undefined;
+  presentInput?: ((active: boolean) => boolean) | undefined;
   draft(): unknown;
   annotate(value: Readonly<Record<string, unknown>> | null): void;
   /** 打开输入框自带的模型菜单，由用户自己挑；没有可打开的菜单即 `false`。 */
@@ -28,7 +36,7 @@ export type HostingRequest = Extract<
   SurfacePlatformRequest,
   {
     readonly capability:
-      | `composer.${'draft' | 'annotate' | 'captureInput' | 'applyInput' | 'openModelMenu' | 'holdSend'}`
+      | `composer.${'draft' | 'annotate' | 'captureInput' | 'applyInput' | 'submitInput' | 'presentInput' | 'openModelMenu' | 'holdSend'}`
       | 'surface.openPanel'
       | 'surface.panel';
   }
@@ -39,6 +47,8 @@ export function isHostingRequest(request: SurfacePlatformRequest): request is Ho
     request.capability === 'composer.draft' ||
     request.capability === 'composer.captureInput' ||
     request.capability === 'composer.applyInput' ||
+    request.capability === 'composer.submitInput' ||
+    request.capability === 'composer.presentInput' ||
     request.capability === 'composer.annotate' ||
     request.capability === 'composer.openModelMenu' ||
     request.capability === 'composer.holdSend' ||
@@ -73,6 +83,19 @@ export function performHostingRequest(
   }
   if (request.capability === 'composer.captureInput') {
     return Promise.resolve({ ticket: platform.composer.captureInput?.() ?? null });
+  }
+  if (request.capability === 'composer.submitInput') {
+    return Promise.resolve(
+      platform.composer.submitInput?.(request.input.ticket, request.input.text) ?? {
+        applied: false,
+        accepted: false,
+      },
+    );
+  }
+  if (request.capability === 'composer.presentInput') {
+    return Promise.resolve({
+      accepted: platform.composer.presentInput?.(request.input.active) ?? false,
+    });
   }
   if (request.capability === 'composer.applyInput') {
     return Promise.resolve({

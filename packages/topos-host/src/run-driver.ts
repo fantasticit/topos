@@ -39,6 +39,8 @@ import { activateScopedPluginRun, toolEnvironmentOf } from './run-assembly.js';
 import { chatModelDefaultsOf } from './model-defaults.js';
 
 import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
+import { assertInputImageRoute, hasInputImages } from './input-images.js';
+import { userTurnFrame } from './session-frames.js';
 
 /**
  * 本宿主给一次运行定的**三份预算**。
@@ -358,7 +360,7 @@ function transportFor(
 }
 
 /** 已完成装配后的异步模型循环；所有正常与失败收尾只从这里发生。 */
-function startPreparedAgent(
+async function startPreparedAgent(
   host: ToposHost,
   submit: RunSubmit,
   agent: ReturnType<typeof createAgent>,
@@ -366,7 +368,12 @@ function startPreparedAgent(
   pluginRun: ActivePluginRunContributions,
   run: ReturnType<typeof beginRun>,
   sessionCtx: ReturnType<typeof openSessionContext>,
-): void {
+): Promise<void> {
+  await assertInputImageRoute(submit, agent);
+  const frame = hasInputImages(submit) ? userTurnFrame(submit.text, submit.at) : undefined;
+  if (frame !== undefined) {
+    host.emitFrame(submit.sessionId, frame);
+  }
   let failure: string | undefined;
   // 「被用户叫停」与「自己失败了」在这里就分开：状态信封只带得动一句原因，
   // 而桌面壳要用这个区别决定弹不弹通知（`run-outcome.ts` 的 `runWasStopped`）。
@@ -379,6 +386,9 @@ function startPreparedAgent(
           text: submit.text,
           at: submit.at,
           ...(submit.inputId === undefined ? {} : { inputId: submit.inputId }),
+          ...(agent.toolContext.imageInput === true && submit.imageAttachments !== undefined
+            ? { attachments: submit.imageAttachments }
+            : {}),
         },
       ],
     })
@@ -413,7 +423,7 @@ function startPreparedAgent(
                 'idle',
                 failure,
                 stopped,
-                failure && !stopped ? submit.userFrameId : undefined,
+                failure && !stopped ? (frame?.runId ?? submit.userFrameId) : undefined,
               ),
             () => drainAfterRun(host, submit.sessionId),
           ],
@@ -594,7 +604,7 @@ const startRun: RunDriver = async (host, submit) => {
     const agent = createAgent(run, attachedConfig);
     await pluginRun.ready(agent, attachedConfig);
     pluginGeneration.assertCurrent();
-    startPreparedAgent(host, submit, agent, journal, pluginRun, run, sessionCtx);
+    await startPreparedAgent(host, submit, agent, journal, pluginRun, run, sessionCtx);
   } catch (error) {
     await settleCleanup(
       [

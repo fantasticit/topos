@@ -9,7 +9,7 @@ import {
 } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import { useColorScheme } from '@topos/ui/shared/theme/use-scheme.js';
 import { VoiceInputSettings } from './VoiceInputSettings.js';
-import { VoiceTranscription } from './VoiceTranscription.js';
+import { VoiceTranscription } from './VoiceComposerInput.js';
 import '@topos/ui/shared/theme/tokens.css';
 
 export function mountPluginSurface(element: HTMLElement, client: PluginSurfaceClient): () => void {

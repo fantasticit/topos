@@ -4,6 +4,7 @@ export {
   type DockPlugins,
 } from '@/features/conversation/model/activity/active-dock.js';
 export type { BackgroundProcessPort } from '@/features/conversation/model/activity/background-processes.js';
+export { draftImageAttachmentPaths } from '@/features/conversation/model/attachments/attachment-text.js';
 export {
   failedInputOf,
   inputHistoryOf,

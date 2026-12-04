@@ -108,6 +108,7 @@ export interface ConversationWorkspaceProps {
   actions?: HostActions | undefined;
   readonly route: MainRoute;
   readonly routeLayout?: PluginCatalogSurface['layout'] | undefined;
+  readonly catalogPage?: boolean | undefined;
   readonly sessionId: string | null;
   readonly workspace?: Readonly<{ id: string; name: string }> | undefined;
   readonly management: ReactNode;
@@ -587,6 +588,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
       <ManagementArea
         visible={props.composerPlacement === 'hidden'}
         workbench={props.routeLayout === 'workspace'}
+        catalogPage={props.catalogPage}
         paneRef={view.setPane}
         error={props.error}
       >

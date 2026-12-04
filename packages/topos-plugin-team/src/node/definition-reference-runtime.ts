@@ -1,5 +1,6 @@
 import type { WorkspaceContext } from '@topos/core';
 import {
+  idleBackgroundLifecycle,
   backgroundServiceContribution,
   type PluginDiagnosticContribution,
 } from '@topos/plugin-node-api';
@@ -16,6 +17,7 @@ export function createDefinitionReferenceRuntime() {
     const entry = { controller: new AbortController() };
     users.set(userId, entry);
     return {
+      lifecycle: idleBackgroundLifecycle,
       close() {
         entry.controller.abort();
         if (users.get(userId) === entry) {

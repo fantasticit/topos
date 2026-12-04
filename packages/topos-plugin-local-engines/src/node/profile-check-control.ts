@@ -1,5 +1,6 @@
 import { requiredString } from '@topos/core/plugin-control';
 import {
+  createBackgroundLifecycle,
   backgroundServiceContribution,
   controlContribution,
   type DuplexProcess,
@@ -33,6 +34,7 @@ interface ActiveProfileCheck {
   supervisor?: ProcessSupervisor | undefined;
   readonly sequences: Map<string, number>;
   readonly inFlight: Set<Promise<unknown>>;
+  readonly lifecycle: ReturnType<typeof createBackgroundLifecycle>;
   /** 本次激活内各引擎上一次列出的模型行（暂不可用时回落用）。 */
   catalog?: ReturnType<typeof createEngineModelCatalog>;
   closed: boolean;
@@ -183,10 +185,13 @@ export function createExternalProfileCheckContributions(
       throw new Error('外部 Agent 档案检查服务已经启动。');
     }
     const context = requiredContext(rawContext);
+    const inFlight = new Set<Promise<unknown>>();
+    const lifecycle = createBackgroundLifecycle();
     const instance: ActiveProfileCheck = {
       context,
       sequences: new Map(),
-      inFlight: new Set(),
+      inFlight,
+      lifecycle,
       closed: false,
     };
     if (context.processes !== undefined) {
@@ -215,6 +220,7 @@ export function createExternalProfileCheckContributions(
       }
     };
     return {
+      lifecycle,
       close() {
         closing ??= closeInstance();
         return closing;
@@ -234,16 +240,18 @@ export function createExternalProfileCheckContributions(
     if (supervisor === undefined) {
       throw new Error('当前宿主没有提供受监管的进程能力，无法检查外部 Agent。');
     }
-    const work =
-      method === EXTERNAL_PROFILE_CHECK_METHOD
-        ? checkProfile(instance, supervisor, requiredString(params, 'id'), () => active)
-        : engineModels(instance, supervisor, method, params.engineId, hosted);
-    instance.inFlight.add(work);
-    try {
-      return await work;
-    } finally {
-      instance.inFlight.delete(work);
-    }
+    return instance.lifecycle.run(async () => {
+      const work =
+        method === EXTERNAL_PROFILE_CHECK_METHOD
+          ? checkProfile(instance, supervisor, requiredString(params, 'id'), () => active)
+          : engineModels(instance, supervisor, method, params.engineId, hosted);
+      instance.inFlight.add(work);
+      try {
+        return await work;
+      } finally {
+        instance.inFlight.delete(work);
+      }
+    });
   });
   return Object.freeze({ background, control, methods });
 }

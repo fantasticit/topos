@@ -23,7 +23,7 @@ function fixture() {
       displayName: id,
       remoteModelId: id,
       purpose: 'chat',
-      inputModalities: ['text'],
+      inputModalities: id === 'b' ? ['text', 'image'] : ['text'],
       outputModalities: ['text'],
       defaults: { purpose: 'chat' },
       fillUsage: [],
@@ -33,6 +33,24 @@ function fixture() {
 }
 
 describe('模型组采用与恢复', () => {
+  it('带图片的输入优先使用组内视觉成员，保留文本会话固定项', async () => {
+    const docs = memoryDocStore();
+    const group = await saveModelGroup(docs, 'u', 0, {
+      name: '固定组',
+      strategy: 'order',
+      members: ['a', 'b'].map((profileId) => ({ profileId, enabled: true })),
+    });
+    const doc = fixture();
+    const request = { groupId: group.id, workspaceId: 'w', sessionId: 's', inputId: 'one' };
+    expect((await acceptModelGroup(docs, 'u', request, doc)).profile.id).toBe('a');
+    expect(
+      (await acceptModelGroup(docs, 'u', { ...request, inputId: 'image' }, doc, true)).profile.id,
+    ).toBe('b');
+    expect(
+      (await acceptModelGroup(docs, 'u', { ...request, inputId: 'text' }, doc)).profile.id,
+    ).toBe('a');
+  });
+
   it('非法输入身份在采用前拒绝，不写入下次无法读取的恢复记录', async () => {
     const docs = memoryDocStore();
     const group = await saveModelGroup(docs, 'u', 0, {

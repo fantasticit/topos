@@ -62,9 +62,10 @@ describe('CLI 旧 kernel production surface 已删除', () => {
       void boot(manifest);
     `;
 
-    expect(forbiddenReferencesIn(source, path.join(packageRoot, 'src/mutation.ts'))).toEqual([
-      'src/mutation.ts:2:bootKernelPlugins',
-      'src/mutation.ts:3:toposKernel',
+    const mutationFile = path.join('src', 'mutation.ts');
+    expect(forbiddenReferencesIn(source, path.join(packageRoot, mutationFile))).toEqual([
+      `${mutationFile}:2:bootKernelPlugins`,
+      `${mutationFile}:3:toposKernel`,
     ]);
   });
 });

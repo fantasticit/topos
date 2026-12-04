@@ -421,7 +421,7 @@ describe('核心工具收据的现场导出', () => {
           internalExtra: 'unregistered-canary',
         },
       ],
-    } as SessionEvent;
+    } as const;
     const exported = redactSessionEvent(5, event, redactor);
     const serialized = JSON.stringify(exported.value);
     expect(serialized).not.toContain(FAKE_CREDENTIAL);
