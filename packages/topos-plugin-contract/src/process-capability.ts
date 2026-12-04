@@ -1,5 +1,6 @@
 import {
   PluginManifestError,
+  type PluginProtocolVersion,
   type ProcessCapabilityRequestV1,
   type ProcessCwdKindV1,
   type ProcessExecutableRequestV1,
@@ -11,7 +12,24 @@ import {
 
 const REQUEST_KEYS = ['id', 'version', 'requestId', 'executables'] as const;
 const PACKAGED_KEYS = ['id', 'source', 'path', 'sha256', 'permissions'] as const;
-const SYSTEM_KEYS = ['id', 'source', 'commandNames', 'userSelected', 'permissions'] as const;
+const SYSTEM_KEYS = [
+  'id',
+  'source',
+  'commandNames',
+  'userSelected',
+  'binding',
+  'permissions',
+] as const;
+const BINDINGS = ['content', 'entry'] as const;
+
+/**
+ * system 程序声明授权绑定方式（`binding`）引入的最低协议次版本。1.16、1.17 已被并行的未合并
+ * 分支占用，这里取 1.18；与那些分支协调，后合者顺延。
+ */
+export const PROCESS_ENTRY_BINDING_MIN_PROTOCOL: PluginProtocolVersion = Object.freeze({
+  major: 1,
+  minor: 18,
+});
 const PERMISSION_KEYS = [
   'pty',
   'args',
@@ -213,6 +231,9 @@ function executableOf(value: unknown, name: string): ProcessExecutableRequestV1 
       source: 'system',
       commandNames,
       ...(raw.userSelected === true ? { userSelected: true as const } : {}),
+      ...(raw.binding === undefined
+        ? {}
+        : { binding: memberOf(raw.binding, BINDINGS, `${name}.binding`) }),
       permissions: parseProcessPermissionsV1(raw.permissions, `${name}.permissions`),
     });
   }
@@ -240,6 +261,26 @@ function requestOf(value: unknown, index: number): ProcessCapabilityRequestV1 {
     requestId: textOf(raw.requestId, `${name}.requestId`),
     executables,
   });
+}
+
+/** 用了 `binding` 却声称低于引入版本的清单当场报错（旧宿主读到新键会按未知字段拒收）。 */
+export function assertProcessBindingProtocol(
+  protocol: PluginProtocolVersion,
+  requests: readonly ProcessCapabilityRequestV1[],
+): void {
+  const floor = PROCESS_ENTRY_BINDING_MIN_PROTOCOL;
+  const used = requests.some((request) =>
+    request.executables.some((item) => item.source === 'system' && item.binding !== undefined),
+  );
+  if (
+    used &&
+    (protocol.major < floor.major ||
+      (protocol.major === floor.major && protocol.minor < floor.minor))
+  ) {
+    fail(
+      `toposPlugin.runtime.nativeCapabilities 的 binding 需要 toposPlugin.protocol 至少为 ${String(floor.major)}.${String(floor.minor)}。`,
+    );
+  }
 }
 
 export function parseProcessCapabilityRequests(
