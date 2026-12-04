@@ -33,6 +33,9 @@
   min-height: 0;
   overflow: hidden;
 }
+.dialog :global(.ant-modal-footer) > footer {
+  flex-wrap: wrap;
+}
 .metadata {
   flex: none;
   margin: 0 0 16px;

@@ -98,6 +98,7 @@ describe('在线更新真实下载与恢复', () => {
     const ready = await service.settled();
     expect(ready.phase).toBe('ready');
     expect(await readFile(ready.path!)).toEqual(bytes);
+    expect(ready.sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
     expect(ready.received).toBe(bytes.length);
     expect(requests).toHaveLength(3);
     expect(await readdir(directory)).toHaveLength(1);
@@ -153,7 +154,7 @@ it.each([
   expect(state.errorCode).toBe(code);
   expect(state.releasePage).toBe('https://github.com/a/b/releases');
 });
-it('托盘重复检查保留已验证下载，不再次请求发行源', async () => {
+it('重复检查保留下载，安装失效后显式复查重新取得候选', async () => {
   const { service, requests } = await fixture();
   service.check(false);
   await service.settled();
@@ -161,6 +162,11 @@ it('托盘重复检查保留已验证下载，不再次请求发行源', async (
   const ready = await service.settled();
   expect(service.check(false)).toEqual(ready);
   expect(requests).toHaveLength(3);
+  service.check(false, false, true);
+  const retry = await service.settled();
+  expect(retry.phase).toBe('available');
+  expect(retry.path).toBeUndefined();
+  expect(requests).toHaveLength(4);
 });
 
 it('独立公开发行仓库接管检查和发布页，源码地址保持独立', async () => {

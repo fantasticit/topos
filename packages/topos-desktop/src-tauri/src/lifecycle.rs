@@ -12,7 +12,7 @@ pub(super) fn request_exit(app: AppHandle, restart: bool) {
   tauri::async_runtime::spawn(async move {
     // 位置元数据尽力写入；服务失联不能使退出检查无限等待。
     let _ = tokio::time::timeout(std::time::Duration::from_secs(2), super::content_placement::flush(&app)).await;
-    if let Err(message) = guarded_exit(&app, restart, false, false).await {
+    if let Err(message) = guarded_exit(&app, restart, false, false, None).await {
       let _ = app.emit("desktop-lifecycle-blocked", &message);
       super::show_main_window(app.clone());
       let state = control_call(&app, "desktop.lifecycle.inspect", json!({})).await.ok();
@@ -30,7 +30,7 @@ pub(super) fn request_exit(app: AppHandle, restart: bool) {
           .blocking_show()
       }).await.unwrap_or(false);
       if chosen && discard {
-        if let Err(message) = guarded_exit(&app, restart, true, false).await {
+        if let Err(message) = guarded_exit(&app, restart, true, false, None).await {
           // 二次检查可能发现刚开始的任务；不复用用户对草稿的同意去结束任务。
           let dialog_app = app.clone();
           let _ = tauri::async_runtime::spawn_blocking(move || {
@@ -46,10 +46,42 @@ pub(super) fn request_exit(app: AppHandle, restart: bool) {
   });
 }
 
-pub(super) async fn install_update(app: &AppHandle) -> Result<(), String> {
+pub(super) async fn install_update(app: &AppHandle, package: Option<Value>) -> Result<(), String> {
   if CHECKING.swap(true, Ordering::SeqCst) { return Err("另一退出检查正在进行，请稍后重试。".into()); }
-  let result = guarded_exit(app, true, false, true).await;
+  let result = match package {
+    Some(state) => install_package(app, state).await,
+    None => guarded_exit(app, true, false, true, None).await,
+  };
   CHECKING.store(false, Ordering::SeqCst);
+  result
+}
+
+async fn install_package(app: &AppHandle, mut state: Value) -> Result<(), String> {
+  state["phase"] = json!("installing");
+  state["error"] = Value::Null;
+  super::online_update::set(app, state.clone());
+  let identifier = app.config().identifier.clone();
+  let source = state.clone();
+  let prepared = tauri::async_runtime::spawn_blocking(move || super::package_update::prepare(&source, &identifier))
+    .await.map_err(|_| "无法准备更新，请重新检查。")?;
+  let prepared = match prepared {
+    Ok(prepared) => prepared,
+    Err(error) => {
+      if error.kind() == std::io::ErrorKind::InvalidData {
+        state["path"] = Value::Null;
+        state["sha256"] = Value::Null;
+      } else {
+        state["phase"] = json!("ready");
+      }
+      super::online_update::set(app, state);
+      return Err(error.to_string());
+    }
+  };
+  let result = guarded_exit(app, true, false, false, Some(prepared)).await;
+  if result.is_err() {
+    state["phase"] = json!("ready");
+    super::online_update::set(app, state);
+  }
   result
 }
 
@@ -59,7 +91,7 @@ fn only_drafts(state: &Value) -> bool {
   })
 }
 
-async fn guarded_exit(app: &AppHandle, restart: bool, discard_drafts: bool, update: bool) -> Result<(), String> {
+async fn guarded_exit(app: &AppHandle, restart: bool, discard_drafts: bool, update: bool, package: Option<super::package_update::Prepared>) -> Result<(), String> {
   let session = super::session_of(app).ok_or("后台连接不可用，请恢复连接后重试。")?;
   let mut request = format!("ws://127.0.0.1:{}/control", session.port)
     .into_client_request().map_err(|_| "无法建立退出检查通道。")?;
@@ -96,13 +128,19 @@ async fn guarded_exit(app: &AppHandle, restart: bool, discard_drafts: bool, upda
       if let Some(state) = app.try_state::<super::Daemon>() { state.quit.cancel(); }
       return Err("后台服务交接未完成，应用已保留。请重新连接后重试。".into());
     }
-    if update {
-      recover_failed_install(super::online_update::install_staged(app), || {
-        if let Some(state) = app.try_state::<super::Daemon>() { state.quit.cancel(); }
-        super::reopen_in_place(app);
-      })?;
-    }
-    if restart { app.restart(); } else { app.exit(0); }
+    let package_handoff = package.is_some();
+    let install = if let Some(package) = package {
+      package.handoff()
+    } else if update {
+      super::online_update::install_staged(app)
+    } else {
+      Ok(())
+    };
+    recover_failed_install(install, || {
+      if let Some(state) = app.try_state::<super::Daemon>() { state.quit.cancel(); }
+      super::reopen_in_place(app);
+    })?;
+    if restart && !package_handoff { app.restart(); } else { app.exit(0); }
   } else {
     super::begin_verified_quit(app);
     let _ = tokio::time::timeout(std::time::Duration::from_secs(30), socket.next()).await;

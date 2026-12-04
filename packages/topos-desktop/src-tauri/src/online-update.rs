@@ -73,11 +73,12 @@ fn snapshot(app: &AppHandle) -> Value {
   value["includePrerelease"] = json!(service.beta.load(Ordering::SeqCst));
   value["automatic"] = json!(service.automatic.load(Ordering::SeqCst));
   value["dismissedVersion"] = json!(*service.dismissed.lock().unwrap());
+  value["canInstall"] = json!(can_install(&value));
   value["automaticSupported"] = json!(automatic_supported(app));
   value["idleSupported"] = json!(cfg!(any(target_os = "macos", target_os = "windows")));
   value
 }
-fn set(app: &AppHandle, value: Value) {
+pub(super) fn set(app: &AppHandle, value: Value) {
   *app.state::<OnlineUpdate>().state.lock().unwrap() = value;
 }
 fn protected_phase(state: &Value) -> bool {
@@ -92,9 +93,6 @@ fn apply_failure(state: &mut Value, reason: String, installing: bool) {
     state["phase"] = json!("failed");
   }
   state["error"] = json!(reason);
-}
-fn failure(app: &AppHandle, reason: String) {
-  app.state::<OnlineUpdate>().record_failure(reason, false);
 }
 fn signed_failure(app: &AppHandle, error: &tauri_plugin_updater::Error) -> String {
   let (code, reason) = source::updater_failure(error);
@@ -135,29 +133,33 @@ async fn check_signed(app: &AppHandle, mut state: Value, endpoint: String, expec
 }
 async fn check(app: &AppHandle) -> Result<(), String> {
   let service = app.state::<OnlineUpdate>();
+  let retry = snapshot(app)["phase"] == "failed";
   if !service.prepare_check() { return Ok(()); }
+  let windows_portable = super::package_update::windows_portable();
   let beta = service.beta.load(Ordering::SeqCst);
   let brand: Value = serde_json::from_str(include_str!("../../../../distribution/topos-brand.json"))
     .map_err(|_| "发行配置无法读取，请联系管理员。")?;
   let pubkey = app.config().plugins.0.get("updater").and_then(|v| v.get("pubkey"))
     .and_then(Value::as_str).unwrap_or("");
   // 独立签名端点不依赖源码仓库公开，也不先请求源码仓库的发行 API。
-  if !pubkey.is_empty() && brand["updateEndpoint"].as_str().is_some() {
+  if !windows_portable && !pubkey.is_empty() && brand["updateEndpoint"].as_str().is_some() {
     let repository = brand["releaseRepository"].as_str().or_else(|| brand["repositoryUrl"].as_str()).unwrap_or("");
     let state = json!({"releasePage":format!("{}/releases", repository.trim_end_matches('/'))});
     return check_signed(app, state, source::endpoint(&brand, beta, None)?, None).await;
   }
-  super::lifecycle::control_call(app, "release-update.check", json!({"includePrerelease":beta})).await?;
+  super::lifecycle::control_call(app, "release-update.check", json!({
+    "includePrerelease":beta, "windowsPortable":windows_portable, "retry":retry
+  })).await?;
   loop {
     tokio::time::sleep(Duration::from_millis(250)).await;
     let mut state = super::lifecycle::control_call(app, "release-update.read", json!({})).await?;
     if state["phase"] == "checking" { continue; }
-    if state["candidate"]["hasUpdater"] == true && !pubkey.is_empty() {
+    if !windows_portable && state["candidate"]["hasUpdater"] == true && !pubkey.is_empty() {
       let endpoint = source::endpoint(&brand, beta, state["candidate"]["tag"].as_str())?;
       let expected = state["candidate"]["version"].as_str().map(str::to_string);
       return check_signed(app, state, endpoint, expected.as_deref()).await;
     }
-    if state["updaterPublished"] == true && !pubkey.is_empty() { state["route"] = json!("signed"); }
+    if !windows_portable && state["updaterPublished"] == true && !pubkey.is_empty() { state["route"] = json!("signed"); }
     set(app, state);
     return Ok(());
   }
@@ -246,9 +248,13 @@ pub async fn command(
   if action == "read" {
     let current = snapshot(&app);
     if current["route"] != "signed" && matches!(current["phase"].as_str(), Some("downloading")) {
-      match super::lifecycle::control_call(&app, "release-update.read", json!({})).await {
-        Ok(state) => set(&app, state),
-        Err(e) => failure(&app, e),
+      let reply = super::lifecycle::control_call(&app, "release-update.read", json!({})).await;
+      let mut current = service.state.lock().unwrap();
+      if current["phase"] == "downloading" && current["route"] != "signed" {
+        match reply {
+          Ok(state) => *current = state,
+          Err(error) => apply_failure(&mut current, error, false),
+        }
       }
     }
     return Ok(snapshot(&app));
@@ -271,8 +277,14 @@ pub async fn command(
       })
     }
     "auto" => automatic_check(&app).await,
-    "install" if snapshot(&app)["phase"] == "ready" && snapshot(&app)["route"] == "signed" => {
-      super::lifecycle::install_update(&app).await
+    "install" => {
+      let state = snapshot(&app);
+      if can_install(&state) {
+        let package = (state["route"] != "signed").then_some(state);
+        super::lifecycle::install_update(&app, package).await
+      } else {
+        Err("当前更新无法直接安装，请打开下载目录或重新检查。".into())
+      }
     }
     _ => Err("当前更新状态不支持此操作，请重新检查更新。".into()),
   };
@@ -306,6 +318,11 @@ pub fn install_staged(app: &AppHandle) -> Result<(), String> {
   result
 }
 pub fn start(app: AppHandle) {
+  if let Some(message) = super::package_update::restart_result() {
+    use tauri_plugin_dialog::DialogExt;
+    set(&app, json!({"phase":"failed","error":message}));
+    app.dialog().message(message).title("更新未完成").show(|_| {});
+  }
   if let Some(path) = preferences_path(&app) {
     if let Ok(raw) = std::fs::read_to_string(path) {
       if let Ok(value) = serde_json::from_str::<Value>(&raw) {
@@ -319,6 +336,7 @@ fn automatic_supported(app: &AppHandle) -> bool {
   let pubkey = app.config().plugins.0.get("updater").and_then(|v| v.get("pubkey"))
     .and_then(Value::as_str).unwrap_or("");
   automatic_source(!cfg!(debug_assertions), cfg!(any(target_os = "macos", target_os = "windows")), pubkey, &brand)
+    && !super::package_update::windows_portable()
 }
 fn automatic_source(release: bool, platform: bool, pubkey: &str, brand: &Value) -> bool {
   release && platform && !pubkey.trim().is_empty() &&
@@ -327,6 +345,9 @@ fn automatic_source(release: bool, platform: bool, pubkey: &str, brand: &Value) 
 }
 fn staged(state: &Value) -> bool {
   state["phase"] == "ready" && state["route"] == "signed"
+}
+fn can_install(state: &Value) -> bool {
+  staged(state) || super::package_update::installable(state)
 }
 pub fn install_on_exit(app: &AppHandle) -> bool { staged(&snapshot(app)) }
 fn automatic_download(enabled: bool, state: &Value) -> bool {
