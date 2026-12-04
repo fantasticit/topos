@@ -161,7 +161,7 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
           onChange: setTab,
         }}
         actions={
-          <div className={styles.actions}>
+          <>
             <ActionButton
               emphasis="secondary"
               icon={<UploadSimple size={16} />}
@@ -225,16 +225,6 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                 添加插件 <CaretDown size={14} />
               </ActionButton>
             </AnchoredMenu>
-          </div>
-        }
-        scopeActions={
-          <>
-            <Select
-              aria-label="安装范围"
-              value="global"
-              options={[{ value: 'global', label: '当前电脑 / 全局' }]}
-              suffixIcon={<CaretDown size={13} />}
-            />
           </>
         }
         tabActions={

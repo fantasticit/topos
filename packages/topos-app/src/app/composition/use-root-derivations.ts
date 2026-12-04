@@ -17,6 +17,7 @@ import {
   type PluginCatalogRow,
 } from '@/features/capabilities/data/index.js';
 import { usePluginNav } from '@/app/bootstrap/use-plugin-nav.js';
+import { usePluginConfigCrumb } from './use-plugin-config-crumb.js';
 import { useAppearanceReady, useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { titledSessions } from '@/features/conversation/model/index.js';
 import { createConversationService } from '@/features/conversation/data/index.js';
@@ -58,34 +59,37 @@ export function useAppearanceFailure(dispatch: (action: LiveAction) => void) {
 export function useRootVisuals(
   preferenceService: Parameters<typeof useAppearanceReady>[0],
   state: Parameters<typeof useAppearanceReady>[1],
-  dispatch: Parameters<typeof useAppearanceReady>[2],
+  dispatch: Parameters<typeof usePluginConfigCrumb>[3],
   live: Parameters<typeof usePluginNav>[0] & {
+    readonly capabilities: Parameters<typeof usePluginConfigCrumb>[2];
     readonly connected: boolean;
     readonly sessions: Parameters<typeof titledSessions>[0];
     readonly transcripts: Parameters<typeof titledSessions>[1];
   },
   onError: Parameters<typeof useAppearanceReady>[3],
 ) {
+  const configCrumb = usePluginConfigCrumb(state, live.pluginCatalog, live.capabilities, dispatch);
   const ready = useAppearanceReady(preferenceService, state, dispatch, onError);
   const { wallpaper, surface } = useWorkspaceAppearance(state, dispatch);
   const pluginNav = usePluginNav(live, state, ready);
-  const pluginRoute = useMemo(
-    () => ({
+  const pluginRoute = useMemo(() => {
+    const activeSurface = live.pluginCatalog
+      .flatMap((plugin) => plugin.surfaces)
+      .find((surface) => surface.id === state.route);
+    return {
       title: pluginNav.find((item) => item.id === state.route)?.title,
-      headingOwner: live.pluginCatalog
-        .flatMap((plugin) => plugin.surfaces)
-        .find((surface) => surface.id === state.route)?.headingOwner,
-      layout: live.pluginCatalog
-        .flatMap((plugin) => plugin.surfaces)
-        .find((surface) => surface.id === state.route)?.layout,
-    }),
-    [live.pluginCatalog, pluginNav, state.route],
-  );
+      headingOwner: activeSurface?.headingOwner,
+      layout: activeSurface?.layout,
+      catalogPage:
+        configCrumb === undefined &&
+        (state.route === 'plugins' || activeSurface?.collectionPlacement === 'resources'),
+    };
+  }, [configCrumb, live.pluginCatalog, pluginNav, state.route]);
   const sessions = titledSessions(
     live.connected ? live.sessions : state.sessions,
     live.transcripts,
   );
-  return { wallpaper, surface, pluginNav, pluginRoute, sessions };
+  return { wallpaper, surface, pluginNav, pluginRoute, sessions, configCrumb };
 }
 
 /**

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>技能目录范围选择初稿</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 24px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 14px/1.4 "Microsoft YaHei UI", system-ui, sans-serif; }
+      main { display: flex; gap: 16px; }
+      h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+      section { position: relative; width: 260px; height: 358px; padding: 16px; border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); }
+      .narrow { width: 130px; }
+      .toolbar, .actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .actions { justify-items: end; }
+      .range, .tabs { display: flex; align-items: center; gap: 6px; }
+      .range { min-width: 0; max-width: 100%; }
+      .segments { justify-self: start; padding: 4px 8px; border-radius: var(--radius-pill); background: hsl(var(--foreground) / 0.055); }
+      .segments strong { margin-left: 4px; }
+      input, button { min-width: 0; height: 32px; padding-inline: 8px; color: inherit; background: transparent; border: 1px solid var(--border-subtle); font: inherit; border-radius: var(--radius-pill); }
+      .range button { border-radius: var(--radius-control); }
+      .range button:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      .range button:last-child { flex: 0 0 auto; }
+      .tabs { height: 37px; margin-top: 8px; border-bottom: 1px solid var(--border-subtle); }
+      .tabs span:first-child { display: flex; align-items: center; height: 100%; border-bottom: 2px solid currentColor; }
+      .dropdown { position: absolute; z-index: 1; top: 132px; right: 16px; width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 4px; list-style: none; border-radius: var(--radius-control); background: hsl(var(--card)); box-shadow: 0 4px 14px hsl(var(--foreground) / .18); }
+      .dropdown li { padding: 6px 9px; overflow-wrap: anywhere; }
+      .dropdown [aria-current] { font-weight: 600; background: hsl(var(--foreground) / .09); border-radius: var(--radius-control); }
+      .dropdown .keyboard-focus { outline: 1px solid currentColor; outline-offset: -1px; border-radius: var(--radius-control); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <article>
+        <h2>260 px · 展开工作区</h2>
+        <section>
+          <div class="toolbar">
+            <div class="segments">插件 <strong>技能</strong></div>
+            <input aria-label="搜索技能" placeholder="搜索技能" />
+            <div class="actions">
+              <div class="range"><button>当前电脑 / 当前工作区</button><button>跨地区…</button></div>
+              <button>导入技能</button>
+            </div>
+          </div>
+          <div class="tabs"><span>公开技能</span><span>本地技能</span></div>
+          <ul class="dropdown">
+            <li aria-current="true">跨地区项目实施协调小组甲</li>
+            <li class="keyboard-focus">跨地区项目实施协调小组乙</li>
+          </ul>
+        </section>
+      </article>
+      <article>
+        <h2>130 px · 选项换行</h2>
+        <section class="narrow">
+          <div class="toolbar">
+            <div class="segments">插件 <strong>技能</strong></div>
+            <input aria-label="搜索技能" placeholder="搜索技能" />
+            <div class="actions">
+              <div class="range"><button>当前电脑 / 当前工作区</button><button>甲</button></div>
+              <button>导入技能</button>
+            </div>
+          </div>
+          <div class="tabs"><span>公开技能</span></div>
+          <ul class="dropdown">
+            <li aria-current="true">跨地区项目实施协调小组甲</li>
+            <li class="keyboard-focus">跨地区项目实施协调小组乙</li>
+          </ul>
+        </section>
+      </article>
+    </main>
+  </body>
+</html>

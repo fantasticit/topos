@@ -3,7 +3,6 @@ import { ShellNavigationTools } from '@/app/shell/ShellNavigationTools.js';
 import { WorkspacePreferences } from './WorkspacePreferences.js';
 import { useGuardedAppDispatch, useGuardedWorkspaceCommands } from './use-guarded-navigation.js';
 import { WorkspaceHeader, identityProps } from './WorkspaceHeader.js';
-import { usePluginConfigCrumb } from './use-plugin-config-crumb.js';
 import { useRouteFallback } from './use-route-fallback.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
@@ -165,8 +164,7 @@ export function AppWorkspace(props: AppProps) {
    */
   const appearanceFailed = useAppearanceFailure(dispatchLive);
   useRouteFallback(state.route, live.pluginCatalog, live.bootstrapped, dispatch);
-  const configCrumb = usePluginConfigCrumb(state, live.pluginCatalog, live.capabilities, dispatch);
-  const { wallpaper, surface, pluginNav, pluginRoute, sessions } = useRootVisuals(
+  const { wallpaper, surface, pluginNav, pluginRoute, sessions, configCrumb } = useRootVisuals(
     preferenceService,
     state,
     dispatch,
@@ -487,7 +485,8 @@ export function AppWorkspace(props: AppProps) {
                 conversationReady={
                   !bridge || (live.readySessions.has(state.currentSessionId ?? '') && historyReady)
                 }
-                {...(pluginRoute.layout === undefined ? {} : { routeLayout: pluginRoute.layout })}
+                routeLayout={pluginRoute.layout}
+                catalogPage={pluginRoute.catalogPage}
                 queuedItems={queue?.items ?? []}
                 onAnswer={handleAnswer}
                 sendShortcut={state.composerSendShortcut}
