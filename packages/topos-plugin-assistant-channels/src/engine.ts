@@ -8,6 +8,7 @@ import {
 } from './engine-state.js';
 import { settleAnswer } from './remote-answer.js';
 import { randomUUID } from 'node:crypto';
+import { createBackgroundLifecycle } from '@topos/plugin-node-api';
 import { setTimeout as delay } from 'node:timers/promises';
 import { acceptMessage, type InboundMessage } from './inbox.js';
 import { ConnectorAuthenticationError, DeliveryError, deliveryAfterError } from './outbox.js';
@@ -32,6 +33,7 @@ import type {
 } from './types.js';
 
 export class ConnectorEngine {
+  readonly lifecycle = createBackgroundLifecycle();
   /** 摘要队列在发送前重读策略；缺校验器时保持不可发送。 */
   summaryAllowed?: (delivery: import('./types.js').Delivery) => Promise<boolean>;
   private controller = new AbortController();
@@ -90,6 +92,12 @@ export class ConnectorEngine {
   }
 
   async ingest(connectionId: string, messages: InboundMessage[], cursor: string): Promise<void> {
+    if (!this.lifecycle.frozen) {
+      await this.lifecycle.run(() => this.ingestBatch(connectionId, messages, cursor));
+    }
+  }
+
+  private async ingestBatch(connectionId: string, messages: InboundMessage[], cursor: string) {
     const contexts: { id: string; context: string }[] = [];
     await this.store.update((state) => {
       const connection = state.connections.find((one) => one.id === connectionId);
@@ -200,6 +208,12 @@ export class ConnectorEngine {
   }
 
   async drain(): Promise<void> {
+    if (!this.lifecycle.frozen) {
+      await this.lifecycle.run(() => this.drainPending());
+    }
+  }
+
+  private async drainPending(): Promise<void> {
     await this.routeAnswers();
     const state = await this.store.read();
     const bindings = new Set(
@@ -334,6 +348,12 @@ export class ConnectorEngine {
   }
 
   async flush(): Promise<void> {
+    if (!this.lifecycle.frozen) {
+      await this.lifecycle.run(() => this.flushPending());
+    }
+  }
+
+  private async flushPending(): Promise<void> {
     const state = await this.store.read();
     for (const delivery of state.deliveries) {
       if (

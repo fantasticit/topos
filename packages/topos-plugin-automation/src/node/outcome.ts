@@ -26,7 +26,9 @@ export interface RunOutcomeWatcher {
   forget(sessionId: string): void;
 
   readonly pending: number;
+  readonly writing: boolean;
   stop(): void;
+  waitForWrites(): Promise<void>;
 }
 
 const SUCCEEDED_DETAIL = '本次执行已完成。';
@@ -54,6 +56,7 @@ function expiredNotice(sessionId: string, ttlMs: number): Error {
 
 export function startRunOutcomeWatcher(options: RunOutcomeWatcherOptions): RunOutcomeWatcher {
   const watched = new Map<string, Watched>();
+  const writes = new Set<Promise<unknown>>();
   const now = options.now ?? Date.now;
   const ttlMs = options.ttlMs ?? DEFAULT_OUTCOME_TTL_MS;
   const report = (error: unknown): void => options.onError?.(error);
@@ -77,7 +80,13 @@ export function startRunOutcomeWatcher(options: RunOutcomeWatcherOptions): RunOu
       detail: reason === undefined ? SUCCEEDED_DETAIL : failedDetail(reason),
     };
 
-    void Promise.resolve(options.store.appendRun(input)).catch(report);
+    const write = Promise.resolve()
+      .then(() => options.store.appendRun(input))
+      .catch(report)
+      .finally(() => {
+        writes.delete(write);
+      });
+    writes.add(write);
   };
 
   const stopSubscription = options.subscribe((envelope) => {
@@ -115,9 +124,15 @@ export function startRunOutcomeWatcher(options: RunOutcomeWatcherOptions): RunOu
     get pending() {
       return watched.size;
     },
+    get writing() {
+      return writes.size > 0;
+    },
     stop: () => {
       stopSubscription();
       watched.clear();
+    },
+    waitForWrites: async () => {
+      await Promise.allSettled(writes);
     },
   };
 }

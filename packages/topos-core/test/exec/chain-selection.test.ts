@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { selectSandbox } from '@/composition/sandbox';
@@ -7,21 +8,19 @@ import { resolveWindowsConfineLauncher } from '@/node';
 import { fakeProbePort, notEnforced, runnerFailure } from './probe-support';
 import { stubBackend, stubHost } from './support';
 
-const policy: SandboxPolicy = { mode: 'read-only', workspaceRoot: '/ws' };
+const workspaceRoot = path.resolve(path.sep, 'ws');
+const policy: SandboxPolicy = { mode: 'read-only', workspaceRoot };
 const LAUNCHER = 'C:\\Program Files\\Topos\\node.exe';
 
 /**
- * 注意：`assertConfinedPolicy` 用的是**宿主的**路径语义（`node:path` 在 macOS 上就是
- * POSIX 版），因此在本机跑不了 `C:\ws` 形态的工作区根。真正的 Windows 路径形态在
- * `windows-acl.test.ts` 里直接对后端断言，那条路不经过接缝的根校验。
- * 这里的临时区因此也用 POSIX 形态——本组用例要钉的是**选链与 fail-closed**，不是路径方言。
+ * 组合根使用测试进程的路径规则校验根目录，选链使用替身主机的平台字段。
  */
 const RUNNER = 'runner.js';
 /** 启动器是 `[node, runner.js]`——**两项都得在**，只验第一项等于只验「有没有 node」。 */
 const windowsHost = (executable: boolean) =>
   stubHost({
     platform: 'win32',
-    tempDirs: ['/win-temp'],
+    tempDirs: [path.resolve(path.sep, 'win-temp')],
     isExecutable: (file: string) => executable && (file === LAUNCHER || file === RUNNER),
   });
 
@@ -42,7 +41,7 @@ describe('composition/sandbox · 按平台组链', () => {
 
     const confined = sandbox.confine(['git.exe', 'status'], {
       mode: 'workspace-write',
-      workspaceRoot: '/ws',
+      workspaceRoot,
     });
 
     expect(confined.backend).toBe('windows-acl');

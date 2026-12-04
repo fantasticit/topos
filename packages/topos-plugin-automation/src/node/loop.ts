@@ -177,6 +177,7 @@ export type ScheduleTimerSeam = (fn: () => void, intervalMs: number) => () => vo
 export const AUTOMATION_SCHEDULE_TICK_MS = 30_000;
 
 export interface ScheduleLoopOptions {
+  readonly paused?: () => boolean;
   readonly store: ScheduleLoopStore;
   /** 墙钟。**注入**，本模块一个字节的当前时间都不自己取。 */
   readonly now: () => number;
@@ -219,6 +220,7 @@ export interface ScheduleLoopOptions {
 export const DEFAULT_QUIESCE_TIMEOUT_MS = 5_000;
 
 export interface ScheduleLoopController {
+  readonly busy: boolean;
   /** 手动推一拍并等它跑完。定时器走的是同一条路。 */
   tick(): Promise<void>;
   /** 停表。可以重复调用。 */
@@ -395,6 +397,7 @@ async function disableExhausted(options: ScheduleLoopOptions, taskId: string): P
 
 /** 还没落地的那些：登记进去，收场时等它们。 */
 interface InFlightBook {
+  readonly busy: boolean;
   track(work: Promise<unknown>): void;
   quiesce(timeoutMs?: number): Promise<void>;
 }
@@ -408,6 +411,9 @@ interface InFlightBook {
 function createInFlightBook(report: (error: unknown) => void): InFlightBook {
   const inFlight = new Set<Promise<void>>();
   return {
+    get busy() {
+      return inFlight.size > 0;
+    },
     track: (work) => {
       const tracked: Promise<void> = Promise.resolve(work).then(
         () => {
@@ -557,7 +563,7 @@ export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopCon
   };
 
   /** 还没落地的那些：正在跑的那一轮，以及已经交出去的每一条 dispatch 链。 */
-  const { track, quiesce } = createInFlightBook(report);
+  const inFlight = createInFlightBook(report);
   const reportBroken = createBrokenReporter(report);
   const reportSwitch = createSwitchReporter(report);
 
@@ -603,7 +609,7 @@ export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopCon
           epochMs: options.now(),
           timeZone: task.timeZone,
         });
-        await stepTask(options, task, decision, track);
+        await stepTask(options, task, decision, inFlight.track);
         if (decision.exhausted) {
           /*
            * 此后不会再有任何窗口（单次任务跑完、或过了生效区间末端）。
@@ -626,7 +632,7 @@ export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopCon
   };
 
   const tick = async (): Promise<void> => {
-    if (state.stopped || state.running) {
+    if (state.stopped || state.running || options.paused?.()) {
       // 上一拍还没跑完：整拍跳过，**且不报数**（文件头第二条）。
       return;
     }
@@ -651,12 +657,17 @@ export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopCon
 
   const stopTimer = schedule(() => {
     // 这一拍本身也进"还没落地"的账：收场时先等它跑完，再往下走。
-    track(tick());
+    if (!options.paused?.()) {
+      inFlight.track(tick());
+    }
   }, options.tickIntervalMs ?? AUTOMATION_SCHEDULE_TICK_MS);
 
   return {
+    get busy() {
+      return state.running || inFlight.busy;
+    },
     tick,
-    quiesce,
+    quiesce: inFlight.quiesce,
     stop: () => {
       if (state.stopped) {
         return;

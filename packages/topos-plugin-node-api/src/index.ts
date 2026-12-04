@@ -625,6 +625,6 @@ export function backgroundServiceContribution(
 export * from './preview-provider.js';
 export * from './storage-maintenance.js';
 
-export type { BackgroundLifecycleParticipant } from './background-lifecycle.js';
+export * from './background-lifecycle.js';
 
 export * from './network.js';

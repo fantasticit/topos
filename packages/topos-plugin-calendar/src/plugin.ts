@@ -39,7 +39,7 @@ const controls = controlContribution(
 
 const background = backgroundServiceContribution(async (context) => {
   const owner = ownerOf(context);
-  startCalendarSync(owner.process, {
+  const lifecycle = startCalendarSync(owner.process, {
     docs: owner.process.docs,
     userId: owner.userId,
     enabled: async () => true,
@@ -49,6 +49,7 @@ const background = backgroundServiceContribution(async (context) => {
     }),
   });
   return {
+    lifecycle,
     close: () => {
       stopCalendarSync(owner.process);
     },
