@@ -184,6 +184,30 @@ describe('security/ask 提问路径的降级方向与权限相反', () => {
     expect(result.output).not.toContain(REVERSIBLE);
   });
 
+  it('超时之后撤回：交给应答方的信号在等待时未中止、超时后中止', async () => {
+    let handed: AbortSignal | undefined;
+    const expire: { fire?: () => void } = {};
+    const timer: TimeoutSeam = (): Countdown => ({
+      expired: new Promise<void>((resolve) => {
+        expire.fire = resolve;
+      }),
+      cancel: () => {},
+    });
+    const tool = ask(async (_request, context) => {
+      handed = context.signal;
+      return new Promise(() => {});
+    }, timer);
+
+    const pending = tool.execute({ prompt: '?' }, NO_CONTEXT);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const abortedWhileWaiting = handed?.aborted;
+    expire.fire?.();
+    await pending;
+
+    expect(abortedWhileWaiting).toBe(false);
+    expect(handed?.aborted).toBe(true);
+  });
+
   it('缺 prompt 是不合法调用，直接回不合法而不是去问一个空问题', async () => {
     const tool = ask(async () => ({ outcome: 'answered', value: '不该被问到' }));
 

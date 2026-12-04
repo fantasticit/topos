@@ -437,7 +437,8 @@ async function attempt(
     }
     const result = await tool.execute(input, callContext);
     await recordExecution(options, approval, result);
-    if (!result.ok && callContext.signal?.aborted === true) {
+    // 失败且（本次调用被中止，或工具自报用户当场取消）记取消：不做失败分类，这一轮继续。
+    if (!result.ok && (callContext.signal?.aborted === true || result.cancelled === true)) {
       return { result, status: 'cancelled', approval };
     }
     return { result, status: statusOf(result), approval };

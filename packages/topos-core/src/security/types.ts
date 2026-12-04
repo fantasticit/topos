@@ -415,6 +415,10 @@ export interface AskResult {
   readonly choiceIds?: readonly string[] | undefined;
 }
 
+/**
+ * 提问应答通道。`signal` 中止表示发起方不再等这次应答（超时、运行中止或调用方自己撤回）：
+ * 应答方据此收回摆出去的卡片并按取消兑现；已经答过的，中止是空操作。时限由发起方定。
+ */
 export type InputResponder = (
   request: InputRequest,
   context: { readonly signal: AbortSignal | undefined },
