@@ -23,7 +23,7 @@ import {
 } from './operations.js';
 import { createRefClock } from './refs.js';
 import { createSerialQueue } from './serial-queue.js';
-import { createTabRegistry, type Tab } from './tab-registry.js';
+import { createTabRegistry, type Tab, type TabRegistry } from './tab-registry.js';
 import type { BrowserKernel, BrowserKernelOptions, TabResult, TabView } from './types.js';
 
 const DEFAULTS = {
@@ -50,6 +50,16 @@ async function tabViews(context: OperationContext, tabs: readonly Tab[]): Promis
     views.push((await viewOf(context, tab)).tab);
   }
   return views;
+}
+
+/** 把该会话的标签页交给用户；登记里没有（含浏览器没在运行）即标签页不存在。 */
+async function revealTab(registry: TabRegistry, sessionId: string, tabId: string): Promise<void> {
+  const tab = registry.get(sessionId, tabId);
+  try {
+    await tab.page.bringToFront();
+  } catch (error) {
+    throw new BrowserKernelError('BROWSER_OPEN_FAILED', detailOf(error));
+  }
 }
 
 /** 标签页登记、浏览器进程与空闲回收：三样连在一起，页面出现时分归属，浏览器不在了全部作废。 */
@@ -157,6 +167,9 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
     isRunning: lifecycle.isRunning,
     // 交给用户也算一次使用：结束后空闲时限重新起算。
     show: () => idle.track(show),
+    // 不进会话队列：接管时会话里可能正有调用在途，用户点按钮不该等它。
+    reveal: (sessionId, tabId) => idle.track(() => revealTab(registry, sessionId, tabId)),
+    hold: (work) => idle.track(work),
     open: (sessionId, url, signal) =>
       queue.run(sessionId, () => open(sessionId, url, signal), signal),
     navigate: (sessionId, tabId, url, signal) =>

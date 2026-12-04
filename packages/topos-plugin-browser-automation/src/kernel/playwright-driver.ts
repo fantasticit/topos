@@ -115,6 +115,7 @@ function wrapPage(page: Page, id: string, openerId: string | undefined): DriverP
       return perFrame.flat();
     },
     scrollBy: (deltaY) => page.evaluate((dy) => window.scrollBy(0, dy), deltaY),
+    bringToFront: () => page.bringToFront(),
     close: () => page.close(),
     onMainFrameNavigated: (listener) => {
       page.on('framenavigated', (frame) => {

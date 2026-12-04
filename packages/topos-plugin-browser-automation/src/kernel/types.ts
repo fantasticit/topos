@@ -154,6 +154,17 @@ export interface BrowserKernel {
    * 启动失败报 `BROWSER_LAUNCH_FAILED`，窗口带不到前台报 `BROWSER_OPEN_FAILED`。
    */
   show(): Promise<void>;
+  /**
+   * 把该会话的一个标签页交给用户：激活它所在的窗口并选中它（接管卡上的「打开浏览器」）。不排在
+   * 会话队列里，不过站点闸门，浏览器没在运行时不启动。标签页不属于该会话或已不在报
+   * `BROWSER_TAB_NOT_FOUND`，带不到前台报 `BROWSER_OPEN_FAILED`。
+   */
+  reveal(sessionId: string, tabId: string): Promise<void>;
+  /**
+   * 把一段与浏览器无关的等待记为在途：期间不做空闲回收，结束后空闲时限重新起算。给接管等用户
+   * 那一段用——用户正在这个浏览器里操作，内核却看不到任何调用。
+   */
+  hold<T>(work: () => Promise<T>): Promise<T>;
   /*
    * 以下按会话的调用都可以在末位带一个取消信号。信号中止时这次调用立刻以
    * `BROWSER_CANCELLED` 失败：还没轮到的不执行；已经在进行的不再做后续步骤，但已交给

@@ -133,6 +133,14 @@ export class FakePage implements DriverPage {
   async scrollBy(deltaY: number) {
     this.calls.push(`scrollBy ${deltaY}`);
   }
+  /** 设了之后带到前台失败。 */
+  bringFailure: Error | undefined;
+  async bringToFront() {
+    if (this.bringFailure !== undefined) {
+      throw this.bringFailure;
+    }
+    this.calls.push('bringToFront');
+  }
   async close() {
     this.calls.push('close');
     this.shut();

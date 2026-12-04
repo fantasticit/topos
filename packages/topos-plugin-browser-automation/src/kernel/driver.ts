@@ -63,6 +63,11 @@ export interface DriverPage {
   /** 各级框架里全部表单字段（含开放影子树里的）的事实；只用来判「页面上有没有敏感字段」。 */
   fieldFacts(timeoutMs: number): Promise<readonly FieldFacts[]>;
   scrollBy(deltaY: number): Promise<void>;
+  /**
+   * 把这个标签页交给用户：激活它所在的窗口并选中它。会抢焦点，只在用户主动要时调用（探针结论
+   * 见 `research/spike-playwright.md` 第 9 节）。
+   */
+  bringToFront(): Promise<void>;
   close(): Promise<void>;
   onMainFrameNavigated(listener: () => void): void;
   /** 各级框架（含主框架）累计的导航次数，用来发现「取快照途中有框架换了文档」。 */
