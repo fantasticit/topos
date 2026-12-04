@@ -164,6 +164,13 @@
   .ba-spin {
     animation: none;
   }
+  /*
+   * 撤销确认气泡的弹出与收起过场压到一瞬：不能直接去掉动画——组件库要等动画结束事件才把
+   * 气泡切到终态，去掉会让它停在起始的透明状态。
+   */
+  :root .ba-popconfirm {
+    animation-duration: 1ms;
+  }
 }
 
 /*
