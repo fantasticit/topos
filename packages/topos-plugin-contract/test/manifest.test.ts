@@ -293,6 +293,22 @@ describe('统一插件清单', () => {
     }
   });
 
+  it('工具审批规则访问只认 true，需要协议 1.17；低于它或写成别的值即整份拒收', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { protocol: string; declares: Record<string, unknown> };
+    };
+    source.toposPlugin.declares.toolApprovalAccess = true;
+    source.toposPlugin.protocol = '1.16';
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+    source.toposPlugin.protocol = '1.17';
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.toolApprovalAccess).toBe(true);
+    expect(parseToposPluginManifest(manifest()).declares.toolApprovalAccess).toBeUndefined();
+    for (const value of [false, 'yes', 1, []]) {
+      source.toposPlugin.declares.toolApprovalAccess = value;
+      expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+    }
+  });
+
   it('工具的会话访问标记与会话工具访问同一条协议下限：1.15 拒收，1.16 通过，不带标记不受限', () => {
     const source = JSON.parse(manifest()) as {
       toposPlugin: { protocol: string; declares: Record<string, unknown> };
