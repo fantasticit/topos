@@ -382,6 +382,7 @@
                   "requestId": "local-engines-check",
                   "executableId": "codex",
                   "source": "system",
+                  "binding": "entry",
                   "permissions": {
                     "args": {
                       "fixedPrefixes": [
@@ -425,6 +426,7 @@
                   "requestId": "local-engines-check",
                   "executableId": "claude",
                   "source": "system",
+                  "binding": "entry",
                   "permissions": {
                     "args": {
                       "fixedPrefixes": [

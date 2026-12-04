@@ -8,6 +8,7 @@ const ROOT = path.resolve(import.meta.dirname, '../../../..');
 interface Executable {
   readonly id: string;
   readonly source: string;
+  readonly binding?: string;
   readonly permissions: unknown;
 }
 
@@ -47,6 +48,8 @@ it('本机编程助手的发行进程上限与插件进程请求声明逐项一�
         requestId: request.requestId,
         executableId: executable.id,
         source: executable.source,
+        // 清单声明了授权绑定方式，发行上限必须写同一个值才放行。
+        ...(executable.binding === undefined ? {} : { binding: executable.binding }),
         permissions: executable.permissions,
       })),
     ),
