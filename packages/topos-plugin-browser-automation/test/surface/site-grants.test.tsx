@@ -1,6 +1,6 @@
 /**
  * 设置页「已授权的网站」的行为（本 change 初稿 v1 的 S6）：界面经真实的 control 读平台给的
- * 审批规则端口；只列工作区与任务范围的允许规则；点「撤销授权」先出确认气泡，确认后才以那一行
+ * 审批规则端口；只列工作区与任务范围的允许规则；点「撤销授权」先出确认对话框，确认后才以那一行
  * 的句柄撤销，成功该行消失，失败该行保留并在页面顶部提示。定位元素用数据属性与可访问名称，
  * 不断言文案。
  */
@@ -121,7 +121,7 @@ async function listed(count: number): Promise<HTMLElement[]> {
   return rows();
 }
 
-/** 点某一行的「撤销授权」并等确认气泡出现。 */
+/** 点某一行的「撤销授权」并等确认对话框出现。 */
 async function openConfirm(row: HTMLElement): Promise<void> {
   fireEvent.click(revokeButtonOf(row));
   await waitFor(() => expect(confirmButton()).not.toBeNull());
@@ -185,16 +185,21 @@ describe('已授权的网站：列表', () => {
 });
 
 describe('已授权的网站：撤销', () => {
-  it('点「撤销授权」只出确认气泡，不调 control；焦点落在取消上', async () => {
+  it('点「撤销授权」只出确认对话框，不调 control；焦点落在取消上', async () => {
     const { revoke, revokeCalls } = mount([WORKSPACE_RULE, TASK_RULE]);
     const [first] = await listed(2);
     await openConfirm(first!);
+    // 确认与取消在一个对话框里，不就地挂在行上（就地气泡会翻到上方盖住上一行）。
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.contains(confirmButton())).toBe(true);
+    expect(dialog.contains(cancelButton())).toBe(true);
+    expect(first!.contains(confirmButton())).toBe(false);
     await waitFor(() => expect(document.activeElement).toBe(cancelButton()));
     expect(revokeCalls()).toHaveLength(0);
     expect(revoke).not.toHaveBeenCalled();
   });
 
-  it('取消：气泡收起，什么都不发生，焦点还给触发按钮', async () => {
+  it('取消：对话框关掉，什么都不发生，焦点还给触发按钮', async () => {
     const { revokeCalls } = mount([WORKSPACE_RULE, TASK_RULE]);
     const [first] = await listed(2);
     await openConfirm(first!);
@@ -205,7 +210,7 @@ describe('已授权的网站：撤销', () => {
     expect(rows()).toHaveLength(2);
   });
 
-  it('Esc 等于取消：气泡收起，焦点还给触发按钮', async () => {
+  it('Esc 等于取消：对话框关掉，焦点还给触发按钮', async () => {
     const { revokeCalls } = mount([WORKSPACE_RULE, TASK_RULE]);
     const [first] = await listed(2);
     await openConfirm(first!);
@@ -239,17 +244,21 @@ describe('已授权的网站：撤销', () => {
         throw new Error('unreachable');
       },
     ],
-  ])('撤销失败（%s）：该行保留，页面顶部出带图标与重新读取的提示', async (_name, answer) => {
-    mount([WORKSPACE_RULE, TASK_RULE], answer);
-    const [first] = await listed(2);
-    await openConfirm(first!);
-    fireEvent.click(confirmButton()!);
-    await waitFor(() => expect(revokeFailed()).not.toBeNull());
-    expect(revokeFailed()!.getAttribute('role')).toBe('alert');
-    expect(revokeFailed()!.querySelector('svg')).not.toBeNull();
-    expect(rowIds()).toEqual(['handle-task', 'handle-workspace']);
-    await waitFor(() => expect(confirmButton()).toBeNull());
-  });
+  ])(
+    '撤销失败（%s）：该行保留，页面顶部出带图标与重新读取的提示，焦点还给那一行的按钮',
+    async (_name, answer) => {
+      mount([WORKSPACE_RULE, TASK_RULE], answer);
+      const [first] = await listed(2);
+      await openConfirm(first!);
+      fireEvent.click(confirmButton()!);
+      await waitFor(() => expect(revokeFailed()).not.toBeNull());
+      expect(revokeFailed()!.getAttribute('role')).toBe('alert');
+      expect(revokeFailed()!.querySelector('svg')).not.toBeNull();
+      expect(rowIds()).toEqual(['handle-task', 'handle-workspace']);
+      await waitFor(() => expect(confirmButton()).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(revokeButtonOf(rows()[0]!)));
+    },
+  );
 
   it('撤销失败后「重新读取」重新列出，提示收起；再撤一次成功', async () => {
     let attempt = 0;

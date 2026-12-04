@@ -3,8 +3,10 @@
  * 行尾「撤销授权」。全部列出，不折叠、不分页。
  *
  * - 读取：挂上时与页面「重新读取」时各问一次后端；读不到交给页面按读取失败提示，本组不出现。
- * - 撤销：点按钮只出确认气泡（焦点在「取消」，Esc 与「取消」只收起气泡并把焦点还给按钮）；
- *   在气泡里确认才以那一行的句柄调后端，在途时确定按钮进入加载态、气泡不收、不重复发起。
+ * - 撤销：点按钮只出居中的确认对话框，与「清除浏览数据」同一写法（焦点在「取消」，Esc、「取消」
+ *   与点遮罩只关掉它，收完后把焦点还给按钮）。不用就地气泡：下方放不下时气泡会翻到按钮上方、
+ *   盖住上一行，标题里的站点与露出来的那一行对不上（`design.md` §13.8）。
+ *   在对话框里确认才以那一行的句柄调后端，在途时确定按钮进入加载态、对话框不关、不重复发起。
  * - 成功：该行消失，焦点落到原位置的下一行（没有下一行就上一行）；撤完最后一行即空态，焦点落在
  *   空态那一句上。不另出成功提示。
  * - 失败：该行保留，交给页面在顶部提示；焦点还给那一行的按钮。下一次撤销开始时提示收起。
@@ -13,7 +15,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Skeleton } from 'antd';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { OwnedPopconfirm, SettingsGroup, SettingsHint, SettingsRow } from '@topos/ui/v6.js';
+import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
+import { SettingsGroup, SettingsHint, SettingsRow } from '@topos/ui/v6.js';
 import {
   SITES_LIST,
   SITES_REVOKE,
@@ -54,6 +57,8 @@ function GrantRow(props: {
   readonly revoking: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly onConfirm: () => void;
+  /** 确认框收完之后：把焦点还给这一行的按钮。 */
+  readonly onClosed: () => void;
   readonly triggerRef: (element: HTMLElement | null) => void;
 }) {
   const { grant } = props;
@@ -73,39 +78,43 @@ function GrantRow(props: {
         description={scopeLineOf(grant.scope)}
       >
         <div className="ba-below">
-          <OwnedPopconfirm
-            open={props.confirming}
-            onOpenChange={props.onOpenChange}
-            placement="bottomRight"
-            icon={null}
-            classNames={{ root: 'ba-popconfirm' }}
-            title={revokeConfirmTitleOf(grant.site)}
-            description={REVOKE_CONFIRM_BODY}
-            okText={REVOKE}
-            okButtonProps={{
-              danger: true,
-              className: 'ba-danger-confirm',
-              loading: props.revoking,
-              'aria-busy': props.revoking,
-              'data-browser-site-confirm': '',
-            }}
-            cancelButtonProps={{ 'data-browser-site-cancel': '' }}
-            destroyOnHidden
-            // 气泡挂到页面上之后才能把焦点放进去：按钮自带的自动聚焦发生在气泡挂上之前，落空。
-            afterOpenChange={(open) => {
-              if (open) {
-                document
-                  .querySelector<HTMLElement>('.ba-popconfirm [data-browser-site-cancel]')
-                  ?.focus();
-              }
-            }}
-            onConfirm={props.onConfirm}
+          <Button
+            ref={props.triggerRef}
+            data-browser-site-revoke
+            aria-describedby={siteId}
+            onClick={() => props.onOpenChange(true)}
           >
-            <Button ref={props.triggerRef} data-browser-site-revoke aria-describedby={siteId}>
-              {REVOKE}
-            </Button>
-          </OwnedPopconfirm>
+            {REVOKE}
+          </Button>
         </div>
+        <AppModal
+          open={props.confirming}
+          title={revokeConfirmTitleOf(grant.site)}
+          width={480}
+          closable={false}
+          destroyOnHidden
+          rootClassName="ba-revoke-confirm"
+          okText={REVOKE}
+          okButtonProps={{
+            danger: true,
+            className: 'ba-danger-confirm',
+            loading: props.revoking,
+            'aria-busy': props.revoking,
+            'data-browser-site-confirm': '',
+          }}
+          // `data-initial-focus` 是平台对话框认的标记：打开后焦点落在它上面。
+          cancelButtonProps={{ 'data-initial-focus': '', 'data-browser-site-cancel': '' }}
+          onOk={props.onConfirm}
+          onCancel={() => props.onOpenChange(false)}
+          // 对话框收完才还焦点：还没收完时它会把焦点拉回自己打开前的位置。
+          afterOpenChange={(open) => {
+            if (!open) {
+              props.onClosed();
+            }
+          }}
+        >
+          {REVOKE_CONFIRM_BODY}
+        </AppModal>
       </SettingsRow>
     </div>
   );
@@ -177,8 +186,8 @@ export function SiteGrants(props: {
         setRevoking(undefined);
         setConfirming(undefined);
         if (!revoked) {
+          // 该行保留；确认框收完后焦点还给那一行的按钮。
           onRevokeFailed(true);
-          triggers.current.get(grant.id)?.focus();
           return;
         }
         setGrants((current) => {
@@ -194,9 +203,6 @@ export function SiteGrants(props: {
       return;
     }
     setConfirming(open ? grant.id : undefined);
-    if (!open) {
-      triggers.current.get(grant.id)?.focus();
-    }
   };
 
   if (failed) {
@@ -225,6 +231,7 @@ export function SiteGrants(props: {
               revoking={revoking === grant.id}
               onOpenChange={(open) => openChange(grant, open)}
               onConfirm={() => revoke(grant)}
+              onClosed={() => triggers.current.get(grant.id)?.focus()}
               triggerRef={(element) => {
                 if (element === null) {
                   triggers.current.delete(grant.id);

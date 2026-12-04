@@ -145,9 +145,8 @@
   outline-offset: var(--focus-offset);
 }
 
-/* 撤销确认气泡：宽度不超过视口，长站点在标题里换行。经 portal 渲染在本页之外。 */
-.ba-popconfirm {
-  max-width: min(400px, calc(100vw - 24px));
+/* 撤销确认对话框：标题里带站点，长站点在任意字符处换行。经 portal 渲染在本页之外。 */
+.ba-revoke-confirm .ant-modal-title {
   overflow-wrap: anywhere;
 }
 
@@ -163,13 +162,6 @@
 @media (prefers-reduced-motion: reduce) {
   .ba-spin {
     animation: none;
-  }
-  /*
-   * 撤销确认气泡的弹出与收起过场压到一瞬：不能直接去掉动画——组件库要等动画结束事件才把
-   * 气泡切到终态，去掉会让它停在起始的透明状态。
-   */
-  :root .ba-popconfirm {
-    animation-duration: 1ms;
   }
 }
 
