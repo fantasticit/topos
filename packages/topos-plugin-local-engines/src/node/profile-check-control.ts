@@ -10,25 +10,59 @@ import {
   type ProcessSupervisor,
 } from '@topos/plugin-node-api';
 import { programNameOf } from '../codex-program.js';
-import { engineCheckProfiles, recordExternalCheck } from '../config.js';
+import { engineCheckProfiles, readExternalConfig, recordExternalCheck } from '../config.js';
 import {
   createEngineModelCatalog,
   listEngineModels,
   type EngineModelRow,
 } from '../engine/engine-models.js';
 import {
+  engineCheckProfile,
   EXTERNAL_ENGINE_MODEL_METHODS,
   EXTERNAL_ENGINES,
   type ExternalEngine,
 } from '../engine/engines.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
 import { prepareCodexHome, withCodexHome } from './codex-home.js';
+import { createEngineLogins, type EngineLogins, type LoginStatus } from './engine-login.js';
 import { codexHomeOf } from './data-dirs.js';
 
 export const EXTERNAL_PROFILE_CHECK_SERVICE = 'local-engines.profile-check';
 export const EXTERNAL_PROFILE_CHECK_METHOD = 'local-engines.check';
 /** 检查与列模型用的进程请求（主目录、不联网），与清单 `runtime.nativeCapabilities` 一致。 */
 export const LOCAL_ENGINES_CHECK_REQUEST = 'local-engines-check';
+/** 应用代跑登录的三个方法：开始、读进度、取消。入参 `{ id }` 是引擎检查档案的标识。 */
+export const ENGINE_LOGIN_METHODS = Object.freeze({
+  start: 'local-engines.login.start',
+  status: 'local-engines.login.status',
+  cancel: 'local-engines.login.cancel',
+});
+
+function isLoginMethod(method: string): boolean {
+  return (Object.values(ENGINE_LOGIN_METHODS) as string[]).includes(method);
+}
+
+async function engineLogin(
+  instance: ActiveProfileCheck,
+  method: string,
+  profileId: string,
+): Promise<LoginStatus> {
+  const profile = engineCheckProfiles().find((one) => one.id === profileId);
+  if (profile === undefined) {
+    throw new Error(`未知的外部 Agent 档案：${profileId}`);
+  }
+  const logins = instance.logins;
+  if (logins === undefined) {
+    throw new Error('当前宿主没有提供受监管的进程能力，无法检查外部 Agent。');
+  }
+  const executableId = executableIdOf(profile.command) as 'codex' | 'claude';
+  if (method === ENGINE_LOGIN_METHODS.start) {
+    return logins.start(executableId);
+  }
+  return method === ENGINE_LOGIN_METHODS.cancel
+    ? logins.cancel(executableId)
+    : logins.status(executableId);
+}
 
 interface ActiveProfileCheck {
   readonly context: RequiredContext;
@@ -38,6 +72,8 @@ interface ActiveProfileCheck {
   readonly lifecycle: ReturnType<typeof createBackgroundLifecycle>;
   /** 本次激活内各引擎上一次列出的模型行（暂不可用时回落用）。 */
   catalog?: ReturnType<typeof createEngineModelCatalog>;
+  /** 应用代跑的登录进程（宿主没给进程能力时缺席）。 */
+  logins?: EngineLogins | undefined;
   closed: boolean;
 }
 
@@ -209,6 +245,10 @@ export function createExternalProfileCheckContributions(
       closed: false,
     };
     if (context.processes !== undefined) {
+      instance.logins = createEngineLogins({
+        processes: context.processes,
+        environment: context.environment ?? {},
+      });
       instance.supervisor = withCodexHome(
         createExternalProfileProcessSupervisor(
           context.processes,
@@ -224,6 +264,7 @@ export function createExternalProfileCheckContributions(
         active = undefined;
       }
       instance.closed = true;
+      await instance.logins?.close();
       let disposalError: unknown;
       try {
         await instance.supervisor?.dispose();
@@ -244,7 +285,11 @@ export function createExternalProfileCheckContributions(
       },
     };
   });
-  const methods = Object.freeze([EXTERNAL_PROFILE_CHECK_METHOD, ...EXTERNAL_ENGINE_MODEL_METHODS]);
+  const methods = Object.freeze([
+    EXTERNAL_PROFILE_CHECK_METHOD,
+    ...EXTERNAL_ENGINE_MODEL_METHODS,
+    ...Object.values(ENGINE_LOGIN_METHODS),
+  ]);
   const control = controlContribution(methods, async (_context, method, params) => {
     if (!methods.includes(method)) {
       throw new Error(`不支持的外部 Agent 控制方法：${method}`);
@@ -252,6 +297,9 @@ export function createExternalProfileCheckContributions(
     const instance = active;
     if (instance === undefined || instance.closed) {
       throw new Error('外部 Agent 档案检查服务尚未启动。');
+    }
+    if (isLoginMethod(method)) {
+      return engineLogin(instance, method, requiredString(params, 'id'));
     }
     const supervisor = instance.supervisor;
     if (supervisor === undefined) {
@@ -318,6 +366,12 @@ async function engineModels(
   // 宿主入参 `{ workspaceId?, engineId }`：给了引擎标识就必须与方法所属引擎一致。
   if (engine === undefined || (engineId !== undefined && engineId !== engine.id)) {
     throw new Error(`不支持的外部 Agent 控制方法：${method}`);
+  }
+  // 撤销或未授权后不给模型行：常驻进程上的目录不经授权账本，只能看这款引擎落盘的结论。
+  const { checks } = await readExternalConfig(instance.context.runtime.docs);
+  const profileId = engineCheckProfile(engine).id;
+  if (checks.find((check) => check.profileId === profileId)?.state === 'permission-required') {
+    return { models: [] };
   }
   instance.catalog ??= createEngineModelCatalog(
     async (one) =>

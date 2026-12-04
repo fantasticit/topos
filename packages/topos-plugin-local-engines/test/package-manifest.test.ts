@@ -8,6 +8,7 @@ import type { PluginRegistrar } from '@topos/plugin-node-api';
 
 import { EXTERNAL_ENGINES } from '@/engine/engines.js';
 import { LOCAL_ENGINES_CHECK_REQUEST } from '@/node/profile-check-control.js';
+import { LOCAL_ENGINES_LOGIN_REQUEST, LOGIN_ARGS } from '@/node/engine-login.js';
 import plugin from '@/plugin.js';
 
 async function manifestText(): Promise<string> {
@@ -15,17 +16,36 @@ async function manifestText(): Promise<string> {
 }
 
 describe('本机编程助手插件清单', () => {
-  it('只声明检查这一个进程请求（执行走用户运行时的进程口，宿主不按请求核对），且只含两款本机程序', async () => {
+  it('只声明检查与登录两个进程请求（执行走用户运行时的进程口，宿主不按请求核对），各只含两款本机程序', async () => {
     const manifest = JSON.parse(await manifestText()).toposPlugin as {
       readonly runtime: {
         readonly nativeCapabilities: readonly {
           readonly requestId: string;
-          readonly executables: readonly { readonly id: string; readonly binding?: string }[];
+          readonly executables: readonly {
+            readonly id: string;
+            readonly binding?: string;
+            readonly permissions: {
+              readonly network: boolean;
+              readonly args: { readonly fixedPrefixes: readonly (readonly string[])[] };
+            };
+          }[];
         }[];
       };
     };
     const requests = manifest.runtime.nativeCapabilities;
-    expect(requests.map((request) => request.requestId)).toEqual([LOCAL_ENGINES_CHECK_REQUEST]);
+    expect(requests.map((request) => request.requestId)).toEqual([
+      LOCAL_ENGINES_CHECK_REQUEST,
+      LOCAL_ENGINES_LOGIN_REQUEST,
+    ]);
+    // 登录请求的参数与代跑时用的逐字一致；只有登录请求联网。
+    const login = requests[1]!;
+    for (const executable of login.executables) {
+      expect(executable.permissions.network).toBe(true);
+      expect(executable.permissions.args.fixedPrefixes).toEqual([
+        LOGIN_ARGS[executable.id as 'codex' | 'claude'],
+      ]);
+    }
+    expect(requests[0]!.executables.every((one) => !one.permissions.network)).toBe(true);
     for (const request of requests) {
       expect(request.executables.map((executable) => executable.id)).toEqual(['codex', 'claude']);
       // 两款程序都会自动更新：按启动入口授权，程序或应用更新后不失效。

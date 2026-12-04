@@ -150,13 +150,122 @@
               "userSelected": true
             }
           ]
+        },
+        {
+          "id": "process",
+          "version": 1,
+          "requestId": "local-engines-login",
+          "executables": [
+            {
+              "id": "codex",
+              "source": "system",
+              "binding": "entry",
+              "commandNames": [
+                "codex"
+              ],
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "login",
+                      "-c",
+                      "cli_auth_credentials_store=file"
+                    ]
+                  ],
+                  "allowTrailing": false,
+                  "maxCount": 3,
+                  "maxBytes": 64
+                },
+                "env": {
+                  "inheritKeys": [
+                    "PATH",
+                    "HOME",
+                    "USER",
+                    "XDG_CONFIG_HOME",
+                    "XDG_CACHE_HOME",
+                    "XDG_DATA_HOME"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "user-home"
+                  ]
+                },
+                "network": true,
+                "gui": true,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 300000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              },
+              "userSelected": true
+            },
+            {
+              "id": "claude",
+              "source": "system",
+              "binding": "entry",
+              "commandNames": [
+                "claude"
+              ],
+              "permissions": {
+                "args": {
+                  "fixedPrefixes": [
+                    [
+                      "auth",
+                      "login",
+                      "--claudeai"
+                    ]
+                  ],
+                  "allowTrailing": false,
+                  "maxCount": 3,
+                  "maxBytes": 64
+                },
+                "env": {
+                  "inheritKeys": [
+                    "PATH",
+                    "HOME",
+                    "USER",
+                    "XDG_CONFIG_HOME",
+                    "XDG_CACHE_HOME",
+                    "XDG_DATA_HOME"
+                  ],
+                  "literalKeys": [],
+                  "secretSlots": []
+                },
+                "cwd": {
+                  "kinds": [
+                    "user-home"
+                  ]
+                },
+                "network": true,
+                "gui": true,
+                "signals": [
+                  "terminate"
+                ],
+                "readyDeadlineMs": 300000,
+                "health": "process",
+                "restart": {
+                  "maxAttempts": 0,
+                  "windowMs": 60000
+                }
+              },
+              "userSelected": true
+            }
+          ]
         }
       ]
     },
     "capability": {
       "key": "local-engines",
       "title": "本机编程助手",
-      "description": "把任务交给本机已安装的其他助手执行，并保留它们的进度。",
+      "description": "在模型列表中使用本机已安装的 Codex 与 Claude Code。",
       "icon": {
         "kind": "symbol",
         "name": "bot-message-square"
@@ -188,6 +297,9 @@
       "interceptors": [],
       "controls": [
         "local-engines.check",
+        "local-engines.login.start",
+        "local-engines.login.status",
+        "local-engines.login.cancel",
         "local-engines.readiness",
         "local-engines.engines.codex.models",
         "local-engines.engines.claude.models",
@@ -211,7 +323,9 @@
           "lifecycle": "runtime",
           "entry": "dist/surface-app/embedded.js",
           "execution": "embedded",
-          "settingsPlacement": "plugin"
+          "settingsPlacement": "pane",
+          "settingsGroup": "model",
+          "description": "在模型列表中使用本机已安装的 Codex 与 Claude Code。"
         },
         {
           "id": "grant-row",

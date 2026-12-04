@@ -472,6 +472,82 @@
                       "windowMs": 60000
                     }
                   }
+                },
+                {
+                  "requestId": "local-engines-login",
+                  "executableId": "codex",
+                  "source": "system",
+                  "binding": "entry",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [["login", "-c", "cli_auth_credentials_store=file"]],
+                      "allowTrailing": false,
+                      "maxCount": 3,
+                      "maxBytes": 64
+                    },
+                    "env": {
+                      "inheritKeys": [
+                        "PATH",
+                        "HOME",
+                        "USER",
+                        "XDG_CONFIG_HOME",
+                        "XDG_CACHE_HOME",
+                        "XDG_DATA_HOME"
+                      ],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["user-home"]
+                    },
+                    "network": true,
+                    "gui": true,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 300000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
+                },
+                {
+                  "requestId": "local-engines-login",
+                  "executableId": "claude",
+                  "source": "system",
+                  "binding": "entry",
+                  "permissions": {
+                    "args": {
+                      "fixedPrefixes": [["auth", "login", "--claudeai"]],
+                      "allowTrailing": false,
+                      "maxCount": 3,
+                      "maxBytes": 64
+                    },
+                    "env": {
+                      "inheritKeys": [
+                        "PATH",
+                        "HOME",
+                        "USER",
+                        "XDG_CONFIG_HOME",
+                        "XDG_CACHE_HOME",
+                        "XDG_DATA_HOME"
+                      ],
+                      "literalKeys": [],
+                      "secretSlots": []
+                    },
+                    "cwd": {
+                      "kinds": ["user-home"]
+                    },
+                    "network": true,
+                    "gui": true,
+                    "signals": ["terminate"],
+                    "readyDeadlineMs": 300000,
+                    "health": "process",
+                    "restart": {
+                      "maxAttempts": 0,
+                      "windowMs": 60000
+                    }
+                  }
                 }
               ]
             }
