@@ -20,14 +20,14 @@ def dialog(x, screen, caption, lines, primary, dark):
     )
     label(x, 39, f"{screen}  {caption}", 17, "#344156")
     draw.rounded_rectangle((x, 79, x + 446, 311), 10, fill=panel, outline=edge)
-    label(x + 19, 95, "关闭梅莉", 15, ink)
+    label(x + 19, 95, "关闭窗口后，梅莉是否继续运行？", 15, ink)
     label(x + 414, 93, "×", 19, ink)
     draw.line((x + 1, 129, x + 445, 129), fill=edge)
     for index, line in enumerate(lines):
         label(x + 22, 155 + index * 29, line, 17, muted)
     for offset, width, text, selected in (
         (128, 128, primary, True),
-        (266, 90, "退出应用", False),
+        (266, 90, "退出梅莉", False),
         (366, 60, "取消", False),
     ):
         left = x + offset
@@ -40,11 +40,12 @@ def dialog(x, screen, caption, lines, primary, dark):
 
 
 dialog(36, "C1", "系统托盘可用", (
-    "缩小后，应用会继续运行。",
-    "可从系统托盘重新打开窗口。",
-), "缩小到系统托盘", False)
+    "后台运行会隐藏窗口，正在运行的任务",
+    "可继续执行。",
+    "可从任务栏通知区域重新打开梅莉。",
+), "后台运行", False)
 dialog(510, "C2", "系统托盘不可用", (
-    "系统托盘不可用。",
-    "最小化后，可通过系统窗口入口返回。",
+    "最小化后，梅莉会继续运行。",
+    "可从任务栏恢复窗口。",
 ), "最小化窗口", True)
-image.save(Path(__file__).with_name("close-options-v1.png"))
+image.save(Path(__file__).with_name("close-options-v2.png"))
