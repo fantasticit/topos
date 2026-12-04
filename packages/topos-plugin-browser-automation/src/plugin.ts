@@ -7,9 +7,9 @@ import {
 import { createApprovalsControl } from './approvals-control.js';
 import { sensitiveRefs } from './authority/sensitive-refs.js';
 import { sessionSites } from './authority/session-sites.js';
-import { PLUGIN_DESCRIPTION, SETTINGS_TITLE } from './copy.js';
+import { HANDOFF_TITLE, PLUGIN_DESCRIPTION, SETTINGS_TITLE } from './copy.js';
 import { createHandoffControl } from './handoff-control.js';
-import { HANDOFF_METHODS } from './handoff-methods.js';
+import { HANDOFF_METHODS, HANDOFF_SURFACE_ID } from './handoff-methods.js';
 import { browserKernels } from './kernel-registry.js';
 import { createReadinessControl, READINESS_METHOD } from './readiness.js';
 import { browserToolExtension } from './runtime.js';
@@ -33,6 +33,20 @@ export const SETTINGS_SURFACE = {
   settingsGroup: 'data-security',
   settingsOrder: 120,
   description: PLUGIN_DESCRIPTION,
+} as const;
+
+/**
+ * 接管卡界面：声明在输入请求槽里的独立页面，工具发出的接管请求按插件标识与这个界面标识找到它。
+ * 与清单 `declares.surfaces` 里的那一项逐字段一致（用例守着）。
+ */
+export const HANDOFF_SURFACE = {
+  id: HANDOFF_SURFACE_ID,
+  title: HANDOFF_TITLE,
+  icon: 'globe',
+  slot: 'input-request',
+  layout: 'inline',
+  entry: 'dist/surface-app/handoff/index.html',
+  lifecycle: 'runtime',
 } as const;
 
 /**
@@ -99,6 +113,11 @@ const plugin: ToposPluginModule = {
       definition: SETTINGS_SURFACE,
       entry: SETTINGS_SURFACE.entry,
       export: 'mountBrowserSettings',
+    });
+    registrar.register('surface', HANDOFF_SURFACE.id, {
+      definition: HANDOFF_SURFACE,
+      entry: HANDOFF_SURFACE.entry,
+      export: 'mountHandoffSurface',
     });
     registrar.register('lifecycle', LIFECYCLE_ID, lifecycle);
   },

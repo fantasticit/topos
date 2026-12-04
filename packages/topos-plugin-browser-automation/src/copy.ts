@@ -32,9 +32,12 @@ export const HANDOFF_CANCEL = '取消';
 /** 接管卡·说明（20）。 */
 export const HANDOFF_INSTRUCTION = '请在浏览器窗口中完成登录或验证，完成后回到此处继续。';
 
+/** 接管卡·网站（21）的前半句；接管卡上站点要换成等宽字，单独取用。 */
+export const HANDOFF_SITE_LABEL = '网站：';
+
 /** 接管卡·网站（21）。 */
 export function handoffSiteLine(site: string): string {
-  return `网站：${site}`;
+  return `${HANDOFF_SITE_LABEL}${site}`;
 }
 
 /** 工具行·用户取消接管（22）。 */

@@ -11,7 +11,7 @@ import type {
 } from '@topos/plugin-node-api';
 import { sensitiveRefs } from '@/authority/sensitive-refs.js';
 import { sessionSites } from '@/authority/session-sites.js';
-import { PLUGIN_ID } from '@/handoff-methods.js';
+import { HANDOFF_SURFACE_ID, PLUGIN_ID } from '@/handoff-methods.js';
 import { handoffBrake } from '@/tool/handoff.js';
 import { browserKernels } from '@/kernel-registry.js';
 import { createBrowserKernel } from '@/kernel/kernel.js';
@@ -108,6 +108,24 @@ describe('插件清单与注册', () => {
     });
     expect(registered.entry).toBe(declared?.entry);
     expect(Object.keys(await import('@/surface/embedded.js'))).toContain(registered.export);
+  });
+
+  it('接管卡界面声明在输入请求槽，标识与工具发出的请求一致，入口是独立页面', async () => {
+    const { manifest, of } = await activated();
+    const declared = manifest.declares.surfaces.find((one) => one.id === HANDOFF_SURFACE_ID);
+    const registered = of('surface').find((one) => one[1] === HANDOFF_SURFACE_ID)?.[2] as {
+      definition: Record<string, unknown>;
+      entry: string;
+      export: string;
+    };
+    expect(registered.definition).toEqual(declared);
+    expect(declared).toMatchObject({ slot: 'input-request', layout: 'inline' });
+    expect(declared?.execution).toBeUndefined();
+    expect(registered.entry).toBe(declared?.entry);
+    expect(declared?.entry).toMatch(/\.html$/u);
+    expect(Object.keys(await import('@/surface/handoff/standalone.js'))).toContain(
+      registered.export,
+    );
   });
 
   it('运行时交出的工具与清单声明的名字、标题、图标、摘要规格一致；摘要只取网址', async () => {

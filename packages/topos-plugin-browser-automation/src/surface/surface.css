@@ -193,3 +193,61 @@
     align-items: flex-start;
   }
 }
+
+/*
+ * 接管卡（输入请求槽的独立页面）：外观与平台作答面板的卡一致——同一组边框、圆角、底色与内边距
+ * 变量。自上而下标题、说明、网站、模型给出的原因、三个按钮。颜色只取主题变量。
+ */
+.ba-handoff-page {
+  padding: 2px;
+}
+.ba-handoff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-content-gap);
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--card-padding);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-card);
+  color: hsl(var(--foreground));
+  font-family: var(--font);
+  line-height: 1.5;
+}
+.ba-handoff-title {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+.ba-handoff-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* 站点用等宽字，在任意字符处换行、不截断。 */
+.ba-handoff-site {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+/* 模型给出的原因：模型原文，不是产品文字；降一档字号与对比度，左侧一条细线。 */
+.ba-handoff-reason {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--border-subtle);
+  color: var(--conversation-secondary);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+/* 按钮放不下时整枚换行，主按钮始终在最前；按钮文字不折行。 */
+.ba-handoff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ba-handoff .ant-btn {
+    transition: none;
+  }
+}
