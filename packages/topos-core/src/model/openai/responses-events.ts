@@ -95,7 +95,9 @@ function stopOfResponse(
 function failureOf(error: Raw): OpenAIEndpointError {
   const code = stringOf(error.code);
   const message = stringOf(error.message);
-  return new OpenAIEndpointError(message === '' ? '端点报告本次响应失败。' : message, {
+  // 端点没给说明时原样交出它的错误码（与其他端点错误一样是端点原文），不在本层编新文字。
+  const raw = [message, code, 'response.failed'].find((text) => text !== '') as string;
+  return new OpenAIEndpointError(raw, {
     ...(code === '' ? {} : { code }),
   });
 }
