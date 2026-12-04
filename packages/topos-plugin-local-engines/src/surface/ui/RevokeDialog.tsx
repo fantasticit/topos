@@ -35,7 +35,6 @@ export function RevokeDialog(props: {
           </Button>
           <Button
             danger
-            type="primary"
             data-local-engine-revoke="confirm"
             loading={props.busy}
             aria-busy={props.busy}

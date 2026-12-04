@@ -92,8 +92,9 @@ const port: LocalEnginesPort = {
     return SAMPLES[sampleOf(id)]?.login ?? { phase: 'idle' };
   },
   authorize: async () => {
+    // 已授权时平台不弹窗、直接交回确认；夹具只记一次。
     record('authorize');
-    return false;
+    return true;
   },
   revoke: async () => record('revoke'),
   openGuide: async () => record('guide'),
