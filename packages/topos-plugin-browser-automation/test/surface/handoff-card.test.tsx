@@ -1,7 +1,8 @@
 /**
  * 接管卡（本 change 初稿 v1 的 S4）：工具发出的输入请求由本插件的输入请求界面画成一张卡。
  *
- * - 「已完成，继续」作答 `done`；「取消」与 Esc 作答 `cancel`；同一张卡只作答一次。
+ * - 「已完成，继续」作答 `done` 这一选项；「取消」与 Esc 以取消动作（`{ kind: 'cancel' }`）作答，
+ *   不作答取消那一选项，历史卡才是「已取消」；同一张卡只作答一次。
  * - 「打开浏览器」只调带到前台的 control，不作答，卡留着；答不成时按钮恢复可再点，不出提示
  *   （已批文字里没有这一句）。
  * - 卡上有站点与模型给出的原因；卡出现时焦点在主按钮，Tab 依次经过三个按钮。
@@ -74,19 +75,19 @@ describe('接管卡：作答', () => {
     expect(callControl).not.toHaveBeenCalled();
   });
 
-  it('点「取消」作答 cancel', async () => {
+  it('点「取消」以取消动作作答，不作答取消那一选项', async () => {
     const { answers } = mount();
     fireEvent.click(cancelButton());
     await waitFor(() => expect(answers()).toHaveLength(1));
-    expect(answers()[0]).toMatchObject({ kind: 'choice', choiceId: HANDOFF_CANCEL_CHOICE });
-    expect(answers()[0]?.value).toBeTruthy();
+    expect(answers()[0]).toEqual({ kind: 'cancel' });
+    expect(answers()[0]?.choiceId).not.toBe(HANDOFF_CANCEL_CHOICE);
   });
 
-  it('Esc 作答 cancel', async () => {
+  it('Esc 以取消动作作答', async () => {
     const { answers } = mount();
     pressEscape();
     await waitFor(() => expect(answers()).toHaveLength(1));
-    expect(answers()[0]).toMatchObject({ kind: 'choice', choiceId: HANDOFF_CANCEL_CHOICE });
+    expect(answers()[0]).toEqual({ kind: 'cancel' });
   });
 
   it('输入法组字中的 Esc 不作答', async () => {
