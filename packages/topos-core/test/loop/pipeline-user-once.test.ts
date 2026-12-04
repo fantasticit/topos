@@ -82,7 +82,7 @@ async function dispatched(scenario: Scenario): Promise<Dispatched> {
         ? {
             preapproval: parseUnattendedPreapproval({
               approvedMode: 'workspace-write',
-              allowedViolations: ['tool.side-effect'],
+              allowedViolations: ['tool.side-effect', 'tool.unknown-side-effect'],
             }),
           }
         : {}),
@@ -246,6 +246,50 @@ describe('userOnceOf：只认人工当场的单次放行', () => {
       expect(result.approval).toMatchObject({ decision: 'unavailable', cause: 'no-channel' });
     }
   });
+
+  /*
+   * 封口结局不带裁决来源，链外的预批准曾把它改判为放行；单次放行与有策略时一样不认任务预批准。
+   * 预批准允许两类工具副作用越界：`external` 补出 `tool.side-effect`，`unknown` 补出
+   * `tool.unknown-side-effect`。
+   */
+  it.each([
+    ['external', true, 0],
+    ['external', false, 1],
+    ['unknown', true, 0],
+    ['unknown', false, 1],
+  ] as const)(
+    '闸门不带审批策略、无人值守且预批准允许该越界：副作用 %s、置位 %s → 执行 %i 次',
+    async (effect, value, ran) => {
+      const result = await dispatched({
+        security: { effect, userOnceOf: () => value },
+        withoutPolicy: true,
+        attended: false,
+        preapproved: true,
+      });
+
+      expect(result.requests).toHaveLength(0);
+      expect(result.ran).toBe(ran);
+      if (value) {
+        expect(result.approval).toMatchObject({ decision: 'unavailable', cause: 'no-channel' });
+      }
+    },
+  );
+
+  it.each(['external', 'unknown'] as const)(
+    '闸门不带审批策略、有人值守且预批准允许该越界：副作用 %s、置位 → 出卡一次',
+    async (effect) => {
+      const result = await dispatched({
+        security: { effect, userOnceOf: () => true },
+        withoutPolicy: true,
+        preapproved: true,
+      });
+
+      expect(result.requests).toHaveLength(1);
+      expect(result.requests[0]?.userOnce).toBe(true);
+      expect(result.ran).toBe(1);
+      expect(result.approval?.cause).toBe('answered');
+    },
+  );
 
   it.each([
     [

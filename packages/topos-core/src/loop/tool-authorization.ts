@@ -66,6 +66,10 @@ export interface ToolAuthorizationOptions {
  * 人点头在 `ApprovalOutcome` 里逐字节不可区分。这里的做法相反——闸门照旧产生
  * `unavailable` / `no-channel` 并归档它，`applyPreapproval` 在它之外另起一条
  * 成因为 `preapproved` 的结局。两条记录共用同一个 `approvalId`。
+ *
+ * **置位单次放行的调用不叠预批准**：单次放行只认人工当场点头，有审批策略时策略链
+ * （`userOnceDecision`）本就不看任务预批准；闸门不带策略时封口结局没有裁决来源，
+ * 叠上去会被改判为放行，所以在这里同样不叠。
  */
 export async function authorizeToolCall(
   options: ToolAuthorizationOptions,
@@ -106,5 +110,5 @@ export async function authorizeToolCall(
       (options.context?.policy.mode === 'read-only' &&
         (effect === 'write' || effect === 'destructive')),
   });
-  return applyPreapproval(outcome, gate.preapproval);
+  return userOnce ? outcome : applyPreapproval(outcome, gate.preapproval);
 }
