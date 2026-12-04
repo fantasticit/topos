@@ -1,5 +1,6 @@
 //! 托盘复用同一更新服务，保持下载与安装的状态归属。
 use super::{can_install, command, snapshot};
+use std::path::Path;
 use std::time::Duration;
 use tauri::AppHandle;
 /// 托盘入口不依赖设置页面是否已挂载，原生对话框始终能完成检查和安装。
@@ -112,36 +113,57 @@ async fn offer_install(app: &AppHandle, state: &serde_json::Value) {
       let result = command(app.clone(), "install".into(), None)
         .await
         .unwrap_or_default();
-      if result["error"].as_str().is_some() {
-        let message = result["error"]
-          .as_str()
-          .unwrap_or("安装未完成，请重新检查更新。")
-          .to_string();
-        app
-          .dialog()
-          .message(message)
-          .title("更新未完成")
-          .show(|_| {});
+      if let Some(message) = result["error"].as_str() {
+        show_install_failure(app, &result, message);
       }
-    } else if let Some(path) = state["path"]
-      .as_str()
-      .and_then(|p| std::path::Path::new(p).parent())
-    {
-      use tauri_plugin_opener::OpenerExt;
-      if app
-        .opener()
-        .open_path(path.to_string_lossy().as_ref(), None::<&str>)
-        .is_err()
-      {
-        app
-          .dialog()
-          .message(format!(
-            "下载目录未能打开，请在文件管理器中打开：{}",
-            path.display()
-          ))
-          .title("应用更新")
-          .show(|_| {});
-      }
+    } else if let Some(directory) = verified_download_directory(state) {
+      open_download_directory(app, directory);
     }
+  }
+}
+
+fn verified_download_directory(state: &serde_json::Value) -> Option<&Path> {
+  if state["phase"] != "ready" || !state["sha256"].is_string() {
+    return None;
+  }
+  Path::new(state["path"].as_str()?).parent()
+}
+
+fn show_install_failure(app: &AppHandle, state: &serde_json::Value, message: &str) {
+  use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+  let dialog = app.dialog().message(message).title("更新未完成");
+  if let Some(directory) = verified_download_directory(state) {
+    let directory = directory.to_path_buf();
+    let handle = app.clone();
+    dialog
+      .buttons(MessageDialogButtons::OkCancelCustom("打开下载目录".into(), "关闭".into()))
+      .show(move |selected| {
+        if selected {
+          open_download_directory(&handle, &directory);
+        }
+      });
+  } else {
+    dialog
+      .buttons(MessageDialogButtons::OkCustom("关闭".into()))
+      .show(|_| {});
+  }
+}
+
+fn open_download_directory(app: &AppHandle, directory: &Path) {
+  use tauri_plugin_dialog::DialogExt;
+  use tauri_plugin_opener::OpenerExt;
+  if app
+    .opener()
+    .open_path(directory.to_string_lossy().as_ref(), None::<&str>)
+    .is_err()
+  {
+    app
+      .dialog()
+      .message(format!(
+        "下载目录未能打开，请在文件管理器中打开：{}",
+        directory.display()
+      ))
+      .title("应用更新")
+      .show(|_| {});
   }
 }
