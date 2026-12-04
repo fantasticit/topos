@@ -74,6 +74,7 @@ function wrapLocator(locator: Locator): DriverLocator {
     },
     hover: (timeout) => guarded(locator.hover({ timeout })),
     scrollIntoView: (timeout) => guarded(locator.scrollIntoViewIfNeeded({ timeout })),
+    setFiles: (files, timeout) => guarded(locator.setInputFiles([...files], { timeout })),
     isVisible: () => locator.isVisible(),
     facts: (timeout) => inspect(locator, 'field', timeout),
     submitFacts: (timeout) => inspect(locator, 'submit', timeout),

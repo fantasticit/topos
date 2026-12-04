@@ -36,6 +36,8 @@ export interface DriverLocator {
   select(values: readonly string[], timeoutMs: number): Promise<void>;
   hover(timeoutMs: number): Promise<void>;
   scrollIntoView(timeoutMs: number): Promise<void>;
+  /** 把这些本机文件设到文件输入框上，替换原有的选择。 */
+  setFiles(files: readonly string[], timeoutMs: number): Promise<void>;
   isVisible(): Promise<boolean>;
   facts(timeoutMs: number): Promise<FieldFacts>;
   submitFacts(timeoutMs: number): Promise<SubmitFacts>;

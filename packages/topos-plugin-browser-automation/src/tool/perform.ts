@@ -79,6 +79,14 @@ const HANDLERS: Handlers = {
     observeSnapshot(context, acted);
     return snapshotResult(acted, `Done: ${input.step.kind}.`);
   },
+  async upload(context, input) {
+    // `path` 已由工具层落到工作区内的真实文件；审批时已要求用户当场单次放行。
+    const { kernel, sessionId, signal } = context;
+    const step = { kind: 'upload', ref: input.ref, file: input.path } as const;
+    const acted = await kernel.act(sessionId, input.tabId, step, { snapshot: {} }, signal);
+    observeSnapshot(context, acted);
+    return snapshotResult(acted, 'Done: upload.');
+  },
   async read({ kernel, sites, sessionId, signal }, input) {
     const options = {
       ...(input.maxChars === undefined ? {} : { maxChars: input.maxChars }),

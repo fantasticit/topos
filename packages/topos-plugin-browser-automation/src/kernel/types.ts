@@ -104,7 +104,12 @@ export type BrowserAction =
   | { readonly kind: 'select'; readonly ref: string; readonly values: readonly string[] }
   | { readonly kind: 'hover'; readonly ref: string }
   /** 给编号则把该元素滚进视口；不给则整页纵向滚动 `deltaY` 像素（缺省 600）。 */
-  | { readonly kind: 'scroll'; readonly ref?: string; readonly deltaY?: number };
+  | { readonly kind: 'scroll'; readonly ref?: string; readonly deltaY?: number }
+  /**
+   * 把一个本机文件设到文件输入框（`input[type=file]`）上；目标不是文件输入框报
+   * `BROWSER_NOT_FILE_INPUT`。`file` 是绝对路径，内核不判它能不能给：调用方已限定在工作区内。
+   */
+  | { readonly kind: 'upload'; readonly ref: string; readonly file: string };
 
 export interface SnapshotOptions {
   /** 缺省 4000。 */

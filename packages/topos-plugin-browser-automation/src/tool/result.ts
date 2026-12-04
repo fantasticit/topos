@@ -18,7 +18,9 @@ export type ToolLayerCode =
   | 'BROWSER_TAB_NOT_WEB'
   | 'BROWSER_ORIGIN_UNAPPROVED'
   | 'BROWSER_UNAVAILABLE'
-  | 'BROWSER_READ_ONLY';
+  | 'BROWSER_READ_ONLY'
+  | 'BROWSER_PATH_OUTSIDE_WORKSPACE'
+  | 'BROWSER_FILE_NOT_FOUND';
 
 export type BrowserResultCode = BrowserErrorCode | ToolLayerCode;
 
@@ -85,6 +87,18 @@ const EXPLANATIONS: Readonly<Record<BrowserResultCode, Explanation>> = {
   BROWSER_SUBMIT_UNCONFIRMED: {
     kind: 'invalid-input',
     text: `This action would submit a form that contains password or payment-card fields, and the page changed after the snapshot, so the user has not confirmed it. Nothing was done. ${RESNAPSHOT} Repeating the action then asks the user to confirm it.`,
+  },
+  BROWSER_NOT_FILE_INPUT: {
+    kind: 'invalid-input',
+    text: `Upload only works on a file input element itself (input type=file); nothing was uploaded. ${RESNAPSHOT} If the page only offers a button that opens a file picker, uploading there is not supported.`,
+  },
+  BROWSER_PATH_OUTSIDE_WORKSPACE: {
+    kind: 'path-outside-workspace',
+    text: 'Only files inside the workspace can be uploaded; this path resolves outside it, so nothing was uploaded. Do not retry with another spelling of the path; if the file is needed, ask the user to upload it themselves.',
+  },
+  BROWSER_FILE_NOT_FOUND: {
+    kind: 'resource-not-found',
+    text: 'No such file in the workspace; nothing was uploaded. Check the path.',
   },
   BROWSER_ORIGIN_BLOCKED: {
     kind: 'invalid-input',

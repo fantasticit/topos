@@ -26,6 +26,11 @@ export const SUBMIT_PASSWORD_FORM = '提交包含密码的表单';
 /** 审批卡·操作说明：提交含银行卡字段的表单（27）。 */
 export const SUBMIT_PAYMENT_FORM = '提交包含支付信息的表单';
 
+/** 审批卡·操作说明：上传文件（28）。`name` 只是文件名，不带目录。 */
+export function uploadFileAction(name: string): string {
+  return `上传文件 ${name}`;
+}
+
 /** 就绪自报（19）。 */
 export const BROWSER_NOT_FOUND =
   '尚未检测到可用的浏览器。请打开「设置 → 浏览器自动化」查看检测结果。';

@@ -96,6 +96,7 @@ export class FakePage implements DriverPage {
       select: (values) => act(`select[${values.join(',')}]`),
       hover: () => act('hover'),
       scrollIntoView: () => act('scrollIntoView'),
+      setFiles: (files) => act(`setFiles[${files.join(',')}]`),
       isVisible: async () => !this.hidden.has(rawRef) && !this.missing.has(rawRef),
       facts: async () => this.fields.get(rawRef) ?? PLAIN_FIELD,
       submitFacts: async () => {

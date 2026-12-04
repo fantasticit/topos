@@ -209,6 +209,29 @@ async function refuseSensitiveInput(
   }
 }
 
+/**
+ * 上传只认文件输入框本身。点了才弹选择器的按钮、包着输入框的标签都不算：驱动库对它们的处理
+ * 没有核实过，不替模型猜真正的输入框是哪一个。
+ */
+async function requireFileInput(
+  context: OperationContext,
+  locator: DriverLocator,
+  action: BrowserAction,
+): Promise<void> {
+  if (action.kind !== 'upload') {
+    return;
+  }
+  let facts: Awaited<ReturnType<DriverLocator['facts']>>;
+  try {
+    facts = await locator.facts(context.actionTimeoutMs);
+  } catch (error) {
+    throw actionError(error);
+  }
+  if (facts.tag !== 'input' || facts.type.toLowerCase() !== 'file') {
+    throw new BrowserKernelError('BROWSER_NOT_FILE_INPUT', `${facts.tag}[type=${facts.type}]`);
+  }
+}
+
 function actionError(error: unknown): BrowserKernelError {
   if (error instanceof BrowserKernelError) {
     return error;
@@ -233,6 +256,8 @@ function perform(locator: DriverLocator, action: BrowserAction, timeoutMs: numbe
       return locator.hover(timeoutMs);
     case 'scroll':
       return locator.scrollIntoView(timeoutMs);
+    case 'upload':
+      return locator.setFiles([action.file], timeoutMs);
   }
 }
 
@@ -260,6 +285,7 @@ export async function actOnTab(
     const rawRef = resolveRef(tab.refs, ref);
     const locator = tab.page.locator(rawRef);
     await refuseSensitiveInput(context, locator, action);
+    await requireFileInput(context, locator, action);
     await refuseUnconfirmedSubmit(
       tab.page,
       tab.refs,

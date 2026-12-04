@@ -27,6 +27,8 @@ export const BROWSER_ERROR_CODES = [
    * 没有算到它）。动作没有执行；须重新取快照再发起。
    */
   'BROWSER_SUBMIT_UNCONFIRMED',
+  /** 上传的目标不是文件输入框（`input[type=file]`）。文件没有设上。 */
+  'BROWSER_NOT_FILE_INPUT',
   /** 站点闸门不放行：导航未发生，或拒绝在未放行的站点上执行动作。 */
   'BROWSER_ORIGIN_BLOCKED',
   /** 导航失败（连不上、超时等）。 */
