@@ -1,14 +1,70 @@
 //! 所有显式退出先在宿主建立窗口与后台屏障；读取失败绝不退回直接退出。
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter, Manager};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use tauri::{AppHandle, Emitter, Manager, Window};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogResult};
 use std::sync::atomic::{AtomicBool, Ordering};
-static CHECKING: AtomicBool = AtomicBool::new(false);
 use tokio_tungstenite::tungstenite::{client::IntoClientRequest, Message};
+
+// 关闭选择与退出检查共用门闩，确认退出后直接交给检查流程。
+static CHECKING: AtomicBool = AtomicBool::new(false);
+
+const HIDE_TO_TRAY: &str = "缩小到系统托盘";
+const MINIMIZE_WINDOW: &str = "最小化窗口";
+const EXIT_APPLICATION: &str = "退出应用";
+const CANCEL_CLOSE: &str = "取消";
+
+#[derive(Debug, PartialEq, Eq)]
+enum WindowCloseAction {
+  HideToTray,
+  Minimize,
+  Exit,
+}
+
+fn window_close_action(result: MessageDialogResult) -> Option<WindowCloseAction> {
+  match result {
+    MessageDialogResult::Custom(label) if label == HIDE_TO_TRAY => Some(WindowCloseAction::HideToTray),
+    MessageDialogResult::Custom(label) if label == MINIMIZE_WINDOW => Some(WindowCloseAction::Minimize),
+    MessageDialogResult::Custom(label) if label == EXIT_APPLICATION => Some(WindowCloseAction::Exit),
+    _ => None,
+  }
+}
+
+pub(super) fn request_window_close(window: &Window) {
+  if CHECKING.swap(true, Ordering::SeqCst) {
+    return;
+  }
+  let app = window.app_handle().clone();
+  let (background_action, description) = if app.tray_by_id("main").is_some() {
+    (HIDE_TO_TRAY, "缩小后，应用会继续运行。可从系统托盘重新打开窗口。")
+  } else {
+    (MINIMIZE_WINDOW, "系统托盘不可用。最小化后，可通过系统窗口入口返回。")
+  };
+  let dialog = app.dialog()
+    .message(description)
+    .title("关闭梅莉")
+    .parent(window)
+    .buttons(MessageDialogButtons::YesNoCancelCustom(
+      background_action.into(), EXIT_APPLICATION.into(), CANCEL_CLOSE.into(),
+    ));
+  let window = window.clone();
+  dialog.show_with_result(move |result| {
+    match window_close_action(result) {
+      Some(WindowCloseAction::HideToTray) => { let _ = window.hide(); }
+      Some(WindowCloseAction::Minimize) => { let _ = window.minimize(); }
+      Some(WindowCloseAction::Exit) => return start_exit(app, false),
+      None => {}
+    }
+    CHECKING.store(false, Ordering::SeqCst);
+  });
+}
 
 pub(super) fn request_exit(app: AppHandle, restart: bool) {
   if CHECKING.swap(true, Ordering::SeqCst) { return; }
+  start_exit(app, restart);
+}
+
+fn start_exit(app: AppHandle, restart: bool) {
   tauri::async_runtime::spawn(async move {
     // 位置元数据尽力写入；服务失联不能使退出检查无限等待。
     let _ = tokio::time::timeout(std::time::Duration::from_secs(2), super::content_placement::flush(&app)).await;
@@ -175,6 +231,29 @@ pub(super) async fn control_call(app: &AppHandle, method: &str, params: Value) -
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn 只有明确选择退出才发起退出() {
+    assert_eq!(
+      window_close_action(MessageDialogResult::Custom(EXIT_APPLICATION.into())),
+      Some(WindowCloseAction::Exit),
+    );
+    assert_eq!(window_close_action(MessageDialogResult::Custom(CANCEL_CLOSE.into())), None);
+    assert_eq!(window_close_action(MessageDialogResult::Cancel), None);
+  }
+
+  #[test]
+  fn 缩小按所选入口隐藏到托盘或最小化窗口() {
+    assert_eq!(
+      window_close_action(MessageDialogResult::Custom(HIDE_TO_TRAY.into())),
+      Some(WindowCloseAction::HideToTray),
+    );
+    assert_eq!(
+      window_close_action(MessageDialogResult::Custom(MINIMIZE_WINDOW.into())),
+      Some(WindowCloseAction::Minimize),
+    );
+  }
+
   #[test]
   fn 安装失败触发服务与前端恢复而成功不恢复() {
     let mut recovered = 0;
