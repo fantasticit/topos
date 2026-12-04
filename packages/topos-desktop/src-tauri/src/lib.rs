@@ -118,7 +118,6 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "desktop_system_state",
   "set_autostart",
   "set_keep_awake",
-  "set_background_enabled",
   "request_notification_permission",
   "open_notification_settings",
   "set_window_shortcut",
@@ -279,18 +278,10 @@ struct Daemon {
   /// 只判一次不损失什么：壳自己那份入口在本进程的寿命里换不掉——换了也要重启壳
   /// 才生效，而重启壳就是新的一次第一次。
   version_checked: AtomicBool,
-  /** 关主窗口时是否转入后台。与唤醒锁共用同一项用户偏好。 */
-  background_enabled: AtomicBool,
   /** 进程级唤醒锁。落在壳里，壳退出时由 RAII 自动释放。 */
   keep_awake: Mutex<Option<keepawake::KeepAwake>>,
   /** Rust 后台通知观察者只启动一份，不随 WebView 的生命周期重建。 */
   notification_monitor_started: AtomicBool,
-  /**
-   * 系统托盘装上了没有。**关窗策略要看它**（见 `close_behavior`）。
-   *
-   * 缺省 `false` 是安全的那一侧：真装上了 `setup` 会把它置为 `true`。
-   */
-  tray_installed: AtomicBool,
   /**
    * **「正在退出」门闩**（`quit.rs`）。关上之后，凡是可能把后台服务重新拉起来的入口一律不动作：
    * `mint_ticket`、`reconnect`、`connect_and_report`、`connect_once`、`adopt`、`show_main_window`
@@ -350,24 +341,6 @@ fn set_keep_awake(state: tauri::State<'_, Daemon>, enabled: bool) -> Result<(), 
     *slot = None;
   }
   Ok(())
-}
-
-#[tauri::command]
-fn set_background_enabled(state: tauri::State<'_, Daemon>, enabled: bool) -> Result<(), String> {
-  if enabled {
-    let held = state.keep_awake.lock().map_err(|error| error.to_string())?;
-    background_activation_allowed(held.is_some())?;
-  }
-  state.background_enabled.store(enabled, Ordering::SeqCst);
-  Ok(())
-}
-
-fn background_activation_allowed(keep_awake_held: bool) -> Result<(), String> {
-  if keep_awake_held {
-    Ok(())
-  } else {
-    Err("设备唤醒锁尚未生效，不能进入后台运行。".into())
-  }
 }
 
 /// 一次连不上，以及给用户看的那一句。
@@ -1857,30 +1830,6 @@ fn rescue_main_window(app: &AppHandle, min_visible: (i32, i32)) {
   }
 }
 
-#[derive(Debug, PartialEq, Eq)]
-enum CloseBehavior {
-  Hide,
-  Exit,
-}
-
-/**
- * 关窗时隐藏还是退出。
- *
- * **没有托盘就不许隐藏**，哪怕用户开着后台运行。托盘菜单里那条「退出梅莉」是
- * 应用内**唯一**的退出入口：关窗即隐藏、又没有托盘图标，用户就再也没有办法把这个
- * 进程停下来——单实例回调只解决"回得来吗"，不解决"出得去吗"。
- *
- * 这一档确实牺牲了"关掉窗口后任务继续跑"，但那是一个**装不上托盘的机器上本来就
- * 残缺的承诺**；相比之下"退不掉的应用"更坏。托盘装不上时壳会往 stderr 记一行。
- */
-fn close_behavior(background_enabled: bool, tray_installed: bool) -> CloseBehavior {
-  if background_enabled && tray_installed {
-    CloseBehavior::Hide
-  } else {
-    CloseBehavior::Exit
-  }
-}
-
 /**
  * 有人要求把窗口拉回来（再次双击、托盘「打开」、Dock 图标）。**正在退出时只记下来**，
  * 收尾结束后重新打开（{@link reopen_in_place}）——此刻把窗口拉回来，用户看到的是一个
@@ -2012,7 +1961,6 @@ pub fn run() {
       desktop_system_state,
       set_autostart,
       set_keep_awake,
-      set_background_enabled,
       request_notification_permission,
       open_notification_settings,
       set_window_shortcut,
@@ -2060,22 +2008,8 @@ pub fn run() {
        * 异步运行时的线程。
        */
       reconnect(&handle);
-      /*
-       * **托盘装不上不该让应用起不来。**
-       *
-       * 这里从前是 `install_tray(app)?`。而 `TrayIconBuilder::build` 在运行时缺少
-       * libayatana / libappindicator 的 Linux 桌面上会失败——`linux-x64` 是已发布目标
-       * （`invoke-allowlist.ts` 的 `PACKAGES`）。那一个 `?` 把「这台机器上没有系统托盘」
-       * 变成了「这个应用压根启动不了」，而托盘从来不是启动的必要条件。
-       *
-       * 没有托盘时后台运行仍然成立：关窗仍按用户的偏好隐藏，用户再点一次图标由
-       * 单实例插件把窗口拉回来（本文件顶上那段回调）——那条路不经过托盘。
-       */
-      match install_tray(app) {
-        Ok(()) => app.state::<Daemon>().tray_installed.store(true, Ordering::SeqCst),
-        Err(error) => {
-          eprintln!("[topos-desktop] 系统托盘不可用，应用继续运行：{error}");
-        }
+      if let Err(error) = install_tray(app) {
+        eprintln!("[topos-desktop] 系统托盘不可用，应用继续运行：{error}");
       }
       /*
        * **上次关掉时窗口在屏幕外，这次就得先把它拉回来。**
@@ -2120,34 +2054,8 @@ pub fn run() {
         rescue_main_window(window.app_handle(), window_rescue::MOVED_MIN_VISIBLE);
       }
       if let WindowEvent::CloseRequested { api, .. } = event {
-        /*
-         * 未开启后台运行时，关窗口就是退出；开启后只隐藏。
-         *
-         * macOS 默认不是这样：窗口销毁而进程留着，用户从 Dock 再点一次会**激活这个
-         * 已经空掉的进程**而不是起一个新的，界面上就是一句「未连接」，且怎么点都不会好。
-         *
-         * 隐藏时壳与宿主都继续活着；退出时给宿主发一行关停指令，让对面完整收场。
-         * 两条路的判据由 `background_enabled` 明确记录。
-         */
-        let state = window.app_handle().try_state::<Daemon>();
-        let background_enabled = state
-          .as_ref()
-          .is_some_and(|one| one.background_enabled.load(Ordering::SeqCst));
-        let tray_installed = state
-          .as_ref()
-          .is_some_and(|one| one.tray_installed.load(Ordering::SeqCst));
-        match close_behavior(background_enabled, tray_installed) {
-          CloseBehavior::Hide => {
-            api.prevent_close();
-            let _ = window.hide();
-          }
-          CloseBehavior::Exit => {
-            // 拦下这次关闭：窗口由退出流程隐藏（收尾期间有人要求打开时还要把它拉回来），
-            // 不让它在这里被销毁——最后一扇窗销毁会触发一次同步的退出。
-            api.prevent_close();
-            quit_app(window.app_handle());
-          }
-        }
+        api.prevent_close();
+        lifecycle::request_window_close(window);
       }
     })
     .build(tauri::generate_context!())
@@ -2464,31 +2372,6 @@ mod tests {
     assert!(!should_rotate(0));
     assert!(!should_rotate(LOG_MAX_BYTES - 1));
     assert!(should_rotate(LOG_MAX_BYTES));
-  }
-
-  #[test]
-  fn 启用后台运行后关窗隐藏_关闭时关窗退出() {
-    assert_eq!(close_behavior(true, true), CloseBehavior::Hide);
-    assert_eq!(close_behavior(false, true), CloseBehavior::Exit);
-  }
-
-  /**
-   * **没有托盘时不许隐藏。**
-   *
-   * 托盘菜单是应用内唯一的退出入口。隐藏 + 没有托盘 = 用户再也停不掉这个进程，
-   * 只能去 `kill`——而托盘在缺 libayatana / libappindicator 的 Linux 上装不上，
-   * 那是一个已发布目标。
-   */
-  #[test]
-  fn 装不上托盘时关窗一律退出() {
-    assert_eq!(close_behavior(true, false), CloseBehavior::Exit);
-    assert_eq!(close_behavior(false, false), CloseBehavior::Exit);
-  }
-
-  #[test]
-  fn 未取得设备唤醒锁时不能进入后台运行() {
-    assert!(background_activation_allowed(false).is_err());
-    assert!(background_activation_allowed(true).is_ok());
   }
 
   /**
