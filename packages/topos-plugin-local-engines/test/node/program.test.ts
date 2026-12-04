@@ -41,9 +41,11 @@ describe('按命令名找本机 CLI', () => {
     const codex = await script(path.join(installDir, 'codex'), '#!/bin/sh\nexit 0\n');
     await script(path.join(installDir, 'claude'), '#!/bin/sh\nexit 0\n');
     const env = { HOME: root, PATH: '/nonexistent', CODEX_INSTALL_DIR: installDir };
+    // 系统级固定目录换成空，「找不到」不取决于开发机装了什么。
+    const options = { systemDirectories: [] };
 
-    await expect(resolveProgram('codex', env)).resolves.toBe(codex);
-    await expect(resolveProgram('claude', env)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(resolveProgram('codex', env, options)).resolves.toBe(codex);
+    await expect(resolveProgram('claude', env, options)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });
 

@@ -12,6 +12,8 @@ type GrantRequest = Extract<
 interface GrantOffer {
   readonly path: string;
   readonly sha256: string;
+  /** `entry`：授权认程序路径，不展示文件摘要。缺省按内容绑定（展示摘要）。 */
+  readonly binding?: 'content' | 'entry';
   readonly cwdKinds: readonly string[];
   readonly network: boolean;
   readonly alreadyGranted: boolean;
@@ -205,6 +207,9 @@ export function useProcessGrantPrompt(
   };
 
   const taskGrant = prompt?.preview.offers.some((offer) => offer.cwdKinds.includes('workspace'));
+  // 全部按程序路径授权时，引导句与底部说明换成路径口径；有一项仍认文件内容就保持原样。
+  const pathOnly =
+    prompt !== undefined && prompt.preview.offers.every((offer) => offer.binding === 'entry');
   let confirmLabel = taskGrant ? '授权运行' : '授权并检查';
   if (prompt?.error) {
     confirmLabel = '关闭';
@@ -225,14 +230,18 @@ export function useProcessGrantPrompt(
     >
       <p>
         {taskGrant ? '应用将使用以下本机程序执行任务。' : '应用将使用以下本机程序检查状态。'}
-        请核对程序路径与文件摘要。
+        {pathOnly ? '请核对程序路径。' : '请核对程序路径与文件摘要。'}
       </p>
       {displayOffers(prompt?.preview.offers ?? []).map((offer) => (
         <dl key={`${offer.path}:${offer.sha256}`}>
           <dt>程序路径</dt>
           <dd style={{ overflowWrap: 'anywhere' }}>{offer.path}</dd>
-          <dt>SHA-256</dt>
-          <dd style={{ overflowWrap: 'anywhere' }}>{offer.sha256.slice(7)}</dd>
+          {offer.binding === 'entry' ? null : (
+            <>
+              <dt>SHA-256</dt>
+              <dd style={{ overflowWrap: 'anywhere' }}>{offer.sha256.slice(7)}</dd>
+            </>
+          )}
           <dt>允许的范围</dt>
           <dd>
             {offer.cwdKinds.includes('workspace') ? '可在工作区运行' : '仅在用户目录运行'}；
@@ -240,7 +249,11 @@ export function useProcessGrantPrompt(
           </dd>
         </dl>
       ))}
-      <p>程序或插件更新后，需要重新授权。</p>
+      <p>
+        {pathOnly
+          ? '授权按程序路径记录，程序或应用更新后仍然有效。'
+          : '程序或插件更新后，需要重新授权。'}
+      </p>
       {prompt?.error ? <p role="alert">{prompt.error}</p> : null}
     </AppModal>
   );

@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readlink, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { isCodexCommand } from '../codex-program.js';
 import type { ProcessSupervisor } from '../ports.js';
 
 const MINIMAL_CONFIG = 'cli_auth_credentials_store = "file"\n';
@@ -93,10 +94,6 @@ export async function prepareCodexHome(
   await linkTo(path.join(privateHome, 'auth.lock'), path.join(global, 'auth.lock'));
   await writeMinimalConfig(path.join(privateHome, 'config.toml'));
   return privateHome;
-}
-
-export function isCodexCommand(command: string): boolean {
-  return path.parse(command.replaceAll('\\', '/')).name.toLowerCase() === 'codex';
 }
 
 /**

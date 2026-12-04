@@ -18,7 +18,14 @@ type Environment = Readonly<Record<string, string | undefined>>;
 export interface UserCommandLookupOptions {
   /** 调用方专有的安装目录，排在通用落点之后。 */
   readonly extraDirectories?: readonly string[] | undefined;
+  /**
+   * 不随用户与环境变量变化的系统级落点（非 Windows），缺省为 Homebrew 的两个目录。
+   * 只为用例换成临时目录，免得结论取决于开发机装了什么。
+   */
+  readonly systemDirectories?: readonly string[] | undefined;
 }
+
+const SYSTEM_DIRECTORIES: readonly string[] = ['/opt/homebrew/bin', '/usr/local/bin'];
 
 const isWindows = () => process.platform === 'win32';
 const paths = () => (isWindows() ? path.win32 : path.posix);
@@ -98,7 +105,10 @@ async function posixDirectories(env: Environment, osHome: string | undefined): P
 }
 
 /** `PATH` 之外的通用用户安装落点，按查找次序。 */
-export async function userCommandDirectories(env: Environment): Promise<string[]> {
+async function userCommandDirectories(
+  env: Environment,
+  systemDirectories: readonly string[],
+): Promise<string[]> {
   // 操作系统的用户主目录（HOME / USERPROFILE），用来定位用户自己装的程序，不是平台数据根。
   const osHome = variable(env, isWindows() ? 'USERPROFILE' : 'HOME');
   const dirs: string[] = [];
@@ -120,7 +130,7 @@ export async function userCommandDirectories(env: Environment): Promise<string[]
   } else {
     dirs.push(...(await posixDirectories(env, osHome)));
     add(variable(env, 'HOMEBREW_PREFIX'), 'bin');
-    dirs.push('/opt/homebrew/bin', '/usr/local/bin');
+    dirs.push(...systemDirectories);
   }
   return [...new Set(dirs)];
 }
@@ -177,7 +187,7 @@ export async function locateUserCommand(
   const searchPath = (variable(env, 'PATH') ?? '').split(path.delimiter);
   for (const load of [
     async () => searchPath,
-    () => userCommandDirectories(env),
+    () => userCommandDirectories(env, options.systemDirectories ?? SYSTEM_DIRECTORIES),
     async () => options.extraDirectories ?? [],
   ]) {
     const found = await firstIn(command, extensions, await load());

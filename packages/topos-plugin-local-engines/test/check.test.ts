@@ -39,13 +39,32 @@ async function homeWith(program?: string): Promise<string> {
   return root;
 }
 
-async function check(code: string, root: string) {
-  return checkExternalProfile(profile, denying(code), { HOME: root, PATH: '/nonexistent' }, root);
+/**
+ * 执行环境只有检查进程继承的几个键；重新查找用宿主的完整环境（授权预览的口径）。系统级固定
+ * 目录换成空，结论不取决于开发机装了什么。
+ */
+async function check(code: string, root: string, hostEnvironment: Record<string, string> = {}) {
+  return checkExternalProfile(profile, denying(code), { HOME: root, PATH: '/nonexistent' }, root, {
+    environment: { HOME: root, PATH: '/nonexistent', ...hostEnvironment },
+    systemDirectories: [],
+  });
 }
 
 describe('平台拒绝码到结论', () => {
   it('授权路径已失效、按统一口径还找得到程序：需要重新授权（程序已变化）', async () => {
     const result = await check('executable-resolution-failed', await homeWith('claude'));
+
+    expect(result).toMatchObject({ state: 'permission-required', cause: 'program-changed' });
+  });
+
+  it('重新查找与授权预览同一组输入：只有宿主环境里才有的安装目录也算找得到', async () => {
+    const root = await homeWith();
+    const pnpmHome = path.join(root, 'pnpm-home');
+    await mkdir(pnpmHome, { recursive: true });
+    await writeFile(path.join(pnpmHome, 'claude'), '#!/bin/sh\nexit 0\n');
+    await chmod(path.join(pnpmHome, 'claude'), 0o755);
+
+    const result = await check('executable-resolution-failed', root, { PNPM_HOME: pnpmHome });
 
     expect(result).toMatchObject({ state: 'permission-required', cause: 'program-changed' });
   });

@@ -53,8 +53,16 @@ export type ProcessExecutableRequestV1 =
       readonly source: 'system';
       readonly commandNames: readonly string[];
       readonly userSelected?: true | undefined;
+      /**
+       * 授权认什么（协议 1.18 起）。缺省 `content`：认解开链接后的程序文件与内容摘要。`entry`：
+       * 认授权时记下的启动入口路径，不核对文件内容，也不随插件包摘要失效，但清单声明的权限必须
+       * 与授权时逐字段一致；部署上限须同样声明 `entry` 才放行。
+       */
+      readonly binding?: ProcessExecutableBindingV1 | undefined;
       readonly permissions: ProcessPermissionsV1;
     };
+
+export type ProcessExecutableBindingV1 = 'content' | 'entry';
 
 export interface ProcessCapabilityRequestV1 {
   readonly id: 'process';

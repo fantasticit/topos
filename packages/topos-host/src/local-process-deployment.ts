@@ -1,6 +1,10 @@
 import { isAbsolute } from 'node:path';
 
-import { parseProcessPermissionsV1, type ProcessSha256Digest } from '@topos/plugin-contract';
+import {
+  parseProcessPermissionsV1,
+  type ProcessExecutableBindingV1,
+  type ProcessSha256Digest,
+} from '@topos/plugin-contract';
 import { createNodeProcessSupervisor } from '@topos/plugin-node-api/node';
 import type { ProcessDeploymentCeilingV1 } from '@topos/plugin-node-api/node';
 import type { PluginRuntimeCatalogEntry } from '@topos/plugin-runtime';
@@ -48,9 +52,21 @@ function processCeilingOf(entry: PluginRuntimeCatalogEntry) {
   return raw.executables.map((value, index) => {
     const name = `${entry.manifest.id}.processPolicy.executables[${String(index)}]`;
     const executable = objectOf(value, name);
-    rejectUnknown(executable, ['requestId', 'executableId', 'source', 'permissions'], name);
+    rejectUnknown(
+      executable,
+      ['requestId', 'executableId', 'source', 'binding', 'permissions'],
+      name,
+    );
     if (executable.source !== 'packaged' && executable.source !== 'system') {
       throw new TypeError(`${name}.source 必须是 packaged 或 system。`);
+    }
+    // 发行方放行入口绑定：只对 system 程序有意义，取值与清单同一组。
+    if (
+      executable.binding !== undefined &&
+      (executable.source !== 'system' ||
+        (executable.binding !== 'content' && executable.binding !== 'entry'))
+    ) {
+      throw new TypeError(`${name}.binding 只能用于 system 程序，取值为 content 或 entry。`);
     }
     return Object.freeze({
       plugin: Object.freeze({
@@ -60,6 +76,9 @@ function processCeilingOf(entry: PluginRuntimeCatalogEntry) {
       requestId: textOf(executable.requestId, `${name}.requestId`),
       executableId: textOf(executable.executableId, `${name}.executableId`),
       source: executable.source,
+      ...(executable.binding === undefined
+        ? {}
+        : { binding: executable.binding as ProcessExecutableBindingV1 }),
       permissions: parseProcessPermissionsV1(executable.permissions, `${name}.permissions`),
     });
   });

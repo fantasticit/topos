@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { CHATGPT_CODEX_DIRECTORY } from '../codex-program.js';
+import { CHATGPT_CODEX_DIRECTORY, isCodexCommand } from '../codex-program.js';
 
 const value = (env: Readonly<Record<string, string>>, name: string) =>
   Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1];
@@ -14,7 +14,7 @@ export function cliInstallDirectories(
   env: Readonly<Record<string, string>>,
 ): string[] {
   const paths = process.platform === 'win32' ? path.win32 : path.posix;
-  if (paths.parse(command).name.toLowerCase() !== 'codex') {
+  if (!isCodexCommand(command)) {
     return [];
   }
   const dirs: string[] = [];

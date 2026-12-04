@@ -9,8 +9,7 @@ import {
   type ProcessLaunch,
   type ProcessSupervisor,
 } from '@topos/plugin-node-api';
-import path from 'node:path';
-
+import { programNameOf } from '../codex-program.js';
 import { engineCheckProfiles, recordExternalCheck } from '../config.js';
 import {
   createEngineModelCatalog,
@@ -81,11 +80,9 @@ function environmentOf(
 }
 
 function executableIdOf(command: string): string {
-  const name = path
-    .basename(command)
-    .replace(/\.(?:cmd|exe)$/iu, '')
-    .toLowerCase();
-  const id = { codex: 'codex', claude: 'claude' }[name];
+  const id = ({ codex: 'codex', claude: 'claude' } as Record<string, string>)[
+    programNameOf(command)
+  ];
   if (id === undefined) {
     throw new Error('该外部 Agent 程序未在插件 process capability 中声明。');
   }
@@ -289,6 +286,8 @@ function checkProfile(
     profiles: async () => engineCheckProfiles(),
     supervisor,
     environment: environmentOf(instance.context.environment),
+    // 与宿主授权预览同一组输入：宿主完整环境，不是检查进程继承的那几个键。
+    lookup: { environment: instance.context.environment ?? {} },
     cwd: instance.context.home,
     async record(availability, profile) {
       assertCurrent(current(), instance, profileId, sequence);
