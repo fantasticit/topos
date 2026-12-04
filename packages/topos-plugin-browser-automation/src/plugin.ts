@@ -4,6 +4,7 @@ import {
   type PluginRegistrar,
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
+import { sensitiveRefs } from './authority/sensitive-refs.js';
 import { sessionSites } from './authority/session-sites.js';
 import { PLUGIN_DESCRIPTION, SETTINGS_TITLE } from './copy.js';
 import { browserKernels } from './kernel-registry.js';
@@ -30,9 +31,10 @@ export const SETTINGS_SURFACE = {
   description: PLUGIN_DESCRIPTION,
 } as const;
 
-/** 会话结束：关掉它的标签页，忘掉它的站点登记。浏览器留给同一用户的其他会话。 */
+/** 会话结束：关掉它的标签页，忘掉它的站点登记与敏感提交预判。浏览器留给同一用户的其他会话。 */
 async function endSession(sessionId: string): Promise<void> {
   sessionSites.endSession(sessionId);
+  sensitiveRefs.endSession(sessionId);
   await browserKernels.endSession(sessionId);
 }
 

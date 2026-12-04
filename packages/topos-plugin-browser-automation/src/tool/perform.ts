@@ -1,22 +1,34 @@
 /**
- * 把一次校验过的调用交给内核，并把内核看到的标签页站点记回 `SessionSites`。
+ * 把一次校验过的调用交给内核，并把内核看到的标签页站点记回 `SessionSites`、把快照带回的
+ * 敏感提交预判记进 `SensitiveRefs`。
  */
 import type { ToolResult } from '@topos/core';
+import type { SensitiveRefs } from '../authority/sensitive-refs.js';
 import type { SessionSites } from '../authority/session-sites.js';
 import { BrowserKernelError } from '../kernel/errors.js';
-import type { BrowserKernel } from '../kernel/types.js';
+import type { BrowserKernel, SnapshotResult } from '../kernel/types.js';
 import type { BrowserInput } from './input.js';
 import { readResult, snapshotResult, tabResult, tabsResult } from './result.js';
 
 export interface PerformContext {
   readonly kernel: BrowserKernel;
   readonly sites: SessionSites;
+  readonly sensitive: SensitiveRefs;
   readonly sessionId: string;
   /** 平台给这次调用的取消信号，原样交给内核。 */
   readonly signal?: AbortSignal | undefined;
 }
 
 type InputOf<A extends BrowserInput['action']> = Extract<BrowserInput, { readonly action: A }>;
+
+/** 记下快照带回的站点与敏感提交预判；没有带回快照（站点被拦）时清掉旧表，旧编号本已失效。 */
+function observeSnapshot(
+  { sites, sensitive, sessionId }: PerformContext,
+  result: SnapshotResult,
+): void {
+  sites.observe(sessionId, result.tab);
+  sensitive.record(sessionId, result.tab.id, result.snapshot?.submits ?? {});
+}
 
 type Handlers = {
   readonly [A in BrowserInput['action']]: (
@@ -41,22 +53,30 @@ const HANDLERS: Handlers = {
     sites.observeAll(sessionId, tabs);
     return tabsResult(tabs);
   },
-  async close({ kernel, sites, sessionId, signal }, input) {
+  async close({ kernel, sites, sensitive, sessionId, signal }, input) {
     await kernel.closeTab(sessionId, input.tabId, signal);
     sites.forgetTab(sessionId, input.tabId);
+    sensitive.forgetTab(sessionId, input.tabId);
     return { ok: true, output: `Closed tab ${input.tabId}.` };
   },
-  async snapshot({ kernel, sites, sessionId, signal }, input) {
+  async snapshot(context, input) {
+    const { kernel, sessionId, signal } = context;
     const options = input.maxChars === undefined ? {} : { maxChars: input.maxChars };
     const taken = await kernel.snapshot(sessionId, input.tabId, options, signal);
-    sites.observe(sessionId, taken.tab);
+    observeSnapshot(context, taken);
     return snapshotResult(taken);
   },
-  async act({ kernel, sites, sessionId, signal }, input) {
-    // 动作之后总是带回一份新快照：模型下一步要用的编号只能来自它。
-    const options = { snapshot: {} };
+  async act(context, input) {
+    const { kernel, sensitive, sessionId, signal } = context;
+    // 动作之后总是带回一份新快照：模型下一步要用的编号只能来自它。审批时安全声明查的是同一张
+    // 表：查得到，平台就已要求用户当场单次放行，这里据此告诉内核这次按敏感提交放行过。
+    const options = {
+      snapshot: {},
+      sensitiveSubmitConfirmed:
+        sensitive.submitOf(sessionId, input.tabId, input.step) !== undefined,
+    };
     const acted = await kernel.act(sessionId, input.tabId, input.step, options, signal);
-    sites.observe(sessionId, acted.tab);
+    observeSnapshot(context, acted);
     return snapshotResult(acted, `Done: ${input.step.kind}.`);
   },
   async read({ kernel, sites, sessionId, signal }, input) {
@@ -89,7 +109,7 @@ export function performBrowserAction(
 
 /** 内核报错后把登记对齐：标签页没了就忘掉；站点对不上就重新看一遍各标签页在哪。 */
 export async function reconcileAfterFailure(
-  { kernel, sites, sessionId }: PerformContext,
+  { kernel, sites, sensitive, sessionId }: PerformContext,
   input: BrowserInput,
   error: unknown,
 ): Promise<void> {
@@ -98,6 +118,7 @@ export async function reconcileAfterFailure(
   }
   if (error.code === 'BROWSER_TAB_NOT_FOUND') {
     sites.forgetTab(sessionId, input.tabId);
+    sensitive.forgetTab(sessionId, input.tabId);
   }
   if (error.code === 'BROWSER_ORIGIN_BLOCKED') {
     sites.observeAll(sessionId, await kernel.list(sessionId).catch(() => []));

@@ -1,6 +1,6 @@
 /**
- * 本插件给用户看的文字。逐字取自本 change `design.md` §7.4 的已批文字清单，括号里是清单编号；
- * 清单之外的句子不得写在这里。
+ * 本插件给用户看的文字。逐字取自本 change `design.md` §7.4 与 §13.1 的已批文字清单，括号里是
+ * 清单编号；清单之外的句子不得写在这里。
  */
 
 /** 插件名、设置页标题（1）。 */
@@ -19,6 +19,12 @@ export const FIELD_NOT_FILLED = '本次输入未执行：该输入框用于密�
 export function leftSiteNote(site: string): string {
   return `页面已跳转到 ${site}，该网站尚未授权，内容未返回。`;
 }
+
+/** 审批卡·操作说明：提交含密码字段的表单（26）。 */
+export const SUBMIT_PASSWORD_FORM = '提交包含密码的表单';
+
+/** 审批卡·操作说明：提交含银行卡字段的表单（27）。 */
+export const SUBMIT_PAYMENT_FORM = '提交包含支付信息的表单';
 
 /** 就绪自报（19）。 */
 export const BROWSER_NOT_FOUND =

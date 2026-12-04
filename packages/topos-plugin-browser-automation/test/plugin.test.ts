@@ -9,6 +9,7 @@ import type {
   PluginScopeContext,
   ToolExtensionContribution,
 } from '@topos/plugin-node-api';
+import { sensitiveRefs } from '@/authority/sensitive-refs.js';
 import { sessionSites } from '@/authority/session-sites.js';
 import { browserKernels } from '@/kernel-registry.js';
 import { createBrowserKernel } from '@/kernel/kernel.js';
@@ -166,6 +167,9 @@ describe('会话作用域与标签页的寿命', () => {
     const staying = await kernel.open('session-staying', URL_A);
     sessionSites.observe('session-ending', ending.tab);
     sessionSites.observe('session-staying', staying.tab);
+    const submits = { '1.e3': { click: 'password' } } as const;
+    sensitiveRefs.record('session-ending', ending.tab.id, submits);
+    sensitiveRefs.record('session-staying', staying.tab.id, submits);
     return { kernel, launcher, ending, staying };
   }
 
@@ -182,8 +186,12 @@ describe('会话作用域与标签页的寿命', () => {
     expect(sessionSites.originOfTab('session-ending', ending.tab.id)).toBeUndefined();
     expect(await kernel.list('session-staying')).toHaveLength(1);
     expect(sessionSites.originOfTab('session-staying', staying.tab.id)).toBe(ORIGIN_A);
+    const step = { kind: 'click', ref: '1.e3' } as const;
+    expect(sensitiveRefs.submitOf('session-ending', ending.tab.id, step)).toBeUndefined();
+    expect(sensitiveRefs.submitOf('session-staying', staying.tab.id, step)).toBe('password');
     expect(launcher.browser.closeCalls).toBe(0);
     sessionSites.endSession('session-staying');
+    sensitiveRefs.endSession('session-staying');
     await browserKernels.closeUser('user-four');
   });
 

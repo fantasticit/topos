@@ -10,6 +10,7 @@
  */
 import path from 'node:path';
 import type { ProcessContext, ToolExtension } from '@topos/core';
+import { sensitiveRefs, type SensitiveRefs } from './authority/sensitive-refs.js';
 import { sessionSites, type SessionSites } from './authority/session-sites.js';
 import { createBrowserDetector, type BrowserDetector, type BrowserStatus } from './detect.js';
 import { browserKernels, type KernelRegistry } from './kernel-registry.js';
@@ -28,6 +29,7 @@ export interface BrowserRuntimeDeps {
   readonly detector: BrowserDetector;
   readonly kernels: KernelRegistry;
   readonly sites: SessionSites;
+  readonly sensitive: SensitiveRefs;
   readonly createKernel: (input: LocalKernelInput) => BrowserKernel;
 }
 
@@ -35,6 +37,7 @@ const DEFAULT_DEPS: BrowserRuntimeDeps = {
   detector: browserDetector,
   kernels: browserKernels,
   sites: sessionSites,
+  sensitive: sensitiveRefs,
   createKernel: createLocalBrowserKernel,
 };
 
@@ -90,6 +93,7 @@ export function browserToolExtension(overrides: Partial<BrowserRuntimeDeps> = {}
       createBrowserTool({
         sessionId,
         sites: deps.sites,
+        sensitive: deps.sensitive,
         kernel: () => kernelFor(workspace.process, workspace.userId, deps),
       }),
     ];

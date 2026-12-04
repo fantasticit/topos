@@ -42,6 +42,8 @@ export async function startToolHarness(options: HarnessOptions) {
   const rules: ApprovalRule[] = [];
   /** 平台出过的每一张审批卡的目标。 */
   const cards: unknown[] = [];
+  /** 平台出过的每一张审批卡的完整请求。 */
+  const requests: PermissionRequest[] = [];
   const fixture = await makeAgentFixture({
     attempts,
     ...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }),
@@ -75,6 +77,7 @@ export async function startToolHarness(options: HarnessOptions) {
 
   const permission: PermissionResponder = async (request) => {
     cards.push(request.target);
+    requests.push(request);
     const answer = (await options.answer?.(request)) ?? 'session';
     const picked = (request.candidates ?? []).find(
       (candidate) => candidate.action === 'allow' && candidate.scope === answer,
@@ -129,6 +132,7 @@ export async function startToolHarness(options: HarnessOptions) {
     fixture,
     rules,
     cards,
+    requests,
     callAll,
     execute,
     async call(input: unknown): Promise<ToolCallOutcome> {
