@@ -14,13 +14,13 @@ export const PERMISSION_CATEGORY_TITLES: Readonly<Record<PermissionCategory, str
 
 /**
  * 卡头「权限审批 · {标题}」里的标题：带类别的按类别取；不带类别（平台主循环）或类别来自更新的
- * 对端、本端不认识时，沿用工具名。
+ * 对端、本端不认识时，取工具的展示名，没有展示名才沿用工具名。
  */
 export function approvalTitle(request: PermissionRequest): string | undefined {
   const category = request.category;
   return category !== undefined && Object.hasOwn(PERMISSION_CATEGORY_TITLES, category)
     ? PERMISSION_CATEGORY_TITLES[category]
-    : request.toolName;
+    : (request.toolTitle ?? request.toolName);
 }
 
 export function approvalModeLabel(mode: PermissionRequest['approvalMode']): string {

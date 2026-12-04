@@ -93,6 +93,7 @@ function ApprovalBody({
         <BoundaryLine boundary={body.boundary} />
       </Text>
       {body.toolName === undefined ? null : <Text dimColor> 来自工具 {body.toolName}</Text>}
+      {body.action === undefined ? null : <Text> 本次操作：{body.action}</Text>}
       {body.command === undefined || body.command === body.boundary.subject ? null : (
         <Text>{body.command}</Text>
       )}

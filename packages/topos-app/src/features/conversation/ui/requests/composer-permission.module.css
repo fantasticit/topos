@@ -80,6 +80,8 @@
   -webkit-user-select: text;
   user-select: text;
 }
+/* 操作行与目标同级：正文色、正文字号，长说明整句换行，不截断。 */
+.action,
 .target {
   margin: 6px 0;
   overflow-wrap: anywhere;
