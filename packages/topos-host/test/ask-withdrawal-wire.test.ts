@@ -9,6 +9,8 @@
  * 收卡必须发生在运行仍在进行时——运行收尾的整体清槽（`dropSession`）也会让名单变空，
  * 所以每条用例都把模型的下一步卡住，在那之前断言。
  */
+import { getEventListeners } from 'node:events';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import type { InputRequest, InputResponder, ModelStreamChunk, ModelTransport } from '@topos/core';
@@ -224,6 +226,39 @@ describe('宿主提问应答通道认撤回信号', () => {
 
         await expect(reply).resolves.toMatchObject({ outcome: 'answered', value: '甲' });
         expect(broadcastPendings(broadcast)).toHaveLength(pendingsBefore);
+
+        model.release();
+        await waitFor('运行收场', () => host.sessions.require(SESSION).phase === 'idle');
+      },
+      {
+        transport: model.transport,
+        pluginCatalog: catalog,
+        pluginContributions: fixtureRegistry(captured),
+      },
+    );
+  });
+
+  it('作答后撤卡监听即摘掉：长寿命信号上不累积', async () => {
+    const model = scripted({ askFirst: false, gateAt: 1 });
+    const captured: { input?: InputResponder } = {};
+    await withHost(
+      async (host) => {
+        await start(host);
+        await host.submit(SESSION, '开始', 'workspace-write');
+        await waitFor('运行起跑', () => model.requests.length === 1);
+        const controller = new AbortController();
+
+        for (const value of ['甲', '乙']) {
+          const reply = captured.input!(REQUEST, { signal: controller.signal });
+          expect(getEventListeners(controller.signal, 'abort')).toHaveLength(1);
+          host.answerRequest(SESSION, host.requests.list(SESSION)[0]?.id ?? '', {
+            type: 'input',
+            outcome: 'answered',
+            value,
+          });
+          await expect(reply).resolves.toMatchObject({ outcome: 'answered', value });
+          expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
+        }
 
         model.release();
         await waitFor('运行收场', () => host.sessions.require(SESSION).phase === 'idle');

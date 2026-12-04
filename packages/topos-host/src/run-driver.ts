@@ -197,7 +197,12 @@ function askResponderOf(
     } else {
       context.signal?.addEventListener('abort', withdraw, { once: true });
     }
-    return answer;
+    try {
+      return await answer;
+    } finally {
+      // 作答或收场后摘掉：发起方的信号可能比这张卡活得久，监听不能随提问次数累积。
+      context.signal?.removeEventListener('abort', withdraw);
+    }
   };
 }
 
