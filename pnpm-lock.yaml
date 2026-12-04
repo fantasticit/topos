@@ -1497,7 +1497,7 @@ importers:
         specifier: ^2.1.2
         version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
 
-  packages/topos-plugin-browser-operation:
+  packages/topos-plugin-browser-automation:
     dependencies:
       '@topos/core':
         specifier: workspace:*
@@ -1514,6 +1514,9 @@ importers:
       antd:
         specifier: ^6.6.0
         version: 6.6.0(luxon@3.7.2)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      playwright-core:
+        specifier: 1.65.2
+        version: 1.65.2
       react:
         specifier: 19.2.8
         version: 19.2.8
@@ -1524,6 +1527,9 @@ importers:
       '@testing-library/react':
         specifier: ^16.2.0
         version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@topos/plugin-contract':
+        specifier: workspace:*
+        version: link:../topos-plugin-contract
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1
@@ -7985,6 +7991,11 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   playwright@1.62.1:
     resolution: {integrity: sha512-0M+L3LAD8/nm554LOla9Ayx0j0tmFZ0FBcoQ7F1VuVHpM/XpiC8RcDzBQB8W5+hA8L22THxELzeF+2WcUzvcLg==}
     engines: {node: '>=20'}
@@ -14265,6 +14276,8 @@ snapshots:
   pkce-challenge@5.0.1: {}
 
   playwright-core@1.62.1: {}
+
+  playwright-core@1.65.2: {}
 
   playwright@1.62.1:
     dependencies:

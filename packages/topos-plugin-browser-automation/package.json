@@ -1,0 +1,153 @@
+{
+  "name": "@topos/plugin-browser-automation",
+  "version": "0.0.1",
+  "description": "浏览器自动化插件：在独立的本机浏览器里打开网页、读取内容并完成操作",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
+    "@topos/plugin-ui-api": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "playwright-core": "1.65.2",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.2.0",
+    "@topos/plugin-contract": "workspace:*",
+    "@types/node": "^22.7.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "eslint-plugin-topos": "workspace:*",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.6.2",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-node-api",
+      "playwright-core"
+    ]
+  },
+  "toposPlugin": {
+    "protocol": "1.10",
+    "runtime": {
+      "entry": "dist/plugin.js"
+    },
+    "capability": {
+      "key": "browser-automation",
+      "title": "浏览器自动化",
+      "description": "让梅莉在独立的浏览器中打开网页、阅读内容并完成操作。",
+      "defaultEnabled": false,
+      "dependencies": [],
+      "requires": [],
+      "modelSlots": [],
+      "icon": {
+        "kind": "symbol",
+        "name": "app-window"
+      }
+    },
+    "declares": {
+      "controls": [
+        "browser-automation.readiness",
+        "browser-automation.settings.read",
+        "browser-automation.settings.save",
+        "browser-automation.settings.redetect",
+        "browser-automation.settings.open"
+      ],
+      "readiness": {
+        "status": "browser-automation.readiness"
+      },
+      "tools": [
+        {
+          "id": "browser_automation",
+          "title": "操作浏览器",
+          "icon": {
+            "kind": "symbol",
+            "name": "app-window"
+          },
+          "presentation": {
+            "kind": "descriptor",
+            "version": 1,
+            "tone": "cyan",
+            "summary": {
+              "from": "input",
+              "fields": [
+                "url"
+              ]
+            }
+          }
+        }
+      ],
+      "surfaces": [
+        {
+          "id": "browser-automation-settings",
+          "title": "浏览器自动化",
+          "icon": "globe",
+          "slot": "settings",
+          "layout": "page",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime",
+          "settingsPlacement": "pane",
+          "settingsGroup": "data-security",
+          "settingsOrder": 120,
+          "description": "让梅莉在独立的浏览器中打开网页、阅读内容并完成操作。"
+        }
+      ],
+      "events": [],
+      "lifecycles": [
+        {
+          "id": "browser-automation-scope"
+        }
+      ],
+      "storage": [
+        {
+          "scope": "user",
+          "purpose": "浏览器专用配置与登录资料",
+          "dataDir": "browser-automation"
+        }
+      ],
+      "prompts": [],
+      "appActions": [],
+      "interceptors": [],
+      "internalTerms": [],
+      "backgroundServices": [],
+      "providedSlots": [],
+      "consumedSlots": []
+    }
+  }
+}

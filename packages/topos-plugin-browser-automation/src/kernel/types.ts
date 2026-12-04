@@ -1,0 +1,139 @@
+/**
+ * 内核对外的类型。接口说明见本 change 的 `research/kernel-interface.md`。
+ */
+import type { LaunchBrowser } from './driver.js';
+
+/** 标签页的对外视图。`title` 属于页面内容，站点未放行时不给。 */
+export interface TabView {
+  readonly id: string;
+  readonly url: string;
+  /** `协议://主机[:端口]`；不是 http / https 页面时为 null。 */
+  readonly origin: string | null;
+  readonly title?: string;
+}
+
+/**
+ * 站点闸门：内核自己不做授权判断，只在两个时刻问工具层。
+ *
+ * - `navigate`：内核即将把标签页导航到 `url`（`open` 时还没有标签页，`tabId` 为空）。
+ *   答否则导航不发生，调用以 `BROWSER_ORIGIN_BLOCKED` 失败。
+ * - `content`：内核即将返回或操作 `url` 所在页面的内容。答否则读类调用的结果标
+ *   `blocked: true` 且不带任何页面内容，动作类调用以 `BROWSER_ORIGIN_BLOCKED` 失败。
+ */
+export interface OriginVisit {
+  readonly sessionId: string;
+  readonly tabId: string | undefined;
+  readonly url: string;
+  readonly origin: string | null;
+  readonly phase: 'navigate' | 'content';
+}
+
+export type OriginGate = (visit: OriginVisit) => boolean | Promise<boolean>;
+
+export interface BrowserKernelOptions {
+  readonly launch: LaunchBrowser;
+  /** 缺省全部放行。 */
+  readonly gate?: OriginGate;
+  /** 按编号的动作的时限。编号对应的元素不在时只能等到超时，所以要短。 */
+  readonly actionTimeoutMs?: number;
+  readonly navigationTimeoutMs?: number;
+  /** 动作之后等页面就绪的上限。 */
+  readonly settleTimeoutMs?: number;
+  /** `wait` 的轮询间隔。 */
+  readonly pollMs?: number;
+}
+
+export interface SnapshotContent {
+  readonly text: string;
+  readonly truncated: boolean;
+  /** 截断前的总字符数。 */
+  readonly totalChars: number;
+}
+
+export interface TabResult {
+  readonly tab: TabView;
+  /** 当前站点未被闸门放行；为真时结果里没有任何页面内容。 */
+  readonly blocked: boolean;
+}
+
+export interface SnapshotResult extends TabResult {
+  readonly snapshot?: SnapshotContent;
+}
+
+export interface ReadContent {
+  readonly text: string;
+  readonly offset: number;
+  /** 还有后续内容时给出下一段的偏移。 */
+  readonly nextOffset?: number;
+  readonly totalChars: number;
+}
+
+export interface ReadResult extends TabResult {
+  readonly content?: ReadContent;
+}
+
+export type BrowserAction =
+  | { readonly kind: 'click'; readonly ref: string }
+  | { readonly kind: 'type'; readonly ref: string; readonly text: string }
+  | { readonly kind: 'press'; readonly ref: string; readonly key: string }
+  | { readonly kind: 'select'; readonly ref: string; readonly values: readonly string[] }
+  | { readonly kind: 'hover'; readonly ref: string }
+  /** 给编号则把该元素滚进视口；不给则整页纵向滚动 `deltaY` 像素（缺省 600）。 */
+  | { readonly kind: 'scroll'; readonly ref?: string; readonly deltaY?: number };
+
+export interface SnapshotOptions {
+  /** 缺省 4000。 */
+  readonly maxChars?: number;
+}
+
+export interface ActOptions {
+  /** 给了就在动作之后取一份新快照一并返回。 */
+  readonly snapshot?: SnapshotOptions;
+}
+
+export interface ReadOptions {
+  /** 缺省 8000，上限 20000。 */
+  readonly maxChars?: number;
+  readonly offset?: number;
+}
+
+/** 等文字或元素出现（`visible`，缺省）或消失（`hidden`）。 */
+export type WaitCondition =
+  | { readonly text: string; readonly state?: 'visible' | 'hidden' }
+  | { readonly ref: string; readonly state?: 'visible' | 'hidden' };
+
+export interface WaitOptions {
+  /** 缺省 10000，上限 30000。 */
+  readonly timeoutMs?: number;
+}
+
+export interface BrowserKernel {
+  isRunning(): boolean;
+  /**
+   * 把浏览器交给用户：没启动就启动，然后在前台开一个新标签页。不属于任何会话，不过站点闸门。
+   * 启动失败报 `BROWSER_LAUNCH_FAILED`，窗口带不到前台报 `BROWSER_OPEN_FAILED`。
+   */
+  show(): Promise<void>;
+  open(sessionId: string, url: string): Promise<TabResult>;
+  navigate(sessionId: string, tabId: string, url: string): Promise<TabResult>;
+  list(sessionId: string): Promise<readonly TabView[]>;
+  closeTab(sessionId: string, tabId: string): Promise<void>;
+  snapshot(sessionId: string, tabId: string, options?: SnapshotOptions): Promise<SnapshotResult>;
+  act(
+    sessionId: string,
+    tabId: string,
+    action: BrowserAction,
+    options?: ActOptions,
+  ): Promise<SnapshotResult>;
+  read(sessionId: string, tabId: string, options?: ReadOptions): Promise<ReadResult>;
+  wait(
+    sessionId: string,
+    tabId: string,
+    condition: WaitCondition,
+    options?: WaitOptions,
+  ): Promise<TabResult>;
+  /** 关掉这个会话的全部标签页。 */
+  endSession(sessionId: string): Promise<void>;
+  /** 关闭浏览器并等进程退出。终态：之后需要页面的调用以 `BROWSER_CLOSED` 失败。 */
+  close(): Promise<void>;
+}

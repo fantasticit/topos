@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>UX 初稿 · topos-browser-automation · P1</title>
+    <style>
+      :root {
+        --fg: #1f1d1a;
+        --sub: #6b6760;
+        --line: #d9d5ce;
+        --bg: #f6f3ee;
+        --card: #fffdf9;
+        --warn: #9a5b00;
+        --focus: #3b6fd6;
+      }
+      .dark {
+        --fg: #ece9e3;
+        --sub: #a29d94;
+        --line: #3a3833;
+        --bg: #1d1c1a;
+        --card: #262522;
+        --warn: #e0a54a;
+        --focus: #7aa2f0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.5 -apple-system,
+          'PingFang SC',
+          sans-serif;
+        background: #e9e5de;
+      }
+      .screen {
+        width: 880px;
+        padding: 28px;
+        margin: 0 0 24px;
+        background: var(--bg);
+        color: var(--fg);
+        border-radius: 14px;
+      }
+      .screen.narrow {
+        width: 420px;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 12px;
+        color: #fff;
+        background: #5b5750;
+        padding: 2px 8px;
+        border-radius: 6px;
+        margin-bottom: 14px;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 16px;
+      }
+      h2 {
+        font-size: 13px;
+        color: var(--sub);
+        font-weight: 500;
+        margin: 18px 0 8px;
+      }
+      .group {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--card);
+      }
+      .row {
+        display: flex;
+        gap: 16px;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+        flex-wrap: wrap;
+      }
+      .row:last-child {
+        border-bottom: 0;
+      }
+      .row p {
+        margin: 2px 0 0;
+        color: var(--sub);
+        font-size: 13px;
+      }
+      .btn {
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--fg);
+        border-radius: 999px;
+        padding: 6px 14px;
+        white-space: nowrap;
+      }
+      .input {
+        flex: 1;
+        min-width: 200px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 7px 12px;
+        color: var(--sub);
+        background: var(--bg);
+      }
+      .warn {
+        color: var(--warn);
+      }
+      .note {
+        font-size: 12px;
+        color: var(--sub);
+        margin-top: 14px;
+        border-top: 1px dashed var(--line);
+        padding-top: 10px;
+      }
+      .note b {
+        color: var(--fg);
+      }
+      .toolrow {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        color: var(--sub);
+        font-size: 13px;
+        padding: 4px 0;
+      }
+      .toolrow b {
+        color: var(--fg);
+        font-weight: 500;
+      }
+      .bubble {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 14px;
+        max-width: 520px;
+        margin: 8px 0;
+      }
+      .approval {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--card);
+        padding: 14px 16px;
+        max-width: 560px;
+        margin-top: 10px;
+      }
+      .approval .actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+        flex-wrap: wrap;
+      }
+      .primary {
+        background: var(--fg);
+        color: var(--bg);
+        border-color: var(--fg);
+      }
+      .fail {
+        color: var(--warn);
+      }
+    </style>
+  </head>
+  <body>
+    <section class="screen" id="s1-light">
+      <span class="tag">S1 设置页 · 已找到 · 亮 · 初稿 v1 · 2026-12-03</span>
+      <h1>浏览器自动化</h1>
+      <h2>本机浏览器</h2>
+      <div class="group">
+        <div class="row">
+          <div><b>已找到 Google Chrome 158</b></div>
+          <span class="btn">重新检测</span>
+        </div>
+        <div class="row">
+          <div>
+            <b>浏览器路径</b>
+            <p>留空时自动查找常见安装位置。仅当浏览器安装在其他位置时填写。</p>
+          </div>
+          <span class="input">/Applications/Google Chrome.app/…</span>
+        </div>
+      </div>
+      <div class="group" style="margin-top:12px">
+        <div class="row">
+          <div style="flex:0 0 100%"><b>浏览器配置</b></div>
+          <div style="flex: 1; min-width: 240px">
+            <p style="color: var(--fg); margin: 0">
+              此浏览器使用独立的资料，与您日常使用的浏览器互不影响。在这里登录过的网站会保持登录状态。
+            </p>
+          </div>
+          <span class="btn">打开浏览器</span>
+        </div>
+      </div>
+      <div class="note">
+        <b>结构：</b>两组。「本机浏览器」沿用旧设置页的状态块与手填路径（组标题、路径行、「重新检测」为旧页现有文字）；第二组沿用旧页的行标题「浏览器配置」，说明与按钮为已批第 7、8 条，不新增组标题。旧页的「操作授权」组（五分钟有效期）删除。P3 再加「已授权的网站」「清除浏览数据」。
+      </div>
+    </section>
+
+    <section class="screen dark" id="s1-dark">
+      <span class="tag">S1 设置页 · 已找到 · 暗</span>
+      <h1>浏览器自动化</h1>
+      <h2>本机浏览器</h2>
+      <div class="group">
+        <div class="row">
+          <div><b>已找到 Google Chrome 158</b></div>
+          <span class="btn">重新检测</span>
+        </div>
+        <div class="row">
+          <div>
+            <b>浏览器路径</b>
+            <p>留空时自动查找常见安装位置。仅当浏览器安装在其他位置时填写。</p>
+          </div>
+          <span class="input">/Applications/Google Chrome.app/…</span>
+        </div>
+      </div>
+      <div class="group" style="margin-top:12px">
+        <div class="row">
+          <div style="flex:0 0 100%"><b>浏览器配置</b></div>
+          <div style="flex: 1; min-width: 240px">
+            <p style="color: var(--fg); margin: 0">
+              此浏览器使用独立的资料，与您日常使用的浏览器互不影响。在这里登录过的网站会保持登录状态。
+            </p>
+          </div>
+          <span class="btn">打开浏览器</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="s2-light">
+      <span class="tag">S2 设置页 · 未找到 / 路径不可用 · 亮 · 初稿 v1</span>
+      <h1>浏览器自动化</h1>
+      <h2>本机浏览器 · 尚未找到可用的浏览器</h2>
+      <div class="group">
+        <div class="row">
+          <div style="flex: 1; min-width: 240px" class="warn">
+            ⚠ 尚未检测到可用的浏览器。请安装 Google Chrome，或在下方填写浏览器程序的完整路径后重新检测。
+          </div>
+          <span class="btn">重新检测</span>
+        </div>
+        <div class="row">
+          <div><b>浏览器路径</b></div>
+          <span class="input">&nbsp;</span>
+        </div>
+      </div>
+      <h2>本机浏览器 · 配置的浏览器路径不可用</h2>
+      <div class="group">
+        <div class="row">
+          <div style="flex: 1; min-width: 240px" class="warn">
+            ⚠ 填写的路径不可用。请确认该路径指向浏览器程序本身，然后重新检测。
+          </div>
+          <span class="btn">重新检测</span>
+        </div>
+        <div class="row">
+          <div><b>浏览器路径</b></div>
+          <span class="input" style="color: var(--fg)">/Users/me/Downloads/chrome</span>
+        </div>
+      </div>
+      <div class="note">
+        <b>状态：</b>两种不可用各一句（已批第 5、6
+        条），带图标不只靠颜色；「浏览器无法启动」暂复用第 5 条。两个小标题沿用旧页现有的状态文字。不可用时「浏览器配置」一组整组隐藏（没有可打开的程序）。
+      </div>
+    </section>
+
+    <section class="screen narrow" id="s1-narrow">
+      <span class="tag">S1 设置页 · 窄窗</span>
+      <h1>浏览器自动化</h1>
+      <h2>本机浏览器</h2>
+      <div class="group">
+        <div class="row">
+          <div><b>已找到 Google Chrome 158</b></div>
+          <span class="btn">重新检测</span>
+        </div>
+        <div class="row">
+          <div><b>浏览器路径</b></div>
+          <span class="input">/Applications/Google Chrome.app/…</span>
+        </div>
+      </div>
+      <div class="group" style="margin-top:12px">
+        <div class="row">
+          <div style="flex:0 0 100%"><b>浏览器配置</b></div>
+          <p style="color: var(--fg); margin: 0">
+            此浏览器使用独立的资料，与您日常使用的浏览器互不影响。在这里登录过的网站会保持登录状态。
+          </p>
+          <span class="btn">打开浏览器</span>
+        </div>
+      </div>
+      <div class="note"><b>窄窗：</b>行内控件换到说明下方，不截断文字。</div>
+    </section>
+
+    <section class="screen" id="s3-light">
+      <span class="tag">S3 会话里 · 工具行与首次触达站点的审批 · 亮 · 初稿 v1</span>
+      <div class="bubble">帮我看看这个项目最新一版的发布说明。</div>
+      <div class="toolrow"><b>操作浏览器</b><span>open · http://127.0.0.1:8080/releases</span></div>
+      <div class="approval">
+        <b>（平台现有审批卡，文字与按钮不变）</b>
+        <p style="margin: 6px 0 0; color: var(--sub)">目标：http://127.0.0.1:8080</p>
+        <div class="actions"><span class="btn primary">平台现有的允许选项</span><span class="btn">平台现有的拒绝选项</span></div>
+      </div>
+      <div class="toolrow" style="margin-top: 14px"><b>操作浏览器</b><span>snapshot</span></div>
+      <div class="toolrow"><b>操作浏览器</b><span>act · click</span></div>
+      <div class="toolrow fail"><b>操作浏览器</b><span>act · type　⚠ 本次输入未执行：该输入框用于密码或验证码，需要由用户本人填写。</span></div>
+      <div class="toolrow fail"><b>操作浏览器</b><span>act · click　⚠ 页面已跳转到 http://localhost:9000，该网站尚未授权，内容未返回。</span></div>
+      <div class="note">
+        <b>结构：</b>不做专门的卡，用平台通用的工具行，标题为已批第 3 条「操作浏览器」，摘要取动作与网址。成功不摆标记，只标失败（图标加文字，不只靠颜色）。首次触达一个站点时出现平台现有的审批卡，卡上显示站点；卡的文字与按钮沿用平台，不新增。两句失败说明为已批第
+        14、15 条。
+      </div>
+    </section>
+
+    <section class="screen dark" id="s3-dark">
+      <span class="tag">S3 会话里 · 暗</span>
+      <div class="bubble">帮我看看这个项目最新一版的发布说明。</div>
+      <div class="toolrow"><b>操作浏览器</b><span>open · http://127.0.0.1:8080/releases</span></div>
+      <div class="toolrow"><b>操作浏览器</b><span>snapshot</span></div>
+      <div class="toolrow fail"><b>操作浏览器</b><span>act · type　⚠ 本次输入未执行：该输入框用于密码或验证码，需要由用户本人填写。</span></div>
+    </section>
+  </body>
+</html>
