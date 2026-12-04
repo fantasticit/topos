@@ -245,8 +245,7 @@ fn copy_bundle(
         let path = entry.path();
         if entry.file_type()?.is_dir()
             && path.extension().is_some_and(|suffix| suffix == "app")
-            && plist_value(&path, "CFBundleIdentifier").as_deref() == Some(identifier)
-            && plist_value(&path, "CFBundleShortVersionString").as_deref() == Some(version)
+            && matches_bundle_release(&path, identifier, version)
         {
             bundles.push(path);
         }
@@ -266,6 +265,12 @@ fn copy_bundle(
         "无法复制应用，请检查安装磁盘空间和权限。",
     )?;
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn matches_bundle_release(bundle: &Path, identifier: &str, version: &str) -> bool {
+    plist_value(bundle, "CFBundleIdentifier").as_deref() == Some(identifier)
+        && plist_value(bundle, "CFBundleShortVersionString").as_deref() == Some(version)
 }
 
 #[cfg(target_os = "macos")]

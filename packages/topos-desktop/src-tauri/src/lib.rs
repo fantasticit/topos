@@ -2154,6 +2154,7 @@ pub fn run() {
     .expect("error while building topos-desktop")
     .run(|app, event| {
       match event {
+        RunEvent::Ready => package_update::confirm_startup(),
         RunEvent::ExitRequested { api, .. } => {
           let exiting = app.try_state::<Daemon>().is_some_and(|state| state.quit.is_closed());
           if !exiting {

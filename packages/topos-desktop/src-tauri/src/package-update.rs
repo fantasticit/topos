@@ -23,6 +23,7 @@ const WORKER: &str = if cfg!(windows) {
 };
 const WORKER_ARG: &str = "--apply-desktop-package";
 const STAGE_ENV: &str = "TOPOS_PACKAGE_UPDATE_STAGE";
+const READY_ENV: &str = "TOPOS_PACKAGE_UPDATE_CONFIRM_STARTUP";
 const RESULT: &str = "update-result.txt";
 
 // 写端只在进程真正退出时关闭。交接进程读到 EOF 后才会修改原安装。
@@ -77,10 +78,12 @@ pub(super) fn windows_portable() -> bool {
 
 pub(super) fn installable(state: &Value) -> bool {
     !cfg!(debug_assertions)
-        && state["phase"] == "ready"
-        && state["path"].is_string()
-        && state["sha256"].is_string()
+        && has_verified_package(state)
         && InstalledApp::current().is_some_and(|app| app.supports(asset(state)))
+}
+
+fn has_verified_package(state: &Value) -> bool {
+    state["phase"] == "ready" && state["path"].is_string() && state["sha256"].is_string()
 }
 
 pub(super) struct Prepared {
@@ -197,12 +200,27 @@ fn is_stage(path: &Path, installed: &InstalledApp) -> bool {
             .is_some_and(|name| name.starts_with(PREFIX))
 }
 
-pub(super) fn restart_result() -> Option<String> {
+fn stage_from_env(name: &str) -> Option<PathBuf> {
+    let stage = PathBuf::from(env::var_os(name)?);
     let installed = InstalledApp::current()?;
-    let stage = PathBuf::from(env::var_os(STAGE_ENV)?);
-    if !is_stage(&stage, &installed) {
-        return None;
+    is_stage(&stage, &installed).then_some(stage)
+}
+
+fn ready_file(stage: &Path, pid: u32) -> PathBuf {
+    stage.join(format!("startup-ready-{pid}"))
+}
+
+pub(super) fn confirm_startup() {
+    let Some(stage) = stage_from_env(READY_ENV) else {
+        return;
+    };
+    if fs::File::create(ready_file(&stage, std::process::id())).is_ok() {
+        std::thread::spawn(move || worker::remove_helper(&stage));
     }
+}
+
+pub(super) fn restart_result() -> Option<String> {
+    let stage = stage_from_env(STAGE_ENV)?;
     let result = fs::read_to_string(stage.join(RESULT)).ok();
     let _ = fs::remove_file(stage.join(RESULT));
     std::thread::spawn(move || worker::remove_helper(&stage));
