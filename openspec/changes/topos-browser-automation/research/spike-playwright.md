@@ -345,6 +345,26 @@ snapshot=- button "ok" [ref=f2e2]
 
 管道模式下没有发现必须靠端口才能解决的问题，所以不退。
 
+## 9. 把后台开出的标签页带到前台（P3 接管的前置）—— 成立
+
+实测日期 2026-12-03，P3 方案 `research/p3-plan.md` §3.4 的前置探针。脚本：`spike-playwright/p9-reveal.mjs`。环境同上（macOS 27.3、Chrome 158.0.8127.91、Node v24.21.0），`playwright-core` 用仓库里产品所用的 1.65.2（`PW=repo PW_REPO_DIR=<仓库>/node_modules/.pnpm/playwright-core@1.65.2/node_modules/playwright-core`）。
+
+做法：用产品的启动参数（自拟参数表加 `--restore-last-session --silent-launch --profile-directory=Default`，与 `src/kernel/launch-args.ts` 一致）起浏览器，照产品的做法用浏览器级协议 `Target.createTarget({ background: true })` 开 A、B 两个标签页（A 整页红底、B 整页蓝底），然后：带 A 到前台 → 用 `open -a Finder` 切走 → 再带 A 到前台 → 带 B 到前台。全程采样前台应用，每一步截一张全屏。
+
+| 变体       | 调用                                                    | 静默启动、后台开页之后 | 带 A 到前台                                    | 切走后再带 A                    | 带 B                     |
+| ---------- | ------------------------------------------------------- | ---------------------- | ---------------------------------------------- | ------------------------------- | ------------------------ |
+| `bring`    | `page.bringToFront()`（页面级协议 `Page.bringToFront`） | 前台不变               | 前台变为探针 Chrome；窗口在最前，选中的是 A 页 | 同左，从访达抢回前台，选中 A 页 | 窗口仍在最前，选中切到 B |
+| `activate` | 浏览器级协议 `Target.activateTarget({ targetId })`      | 前台不变               | 同上                                           | 同上                            | 同上                     |
+
+结论：
+
+1. **可行，两种调用都成立，产品用 `page.bringToFront()`**。它是驱动库的公开接口，驱动层只做薄适配；静默启动、没有窗口的浏览器里后台开出的标签页本就在一个已建好但不在前台的窗口里（`Browser.getWindowForTarget` 给出同一个窗口、状态 `normal`），带到前台时既激活窗口、也把那个标签页选中，不用先另开窗口。
+2. **会抢到前台**：从终端和访达都抢得到（macOS 上不需要辅助功能权限）。这正是「打开浏览器」按钮要的效果，只在用户点按钮时调用。
+3. **页面内的可见性与焦点不能当判据**：驱动库给每个页面开了焦点仿真，A、B 在任何时刻都报 `visibilityState: 'visible'`、`hasFocus(): true`。所以本探针只能靠截屏看哪个标签页在前，产品用例也无法在真实浏览器里断言「选中的是哪个标签页」，只能断言调用到了对的那个页面。
+4. 两次前台序列里偶尔夹着终端：那是探针运行期间用户自己在终端里操作，不是浏览器把焦点让回去。
+
+未覆盖：Windows、Linux 没有测；窗口被最小化、被移到别的桌面空间时的表现没有测；用户手动把那个标签页拖成独立窗口后的表现没有测。
+
 ## 没有覆盖的范围
 
 - 只在 macOS 加 Chrome 158 上测过。Windows、Linux、Chromium、Edge 都没有测；`--silent-launch` 是 macOS 的做法，其他平台按 Cindy 的记录用 `--no-startup-window`，未经本次验证。
