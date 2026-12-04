@@ -74,7 +74,10 @@ function ruleOf(params: Record<string, unknown>): ApprovalRule {
   ) {
     throw new HostError('INVALID_PARAMS', '审批规则结构不完整。', { rpcCode: -32602 });
   }
-  return raw as unknown as ApprovalRule;
+  // 来源只由宿主在审批卡上盖；经安全中心手工保存（含复制、提升）的规则一律不带来源。
+  return Object.fromEntries(
+    Object.entries(raw).filter(([key]) => key !== 'origin'),
+  ) as unknown as ApprovalRule;
 }
 
 function auditQueryOf(params: Record<string, unknown>): SecurityAuditQuery {

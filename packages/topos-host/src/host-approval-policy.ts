@@ -99,6 +99,8 @@ async function prepareSelection(
       matcher: candidate.matcher,
       enabled: true,
       createdAt: new Date().toISOString(),
+      // 来源只在这里盖：用户在这件工具的卡上选定了长期范围。任务范围的来源由会话日志折叠带出。
+      origin: { toolName: context.toolName },
     },
     input.workspaceId,
   );

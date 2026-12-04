@@ -141,7 +141,8 @@ describe('中央安全治理存储', () => {
     await withHost(async (host) => {
       await host.security.audit.append({
         id: 'audit-1',
-        at: Date.UTC(2026, 8, 4, 1),
+        // 用当前时间：审计有保留期，写死的日期过了保留期会被清掉，这条用例测的是分页而不是保留期。
+        at: Date.now(),
         type: 'approval.resolved',
         workspaceId: 'workspace-a',
         actionSummary: '写入文件',

@@ -5,8 +5,11 @@
  * `error` 第一次读取失败、重试成功；`loading` 一直读不回来。
  * 「清除浏览数据」的几态（入口与确认对话框在 `main` 下点按钮即可看到）：`main` 确认后答成功；
  * `clearing` 确认后一直不答，停在进行中；`clear-failed` 确认后答没有清除。
+ * 「已授权的网站」几态由地址参数 `sites` 决定（确认气泡点任一行的「撤销授权」即可看到）：
+ * 缺省三行、撤销答成功；`empty` 没有授权；`revoke-failed` 三行、撤销答没有撤销。
  */
 import { createRoot } from 'react-dom/client';
+import zhCN from 'antd/locale/zh_CN';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
 import '@topos/ui/shared/theme/tokens.css';
@@ -15,7 +18,10 @@ import {
   SETTINGS_CLEAR,
   SETTINGS_READ,
   SETTINGS_SAVE,
+  SITES_LIST,
+  SITES_REVOKE,
   type BrowserSettingsView,
+  type SiteGrant,
 } from '../src/settings-methods.js';
 import { BrowserSettings } from '../src/surface/BrowserSettings.js';
 
@@ -45,13 +51,39 @@ function initialView(state: string): BrowserSettingsView {
   return { revision: 0, executable: '', status: FOUND };
 }
 
+/** 初稿 S6 的示例数据（示例工作区名、任务名与本机地址，不是产品文字）。 */
+const SAMPLE_GRANTS: readonly SiteGrant[] = [
+  { id: 'g1', site: 'http://127.0.0.1:8080', scope: { kind: 'task', title: '导出上月账单' } },
+  { id: 'g2', site: 'http://localhost:3000', scope: { kind: 'workspace', name: '官网改版' } },
+  { id: 'g3', site: 'https://127.0.0.1:8443', scope: { kind: 'workspace', name: '官网改版' } },
+];
+
+/** 「已授权的网站」的假后端：撤销成功就从列表里拿掉。 */
+function sampleSites(sites: string) {
+  let grants = sites === 'empty' ? [] : [...SAMPLE_GRANTS];
+  return (method: string, params?: Record<string, unknown>) => {
+    if (method === SITES_LIST) {
+      return { grants };
+    }
+    const revoked = sites !== 'revoke-failed';
+    if (revoked) {
+      grants = grants.filter((one) => one.id !== params?.id);
+    }
+    return { revoked };
+  };
+}
+
 /** 假后端：保存只认完整路径，其余方法答当前状态。 */
-function sampleClient(state: string): PluginSurfaceClient {
+function sampleClient(state: string, sites: string): PluginSurfaceClient {
   let view = initialView(state);
   let reads = 0;
+  const siteControl = sampleSites(sites);
   const callControl = async (method: string, params?: Record<string, unknown>) => {
     if (state === 'loading') {
       return new Promise<never>(() => undefined);
+    }
+    if (method === SITES_LIST || method === SITES_REVOKE) {
+      return siteControl(method, params);
     }
     if (method === SETTINGS_READ && state === 'error' && reads++ === 0) {
       throw new Error('sample read failure');
@@ -82,8 +114,11 @@ export function mountPluginSurface(element: HTMLElement) {
   const scheme = document.documentElement.dataset.scheme === 'dark' ? 'dark' : 'light';
   const root = createRoot(element);
   root.render(
-    <SurfaceConfigProvider scheme={scheme}>
-      <BrowserSettings client={sampleClient(query.get('state') ?? 'main')} />
+    // 与装载入口一样用中文语言包：确认气泡的「取消」取自它。
+    <SurfaceConfigProvider scheme={scheme} locale={zhCN}>
+      <BrowserSettings
+        client={sampleClient(query.get('state') ?? 'main', query.get('sites') ?? 'main')}
+      />
     </SurfaceConfigProvider>,
   );
   return () => root.unmount();

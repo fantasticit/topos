@@ -753,3 +753,53 @@ PA5 → PB5
 **新依赖**：无。
 
 ---
+
+## 11. PA5 落地记录：前置核实与给 PB5 的接口说明
+
+写于 2026-12-03，PA5 实现时补记。没有一条推翻 §4 的前提。
+
+### 11.1 前置核实的结论
+
+| 事项                         | 结论                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 列举成本                     | 本机真实数据：1 个工作区、58 个会话目录、约 39 MB、1.8 万条事件、其中 2418 条审批裁决。只读地逐行读文件加 `JSON.parse` 约 180 毫秒（单次，未经宿主路径）。按 §4.3 判为可接受，直接读、不缓存。真实数据没有复制出来经宿主整条路径量（复制用户数据的操作被权限拦下）。                                                                                                                                     |
+| `parseRule` 是否保留未知字段 | 保留：`parseRule` 校验必需字段后原样返回整个对象，`save`、`setEnabled`、`recordHit` 都是展开旧值再写；宿主保存前的规整（`normalizedRuleFor`）同样展开。`origin` 无需改存储层即可往返。                                                                                                                                                                                                                   |
+| 应用对孤立裁决事件的投影     | 对话转录：`approval.resolved` 走默认分支，投影成码为 `topos.replay.approval.resolved` 的提示，应用按前缀 `topos.replay.` 静默（`notice-fields.ts` 的 `MUTED_NOTICE_PREFIXES`），不画任何东西；它只把裁决记进按审批编号的表，供同编号的工具结果取状态。撤销事件另起审批编号，不碰原请求的那一格。诊断回放里会多一条审批裁决条目。宿主的「是否有未决审批」只在请求事件上加、裁决事件上减，孤立裁决不影响。 |
+| 工作区名称、任务标题、归档   | 工作区：`listVisibleWorkspaces`（系统配置里登记的名称，缺省取工作区清单名，隐藏的不列）。任务：`host.listSessions(工作区)`，它本身就排除已归档（`restoredSessionsOf` 查归档标记）与插件声明不进列表的会话，标题取用户命名、插件展示、自动标题、首句用户话的第一个，可缺省。                                                                                                                              |
+| 复制与提升时来源是否跟着走   | 应用侧 `copiedRule` 是展开原规则，会带着 `origin`；宿主 `security.rule.save` 原样收下客户端给的规则。按 §4.2 的建议，在宿主入口（`security-rpc.ts` 的 `ruleOf`）剥掉 `origin`：经安全中心保存的规则（新建、复制、提升）一律没有来源，客户端也伪造不了来源。                                                                                                                                              |
+| core 新文件登记              | core 没有新增源文件；node-api 与 contract 在 `control/rules/core-modules.json` 里按目录登记（`packages/topos-plugin-node-api/src/`、`packages/topos-plugin-contract/src/`），新文件落在其下，不涉及控制面改动。宿主新文件不在该表的登记范围内。                                                                                                                                                          |
+
+### 11.2 与 §4、§6 的偏离
+
+- 会话规则的来源不另写一个并排的折叠：`foldSessionApprovalRules`（完整重放）多带一个按审批编号记工具名的表，增量读取器不传这张表、行为不变。两条路仍共用 `foldInto` 的判据。
+- 撤销任务范围规则时另起审批编号（§4.3 的先例是沿用原编号），理由见上表第三行。
+- 停用的规则不列（§4.1 的签名里没有启用状态，列出来插件也分不出它不生效）。
+- `session.title` 可缺省：任务还没有标题时没有可给的值，空串会被当成标题。
+- `list` 也返回用户级规则；插件页按 §4.4 只显示工作区与任务范围的允许规则，过滤在插件侧。
+
+### 11.3 给 PB5 的接口说明
+
+- 取法：插件清单写 `"toolApprovalAccess": true`，协议至少 `1.17`；control 处理函数里取 `context.toolApprovals`，缺省即宿主没给（未声明或旧宿主），按 §4.5 走读取失败的现有提示。
+- 类型（`@topos/plugin-node-api` 导出）：
+
+  ```ts
+  interface PluginToolApprovalRule {
+    readonly id: string; // 不透明句柄，只用于 revoke
+    readonly effect: 'allow' | 'deny';
+    readonly scope: 'user' | 'workspace' | 'session';
+    readonly matcher: ApprovalMatcher; // 原样，站点由 originOfMatcher 换算
+    readonly toolName: string;
+    readonly createdAt: string;
+    readonly workspace?: { readonly id: string; readonly name: string }; // 工作区与任务范围有
+    readonly session?: { readonly id: string; readonly title?: string }; // 只有任务范围有
+  }
+  interface PluginToolApprovalAccess {
+    list(): Promise<readonly PluginToolApprovalRule[]>;
+    revoke(id: string): Promise<boolean>;
+  }
+  ```
+
+- 文字 30 用 `workspace.name`，文字 31 用 `session.title`；`title` 缺省时没有已批文字，PB5 要决定怎么显示（建议拿来批，或不显示该行）。
+- `list` 只含仍生效（启用）的、来源工具在本插件清单里的规则；排序不保证，按需自己排。
+- `revoke`：句柄不在本插件此刻能列出的规则里（别家的、已撤销的、编造的）答 `false`、不改动任何东西；成功答 `true`。读写失败以拒绝的 Promise 收场。撤销任务范围的规则对正在运行的那个任务下一次调用即生效。
+- 两个方法每次都把各任务日志完整重放一遍，本机数据量下是百毫秒级；不要在渲染循环里反复调。

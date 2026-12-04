@@ -73,4 +73,84 @@ describe('session/approval-events', () => {
 
     expect(foldSessionApprovalRules(events)).toEqual([]);
   });
+
+  it('会话规则带上产生它的那件工具：同一审批编号的请求事件里的工具名', () => {
+    const matcher = { kind: 'exact-call', toolId: 'sample_tool_a', inputHash: 'h1' } as const;
+    const requested = (approvalId: string, toolName: string): SessionEvent => ({
+      type: 'approval.requested',
+      approvalId,
+      auditId: `audit-${approvalId}`,
+      callId: `call-${approvalId}`,
+      toolName,
+      actionSummary: '示例',
+      mode: 'standard',
+      modeSource: 'user-default',
+    });
+    const granted = (approvalId: string, ruleId: string): SessionEvent => ({
+      type: 'approval.resolved',
+      approvalId,
+      auditId: `audit-${approvalId}`,
+      decision: 'allowed-once',
+      source: 'user',
+      matchedRuleId: ruleId,
+      actualScope: matcher,
+      ruleScope: 'session',
+      ruleActive: true,
+    });
+    const events: readonly SessionEvent[] = [
+      requested('approval-a', 'sample_tool_a'),
+      granted('approval-a', 'rule-a'),
+      requested('approval-b', 'sample_tool_b'),
+      granted('approval-b', 'rule-b'),
+      // 没有对应请求事件的裁决：规则照样成立，只是答不出来源。
+      granted('approval-orphan', 'rule-orphan'),
+    ];
+
+    const rules = foldSessionApprovalRules(events);
+    expect(rules.map((rule) => [rule.id, rule.origin?.toolName])).toEqual([
+      ['rule-a', 'sample_tool_a'],
+      ['rule-b', 'sample_tool_b'],
+      ['rule-orphan', undefined],
+    ]);
+  });
+
+  it('撤销事件不需要对应的请求事件：另起审批编号、同一规则标识即可收回', () => {
+    const matcher = { kind: 'exact-call', toolId: 'sample_tool_a', inputHash: 'h1' } as const;
+    const events: readonly SessionEvent[] = [
+      {
+        type: 'approval.requested',
+        approvalId: 'approval-1',
+        auditId: 'audit-1',
+        callId: 'call-1',
+        toolName: 'sample_tool_a',
+        actionSummary: '示例',
+        mode: 'standard',
+        modeSource: 'user-default',
+      },
+      {
+        type: 'approval.resolved',
+        approvalId: 'approval-1',
+        auditId: 'audit-1',
+        decision: 'allowed-once',
+        source: 'user',
+        matchedRuleId: 'rule-1',
+        actualScope: matcher,
+        ruleScope: 'session',
+        ruleActive: true,
+      },
+      {
+        type: 'approval.resolved',
+        approvalId: 'revoke-1',
+        auditId: 'audit-revoke-1',
+        decision: 'rejected',
+        source: 'user',
+        matchedRuleId: 'rule-1',
+        actualScope: matcher,
+        ruleScope: 'session',
+        ruleActive: false,
+      },
+    ];
+
+    expect(foldSessionApprovalRules(events)).toEqual([]);
+  });
 });

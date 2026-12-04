@@ -87,6 +87,11 @@ describe('插件清单与注册', () => {
     );
   });
 
+  it('声明了工具审批规则访问：「已授权的网站」的 control 才拿得到平台端口', async () => {
+    const { manifest } = await activated();
+    expect(manifest.declares.toolApprovalAccess).toBe(true);
+  });
+
   it('设置页界面的定义与清单逐字段一致，放在数据与安全分组，入口指向打包产物', async () => {
     const { manifest, of } = await activated();
     const [declared] = manifest.declares.surfaces;

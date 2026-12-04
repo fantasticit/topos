@@ -1,7 +1,9 @@
 /**
- * 浏览器自动化设置页（本 change 初稿 v1 的 S1、S2、S7）：
+ * 浏览器自动化设置页（本 change 初稿 v1 的 S1、S2、S6、S7）：
  * 第一组「本机浏览器」是状态行与路径行；第二组是一张卡，第一行说明独立资料并提供「打开浏览器」，
  * 第二行是「清除浏览数据」（见 `ClearDataRow.tsx`），清除失败的提示在页面顶部。
+ * 第三组「已授权的网站」（见 `SiteGrants.tsx`）：读不到并进本页的读取失败提示，撤销失败的提示
+ * 在页面顶部、带「重新读取」；它与浏览器可不可用无关，始终出现。
  * 状态与路径都以后端答复为准，前端不判可用性；浏览器不可用时第二组整组不出现。
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -23,12 +25,14 @@ import {
   PROFILE_TITLE,
   READ_AGAIN,
   READ_FAILED,
+  REVOKE_FAILED,
   SAVE_FAILED,
   type BrowserSettingsView,
 } from './browser-status.js';
 import { BrowserPathField } from './BrowserPathField.js';
 import { BrowserStatusRow } from './BrowserStatusRow.js';
 import { ClearDataRow } from './ClearDataRow.js';
+import { SiteGrants } from './SiteGrants.js';
 
 type LoadMethod = typeof SETTINGS_READ | typeof SETTINGS_REDETECT;
 
@@ -62,6 +66,10 @@ export function BrowserSettings({ client }: { client: PluginSurfaceClient }) {
   const [reads, setReads] = useState(0);
   const [opening, setOpening] = useState(false);
   const [clearFailed, setClearFailed] = useState(false);
+  // 「已授权的网站」一组：读不到并进本页的读取失败提示；撤销失败另起一句。
+  const [siteReads, setSiteReads] = useState(0);
+  const [sitesFailed, setSitesFailed] = useState(false);
+  const [revokeFailed, setRevokeFailed] = useState(false);
   const load = useCallback(
     async (method: LoadMethod) => {
       try {
@@ -111,14 +119,28 @@ export function BrowserSettings({ client }: { client: PluginSurfaceClient }) {
       )
       .finally(() => setOpening(false));
   };
+  /** 「重新读取」：设置与已授权的网站一起重新读；撤销失败的提示随之收起。 */
+  const readAgain = () => {
+    setRevokeFailed(false);
+    setSiteReads((count) => count + 1);
+    void load(SETTINGS_READ);
+  };
+  const readError = error || (sitesFailed ? READ_FAILED : '');
   return (
     <main className="ba-settings">
-      {error && (
+      {readError && (
         <div className="ba-alert" role="alert">
-          <span>{error}</span>
-          <Button onClick={() => void load(SETTINGS_READ)}>{READ_AGAIN}</Button>
+          <span>{readError}</span>
+          <Button onClick={readAgain}>{READ_AGAIN}</Button>
         </div>
       )}
+      {revokeFailed ? (
+        <div className="ba-alert ba-alert-marked" role="alert" data-browser-site-revoke-failed>
+          <TriangleAlert className="ba-alert-glyph" size={16} aria-hidden="true" />
+          <span>{REVOKE_FAILED}</span>
+          <Button onClick={readAgain}>{READ_AGAIN}</Button>
+        </div>
+      ) : null}
       {/* 清除失败只在入口还在时提示：浏览器不可用后入口随卡消失，这句也不再成立。 */}
       {clearFailed && view?.status.available === true ? (
         <div className="ba-alert ba-alert-marked" role="alert" data-browser-wipe-failed>
@@ -140,6 +162,12 @@ export function BrowserSettings({ client }: { client: PluginSurfaceClient }) {
               <ClearDataRow client={client} onFailed={setClearFailed} />
             </ProfileGroup>
           ) : null}
+          <SiteGrants
+            client={client}
+            reads={siteReads}
+            onReadFailed={setSitesFailed}
+            onRevokeFailed={setRevokeFailed}
+          />
         </>
       )}
     </main>

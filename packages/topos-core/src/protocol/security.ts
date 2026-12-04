@@ -27,6 +27,11 @@ export interface ApprovalRule {
   readonly matchCount?: number | undefined;
   /** 兼容旧数据的展示元信息，不是后台执行开关；长期规则始终适用于无人值守运行。 */
   readonly affectsUnattended?: boolean | undefined;
+  /**
+   * 这条规则是哪件工具的审批卡产生的。只由宿主在用户从卡上选定长期范围时盖上；手工新建、
+   * 复制与提升得到的规则没有来源。缺省即「来源不明」，不参与匹配。
+   */
+  readonly origin?: { readonly toolName: string } | undefined;
 }
 
 export const APPROVAL_DECISION_SOURCES = [

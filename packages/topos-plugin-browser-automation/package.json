@@ -63,7 +63,7 @@
     ]
   },
   "toposPlugin": {
-    "protocol": "1.16",
+    "protocol": "1.17",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -88,8 +88,11 @@
         "browser-automation.settings.redetect",
         "browser-automation.settings.open",
         "browser-automation.settings.clear",
-        "browser-automation.handoff.reveal"
+        "browser-automation.handoff.reveal",
+        "browser-automation.sites.list",
+        "browser-automation.sites.revoke"
       ],
+      "toolApprovalAccess": true,
       "readiness": {
         "status": "browser-automation.readiness"
       },
