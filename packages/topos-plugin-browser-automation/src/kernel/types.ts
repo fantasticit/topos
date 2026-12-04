@@ -51,11 +51,28 @@ export interface BrowserKernelOptions {
   readonly wipeProfile?: () => Promise<void>;
 }
 
+/**
+ * 一次提交要逐次问用户的原因：表单里有密码字段，或（没有密码时）有银行卡字段；判不出来的记
+ * `unknown`，同样要问。验证码不在其列。
+ */
+export type SubmitSensitivity = 'password' | 'card' | 'unknown';
+
+/** 快照里一个编号作为提交入口的结论，按手势分（点击、按回车）；不敏感的手势不出现。 */
+export interface SubmitRisk {
+  readonly click?: SubmitSensitivity;
+  readonly enter?: SubmitSensitivity;
+}
+
 export interface SnapshotContent {
   readonly text: string;
   readonly truncated: boolean;
   /** 截断前的总字符数。 */
   readonly totalChars: number;
+  /**
+   * 敏感提交的预判：本份快照里点击或按回车会提交含密码或银行卡字段表单的编号（对外写法，
+   * 含截断掉的），以及原因。没有这类编号时为空表。判据见 `sensitive.ts` 的 `submitRiskOf`。
+   */
+  readonly submits: Readonly<Record<string, SubmitRisk>>;
 }
 
 export interface TabResult {
@@ -97,6 +114,11 @@ export interface SnapshotOptions {
 export interface ActOptions {
   /** 给了就在动作之后取一份新快照一并返回。 */
   readonly snapshot?: SnapshotOptions;
+  /**
+   * 这次动作已按敏感提交经用户当场放行（工具层据快照时的预判要求了单次放行）。不为真而动作
+   * 执行前现判为敏感提交时，以 `BROWSER_SUBMIT_UNCONFIRMED` 拒绝、不执行。
+   */
+  readonly sensitiveSubmitConfirmed?: boolean;
 }
 
 export interface ReadOptions {

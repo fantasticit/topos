@@ -11,6 +11,7 @@ import { httpOriginOf, requireHttpUrl } from './origin.js';
 import { resolveRef, type RefClock } from './refs.js';
 import { classifySensitiveField, isPrintableKey } from './sensitive.js';
 import { maskFieldValues, rewriteRefs, truncateText, valuedFieldRefs } from './snapshot-text.js';
+import { refuseUnconfirmedSubmit, submitRisksOf, submitRolesOf } from './submit-risk.js';
 import type { Tab } from './tab-registry.js';
 import type {
   ActOptions,
@@ -146,10 +147,11 @@ async function capture(
   const own = await captureOwnSite(context, tab);
   const seq = context.clock.next();
   const rewritten = rewriteRefs(own.text, seq);
+  const submitRoles = submitRolesOf(own.text);
   // 取到一半页面跳走了：这份快照描述的已经不是当前页面，它的编号不能生效。
   tab.refs =
     tab.navigations === navigations
-      ? { seq, refs: rewritten.refs, withheld: own.withheld }
+      ? { seq, refs: rewritten.refs, withheld: own.withheld, submitRoles }
       : undefined;
   const sensitive = new Set<string>();
   for (const ref of valuedFieldRefs(rewritten.text)) {
@@ -163,7 +165,12 @@ async function capture(
       sensitive.add(ref);
     }
   }
-  return truncateText(maskFieldValues(rewritten.text, sensitive), maxChars);
+  // 编号没有生效时不必预判：用它们的动作一律报过期。
+  const submits =
+    tab.refs === undefined
+      ? {}
+      : await submitRisksOf(tab.page, seq, submitRoles, context.actionTimeoutMs);
+  return { ...truncateText(maskFieldValues(rewritten.text, sensitive), maxChars), submits };
 }
 
 export async function snapshotTab(
@@ -250,8 +257,17 @@ export async function actOnTab(
       throw actionError(error);
     });
   } else {
-    const locator = tab.page.locator(resolveRef(tab.refs, ref));
+    const rawRef = resolveRef(tab.refs, ref);
+    const locator = tab.page.locator(rawRef);
     await refuseSensitiveInput(context, locator, action);
+    await refuseUnconfirmedSubmit(
+      tab.page,
+      tab.refs,
+      rawRef,
+      action,
+      options.sensitiveSubmitConfirmed === true,
+      context.actionTimeoutMs,
+    );
     // 取消之后不再把动作发到页面上：点击与输入是有后果的。
     throwIfCancelled(context.signal);
     await perform(locator, action, context.actionTimeoutMs).catch((error: unknown) => {

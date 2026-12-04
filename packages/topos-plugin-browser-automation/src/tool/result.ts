@@ -82,6 +82,10 @@ const EXPLANATIONS: Readonly<Record<BrowserResultCode, Explanation>> = {
     text: 'The target is a password, verification-code or payment-card field. Nothing was entered. It must be filled in by the user in person in the browser window; do not retry or work around it. Ask the user to complete it, then continue.',
     userNote: FIELD_NOT_FILLED,
   },
+  BROWSER_SUBMIT_UNCONFIRMED: {
+    kind: 'invalid-input',
+    text: `This action would submit a form that contains password or payment-card fields, and the page changed after the snapshot, so the user has not confirmed it. Nothing was done. ${RESNAPSHOT} Repeating the action then asks the user to confirm it.`,
+  },
   BROWSER_ORIGIN_BLOCKED: {
     kind: 'invalid-input',
     text: 'The tab has moved to a site that is not approved for this call, so nothing was done. Call the tool again on this tab (for example action "snapshot") to request access to its current site.',

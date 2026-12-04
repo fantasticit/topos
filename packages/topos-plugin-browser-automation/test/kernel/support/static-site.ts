@@ -4,6 +4,7 @@
  */
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { submitPageOf } from './submit-pages.js';
 
 const page = (title: string, body: string) =>
   `<!doctype html><meta charset="utf-8"><title>${title}</title>${body}`;
@@ -19,9 +20,11 @@ function home(otherSite: string): string {
 <a href="/next">Next page</a>
 <a href="/popup" target="_blank">New tab</a>
 <a href="${otherSite}/next">Other site</a>
+<form onsubmit="event.preventDefault()">
 <label>Password <input type="password" id="pw" value="s3cret"></label>
 <label>Code <input autocomplete="one-time-code" id="otp"></label>
 <label>Card <input autocomplete="cc-number" id="card"></label>
+</form>
 <p id="typed">typed:0</p>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -77,6 +80,8 @@ parent.postMessage('loaded:${host}', '*');
 
 /** `otherSite` 给了，首页上「Other site」链接就指向它（例如另一个端口上的站点）。 */
 export async function startStaticSite(options: { readonly otherSite?: string } = {}) {
+  /** `/late` 页面轮询的开关。 */
+  let flag = false;
   const server = http.createServer((request, response) => {
     const { port } = server.address() as AddressInfo;
     const path = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
@@ -100,6 +105,10 @@ export async function startStaticSite(options: { readonly otherSite?: string } =
       send(embedded(request.headers.host ?? ''));
     } else if (path === '/show-cookie') {
       send(SHOW_COOKIE);
+    } else if (path === '/flag') {
+      send(flag ? 'on' : 'off', { 'content-type': 'text/plain' });
+    } else if (submitPageOf(path) !== undefined) {
+      send(submitPageOf(path) ?? '');
     } else {
       response.writeHead(404);
       response.end('not found');
@@ -113,6 +122,10 @@ export async function startStaticSite(options: { readonly otherSite?: string } =
     origin: `http://127.0.0.1:${port}`,
     /** 同一份服务的另一个站点。 */
     otherOrigin: `http://localhost:${port}`,
+    /** 打开 `/late` 页面轮询的开关：页面随后往表单里加一个密码框。 */
+    raiseFlag: () => {
+      flag = true;
+    },
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();
