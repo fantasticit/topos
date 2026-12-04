@@ -20,7 +20,7 @@ describe('本机编程助手插件清单', () => {
       readonly runtime: {
         readonly nativeCapabilities: readonly {
           readonly requestId: string;
-          readonly executables: readonly { readonly id: string }[];
+          readonly executables: readonly { readonly id: string; readonly binding?: string }[];
         }[];
       };
     };
@@ -28,6 +28,11 @@ describe('本机编程助手插件清单', () => {
     expect(requests.map((request) => request.requestId)).toEqual([LOCAL_ENGINES_CHECK_REQUEST]);
     for (const request of requests) {
       expect(request.executables.map((executable) => executable.id)).toEqual(['codex', 'claude']);
+      // 两款程序都会自动更新：按启动入口授权，程序或应用更新后不失效。
+      expect(request.executables.map((executable) => executable.binding)).toEqual([
+        'entry',
+        'entry',
+      ]);
     }
   });
 
@@ -35,7 +40,7 @@ describe('本机编程助手插件清单', () => {
     // 走平台的清单解析：brandIcon 必须命中 brandIcons，models / quota 必须已登记在 controls。
     const text = await manifestText();
     const parsed = parseToposPluginManifest(text);
-    expect(JSON.parse(text).toposPlugin.protocol).toBe('1.14');
+    expect(JSON.parse(text).toposPlugin.protocol).toBe('1.18');
     expect(parsed.declares.sessionEngines).toEqual(
       EXTERNAL_ENGINES.map((engine) => ({
         id: engine.id,
