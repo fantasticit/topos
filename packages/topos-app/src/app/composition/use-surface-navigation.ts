@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import {
   pluginConfigIdOf,
+  pluginConfigPaneOf,
   pluginConfigTargets,
   type PluginCatalogSurface,
   type PluginConfigEntry,
@@ -43,6 +44,11 @@ export function useSurfaceNavigation(input: {
         }
         if (handle === 'platform-route:workspaces') {
           dispatch({ type: 'route', route: 'launchpad' });
+          return;
+        }
+        const pane = pluginConfigPaneOf(handle, configEntries);
+        if (pane !== null) {
+          dispatch({ type: 'open-settings', pane });
           return;
         }
         const configId = pluginConfigIdOf(handle);

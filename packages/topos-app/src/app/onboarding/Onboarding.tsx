@@ -55,6 +55,11 @@ export function Onboarding(props: {
   onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
   lastError?: string | undefined;
   onDismissError?: (() => void) | undefined;
+  /**
+   * 有已启用插件在「模型」组提供设置格时给：退出引导并打开那一节。缺席即不提及（平台不认识
+   * 任何插件，只看是否存在这样的设置格）。
+   */
+  onOpenPluginModelSources?: (() => void) | undefined;
 }) {
   const skipped: readonly OnboardingStep[] = props.nameSkipped === true ? ['name'] : [];
   const step = missingSteps(props)[0];
@@ -100,6 +105,19 @@ export function Onboarding(props: {
           </span>
           <h1 className={styles.title}>{stepTitleOf(step)}</h1>
           <p className={styles.hint}>{stepHintOf(step)}</p>
+          {step === 'model' && props.onOpenPluginModelSources !== undefined ? (
+            <p className={styles.also} data-onboarding-plugin-sources="true">
+              <span>已安装的插件提供了其他模型来源。</span>
+              <Button
+                type="link"
+                className={styles.alsoAction ?? ''}
+                data-onboarding-plugin-sources-open="true"
+                onClick={props.onOpenPluginModelSources}
+              >
+                退出引导并前往设置
+              </Button>
+            </p>
+          ) : null}
         </header>
         <div className={styles.body}>
           <StepBody

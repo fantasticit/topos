@@ -5,5 +5,6 @@ export {
   pluginConfigEntries,
   pluginConfigHandle,
   pluginConfigIdOf,
+  pluginConfigPaneOf,
   pluginConfigTargets,
 } from '../model/plugin-config.js';

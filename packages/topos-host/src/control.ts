@@ -57,6 +57,7 @@ import {
   cancelProcessGrants,
   confirmProcessGrants,
   previewProcessGrants,
+  revokeProcessGrants,
 } from './process-grant-rpc.js';
 import { copyUploadFor, saveUploadFor } from './uploads.js';
 import { uploadStreamMethods } from './upload-stream.js';
@@ -153,6 +154,10 @@ const METHODS: Record<string, MethodHandler> = {
     cancelProcessGrants(host, requiredString(params, 'token'));
     return { cancelled: true };
   },
+  'plugin.process-grants.revoke': (host, params) =>
+    revokeProcessGrants(host, requiredString(params, 'pluginId'), params.requests).then(() => ({
+      revoked: true,
+    })),
   'workspace.list': (host) => host.listWorkspaces(),
   /*
    * 在文件管理器里打开一个工作区的文件夹。

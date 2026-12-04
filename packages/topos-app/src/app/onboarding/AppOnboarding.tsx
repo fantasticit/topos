@@ -8,6 +8,10 @@ import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { reportTo } from '@/shared/lib/report-error.js';
 import type { ModelPurposeOption } from '@/features/models/model/index.js';
+import {
+  pluginSettingsPanesOf,
+  type PluginCatalogRow,
+} from '@/features/capabilities/data/index.js';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Welcome, OnboardingReady } from './Welcome.js';
 import { useOnboardingFocus } from './use-onboarding-focus.js';
@@ -26,6 +30,14 @@ interface AppOnboardingProps {
   readonly modelPurposeOptions: readonly ModelPurposeOption[];
   readonly lastError: string;
   readonly dispatchLive: (action: LiveAction) => void;
+  readonly pluginCatalog?: readonly PluginCatalogRow[] | undefined;
+  /** 打开设置壳的「模型供应商」并滚到 `section` 那一格。 */
+  readonly onOpenModelSettings?: ((section: string) => void) | undefined;
+}
+
+/** 「模型」组里第一个插件设置格的键；没有即 `undefined`。 */
+function firstPluginModelPane(catalog: readonly PluginCatalogRow[] | undefined) {
+  return pluginSettingsPanesOf(catalog ?? []).find((pane) => pane.group === 'model')?.key;
 }
 export function AppOnboarding(props: AppOnboardingProps) {
   const [started, setStarted] = useState(false);
@@ -87,9 +99,19 @@ export function AppOnboarding(props: AppOnboardingProps) {
   if (!started && workspaces.length === 0) {
     return <Welcome onStart={() => setStarted(true)} onExit={() => setDismissed(true)} />;
   }
+  const pluginModelPane = firstPluginModelPane(props.pluginCatalog);
+  const openModelSettings = props.onOpenModelSettings;
   return (
     <Onboarding
       onExit={() => setDismissed(true)}
+      onOpenPluginModelSources={
+        pluginModelPane === undefined || openModelSettings === undefined
+          ? undefined
+          : () => {
+              setDismissed(true);
+              openModelSettings(pluginModelPane);
+            }
+      }
       displayName={userName}
       nameSkipped={nameSkipped}
       workspaces={workspaces}

@@ -145,6 +145,13 @@ export function performRequest(
   if (AUTHORIZATIONS.has(parsed.capability)) {
     return performAuthorization(bridge, surface, sessionToken, platform, parsed);
   }
+  if (parsed.capability === 'process-grants.revoke') {
+    // 插件身份取自承载这块界面的目录项，界面只说得出撤哪份请求、哪个程序。
+    return bridge.call('plugin.process-grants.revoke', {
+      pluginId: surface.pluginId,
+      requests: [...parsed.input.requests],
+    });
+  }
   if (parsed.capability !== 'control.call') {
     return Promise.reject(new Error('插件界面请求不符合平台能力契约。'));
   }

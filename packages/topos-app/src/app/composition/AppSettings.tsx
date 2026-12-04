@@ -4,7 +4,7 @@ import {
   TaskSettingsPage,
   TaskSettingsProvider,
 } from './SettingsDirectory.js';
-import { pluginConfigIdOf } from '@/features/capabilities/data/index.js';
+import { pluginConfigIdOf, pluginConfigPaneOf } from '@/features/capabilities/data/index.js';
 import { settingsTargetOf } from './settings-target.js';
 import { WorkspaceSettingsPage } from './workspace-settings-page.js';
 import { DISTRIBUTION_LICENSES } from '@/features/diagnostics/data/index.js';
@@ -290,8 +290,14 @@ export function AppSettings(props: AppSettingsProps) {
                     navigation: {
                       targets: navigation.targets,
                       open(handle) {
+                        const pluginPane = pluginConfigPaneOf(
+                          handle,
+                          props.pluginConfigs ?? noConfigurations,
+                        );
                         const pluginId = pluginConfigIdOf(handle);
-                        if (
+                        if (pluginPane !== null) {
+                          pick(pluginPane);
+                        } else if (
                           pluginId !== null &&
                           props.pluginConfigs?.some((entry) => entry.pluginId === pluginId)
                         ) {

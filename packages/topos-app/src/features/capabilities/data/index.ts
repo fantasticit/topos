@@ -26,6 +26,7 @@ export {
   pluginConfigEntries,
   pluginConfigHandle,
   pluginConfigIdOf,
+  pluginConfigPaneOf,
   pluginConfigTargets,
   pluginSettingsSurfaceOf,
   type PluginConfigEntry,
