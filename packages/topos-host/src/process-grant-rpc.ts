@@ -5,10 +5,12 @@ import path from 'node:path';
 
 import {
   createProcessGrantLedger,
+  locateUserCommand,
   type ProcessExecutableGrantDraftV1,
 } from '@topos/plugin-node-api/node';
 
 import { HostError } from './errors.js';
+import { hostEnvironmentSettled } from './host-environment-settled.js';
 import type { ToposHost } from './host.js';
 import { hostProcessDeployment } from './host-process-policy-wire.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
@@ -76,24 +78,25 @@ function requestsOf(value: unknown): readonly GrantRequest[] {
   return requests;
 }
 
+/**
+ * 按命令名找程序与插件执行共用 `locateUserCommand` 的口径（PATH 加通用用户安装落点）。
+ * 授权仍按解开后的程序文件与摘要记录。冷启动时先等宿主回填完用户 shell 的 `PATH`。
+ */
 async function resolveExecutable(
+  host: ToposHost,
   command: string,
-  pathValue: string | undefined,
-  userHome: string | undefined,
 ): Promise<{
   readonly path: string;
   readonly sha256: `sha256:${string}`;
 }> {
+  await hostEnvironmentSettled(host);
   let candidates: string[] = [];
   if (path.isAbsolute(command)) {
     candidates = [command];
-  } else if (!command.includes('/') && !command.includes('\\')) {
-    const directories = (pathValue ?? '').split(path.delimiter).filter(Boolean);
-    directories.push(path.join(userHome ?? homedir(), '.local', 'bin'));
-    if (process.platform === 'darwin') {
-      directories.push('/opt/homebrew/bin', '/usr/local/bin');
-    }
-    candidates.unshift(...directories.map((part) => path.join(part, command)));
+  } else {
+    const env = { ...host.env, HOME: host.env.HOME ?? homedir() };
+    const found = await locateUserCommand(command, env);
+    candidates = found === undefined ? [] : [found];
   }
   for (const candidate of candidates) {
     try {
@@ -163,7 +166,7 @@ export async function previewProcessGrants(
   const offers = await Promise.all(
     requests.map(async (request) => {
       const { entry, executable } = declarationOf(host, pluginId, request);
-      const resolved = await resolveExecutable(request.command, host.env.PATH, host.env.HOME);
+      const resolved = await resolveExecutable(host, request.command);
       const existing = await ledger.find({
         plugin: { id: pluginId, packageDigest: entry.digest as `sha256:${string}` },
         requestId: request.requestId,
@@ -226,7 +229,7 @@ export async function confirmProcessGrants(host: ToposHost, token: string): Prom
     offer.requests.map(async (request, index): Promise<ProcessExecutableGrantDraftV1> => {
       const { entry, executable } = declarationOf(host, offer.pluginId, request);
       const expected = offer.offers[index]!;
-      const resolved = await resolveExecutable(request.command, host.env.PATH, host.env.HOME);
+      const resolved = await resolveExecutable(host, request.command);
       if (
         entry.digest !== offer.packageDigest ||
         resolved.path !== expected.path ||
