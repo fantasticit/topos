@@ -32,6 +32,25 @@ import { JSON_RPC_ERRORS, mcpInitializeResult, type McpAnswer } from './tool-bri
 /** 请求体上限：工具入参可以带一段正文，但不该无界。 */
 export const CODEX_BRIDGE_BODY_LIMIT = 4 * 1024 * 1024;
 
+/**
+ * 给模型的 `exec` 一次等到底的时长（毫秒）。Codex 目录内的模型是代码模式，桥接工具经 `exec`
+ * 嵌套调用，`exec` 缺省 30 秒就把「仍在运行」交回模型，模型轮询几次后常自己结束这一轮。依据：
+ * 大于插件可能的最长等待（接管时限 8 分钟 = 480000），小于桥的 `tool_timeout_sec`（600 秒，
+ * `codex-params.ts`），到点前交回。实测只到过 `wait` 设 600000 时 388.9 秒不让出，**约 390 秒
+ * 以上程序是否另有上限未核实**。
+ */
+export const CODEX_TOOL_WAIT_MS = 570_000;
+
+/**
+ * 握手应答里给模型看的服务说明，只挂在 Codex 传输上（Claude 的调用不让出，不需要）。程序把它
+ * 截到约 250 个字符挂在命名空间清单后面，所以指令放在开头。
+ */
+const CODEX_TOOL_INSTRUCTIONS =
+  'Tools here may wait a long time for the user to finish an action elsewhere before returning. ' +
+  `In code-mode, start the script with \`// @exec: {"yield_time_ms": ${CODEX_TOOL_WAIT_MS}}\` ` +
+  'and wait for the result in one call. If it still yields, call `wait` once with the same ' +
+  'yield_time_ms. Do not poll, and do not end the turn while a call is still running.';
+
 const LOOPBACK = '127.0.0.1';
 /** 打码后顶替路径段的固定占位。 */
 const MASKED_SEGMENT = '***';
@@ -342,7 +361,7 @@ export class CodexToolBridge {
     response: ServerResponse,
   ): Promise<McpAnswer> {
     if (method === 'initialize') {
-      return { result: mcpInitializeResult(params) };
+      return { result: { ...mcpInitializeResult(params), instructions: CODEX_TOOL_INSTRUCTIONS } };
     }
     if (method === 'tools/list') {
       return { result: listed(entry.descriptors) };

@@ -103,6 +103,8 @@ describe('进程内工具服务：握手与工具清单', () => {
     expect(result.protocolVersion).toBe('2025-11-25');
     expect(result.capabilities).toEqual({ tools: {} });
     expect((result.serverInfo as { name: string }).name).toBe(TOOL_BRIDGE_SERVER);
+    // 等待说明只给 Codex 传输（代码模式的 exec 会让出）；Claude 的调用不让出，不带这段话。
+    expect(result).not.toHaveProperty('instructions');
   });
 
   it('工具清单原样带出入参的 JSON Schema，并逐件标成常驻加载', async () => {

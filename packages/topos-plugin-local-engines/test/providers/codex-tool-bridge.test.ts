@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderToolDescriptor, ProviderToolResult } from '@/ports.js';
 import {
   CODEX_BRIDGE_BODY_LIMIT,
+  CODEX_TOOL_WAIT_MS,
   CodexToolBridge,
   type CodexBridgeSession,
 } from '@/providers/codex-tool-bridge.js';
@@ -101,6 +102,25 @@ describe('握手、列工具与调用', () => {
       { token },
     );
     expect(ready).toMatchObject({ status: 202, text: '' });
+  });
+
+  it('握手带服务说明：exec 首行的等待时长指令落在程序给模型的命名空间摘要截断之前', async () => {
+    const mounted = await mount(newBridge(), 's1');
+    const hello = await mcpPost(
+      mounted.session.url,
+      { jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2025-06-18' } },
+      { token: mounted.session.token },
+    );
+    const { instructions } = hello.json?.result as { instructions?: unknown };
+    expect(typeof instructions).toBe('string');
+    // 程序把服务说明截到约 250 个字符挂在命名空间清单后面；指令要在截断之前完整出现。
+    const pragma = `// @exec: {"yield_time_ms": ${CODEX_TOOL_WAIT_MS}}`;
+    const at = (instructions as string).indexOf(pragma);
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(at + pragma.length).toBeLessThanOrEqual(200);
+    // 等得过插件最长的等待（8 分钟），又在桥的工具超时（600 秒）之前交回。
+    expect(CODEX_TOOL_WAIT_MS).toBeGreaterThan(480_000);
+    expect(CODEX_TOOL_WAIT_MS).toBeLessThan(600_000);
   });
 
   it('工具清单里的入参 Schema 是端口给的那一份', async () => {
