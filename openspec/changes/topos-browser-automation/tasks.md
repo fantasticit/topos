@@ -95,7 +95,16 @@
   - 变异（改坏、跑、还原）：通道仍回不可用，红 6 条；停槽不登记进认领（收场不取消停着的提问），红 4 条（新 2、会话控制端口既有 2，后者以 30 秒超时红）；不排队，红 1 条；不认信号，红 1 条（30 秒超时）；不复核认领与代次，红 1 条。各变异下未红的用例断言的是别的判据。
   - 门禁：`local-engines-*` 一组守的是「平台五包整树与 App 不含本机引擎插件的领域字节」（`platform-domain-bytes`、`app-domain-bytes`）、「宿主源码不声明该插件的 control 名」（`control-ownership`）、「宿主与验收用例里没有退役的外部收场符号」（`shutdown-ownership`）、App 包不依赖该插件（`app-package-ownership`）、发行进程上限与插件声明一致（`process-deployment`），以及从真实目录装配该插件的 control（`control-wire`）。本片只动宿主会话控制一侧，前四条与平台中性、测试树隔离、插件所有权一并跑过全绿；`control-wire` 在本工作区因插件未构建（`dist/plugin.js` 不在）于装配阶段失败，与本片无关、未修。
   - 真实调用者在 PB3（接管动作经 `config.ask` 发问）；引擎会话里的真机路径在 PC1。
-- [ ] handoff。
+- [x] handoff（接管动作，不含接管卡界面）。即方案 PB3；接管卡界面是 PB4。
+  - 前置探针（`research/spike-playwright.md` 第 9 节，脚本 `spike-playwright/p9-reveal.mjs`）：静默启动、后台开页的标签页用 `page.bringToFront()` 或 `Target.activateTarget` 都能激活窗口并选中它，从终端与访达都抢得到前台（macOS、Chrome 158，截屏核对）；产品用前者。页面内的可见性与焦点受驱动库焦点仿真影响恒为真，不能作判据。
+  - 工具新增动作 `handoff`，入参 `{ tabId, reason }`（`reason` 1–200 字符，模型原话上卡）。安全声明同别的标签页动作：目标是标签页最近一次看到的站点，不置单次放行；只读沙箱下照常出卡（不在交互类动作之列）。本机没有可用浏览器时与别的动作一样先以 `BROWSER_UNAVAILABLE` 失败，不出卡。
+  - 流程（`tool/handoff.ts`）：经装配配置的 `config.ask` 发输入请求——`configuration` 为 `{ pluginId: '@topos/plugin-browser-automation', surfaceId: 'browser-automation-handoff', payload: { sessionId, tabId, site, reason } }`，`prompt` 由已批 16、20、21 与原因拼成，`choices` 为 `done`（17）与 `cancel`（18），`allowCustom: false`。等待在站点队列与内核会话队列之外，只在内核里记为在途（新 `kernel.hold`），期间不做空闲回收。时限 8 分钟（`HANDOFF_TIMEOUT_MS`），以 `AbortSignal.any([调用信号, AbortSignal.timeout])` 交给通道。
+  - 结局：答 `done` → 进站点队列取一份新快照，正文前一句英文回执（用户称已完成，请核对页面），页面去了别的站点按现有规则不返回内容；答 `cancel` 或通道回取消（不是超时、不是运行中止）→ `BROWSER_HANDOFF_CANCELLED`、自报取消，带文字 22；到时限 → `BROWSER_HANDOFF_TIMEOUT`（类别 `timeout`），不自报取消，带文字 23；通道缺席或回不可用 → `BROWSER_HANDOFF_UNAVAILABLE`，带文字 24；运行中止 → `BROWSER_CANCELLED`，由分发层按信号记取消。刹车：用户取消后同一会话同一标签页再发起 → `BROWSER_HANDOFF_DECLINED`、不出卡（计失败预算），直到该标签页有过一次别的成功调用；超时不触发刹车；会话结束清掉。
+  - 内核 `reveal(sessionId, tabId)`（驱动页面 `bringToFront`）与新 control `browser-automation.handoff.reveal`（入参 `{ sessionId, tabId }`，答 `{ revealed: boolean }`）：用调用方用户的内核，标签页须属于请求里的会话，不排会话队列、不启动浏览器，失败只答不成。清单 `declares.controls` 已登记；发行清单条目没有 control 字段，未改。界面要用的常量与类型在 `src/handoff-methods.ts`。
+  - 拒填失败（`BROWSER_FIELD_SENSITIVE`）与工具描述里那条规则改为指向接管动作。
+  - 用例：工具层 14 条（`test/tool/browser-tool-handoff.test.ts`，真实分发管线、真内核、假驱动、用例给的提问通道与可中止的时限信号）；内核 6 条（`test/kernel/reveal.test.ts`）；control 6 条（`test/handoff-control.test.ts`）；入参 5 条、清单与会话结束各补 1 处；宿主 Wire 1 条（`packages/topos-plugin-acceptance/test/host/browser-automation-handoff-wire.test.ts`：真实目录装配本插件、本机 Chrome、假模型打开 `127.0.0.1` 静态页后发起接管，断言宿主待答名单里的提问指向接管卡界面并带站点，答 `done` 后模型下一轮收到页面的新快照）。新用例在实现前因模块与方法不存在全红；Wire 在工具不接 `config.ask` 的构建下红。
+  - 变异（改坏、跑、还原）：等待包进 `withGrant`，红 1 条（等待期间同会话的另一个调用）；超时也自报取消，红 1 条；完成后不重新快照，红 2 条；去掉标签页归属校验（`tab-registry.get` 不比会话），接管相关三个文件里红 2 条（内核 1、control 1；「别的用户」那条靠的是按用户分内核，不红）；用户取消后不刹车，红 1 条；等待不记为在途，红 1 条；工具不接 `config.ask`，宿主 Wire 红。
+  - 未核实项的结论：宿主不给主运行设时间预算（`budgetMs` 只在命令行与团队自动派发里设），接管不会被它提前中止；`plugin-display-vocabulary`、`plugin-control-scope-neutrality`、`bundled-config-surfaces`、`config-surface-neutrality` 分别守 L0 呈现描述的图标与色调、宿主三份通用文件不含引擎插件字节、设置界面声明、设置界面中立，本片均不触及，跑过全绿。
 - [ ] screenshot（图片附件，模型可见）、clickCoords。
 - [ ] batch（上限、不嵌套、不含逐次审批动作、失败即停）。
 - [x] upload（限工作区、逐次审批）。即方案 PB2。
@@ -164,7 +173,17 @@
   - 预判表在进程内，按会话、标签页只记最近一份快照；进程重启后表空，此时旧编号也已失效。
   - 「按敏感放行过」由工具层在执行时再查同一张表得出，依据是表里一个编号的结论在它的代次内不变；没有装审批闸门的执行路径（如测试里直接调工具）查得到即视为已放行，没有用户确认这一步。
   - 复核在拒填之后、动作之前现取一次，二者之间页面仍可能变，窗口为一次页面往返。
-  - 拒填失败给模型的英文说明仍是「请用户本人填写」，改成「调用接管动作」要等 PB3。
+  - 拒填失败给模型的英文说明已在 PB3 改为指向接管动作。
+- 接管动作（PB3）的口子：
+  - 接管卡界面（PB4）还没有：今天应用按降级呈现成内置选择题（标题、说明、网站、原因四行正文，两个选项要先选再点「提交回答」），没有「打开浏览器」按钮；真机截图未拍，工具行下显示整段正文（英文码与说明在前、文字 22–24 在后）的样子未核实。
+  - 刹车那一种失败（`BROWSER_HANDOFF_DECLINED`）借用了文字 22：没有专门的已批文字，22 的意思（您已取消，本步骤未继续）对它成立。
+  - 刹车只认「该标签页有过一次别的成功调用」：模型取一次快照之后可以再发起，用户会再看到卡。这是方案的设计，不是平台刹车。
+  - 「已完成」只是用户的说法：取回的快照可能仍在登录页，模型可再发起接管。
+  - 「打开浏览器」带不到前台时 control 答不成，卡上没有专门的失败文字（已批清单里没有）。
+  - 带到前台只在 macOS、Chrome 158 上探针验证过；窗口最小化、在别的桌面空间、标签页被拖成独立窗口的情形没有测；Windows 未验证。真实浏览器上没有为 `reveal` 写自动化用例（会抢焦点），只有假驱动用例与探针。
+  - control 的入参 `sessionId` 取自卡的 `payload`，插件不核对调用方是不是那张卡：同一用户的任一界面拿到会话与标签页标识就能把它带到前台。只限该用户自己的浏览器，且只是把窗口带到前面。
+  - 引擎会话里的接管（经 PA4 的会话工具访问提问通道）只按代码推断同样生效，没有用例；Codex 等几分钟的表现见方案 §9.1 风险 5，归 PC1。
+  - 运行中止时工具结果是 `BROWSER_CANCELLED`（只有码、没有说明句），与别的动作被取消时相同。
 - macOS 外部链接可能落进梅莉使用的浏览器实例，P4 前不处理。
 - 只认 Chrome 与 Chromium 的标准安装位置，其余浏览器需手填路径。
 - 命令行组合根不装引擎插件，也不提供会话工具访问端口；浏览器插件是否进命令行发行档未定。
