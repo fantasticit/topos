@@ -14,6 +14,8 @@
  *    也不按工具名分支；不可见的工具按名字调用同样按「工具不存在」结算。
  *  - **请求方由端口身份盖章**，进审批卡与两本审计账。
  *  - **同一会话一次只出一张卡**：与越界申请共用认领上的那条队尾。
+ *  - **执行中的工具向用户提问走真实的提问通道**（`plugin-session-ask.ts`）：同一条队尾、认发起方
+ *    信号撤卡、槽记进认领，收场与收回认领时撤下；认领不再可用时判不可用、不出卡。
  *  - **归属与代次复核**：认领收回、换绑、插件停用或换代之后，清单为空，调用以取消结算且不执行；
  *    放行落定后再核一次，不成立即改判取消。
  *  - **无人值守不提供工具访问**：端口这一层拿不到预先批准对象，也就没有对应的可写集合收窄。
@@ -48,6 +50,7 @@ import type {
 
 import { execConfigOf } from './host-command-config.js';
 import { hostPermissionResponder } from './permission-responder.js';
+import { claimInputResponder } from './plugin-session-ask.js';
 import {
   generationActive,
   type PermissionClaim,
@@ -80,7 +83,10 @@ export type PluginToolAccessScope = Omit<PluginPermissionScope, 'claim'> & {
 
 const SANDBOX_MODES = ['read-only', 'workspace-write', 'danger-full-access'] as const;
 
-/** 执行中的工具向用户提问本期不接：内置提问工具对认领者不可见，插件工具的提问恒回不可用。 */
+/**
+ * 给运行附件的提问通道不接：本期没有需要它的附件，回不可用。主运行里三处是同一个通道；
+ * 有附件要在会话工具访问里提问时，换成下面 `ask` 那一个即可。
+ */
 const NO_INPUT_CHANNEL: InputResponder = async () => ({ outcome: 'unavailable' });
 
 function invalid(field: string): never {
@@ -166,6 +172,7 @@ function queued(claim: PermissionClaim, responder: PermissionResponder): Permiss
 async function openRuntime(
   scope: PluginToolAccessScope,
   options: PluginSessionToolAccessOptions,
+  usable: () => boolean,
 ): Promise<OpenedRuntime> {
   const { host, plugin, session, claim } = scope;
   const { sessionId } = session;
@@ -182,6 +189,8 @@ async function openRuntime(
     const journal = host.journalOf(sessionId, runId);
     const exec = execConfigOf(host, workspace.scope.root, options.sandboxMode);
     const submit = { sessionId, sandboxMode: options.sandboxMode };
+    // 工具从本次装配的配置里取的提问通道：与审批卡共用认领的队尾，收场时随认领撤下。
+    const ask = claimInputResponder(host, sessionId, claim, journal, usable);
     const { wiring, enabledPluginIds, pluginGeneration, writableRootsByMode } = await runWiringOf({
       host,
       run,
@@ -189,7 +198,7 @@ async function openRuntime(
       env: exec.env,
       submit,
       journal,
-      ask: NO_INPUT_CHANNEL,
+      ask,
     });
     const access = runtimeAccessOf(host, workspace.scope.root, submit, writableRootsByMode);
     const boundary = access.boundary;
@@ -210,7 +219,7 @@ async function openRuntime(
           parked: (id) => claim.asks.add(id),
         }),
       ),
-      ask: NO_INPUT_CHANNEL,
+      ask,
     };
     pluginRun = await activateScopedPluginRun(
       host,
@@ -253,8 +262,9 @@ async function openRuntime(
 function entryOf(
   scope: PluginToolAccessScope,
   options: PluginSessionToolAccessOptions,
+  usable: () => boolean,
 ): RuntimeEntry {
-  const opened = openRuntime(scope, options);
+  const opened = openRuntime(scope, options, usable);
   return {
     opened,
     close() {
@@ -302,7 +312,7 @@ export function pluginSessionTools(
     }
     let entry = claim.toolRuntimes.get(key);
     if (entry === undefined) {
-      entry = entryOf(scope, options);
+      entry = entryOf(scope, options, usable);
       claim.toolRuntimes.set(key, entry);
     }
     try {

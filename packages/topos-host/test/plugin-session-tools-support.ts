@@ -5,10 +5,20 @@
  * - 乙：贡献三件示例工具（一件有外部副作用、要审批；一件只读、执行中一直等到被取消；这两件在
  *   清单里声明了对会话工具访问开放。第三件只读、没有声明开放）；
  * - 丙：认领会话输入，清单**没有**声明会话工具访问。
+ *
+ * 按需再给乙加一件只读的提问工具（声明开放）：执行中经本次装配的提问通道向用户提问一次。
  */
 import { expect } from 'vitest';
 
-import type { PermissionRequest, SecurityAuditEvent, Tool, ToolResult } from '@topos/core';
+import type {
+  InputRequest,
+  InputResponder,
+  PermissionRequest,
+  SecurityAuditEvent,
+  Tool,
+  ToolExtensionContext,
+  ToolResult,
+} from '@topos/core';
 import {
   sessionInputContribution,
   type PluginIdentity,
@@ -48,6 +58,11 @@ export const GATED_TOOL = 'example_b';
 export const WAITING_TOOL = 'example_wait';
 /** 乙没有声明对会话工具访问开放的那一件。 */
 export const CLOSED_TOOL = 'example_closed';
+/** 提问工具：入参 `q` 为 `DETACHED` 时提问不带调用信号，为 `LATE` 时等 `openLate()` 之后再问（也不带）。 */
+export const ASKING_TOOL = 'example_ask';
+export const DETACHED = 'detached';
+export const LATE = 'late';
+export const ASK_REQUEST: InputRequest = { type: 'input', prompt: '示例问题' };
 const SCHEMA = {
   type: 'object',
   properties: { q: { type: 'string' } },
@@ -76,6 +91,10 @@ export interface ToolAccessFixture {
   readonly waiting: { started: number };
   /** 甲的运行作用域开关次数（每开一份工具运行时开一次）。 */
   readonly runScopes: { opened: number; closed: number };
+  /** 提问工具开始执行的次数，与它从提问通道拿到的结局（按到达顺序）。 */
+  readonly asking: { started: number; answers: Awaited<ReturnType<InputResponder>>[] };
+  /** 放行 `LATE` 那一次提问。 */
+  openLate(): void;
   /** 下一句由谁认领；缺省是甲。 */
   claimBy(plugin: PluginIdentity): void;
   /** 认领者 `start` 里要做的事。 */
@@ -123,11 +142,41 @@ function providerTools(fixture: Pick<ToolAccessFixture, 'executed' | 'waiting'>)
   ];
 }
 
+/** 提问工具：从本次装配的配置里取提问通道（与主运行里插件工具取通道的路一致）。 */
+function askingTool(
+  fixture: Pick<ToolAccessFixture, 'asking'>,
+  ask: InputResponder | undefined,
+  late: Promise<void>,
+): Tool {
+  return {
+    name: ASKING_TOOL,
+    description: '示例工具戊',
+    inputSchema: SCHEMA,
+    security: { effect: 'read' },
+    execute: async (input, context): Promise<ToolResult> => {
+      fixture.asking.started += 1;
+      const mode = (input as { q?: string }).q;
+      if (mode === LATE) {
+        await late;
+      }
+      const signal = mode === DETACHED || mode === LATE ? undefined : context.signal;
+      const answer =
+        ask === undefined
+          ? { outcome: 'unavailable' as const }
+          : await ask(ASK_REQUEST, { signal });
+      fixture.asking.answers.push(answer);
+      return { ok: answer.outcome === 'answered', output: answer.value ?? '' };
+    },
+  };
+}
+
 export interface ToolAccessFixtureOptions {
   /** 乙是否在场；缺省在场。 */
   readonly provider?: boolean;
   /** 乙激活时注册面是否拿到了它的清单；缺省拿到。 */
   readonly providerManifest?: boolean;
+  /** 乙是否另带提问工具；缺省不带。 */
+  readonly asker?: boolean;
 }
 
 export async function toolAccessFixture(
@@ -137,6 +186,10 @@ export async function toolAccessFixture(
   const controls = new Map<string, PluginSessionControl>();
   let claimant = CLAIMER.id;
   let start: () => void = () => undefined;
+  let openLate: () => void = () => undefined;
+  const late = new Promise<void>((resolve) => {
+    openLate = resolve;
+  });
   const fixture: ToolAccessFixture = {
     registry,
     catalog: [],
@@ -144,6 +197,8 @@ export async function toolAccessFixture(
     executed: [],
     waiting: { started: 0 },
     runScopes: { opened: 0, closed: 0 },
+    asking: { started: 0, answers: [] },
+    openLate: () => openLate(),
     claimBy: (plugin) => {
       claimant = plugin.id;
     },
@@ -186,22 +241,22 @@ export async function toolAccessFixture(
     await registry.completeActivation(plugin);
   }
   if (options.provider !== false) {
+    const ids = [GATED_TOOL, WAITING_TOOL, CLOSED_TOOL, ...(options.asker ? [ASKING_TOOL] : [])];
     const manifest = syntheticPluginManifest({
       id: PROVIDER.id,
       key: PROVIDER_KEY,
       protocol: '1.16',
       declares: {
-        tools: [
-          { id: GATED_TOOL, sessionAccess: true },
-          { id: WAITING_TOOL, sessionAccess: true },
-          { id: CLOSED_TOOL },
-        ],
+        tools: ids.map((id) => (id === CLOSED_TOOL ? { id } : { id, sessionAccess: true })),
       },
     });
     manifests.push(manifest);
-    const toolExtension = () => providerTools(fixture);
+    const toolExtension = ({ config }: ToolExtensionContext) => [
+      ...providerTools(fixture),
+      ...(options.asker ? [askingTool(fixture, config.ask, late)] : []),
+    ];
     registry.beginActivation(PROVIDER, options.providerManifest === false ? undefined : manifest);
-    for (const [index, id] of [GATED_TOOL, WAITING_TOOL, CLOSED_TOOL].entries()) {
+    for (const [index, id] of ids.entries()) {
       registry.register(PROVIDER, 'tool', id, { toolExtension }, manifest.declares.tools[index]);
     }
     await registry.completeActivation(PROVIDER);

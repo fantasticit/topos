@@ -22,6 +22,7 @@ import type {
 import type { RunStatus } from '@topos/core/protocol';
 
 import type { ToposHost } from './host.js';
+import { parkClaimInput } from './plugin-session-ask.js';
 import { askPluginPermission } from './plugin-session-permission.js';
 import {
   closeToolRuntimes,
@@ -424,17 +425,8 @@ export function createPluginSessionControl(
     },
     async ask(session, request) {
       const claim = requireOwned(host, pluginId, session);
-      const id = randomUUID();
       const journal = host.journalOf(session.sessionId, randomUUID());
-      claim.asks.add(id);
-      const answer = host.requests.parkInput(session.sessionId, id, request);
-      host.emitFrame(session.sessionId, journal.request(id, request));
-      host.emitStatus(session.sessionId, 'needs-input');
-      try {
-        return await answer;
-      } finally {
-        claim.asks.delete(id);
-      }
+      return parkClaimInput(host, session.sessionId, claim, journal, request);
     },
     async askPermission(session, request, options) {
       return askPluginPermission(ownedScope(host, plugin, session), request, options);
