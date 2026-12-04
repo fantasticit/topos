@@ -1,21 +1,23 @@
 /**
  * 本插件界面取数的口子：一律经平台的 `control.call` 调**本插件自己**的 control、经 `topic.subscribe`
- * 订本插件声明的主题、经平台的 `process-grants.authorize` 申请进程授权。界面不认识宿主、不认识
- * 别的插件。
+ * 订本插件声明的主题、经平台的 `process-grants.authorize` / `process-grants.revoke` 申请与撤销进程
+ * 授权。界面不认识宿主、不认识别的插件。
  *
- * **授权入口授权的是列模型与检查真正用到的那一份请求**（S0 根因修复）：列模型与可用性检查经
- * 检查请求（主目录、不联网）起进程，没授权它时宿主拒绝启动，列模型按「未授权不显示」交回空表，
- * 模型下拉一行引擎都没有。引擎会话执行走用户运行时的进程监督口，宿主不按请求核对，所以清单
- * 不再声明运行请求，授权入口也只申请这一份。
+ * **「使用本机账号」一次授权两份请求**（切片 B，裁决 D-B3）：检查请求（列模型与可用性检查，主目录、
+ * 不联网）与登录请求（代跑登录，联网）。之后点「登录」时平台看到两份都已授权，不再弹窗。
  */
 import { grantCommandsOf } from '../../codex-program.js';
 import type {
   Availability,
+  EngineProgram,
   ExternalAgentCatalog,
   ExternalCheck,
   ExternalProfile,
   LocalEnginesPort,
+  LoginProgress,
 } from '../model/types.js';
+
+export type { EngineProgram } from '../model/types.js';
 
 export interface SurfaceControlClient {
   call?(method: string, params?: Readonly<Record<string, unknown>>): Promise<unknown>;
@@ -30,10 +32,12 @@ export interface SurfaceControlClient {
 
 /** 检查请求（列模型与可用性检查），与清单 `runtime.nativeCapabilities` 一致。 */
 export const LOCAL_ENGINES_CHECK_REQUEST_ID = 'local-engines-check';
+/** 登录请求（代跑登录），与清单 `runtime.nativeCapabilities` 一致。 */
+export const LOCAL_ENGINES_LOGIN_REQUEST_ID = 'local-engines-login';
 /** 本插件的任务一变就发一次失效（与清单 `declares.topics` 一致）。 */
 export const LOCAL_ENGINES_TASKS_TOPIC = 'local-engines.tasks.changed';
 
-export type EngineProgram = Pick<ExternalProfile, 'id' | 'provider' | 'command'>;
+const GRANT_REQUESTS = [LOCAL_ENGINES_CHECK_REQUEST_ID, LOCAL_ENGINES_LOGIN_REQUEST_ID] as const;
 
 export function createLocalEnginesPort(
   client: SurfaceControlClient,
@@ -49,9 +53,26 @@ export function createLocalEnginesPort(
     async check(id) {
       return (await invoke('local-engines.check', { id })) as Availability;
     },
+    async login(id, action) {
+      return (await invoke(`local-engines.login.${action}`, { id })) as LoginProgress;
+    },
     ...(platformCall === undefined
       ? {}
-      : { authorize: (profile: EngineProgram) => authorizeProgram(platformCall, profile) }),
+      : {
+          authorize: (profiles: readonly EngineProgram[]) =>
+            authorizePrograms(platformCall, profiles),
+          async revoke(profile: EngineProgram) {
+            await platformCall('process-grants.revoke', {
+              requests: GRANT_REQUESTS.map((requestId) => ({
+                requestId,
+                executableId: profile.provider,
+              })),
+            });
+          },
+          async openGuide(url: string) {
+            await platformCall('external.open', { url });
+          },
+        }),
     ...(subscribe === undefined
       ? {}
       : {
@@ -62,24 +83,47 @@ export function createLocalEnginesPort(
 }
 
 function requestsFor(profile: EngineProgram, command: string) {
-  return [{ requestId: LOCAL_ENGINES_CHECK_REQUEST_ID, executableId: profile.provider, command }];
+  return GRANT_REQUESTS.map((requestId) => ({
+    requestId,
+    executableId: profile.provider,
+    command,
+  }));
 }
 
-async function authorizeProgram(
+async function ask(
   platformCall: NonNullable<SurfaceControlClient['call']>,
-  profile: EngineProgram,
+  requests: readonly ReturnType<typeof requestsFor>[number][],
 ): Promise<boolean> {
-  // 找不到程序时按 `grantCommandsOf` 的退路再试；都失败时交回第一次的错误。
-  const [first, ...fallbacks] = grantCommandsOf(profile.provider, profile.command);
-  let result: { authorized?: boolean };
-  try {
-    result = (await platformCall('process-grants.authorize', {
-      requests: requestsFor(profile, first!),
-    })) as { authorized?: boolean };
-  } catch (error) {
-    result = await authorizeFallback(platformCall, profile, fallbacks, error);
-  }
+  const result = (await platformCall('process-grants.authorize', { requests })) as {
+    authorized?: boolean;
+  };
   return result.authorized === true;
+}
+
+/**
+ * 几款一次申请（一次弹窗）。找不到程序时一次申请会整体失败：一款时按 `grantCommandsOf` 的退路
+ * 再试；几款时退回逐款申请（各自带退路）。都失败时交回第一次的错误。
+ */
+async function authorizePrograms(
+  platformCall: NonNullable<SurfaceControlClient['call']>,
+  profiles: readonly EngineProgram[],
+): Promise<boolean> {
+  const first = profiles.flatMap((profile) =>
+    requestsFor(profile, grantCommandsOf(profile.provider, profile.command)[0]!),
+  );
+  try {
+    return await ask(platformCall, first);
+  } catch (error) {
+    if (profiles.length === 1) {
+      const [, ...fallbacks] = grantCommandsOf(profiles[0]!.provider, profiles[0]!.command);
+      return authorizeFallback(platformCall, profiles[0]!, fallbacks, error);
+    }
+    let granted = true;
+    for (const profile of profiles) {
+      granted = (await authorizePrograms(platformCall, [profile])) && granted;
+    }
+    return granted;
+  }
 }
 
 async function authorizeFallback(
@@ -87,12 +131,10 @@ async function authorizeFallback(
   profile: EngineProgram,
   commands: readonly string[],
   error: unknown,
-): Promise<{ authorized?: boolean }> {
+): Promise<boolean> {
   for (const command of commands) {
     try {
-      return (await platformCall('process-grants.authorize', {
-        requests: requestsFor(profile, command),
-      })) as { authorized?: boolean };
+      return await ask(platformCall, requestsFor(profile, command));
     } catch {
       // 继续下一个退路。
     }
@@ -106,7 +148,7 @@ async function readCatalog(client: SurfaceControlClient): Promise<ExternalAgentC
     checks?: unknown;
   };
   if (!Array.isArray(result?.profiles)) {
-    throw new Error('Agent 运行时配置响应无效，请检查后台服务版本后重试。');
+    throw new Error('无法读取本机编程助手的状态。请重新打开设置；如仍失败，请重启梅莉。');
   }
   return {
     profiles: result.profiles as ExternalProfile[],

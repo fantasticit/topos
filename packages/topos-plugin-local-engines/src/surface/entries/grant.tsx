@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
 import { useGrantCatalog } from './use-grant-catalog.js';
-import { useGrantRecovery, type GrantRecovery } from './use-grant-recovery.js';
+import { useGrantRecovery } from './use-grant-recovery.js';
 import { GrantRecoveryRow } from '../composer/GrantRecoveryRow.js';
 import { createLocalEnginesPort } from '../data/port.js';
 import { SURFACE_IDS } from '../ids.js';
@@ -43,10 +43,6 @@ function useFirstCheck(
   }, [client, pending, id, retry]);
 }
 
-function withNavigation(recovery: GrantRecovery | undefined, failed: boolean) {
-  return recovery === undefined || !failed ? recovery : { ...recovery, detail: NAVIGATION_FAILED };
-}
-
 export function GrantBand(props: {
   readonly client: PluginSurfaceClient;
   readonly root: HTMLElement;
@@ -56,10 +52,7 @@ export function GrantBand(props: {
   const state = useGrantCatalog(client, draft.engine?.engineId);
   useFirstCheck(client, state);
   const [navigationFailed, setNavigationFailed] = useState(false);
-  const recovery = withNavigation(
-    useGrantRecovery(client, state, draft.modelMenu),
-    navigationFailed,
-  );
+  const recovery = useGrantRecovery(client, state, draft.modelMenu);
   const visible = draft.engine !== null && recovery !== undefined;
   useEffect(() => holdSend(client, visible), [client, visible]);
   useEffect(() => () => holdSend(client, false), [client]);
@@ -70,6 +63,7 @@ export function GrantBand(props: {
   return (
     <GrantRecoveryRow
       recovery={recovery}
+      notice={navigationFailed ? NAVIGATION_FAILED : undefined}
       onConfigure={() => {
         setNavigationFailed(false);
         void openOwnRoute(client, SURFACE_IDS.settings).catch(() => setNavigationFailed(true));

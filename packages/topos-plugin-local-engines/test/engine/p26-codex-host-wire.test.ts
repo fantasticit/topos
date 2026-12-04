@@ -75,7 +75,10 @@ describe('列模型 control：常驻进程的目录优先', () => {
     const context: PluginBackgroundServiceContext = {
       home: '/tmp/topos-engine-models',
       environment: { PATH: '/usr/bin' },
-      runtime: { docs: {} } as NonNullable<PluginBackgroundServiceContext['runtime']>,
+      // 列模型先读这款引擎落盘的结论（撤销后不给行）；这里没有落盘结论。
+      runtime: { docs: { read: async () => null } } as unknown as NonNullable<
+        PluginBackgroundServiceContext['runtime']
+      >,
       processes: {
         async launch(options) {
           launches.push(options);

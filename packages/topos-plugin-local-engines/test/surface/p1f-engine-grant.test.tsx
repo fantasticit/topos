@@ -74,16 +74,28 @@ async function settled(f: ReturnType<typeof fixture>) {
 }
 
 it.each([
-  [{ state: 'not-installed', cause: 'program-missing' }, 'missing', ['recheck', 'choose-model']],
-  [{ state: 'incompatible', cause: 'capability-missing' }, 'version', ['recheck', 'choose-model']],
-  [{ state: 'not-authenticated', cause: 'signed-out' }, 'signed-out', ['recheck', 'choose-model']],
+  [
+    { state: 'not-installed', cause: 'program-missing' },
+    'not-installed',
+    ['recheck', 'choose-model'],
+  ],
+  [
+    { state: 'incompatible', cause: 'capability-missing' },
+    'incompatible',
+    ['recheck', 'choose-model'],
+  ],
+  [{ state: 'not-authenticated', cause: 'signed-out' }, 'signed-out', ['login', 'choose-model']],
   [
     { state: 'permission-required', cause: 'program-changed' },
     'program-changed',
     ['reauthorize', 'choose-model'],
   ],
-  [{ state: 'permission-required', cause: 'grant-missing' }, 'grant-required', ['authorize-run']],
-  [{ state: 'check-failed', cause: 'transport' }, 'check-failed', []],
+  [
+    { state: 'permission-required', cause: 'grant-missing' },
+    'grant-missing',
+    ['use-local-account'],
+  ],
+  [{ state: 'check-failed', cause: 'transport' }, 'check-failed', ['recheck', 'open-settings']],
 ] as const)('引擎结论 %j → 恢复 %s、动作 %j，并请平台禁用发送', async (check, kind, actions) => {
   const f = fixture({ check });
   await waitFor(() => expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe(kind));
@@ -126,7 +138,7 @@ it('这款引擎还没有结论时自动检测一次，结论是恢复态就出�
   await waitFor(() => expect(f.checked()).toHaveLength(1));
   expect(f.checked()[0]?.[1]).toEqual({ id: 'engine:codex' });
   await waitFor(() =>
-    expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe('missing'),
+    expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe('not-installed'),
   );
 });
 
@@ -154,7 +166,7 @@ it.each([
 it('此刻没有可打开的模型菜单时不摆「选择其他模型」', async () => {
   const f = fixture({ check: { state: 'not-installed' }, modelMenu: false });
   await waitFor(() =>
-    expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe('missing'),
+    expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe('not-installed'),
   );
   expect(f.actions()).toEqual(['recheck']);
 });
@@ -168,34 +180,94 @@ it('选择其他模型只请平台打开输入框的模型菜单', async () => {
   );
 });
 
-it('重新检测时按命令名找不到程序 → 未安装，不调用检查', async () => {
+it('重新检测只检查，不申请授权', async () => {
   const f = fixture({
-    check: { state: 'not-authenticated' },
+    check: { state: 'not-installed' },
+    checkResult: { state: 'not-installed' },
+  });
+  await waitFor(() => expect(f.row()).not.toBeNull());
+  fireEvent.click(f.view.container.querySelector('[data-external-grant-action="recheck"]')!);
+  await waitFor(() => expect(f.checked()).toHaveLength(1));
+  expect(f.call.mock.calls.some(([method]) => method === 'process-grants.authorize')).toBe(false);
+});
+
+it('使用本机账号时按命令名找不到程序 → 未安装，不调用检查', async () => {
+  const f = fixture({
+    check: { state: 'permission-required', cause: 'grant-missing' },
     authorize: async () => {
       throw Object.assign(new Error('示例'), { code: 'PROCESS_EXECUTABLE_NOT_FOUND' });
     },
   });
   await waitFor(() => expect(f.row()).not.toBeNull());
-  fireEvent.click(f.view.container.querySelector('[data-external-grant-action="recheck"]')!);
+  fireEvent.click(
+    f.view.container.querySelector('[data-external-grant-action="use-local-account"]')!,
+  );
   await waitFor(() =>
-    expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe('missing'),
+    expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe('not-installed'),
   );
   expect(f.checked()).toHaveLength(0);
 });
 
-it('用户取消授权时不检查，恢复行与发送禁用原样保留', async () => {
-  const f = fixture({
-    check: { state: 'not-installed' },
-    authorize: async () => ({ authorized: false }),
-  });
+it('使用本机账号：一次申请检查与登录两份请求；用户取消时不检查，恢复行与发送禁用原样保留', async () => {
+  const authorize = vi.fn(async (_input: unknown) => ({ authorized: false }));
+  const f = fixture({ check: { state: 'permission-required', cause: 'grant-missing' }, authorize });
   await waitFor(() => expect(f.row()).not.toBeNull());
-  fireEvent.click(f.view.container.querySelector('[data-external-grant-action="recheck"]')!);
-  await waitFor(() =>
-    expect(f.call.mock.calls.some(([method]) => method === 'process-grants.authorize')).toBe(true),
+  fireEvent.click(
+    f.view.container.querySelector('[data-external-grant-action="use-local-account"]')!,
   );
-  expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe('missing');
+  await waitFor(() => expect(authorize).toHaveBeenCalledTimes(1));
+  const requests = (authorize.mock.calls[0]?.[0] as { requests: { requestId: string }[] }).requests;
+  expect(requests.map((one) => one.requestId)).toEqual([
+    'local-engines-check',
+    'local-engines-login',
+  ]);
+  await waitFor(() => expect(f.view.container.querySelector('[aria-busy="true"]')).toBeNull());
+  expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe('grant-missing');
   expect(f.checked()).toHaveLength(0);
   expect(f.holds().at(-1)).toBe(true);
+});
+
+it('登录：恢复行里代跑登录，成功后检测，恢复行消失、发送放开', async () => {
+  let started = false;
+  const f = fixture({ check: { state: 'not-authenticated', cause: 'signed-out' } });
+  const base = f.callControl.getMockImplementation()!;
+  f.callControl.mockImplementation(async (method: string, params?: unknown) => {
+    if (method === 'local-engines.login.start') {
+      started = true;
+      return { phase: 'waiting' };
+    }
+    if (method === 'local-engines.login.status') {
+      return { phase: started ? 'succeeded' : 'idle' };
+    }
+    return base(method, params);
+  });
+  await waitFor(() => expect(f.actions()).toEqual(['login', 'choose-model']));
+  fireEvent.click(f.view.container.querySelector('[data-external-grant-action="login"]')!);
+  await waitFor(() =>
+    expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe('login-waiting'),
+  );
+  expect(f.actions()).toEqual(['cancel-login', 'choose-model']);
+  await waitFor(() => expect(f.row()).toBeNull(), { timeout: 3000 });
+  expect(f.checked().at(-1)?.[1]).toEqual({ id: 'engine:codex' });
+  await waitFor(() => expect(f.holds().at(-1)).toBe(false));
+});
+
+it('检查失败时「打开本机编程助手设置」请平台打开本插件的设置目标', async () => {
+  const f = fixture({ check: { state: 'check-failed', cause: 'transport' } });
+  f.call.mockImplementation(async (method: string): Promise<unknown> => {
+    if (method === 'composer.draft') {
+      return { addressed: true, modelMenu: true, engine: CODEX };
+    }
+    if (method === 'navigation.targets') {
+      return { targets: { 'local-engines-settings': 'handle-1' } };
+    }
+    return { accepted: true };
+  });
+  await waitFor(() => expect(f.actions()).toContain('open-settings'));
+  fireEvent.click(f.view.container.querySelector('[data-external-grant-action="open-settings"]')!);
+  await waitFor(() =>
+    expect(f.call).toHaveBeenCalledWith('navigation.open', { handle: 'handle-1' }),
+  );
 });
 
 it('读取结论失败时不冒充恢复态，也不禁用发送', async () => {
