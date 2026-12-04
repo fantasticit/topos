@@ -52,13 +52,18 @@ export interface ProcessSupervisor {
   dispose(): Promise<void>;
 }
 
-/** 插件可见的声明式启动请求；不携带 executable path、cwd 实值或环境值。 */
+/**
+ * 插件可见的声明式启动请求；不携带 executable path 与 cwd 实值。环境值只有插件自己给出的
+ * 字面量一类（`literalEnv`），键须落在清单、部署上限与授权的 `env.literalKeys` 里。
+ */
 export interface PluginProcessLaunch {
   readonly pty?: { readonly columns: number; readonly rows: number } | undefined;
   readonly requestId: string;
   readonly executableId: string;
   readonly args: readonly string[];
   readonly inheritEnvKeys: readonly string[];
+  /** 插件给定的非机密环境值；同名时盖过继承来的那一份。 */
+  readonly literalEnv?: Readonly<Record<string, string>> | undefined;
   readonly cwdKind: 'user-home' | 'workspace' | 'plugin-data' | 'user-selected';
   readonly cwdReference?: PluginProcessWorkspaceCwdReference | undefined;
   readonly network: boolean;

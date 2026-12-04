@@ -1,0 +1,77 @@
+/**
+ * 平台拒绝启动时的结论：授权记下的程序文件不见了（版本目录被清理）不再落进「检查失败」，
+ * 而是按统一口径重新找一遍——找不到是未安装，找到了（位置变了）是需要重新授权。
+ */
+import { chmod, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { checkExternalProfile } from '@/check.js';
+import type { AgentProfile, ProcessSupervisor } from '@/ports.js';
+
+const profile: AgentProfile = {
+  id: 'engine:claude-cli',
+  name: 'Claude Code',
+  provider: 'claude',
+  enabled: true,
+  command: 'claude',
+};
+
+function denying(code: string): ProcessSupervisor {
+  return {
+    async launch() {
+      throw Object.assign(new Error('平台拒绝启动'), { code });
+    },
+    async dispose() {},
+  };
+}
+
+async function homeWith(program?: string): Promise<string> {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-local-engines-check-'));
+  if (program !== undefined) {
+    const file = path.join(root, '.local', 'bin', program);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, '#!/bin/sh\nexit 0\n');
+    await chmod(file, 0o755);
+  }
+  return root;
+}
+
+async function check(code: string, root: string) {
+  return checkExternalProfile(profile, denying(code), { HOME: root, PATH: '/nonexistent' }, root);
+}
+
+describe('平台拒绝码到结论', () => {
+  it('授权路径已失效、按统一口径还找得到程序：需要重新授权（程序已变化）', async () => {
+    const result = await check('executable-resolution-failed', await homeWith('claude'));
+
+    expect(result).toMatchObject({ state: 'permission-required', cause: 'program-changed' });
+  });
+
+  it('授权路径已失效、也找不到程序：未安装', async () => {
+    const result = await check('executable-resolution-failed', await homeWith());
+
+    expect(result).toMatchObject({ state: 'not-installed', cause: 'program-missing' });
+  });
+
+  it.each(['grant-missing-or-revoked', 'grant-missing-or-stale'])(
+    '没有可用授权（%s）：缺授权',
+    async (code) => {
+      const result = await check(code, await homeWith('claude'));
+
+      expect(result).toMatchObject({ state: 'permission-required', cause: 'grant-missing' });
+    },
+  );
+
+  it('其他平台拒绝仍是检查失败，原始拒绝码另存', async () => {
+    const result = await check('deployment-denied', await homeWith('claude'));
+
+    expect(result).toMatchObject({
+      state: 'check-failed',
+      cause: 'platform-denied',
+      reason: 'deployment-denied',
+    });
+  });
+});

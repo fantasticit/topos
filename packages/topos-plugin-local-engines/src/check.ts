@@ -4,8 +4,10 @@ import { JsonLines } from './json-lines.js';
 import { JsonRpc } from './providers/json-rpc.js';
 import { errorText, providerEnvironment, record } from './providers/shared.js';
 import { inspectExecutionCompatibility, profileCheckTurn } from './compatibility.js';
+import { resolveProgram } from './node/program.js';
 import {
   denialCause,
+  EXECUTABLE_RESOLUTION_FAILED,
   processDenialOf,
   redactDetail,
   textCause,
@@ -89,13 +91,13 @@ export async function checkExternalProfile(
       };
     }
   } catch (error) {
-    return { ...base, ...failureOf(error, profile) };
+    return { ...base, ...(await failureOf(error, profile, env)) };
   }
   try {
     const checks = { codex: checkCodex, claude: checkClaude };
     return { ...base, version, ...(await checks[profile.provider](profile, supervisor, env, cwd)) };
   } catch (error) {
-    return { ...base, version, ...failureOf(error, profile) };
+    return { ...base, version, ...(await failureOf(error, profile, env)) };
   }
 }
 
@@ -104,7 +106,11 @@ export async function checkExternalProfile(
  * 按拒绝码分；JSON-RPC 的「未知方法」是能力缺失；其余只凭文字说得出网络或依赖，说不准即未知。
  * 兜底是「检查失败」，**不是**「版本不兼容」。
  */
-function failureOf(error: unknown, profile: AgentProfile): Finding {
+async function failureOf(
+  error: unknown,
+  profile: AgentProfile,
+  env: Readonly<Record<string, string>>,
+): Promise<Finding> {
   if ((error as { code?: unknown } | null)?.code === 'ENOENT') {
     return {
       state: 'not-installed',
@@ -113,6 +119,9 @@ function failureOf(error: unknown, profile: AgentProfile): Finding {
     };
   }
   const denial = processDenialOf(error);
+  if (denial === EXECUTABLE_RESOLUTION_FAILED) {
+    return relocatedFinding(denial, profile, env);
+  }
   if (denial !== undefined) {
     return denialFinding(denial, profile);
   }
@@ -126,13 +135,35 @@ function failureOf(error: unknown, profile: AgentProfile): Finding {
   return textFailure(errorText(error));
 }
 
-function denialFinding(code: string, profile: AgentProfile): Finding {
+/**
+ * 授权记下的程序文件已解析不到：按与执行同一口径重新找。还找得到即程序换了位置，按程序已变化
+ * 要求重新授权；找不到即未安装。两种都落在界面已有的恢复动作上，不再是只能干看的「检查失败」。
+ */
+async function relocatedFinding(
+  code: string,
+  profile: AgentProfile,
+  env: Readonly<Record<string, string>>,
+): Promise<Finding> {
+  try {
+    await resolveProgram(profile.command, env);
+  } catch (error) {
+    return {
+      state: 'not-installed',
+      cause: 'program-missing',
+      reason: code,
+      detail: redactDetail(errorText(error)),
+    };
+  }
+  return denialFinding('executable-mismatch', profile, code);
+}
+
+function denialFinding(code: string, profile: AgentProfile, reason = code): Finding {
   const cause = denialCause(code);
   if (cause === 'program-changed') {
     return {
       state: 'permission-required',
       cause,
-      reason: code,
+      reason,
       detail: `本机 ${profile.name} 已更新，程序授权已失效；请重新授权后继续。`,
     };
   }

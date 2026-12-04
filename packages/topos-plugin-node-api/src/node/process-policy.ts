@@ -180,7 +180,11 @@ function intentOf(launch: PluginProcessLaunch): ProcessLaunchIntentV1 {
     requestId: launch.requestId,
     executableId: launch.executableId,
     args: launch.args,
-    env: { inheritKeys: launch.inheritEnvKeys, literalKeys: [], secretSlots: [] },
+    env: {
+      inheritKeys: launch.inheritEnvKeys,
+      literalKeys: Object.keys(launch.literalEnv ?? {}),
+      secretSlots: [],
+    },
     cwdKind: launch.cwdKind,
     network: launch.network,
     gui: launch.gui,
@@ -225,6 +229,16 @@ function inheritedEnvironment(
     keys.flatMap((key) =>
       environment[key] === undefined ? [] : [[key, environment[key]!] as const],
     ),
+  );
+}
+
+/** 只取已经过授权判定的那几个键。 */
+function literalEnvironment(
+  keys: readonly string[],
+  values: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+  return Object.fromEntries(
+    keys.flatMap((key) => (values?.[key] === undefined ? [] : [[key, values[key]] as const])),
   );
 }
 
@@ -312,10 +326,10 @@ async function launchAuthorized(
     await registry.abort(record);
     return cwd;
   }
-  const environment = inheritedEnvironment(
-    decision.authorized.intent.env.inheritKeys,
-    options.environment,
-  );
+  const environment = {
+    ...inheritedEnvironment(decision.authorized.intent.env.inheritKeys, options.environment),
+    ...literalEnvironment(decision.authorized.intent.env.literalKeys, request.launch.literalEnv),
+  };
   try {
     registry.attach(
       record,
