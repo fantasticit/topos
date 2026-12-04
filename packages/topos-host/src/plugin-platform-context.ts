@@ -10,6 +10,7 @@ import { createPluginClientAppearanceAccess } from './plugin-client-appearance.j
 import { createPluginHtmlPreviewAccess } from './plugin-html-preview-access.js';
 import { createPluginNativeRevealAccess } from './plugin-native-reveal-access.js';
 import { createPluginSessionAccess } from './plugin-session-access.js';
+import { createPluginToolApprovalAccess } from './plugin-tool-approvals.js';
 import { createPluginWorkspaceAccess } from './plugin-workspace-access.js';
 import { isPluginModelBound } from './plugin-model-status.js';
 import { pluginEnablementOf } from './enabled-plugin-set.js';
@@ -36,6 +37,7 @@ export function createPluginPlatformContext(
   owner?: string,
 ): PluginControlContext {
   const platform = createPluginPlatform(host);
+  const toolApprovals = createPluginToolApprovalAccess(host, owner);
   return Object.freeze({
     ...pluginExternalPorts(host, owner),
     home: host.process.home,
@@ -74,6 +76,7 @@ export function createPluginPlatformContext(
     extensionSlots: createPluginExtensionSlotAccess(host.pluginContributions),
     nativeReveal: createPluginNativeRevealAccess(),
     htmlPreview: createPluginHtmlPreviewAccess(host),
+    ...(toolApprovals === undefined ? {} : { toolApprovals }),
     ...(userScope === undefined ? {} : { userScope }),
   });
 }
