@@ -43,7 +43,12 @@ import {
   type CodexToolBridge,
 } from './codex-tool-bridge.js';
 import { errorText, EventDelivery, record } from './shared.js';
-import { bridgedToolsOf, toolSetDigest, turnToolDescriptors } from './tool-bridge.js';
+import {
+  bridgedToolsOf,
+  noteCancelled,
+  toolSetDigest,
+  turnToolDescriptors,
+} from './tool-bridge.js';
 
 export { CODEX_HOST_IDLE_MS, type CodexServerRequest } from './codex-host.js';
 
@@ -68,10 +73,11 @@ export interface CodexHostsOptions {
   readonly toolBridge?: CodexToolBridge;
 }
 
-/** 这一轮挂给程序的工具：工具表，以及（挂了才有的）会话在桥上的登记。 */
+/** 这一轮挂给程序的工具：工具表，以及（挂了才有的）会话在桥上的登记与端口按取消结算的调用。 */
 interface TurnTools {
   readonly descriptors: readonly ProviderToolDescriptor[];
   readonly session?: CodexBridgeSession;
+  readonly cancelled?: ReadonlySet<string>;
 }
 
 const NO_TURN_TOOLS: TurnTools = { descriptors: [] };
@@ -267,7 +273,7 @@ export class CodexHosts {
       emit: (event) => turn.emit(maskedObservation(event, masked)),
     });
     const tools = await this.mount(turn);
-    const events = new CodexEvents(delivery, bridgedToolsOf(tools.descriptors));
+    const events = new CodexEvents(delivery, bridgedToolsOf(tools.descriptors), tools.cancelled);
     let thread: HostedThread | undefined;
     let status: ProviderResult['status'] = 'failed';
     try {
@@ -319,8 +325,9 @@ export class CodexHosts {
     }
     try {
       const session = await bridge.register(key);
-      session.turn(port, descriptors);
-      return { descriptors, session };
+      const cancelled = new Set<string>();
+      session.turn(noteCancelled(port, cancelled), descriptors);
+      return { descriptors, session, cancelled };
     } catch {
       return NO_TURN_TOOLS;
     }

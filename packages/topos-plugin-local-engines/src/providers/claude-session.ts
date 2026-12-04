@@ -48,6 +48,7 @@ import { failureDetail } from './provider-error.js';
 import { errorText, EventDelivery, providerEnvironment, record } from './shared.js';
 import {
   bridgedToolsOf,
+  noteCancelled,
   TOOL_BRIDGE_SERVER,
   toolSetDigest,
   turnToolDescriptors,
@@ -347,9 +348,9 @@ export class ClaudeSessions {
     }
     live.diagnostics = '';
     live.turn = active;
-    // 端口按轮取：常驻的工具服务从这一轮起把调用交给这一轮的端口。
+    // 端口按轮取：常驻的工具服务从这一轮起把调用交给这一轮的端口；端口按取消结算的调用记给这一轮。
     if (live.bridge !== undefined && turn.tools !== undefined) {
-      live.bridge.port = turn.tools;
+      live.bridge.port = noteCancelled(turn.tools, active.events.portCancelled);
     }
     live.input.push(userMessage(prompt));
     const interrupt = (): void => this.interrupt(live, active);

@@ -31,6 +31,8 @@ export class ClaudeEvents {
   private readonly messages = new Set<string>();
   /** 这一轮里已开始的桥接工具调用；停止后它们的失败结果按取消定形。 */
   private readonly bridgedCalls = new Set<string>();
+  /** 这一轮里端口按取消结算的调用（`tool-bridge.ts` 的 `noteCancelled` 记入）；结果按取消定形。 */
+  public readonly portCancelled = new Set<string>();
   private readonly stopped: AbortSignal | undefined;
   /**
    * `bridged` 是这一轮的桥接工具查找表（`tool-bridge.ts`）；这一轮没挂工具服务即缺省的空表。
@@ -77,7 +79,8 @@ export class ClaudeEvents {
       }
     } else {
       const interrupted = (callId: string): boolean =>
-        this.stopped?.aborted === true && this.bridgedCalls.has(callId);
+        this.bridgedCalls.has(callId) &&
+        (this.stopped?.aborted === true || this.portCancelled.has(callId));
       for (const event of claudeUserEvents(value, interrupted) ?? [
         { kind: 'observation' as const, data: raw },
       ]) {

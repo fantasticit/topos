@@ -25,10 +25,14 @@ export class CodexEvents {
   /** 开始了还没完成的桥接工具调用；轮次结束时它们按取消收场。 */
   private readonly openBridged = new Set<string>();
 
-  /** `bridged` 是这一轮的桥接工具查找表（`tool-bridge.ts`）；这一轮没挂工具服务即缺省的空表。 */
+  /**
+   * `bridged` 是这一轮的桥接工具查找表（`tool-bridge.ts`）；这一轮没挂工具服务即缺省的空表。
+   * `portCancelled` 是这一轮里端口按取消结算的调用（`tool-bridge.ts` 的 `noteCancelled` 记入）。
+   */
   public constructor(
     private readonly delivery: EventDelivery,
     private readonly bridged: BridgedTools = NO_BRIDGED_TOOLS,
+    private readonly portCancelled: ReadonlySet<string> = new Set(),
   ) {
     this.completed = new Promise((resolve) => {
       this.resolve = resolve;
@@ -175,10 +179,21 @@ export class CodexEvents {
       this.startedTools.has(String(item.id)),
       this.bridged,
     );
+    const cancelled = codexBridgedItem(item) && this.portCancelled.has(String(item.id));
     for (const event of tools ?? [{ kind: 'observation' as const, data: item }]) {
-      this.delivery.emit(event);
+      this.delivery.emit(cancelled ? cancelledEnd(event) : event);
     }
   }
+}
+
+/**
+ * 端口按取消结算的桥接工具：结束帧改判为取消、不带输出。程序只看得到错误标记，按它报的是失败；
+ * 与这一轮收场时按取消收场的桥接工具行同一形状。
+ */
+function cancelledEnd(event: ProviderEvent): ProviderEvent {
+  return event.kind === 'tool' && event.phase === 'end'
+    ? { kind: 'tool', phase: 'end', callId: event.callId, status: 'cancelled', output: '' }
+    : event;
 }
 
 function terminalStatus(status: unknown, error: string | undefined): ProviderResult['status'] {

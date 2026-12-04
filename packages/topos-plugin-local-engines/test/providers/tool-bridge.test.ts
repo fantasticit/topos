@@ -45,16 +45,21 @@ describe('平台工具结局翻成 MCP 工具结果', () => {
     });
   });
 
-  it.each(['error', 'rejected', 'cancelled'] as const)(
-    '%s：标成错误，正文是平台给的那一句',
-    (status) => {
-      const platformText = `平台说明-${status}`;
-      expect(mcpToolResult(outcome(status, platformText))).toEqual({
-        content: [{ type: 'text', text: platformText }],
-        isError: true,
-      });
-    },
-  );
+  it.each(['error', 'rejected'] as const)('%s：标成错误，正文是平台给的那一句', (status) => {
+    const platformText = `平台说明-${status}`;
+    expect(mcpToolResult(outcome(status, platformText))).toEqual({
+      content: [{ type: 'text', text: platformText }],
+      isError: true,
+    });
+  });
+
+  it('cancelled：同样标成错误、正文原样，另外记下端口结局是取消', () => {
+    expect(mcpToolResult(outcome('cancelled', '平台说明-cancelled'))).toEqual({
+      content: [{ type: 'text', text: '平台说明-cancelled' }],
+      isError: true,
+      cancelled: true,
+    });
+  });
 });
 
 describe('工具集摘要', () => {

@@ -356,6 +356,56 @@ describe('调用落到当前这一轮', () => {
     await again.result;
   });
 
+  /**
+   * 一轮里两条调用：桥接工具经桥调到端口（端口交回 `answer`）后程序报它失败完成，另一条是别的服务上
+   * 的失败调用。交回给程序的应答与两行的结束帧。
+   */
+  async function failedCalls(answer: ProviderToolResult) {
+    const { server, hosts } = rig({ hold: true });
+    const said = say(hosts, { key: 's1', tools: fakeToolsPort([PAGE], () => answer) });
+    const turn = await turnsStarted(server, 1);
+    const mount = mountOf(configsOf(server, 'thread/start')[0])!;
+    const process = server.processes[0]!;
+    const items = [
+      { type: 'mcpToolCall', id: 'exec-bridged', server: TOOL_BRIDGE_SERVER, tool: 'page_open' },
+      { type: 'mcpToolCall', id: 'exec-other', server: 'other_server', tool: 'page_open' },
+    ];
+    for (const item of items) {
+      process.notify('item/started', { ...turn, item: { ...item, status: 'inProgress' } });
+    }
+    const reply = await invoke(mount, turn.threadId, turn.turnId, 'exec-bridged');
+    for (const item of items) {
+      const result = { content: [{ type: 'text', text: `reported:${item.id}` }] };
+      process.notify('item/completed', { ...turn, item: { ...item, status: 'failed', result } });
+    }
+    finish(server, turn);
+    await said.result;
+    const ends = said.events.filter((event) => event.kind === 'tool' && event.phase === 'end');
+    return { reply: reply.json, ends };
+  }
+
+  it('端口按取消结算的桥接工具：这一行按取消收场；程序收到的应答仍是带正文的错误结果；别的服务上的失败照旧', async () => {
+    const content = [{ type: 'text' as const, text: 'cancelled-by-user' }];
+    const { reply, ends } = await failedCalls({ content, isError: true, cancelled: true });
+    expect(reply).toEqual({ jsonrpc: '2.0', id: 2, result: { content, isError: true } });
+    expect(ends).toEqual([
+      { kind: 'tool', phase: 'end', callId: 'exec-bridged', status: 'cancelled', output: '' },
+      expect.objectContaining({ callId: 'exec-other', status: 'error' }),
+    ]);
+  });
+
+  it('端口按失败结算的桥接工具：这一行照旧按失败收场，带程序报的正文', async () => {
+    const { ends } = await failedCalls({ content: [], isError: true });
+    expect(ends).toEqual([
+      expect.objectContaining({
+        callId: 'exec-bridged',
+        status: 'error',
+        output: 'reported:exec-bridged',
+      }),
+      expect.objectContaining({ callId: 'exec-other', status: 'error' }),
+    ]);
+  });
+
   it('两条会话各挂各的：拿一条的调用去另一条的路径不执行', async () => {
     const { server, hosts } = rig({ hold: true });
     const ports = [fakeToolsPort([PAGE]), fakeToolsPort([PAGE])];

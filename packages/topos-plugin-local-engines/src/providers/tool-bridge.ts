@@ -9,7 +9,12 @@ import { createHash } from 'node:crypto';
 
 import type { PluginSessionToolOutcome } from '@topos/plugin-node-api';
 
-import type { ProviderToolDescriptor, ProviderToolResult, ProviderTurn } from '../ports.js';
+import type {
+  ProviderToolDescriptor,
+  ProviderToolResult,
+  ProviderToolsPort,
+  ProviderTurn,
+} from '../ports.js';
 
 /** 挂给本机程序的工具服务名；它会出现在程序给模型的工具名里。 */
 export const TOOL_BRIDGE_SERVER = 'topos_tools';
@@ -70,11 +75,33 @@ export function bridgedToolsOf(descriptors: readonly ProviderToolDescriptor[]): 
   return new Map(descriptors.map((descriptor) => [descriptor.name, descriptor]));
 }
 
-/** 只有 `ok` 不是错误；被拒、取消与工具失败的正文都是平台给的那一句，原样交给模型。 */
+/**
+ * 只有 `ok` 不是错误；被拒、取消与工具失败的正文都是平台给的那一句，原样交给模型。取消对模型仍是
+ * 错误结果（这一步没有做成），另记一笔 `cancelled`，只给适配器给那一行定形用。
+ */
 export function mcpToolResult(outcome: PluginSessionToolOutcome): ProviderToolResult {
   return {
     content: [{ type: 'text', text: outcome.result.output }],
     isError: outcome.status !== 'ok',
+    ...(outcome.status === 'cancelled' ? { cancelled: true as const } : {}),
+  };
+}
+
+/**
+ * 端口外面套一层：端口按取消结算的调用，把原生调用标识记进 `cancelled`；交给传输（也就是交给程序）
+ * 的结果只剩 MCP 的两格。引擎事件把那一行定形时据 `cancelled` 改判为已取消——程序自己只看得到
+ * 错误标记，分不出取消。
+ */
+export function noteCancelled(port: ProviderToolsPort, cancelled: Set<string>): ProviderToolsPort {
+  return {
+    descriptors: () => port.descriptors(),
+    async invoke(name, input, options) {
+      const result = await port.invoke(name, input, options);
+      if (result.cancelled === true) {
+        cancelled.add(options.callId);
+      }
+      return { content: result.content, isError: result.isError };
+    },
   };
 }
 

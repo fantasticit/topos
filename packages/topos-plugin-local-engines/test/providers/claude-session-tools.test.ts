@@ -11,7 +11,12 @@ import { tmpdir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 
 import { engineProfile, externalEngineOf } from '@/engine/engines.js';
-import type { ProviderEvent, ProviderToolDescriptor, ProviderTurn } from '@/ports.js';
+import type {
+  ProviderEvent,
+  ProviderToolDescriptor,
+  ProviderToolResult,
+  ProviderTurn,
+} from '@/ports.js';
 import { createClaudeAdapter } from '@/providers/claude.js';
 import { claudeBridgedName, TOOL_BRIDGE_SERVER } from '@/providers/tool-bridge.js';
 import {
@@ -96,13 +101,21 @@ async function callBridged(process: FakeCliProcess, toolUseId: string, tool: str
       },
     },
   });
-  const reply = (answer.response as { mcp_response: { result: { content: unknown } } })
-    .mcp_response;
+  const reply = (
+    answer.response as { mcp_response: { result: { content: unknown; isError?: boolean } } }
+  ).mcp_response;
   process.send({
     type: 'user',
     message: {
       role: 'user',
-      content: [{ type: 'tool_result', tool_use_id: toolUseId, content: reply.result.content }],
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: toolUseId,
+          content: reply.result.content,
+          is_error: reply.result.isError === true,
+        },
+      ],
     },
     parent_tool_use_id: null,
     session_id: SESSION,
@@ -303,6 +316,70 @@ describe('Claude Code 引擎会话：程序调用桥接工具', () => {
     expect(ends).toEqual([
       { kind: 'tool', phase: 'end', callId: 'toolu_A', status: 'cancelled', output: '' },
       { kind: 'tool', phase: 'end', callId: 'toolu_B', status: 'error', output: synthesized },
+    ]);
+  });
+
+  /**
+   * 一轮里两条调用：程序自带的工具报失败，桥接工具经进程内服务调到端口（端口交回 `answer`），
+   * 程序按应答的错误标记报回结果。交回给程序的应答与两行的结束帧。
+   */
+  async function failedCalls(answer: ProviderToolResult) {
+    const replies: unknown[] = [];
+    const cli = fakeClaudeCli({
+      onUser: (process) => {
+        process.send({
+          type: 'assistant',
+          message: {
+            id: 'msg-own',
+            role: 'assistant',
+            content: [{ type: 'tool_use', id: 'toolu_B', name: 'Bash', input: { command: 'pwd' } }],
+          },
+          parent_tool_use_id: null,
+          session_id: SESSION,
+        });
+        process.send({
+          type: 'user',
+          message: {
+            role: 'user',
+            content: [
+              {
+                type: 'tool_result',
+                tool_use_id: 'toolu_B',
+                is_error: true,
+                content: 'own-failed',
+              },
+            ],
+          },
+          parent_tool_use_id: null,
+          session_id: SESSION,
+        });
+        void callBridged(process, 'toolu_A', 'page_open').then((reply) => replies.push(reply));
+      },
+    });
+    const adapter = createClaudeAdapter(cli, {});
+    const turn = engineTurn({ tools: fakeToolsPort([PAGE], () => answer) });
+    expect((await adapter.run(turn)).status).toBe('completed');
+    await adapter.dispose?.();
+    const ends = turn.events.filter((event) => event.kind === 'tool' && event.phase === 'end');
+    return { replies, ends };
+  }
+
+  it('端口按取消结算的桥接工具：这一行按取消收场；程序收到的应答仍是带正文的错误结果；自带工具的失败照旧', async () => {
+    const content = [{ type: 'text' as const, text: 'cancelled-by-user' }];
+    const { replies, ends } = await failedCalls({ content, isError: true, cancelled: true });
+    expect(replies).toEqual([{ jsonrpc: '2.0', id: 2, result: { content, isError: true } }]);
+    expect(ends).toEqual([
+      { kind: 'tool', phase: 'end', callId: 'toolu_B', status: 'error', output: 'own-failed' },
+      { kind: 'tool', phase: 'end', callId: 'toolu_A', status: 'cancelled', output: '' },
+    ]);
+  });
+
+  it('端口按失败结算的桥接工具：这一行照旧按失败收场，带结果正文', async () => {
+    const content = [{ type: 'text' as const, text: 'tool-failed' }];
+    const { ends } = await failedCalls({ content, isError: true });
+    expect(ends).toEqual([
+      { kind: 'tool', phase: 'end', callId: 'toolu_B', status: 'error', output: 'own-failed' },
+      { kind: 'tool', phase: 'end', callId: 'toolu_A', status: 'error', output: 'tool-failed' },
     ]);
   });
 
