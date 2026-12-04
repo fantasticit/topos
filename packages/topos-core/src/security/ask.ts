@@ -221,11 +221,18 @@ async function requestAnswer(
   request: InputRequest,
   options: AskToolOptions,
 ): Promise<AskResult> {
-  const settled = await settleWithin(async () => responder(request, { signal: options.signal }), {
+  // 不论以何种结局收场，本工具都不再等这次应答：交给应答方的信号随之中止，好让它收回摆出去的卡片。
+  // 运行中止也要传到，因此与运行信号合在一起。
+  const withdrawal = new AbortController();
+  const handed =
+    options.signal === undefined
+      ? withdrawal.signal
+      : AbortSignal.any([options.signal, withdrawal.signal]);
+  const settled = await settleWithin(async () => responder(request, { signal: handed }), {
     timeoutMs: options.timeoutMs ?? DEFAULT_ASK_TIMEOUT_MS,
     timer: options.timer ?? defaultTimeoutSeam,
     signal: options.signal,
-  });
+  }).finally(() => withdrawal.abort());
   if (settled.reason === 'answered' && settled.value !== undefined) {
     const reply = settled.value;
     if (reply.outcome !== 'answered') {
