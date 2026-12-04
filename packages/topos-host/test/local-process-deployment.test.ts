@@ -50,6 +50,18 @@ describe('Host process deployment ceiling', () => {
     });
   });
 
+  it('system 程序的入口绑定放行原样带进上限；不认识的取值或用在 packaged 上即拒收', () => {
+    const system = { ...executable, source: 'system' as const, binding: 'entry' as const };
+
+    expect(processDeploymentCeilingOf([entry([system])]).executables[0]?.binding).toBe('entry');
+    expect(() => processDeploymentCeilingOf([entry([{ ...system, binding: 'anything' }])])).toThrow(
+      TypeError,
+    );
+    expect(() =>
+      processDeploymentCeilingOf([entry([{ ...executable, binding: 'entry' }])]),
+    ).toThrow(TypeError);
+  });
+
   it('重复 catalog identity 即使内容相同也 fail-closed', () => {
     const catalog = entry();
     expect(() => processDeploymentCeilingOf([catalog, catalog])).toThrow('catalog identity 重复');
