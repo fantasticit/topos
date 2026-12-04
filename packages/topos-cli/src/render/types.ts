@@ -116,6 +116,8 @@ export interface ApprovalPromptView {
   readonly approvalMode?: 'standard' | 'strict' | 'autonomous' | undefined;
   readonly approvalModeSource?: 'user-default' | 'workspace-override' | undefined;
   readonly target?: string | undefined;
+  /** 工具给出的一句「这次要做什么」，原样打出；平台不解释内容。 */
+  readonly action?: string | undefined;
   readonly candidates?: readonly ApprovalCandidateView[] | undefined;
 }
 
