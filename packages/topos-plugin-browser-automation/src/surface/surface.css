@@ -117,6 +117,40 @@
   color: hsl(var(--background));
 }
 
+/*
+ * 已授权的网站：每行外面多一层带行标记的容器，它不生成盒子，设置行仍是分组的直接排版子项；
+ * 平台的行间分隔线按「相邻的设置行」画，隔了这一层就画不出，这里照同样的位置与取色补上。
+ */
+.ba-site-grant {
+  display: contents;
+}
+.ba-site-grant + .ba-site-grant > div::before {
+  content: '';
+  position: absolute;
+  inset: 0 16px auto;
+  height: 1px;
+  background: var(--border-subtle);
+  pointer-events: none;
+}
+
+/* 站点用等宽字，在任意字符处换行、不截断；范围用设置行自己的说明层级。 */
+.ba-site {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* 撤销成功后焦点会落到空态那一句上（撤完最后一行时），要看得见。 */
+.ba-sites-empty:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* 撤销确认气泡：宽度不超过视口，长站点在标题里换行。经 portal 渲染在本页之外。 */
+.ba-popconfirm {
+  max-width: min(400px, calc(100vw - 24px));
+  overflow-wrap: anywhere;
+}
+
 /* 进行中的转圈：本页唯一的动效。减少动态效果时不转，文字与不可用状态仍表达进行中。 */
 .ba-spin {
   animation: ba-spin 0.9s linear infinite;

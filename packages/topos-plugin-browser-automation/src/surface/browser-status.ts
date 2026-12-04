@@ -5,7 +5,11 @@
  * 判据只有后端 `status` 一处；这里只把它翻成一句话，不另判一次。
  */
 import type { BrowserStatus } from '../detect.js';
-import type { BrowserSettingsView, ExecutableProblem } from '../settings-methods.js';
+import type {
+  BrowserSettingsView,
+  ExecutableProblem,
+  SiteGrantScope,
+} from '../settings-methods.js';
 
 export type { BrowserStatus, BrowserSettingsView, ExecutableProblem };
 
@@ -73,6 +77,29 @@ export const CLEARING = '正在清除…';
 export const CLEARED = '浏览数据已清除。';
 /** 设置·数据·失败（40）。 */
 export const CLEAR_FAILED = '浏览数据未清除。请关闭此浏览器的所有窗口后重试。';
+
+/** 设置·站点·标题（9）。 */
+export const SITES_TITLE = '已授权的网站';
+/** 设置·站点·空态（10）。 */
+export const SITES_EMPTY = '尚未授权任何网站。梅莉首次访问某个网站时会请您确认。';
+/** 设置·站点·按钮（11）；同时是确认气泡的确定按钮。 */
+export const REVOKE = '撤销授权';
+
+/** 设置·站点·范围：工作区（30）、任务（31）。 */
+export function scopeLineOf(scope: SiteGrantScope): string {
+  return scope.kind === 'workspace'
+    ? `工作区「${scope.name}」· 始终允许`
+    : `任务「${scope.title}」· 本次任务期间`;
+}
+
+/** 设置·站点·撤销确认·标题（32）。 */
+export function revokeConfirmTitleOf(site: string): string {
+  return `撤销对 ${site} 的授权？`;
+}
+/** 设置·站点·撤销确认·说明（33）。 */
+export const REVOKE_CONFIRM_BODY = '撤销后，梅莉再次访问该网站时会重新请您确认。';
+/** 设置·站点·撤销失败（34）。 */
+export const REVOKE_FAILED = '授权未撤销，请重新读取后重试。';
 
 /** 读取与保存失败（旧页）。 */
 export const READ_FAILED = '浏览器设置读取失败，请重试。';

@@ -10,6 +10,7 @@ import {
   SETTINGS_READ,
   SETTINGS_REDETECT,
   SETTINGS_SAVE,
+  SITES_LIST,
 } from '@/settings-methods.js';
 import { BrowserSettings } from '@/surface/BrowserSettings.js';
 
@@ -33,8 +34,11 @@ const view = (executable: string, status: unknown, extra: Record<string, unknown
 
 type Handler = (method: string, params?: Record<string, unknown>) => Promise<unknown>;
 
+/** 「已授权的网站」一组答空列表，其余交给用例给的答复。 */
 function mount(handler: Handler) {
-  const callControl = vi.fn(handler);
+  const callControl = vi.fn(async (method: string, params?: Record<string, unknown>) =>
+    method === SITES_LIST ? { grants: [] } : handler(method, params),
+  );
   render(<BrowserSettings client={{ callControl } as unknown as PluginSurfaceClient} />);
   return callControl;
 }

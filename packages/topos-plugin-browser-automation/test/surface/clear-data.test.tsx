@@ -6,7 +6,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { SETTINGS_CLEAR } from '@/settings-methods.js';
+import { SETTINGS_CLEAR, SITES_LIST } from '@/settings-methods.js';
 import { BrowserSettings } from '@/surface/BrowserSettings.js';
 
 afterEach(cleanup);
@@ -26,9 +26,12 @@ function mount(
   onClear: ClearAnswer = async () => ({ cleared: true }),
   status: unknown = AVAILABLE,
 ) {
-  const callControl = vi.fn(async (method: string, _params?: Record<string, unknown>) =>
-    method === SETTINGS_CLEAR ? onClear() : viewOf(status),
-  );
+  const callControl = vi.fn(async (method: string, _params?: Record<string, unknown>) => {
+    if (method === SITES_LIST) {
+      return { grants: [] };
+    }
+    return method === SETTINGS_CLEAR ? onClear() : viewOf(status);
+  });
   const rendered = render(
     <BrowserSettings client={{ callControl } as unknown as PluginSurfaceClient} />,
   );
