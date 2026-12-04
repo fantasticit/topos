@@ -118,7 +118,8 @@ type BrowserAction =
   | { kind: 'press'; ref: string; key: string } // 键名如 Enter、Tab、a、Shift+A
   | { kind: 'select'; ref: string; values: readonly string[] } // 按选项的值或文字
   | { kind: 'hover'; ref: string }
-  | { kind: 'scroll'; ref?: string; deltaY?: number }; // 给编号则滚进视口；不给则整页滚 deltaY 像素（缺省 600）
+  | { kind: 'scroll'; ref?: string; deltaY?: number } // 给编号则滚进视口；不给则整页滚 deltaY 像素（缺省 600）
+  | { kind: 'upload'; ref: string; file: string }; // 把一个本机文件设到 input[type=file] 上；file 是绝对路径，调用方已限定在工作区内
 
 type WaitCondition =
   { text: string; state?: 'visible' | 'hidden' } | { ref: string; state?: 'visible' | 'hidden' };
@@ -211,6 +212,7 @@ isPrintableKey(key: string): boolean;
 | `BROWSER_REF_STALE`         | 编号所属快照已作废                                   | 重新取快照                 |
 | `BROWSER_FRAME_BLOCKED`     | 编号落在未获准站点的内嵌框架里，拒绝操作             | 如实告知，不要重试         |
 | `BROWSER_FIELD_SENSITIVE`   | 目标是敏感字段，拒绝代填                             | 已批文字第 14 条；转接管   |
+| `BROWSER_NOT_FILE_INPUT`    | 上传的目标不是文件输入框本身，文件没有设上           | 重新取快照，找文件输入框   |
 | `BROWSER_ORIGIN_BLOCKED`    | 闸门不放行：导航未发生，或拒绝在未放行站点上执行动作 | 已批文字第 15 条或发起授权 |
 | `BROWSER_NAVIGATION_FAILED` | 连不上、超时等                                       | 如实告知                   |
 | `BROWSER_ACTION_TIMEOUT`    | 动作在时限内没完成：元素不在、被遮挡或不可操作       | 重新取快照                 |
@@ -273,6 +275,7 @@ isPrintableKey(key: string): boolean;
 - 按会话回收闲置的标签页：只有整个浏览器的空闲回收（第 8 节），别的会话还在用时，闲置会话的标签页留着。
 - 撤回已经交给浏览器的那一步：取消只让调用方立刻结算，在途的导航或动作仍跑到落地或超时（见第 2 节）。
 - 等导航（`wait` 只支持文字与元素）。
-- 截图、坐标点击、上传、下载、对话框、拖拽。
+- 截图、坐标点击、下载、对话框、拖拽。
+- 经「点了才弹文件选择器」的按钮上传：上传只认文件输入框本身。
 - 接管时把窗口带到前台。
 - Windows 与 Linux 的真机验证；Windows 上关闭后不核对进程是否退出。
