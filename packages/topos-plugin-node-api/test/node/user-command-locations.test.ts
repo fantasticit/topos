@@ -56,6 +56,18 @@ describe('按用户安装的落点查找命令', () => {
     expect(await locateUserCommand('absent-tool', env, options)).toBeUndefined();
   });
 
+  it('系统级固定目录可由调用方换掉：换掉后只查给定目录，排在用户落点之后', async () => {
+    const root = await home();
+    const system = await executable(path.join(root, 'system-bin', 'tool'));
+    const env = { HOME: root, PATH: '/nonexistent' };
+    const options = { systemDirectories: [path.dirname(system)] };
+
+    expect(await locateUserCommand('tool', env, options)).toBe(system);
+    expect(await locateUserCommand('tool', env)).not.toBe(system);
+    const local = await executable(path.join(root, '.local', 'bin', 'tool'));
+    expect(await locateUserCommand('tool', env, options)).toBe(local);
+  });
+
   it('没有执行位的同名文件不算命中', async () => {
     const root = await home();
     await executable(path.join(root, '.local', 'bin', 'tool'), 0o644);

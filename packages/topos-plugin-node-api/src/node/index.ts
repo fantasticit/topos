@@ -10,7 +10,6 @@ export { readNodeProcessBirth } from './process-birth.js';
 export {
   launcherEnvironment,
   locateUserCommand,
-  userCommandDirectories,
   type UserCommandLookupOptions,
 } from './user-command-locations.js';
 
