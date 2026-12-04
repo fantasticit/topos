@@ -92,6 +92,7 @@ function candidateOf(
   platform: string,
   arch: string,
   beta: boolean,
+  windowsPortable: boolean,
 ): ReleaseCandidate[] {
   if (typeof raw !== 'object' || raw === null) {
     return [];
@@ -118,16 +119,17 @@ function candidateOf(
   ];
   const suffixes =
     (
-      { win32: ['.exe', '-portable.zip'], darwin: ['.dmg'], linux: ['.AppImage'] } as Record<
-        string,
-        string[]
-      >
+      {
+        win32: windowsPortable ? ['-portable.zip', '.exe'] : ['.exe', '-portable.zip'],
+        darwin: ['.dmg'],
+        linux: ['.AppImage'],
+      } as Record<string, string[]>
     )[platform] ?? [];
-  const asset = assets.find(
-    (one) =>
-      one.name.includes(`-${label}-${arch}`) &&
-      suffixes.some((suffix) => one.name.endsWith(suffix)),
-  );
+  const asset = suffixes
+    .map((suffix) =>
+      assets.find((one) => one.name.includes(`-${label}-${arch}`) && one.name.endsWith(suffix)),
+    )
+    .find((one) => one !== undefined);
   const publishedAt = typeof value.published_at === 'string' ? Date.parse(value.published_at) : NaN;
   return [
     {
@@ -146,12 +148,13 @@ export function selectRelease(
   platform: string,
   arch: string,
   beta: boolean,
+  windowsPortable = false,
 ): ReleaseCandidate | undefined {
   if (!Array.isArray(raw)) {
     throw new Error('更新服务器返回无效数据，请稍后重试。');
   }
   return raw
-    .flatMap((one) => candidateOf(one, platform, arch, beta))
+    .flatMap((one) => candidateOf(one, platform, arch, beta, windowsPortable))
     .sort((a, b) => compareVersions(b.version, a.version))[0];
 }
 export function checksumFor(text: string, name: string): string {

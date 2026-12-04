@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>插件与技能超窄布局初稿</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 24px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 14px/1.4 "Microsoft YaHei UI", system-ui, sans-serif; }
+      main { display: flex; gap: 16px; }
+      h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+      section { width: 260px; padding: 16px 15px 16px; border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); }
+      .toolbar, .actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .actions { justify-items: end; } .range { max-width: 100%; }
+      .range, .segments, .tabs { display: flex; align-items: center; gap: 8px; }
+      .segments { justify-self: start; padding: 2px; border-radius: var(--radius-pill); background: hsl(var(--foreground) / 0.055); }
+      .segments span { padding: 4px 10px; }
+      .segments [aria-current] { border-radius: var(--radius-pill); background: hsl(var(--foreground) / 0.12); }
+      input, button, select { min-width: 0; height: 32px; padding-inline: 10px; color: inherit; background: transparent; border: 1px solid var(--border-subtle); font: inherit; }
+      input, button { border-radius: var(--radius-pill); }
+      select { border-radius: var(--radius-control); }
+      .tabs { height: 37px; margin-top: 8px; border-bottom: 1px solid var(--border-subtle); }
+      .tabs span:first-child { align-self: stretch; display: flex; align-items: center; border-bottom: 2px solid currentColor; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <article>
+        <h2>插件页</h2>
+        <section>
+          <div class="toolbar">
+            <div class="segments"><span aria-current="page">插件</span><span>技能</span></div>
+            <input aria-label="搜索插件" placeholder="搜索插件" />
+            <div class="actions"><button>发布插件</button><button>添加插件</button></div>
+          </div>
+          <div class="tabs"><span>已安装</span><span>本地插件</span></div>
+        </section>
+      </article>
+      <article>
+        <h2>技能页</h2>
+        <section>
+          <div class="toolbar">
+            <div class="segments"><span>插件</span><span aria-current="page">技能</span></div>
+            <input aria-label="搜索技能" placeholder="搜索技能" />
+            <div class="actions">
+              <div class="range">
+                <select aria-label="范围"><option>当前电脑 / 当前工作区</option></select>
+                <select aria-label="工作区"><option>当前工作区</option></select>
+              </div>
+              <button>导入技能</button>
+            </div>
+          </div>
+          <div class="tabs"><span>公开技能</span><span>本地技能</span></div>
+        </section>
+      </article>
+    </main>
+  </body>
+</html>

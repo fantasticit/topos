@@ -1,5 +1,10 @@
 import { primaryCompanionId } from './default-companion.js';
-import { sessionProjectionContribution, type ToposPluginModule } from '@topos/plugin-node-api';
+import {
+  createBackgroundLifecycle,
+  sessionProjectionContribution,
+  type PluginControlContribution,
+  type ToposPluginModule,
+} from '@topos/plugin-node-api';
 import { createCompanionControl, COMPANION_CONTROL_METHODS } from './control.js';
 import { companionSummonProvider } from './summon-provider.js';
 import { companionBackground } from './background.js';
@@ -10,6 +15,12 @@ import { companionStore } from './store.js';
 const plugin: ToposPluginModule = {
   activate(registrar) {
     const control = createCompanionControl();
+    const lifecycle = createBackgroundLifecycle();
+    const trackedControl: PluginControlContribution = {
+      ...control,
+      handle: (context, method, params) =>
+        lifecycle.run(() => control.handle(context, method, params)),
+    };
     registrar.register('surface', 'companions-home', {
       definition: {
         id: 'companions-home',
@@ -25,11 +36,15 @@ const plugin: ToposPluginModule = {
       export: 'mountPluginSurface',
     });
     for (const method of COMPANION_CONTROL_METHODS) {
-      registrar.register('control', method, control);
+      registrar.register('control', method, trackedControl);
     }
     registrar.register('run', 'companions.isolation', companionRunGuard);
     registrar.register('summon-provider', 'companions.snapshots', companionSummonProvider);
-    registrar.register('background-service', 'companions.runtime', companionBackground(control));
+    registrar.register(
+      'background-service',
+      'companions.runtime',
+      companionBackground(control, lifecycle),
+    );
     registrar.register(
       'session-projection',
       'companions.sessions',

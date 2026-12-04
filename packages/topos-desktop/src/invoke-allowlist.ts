@@ -17,7 +17,7 @@
  * （`lib.rs` 的 `OPENABLE_SCHEMES`，只放行 http / https / mailto），
  * 而闸在 Rust 侧——那些地址是模型写的，页面上又跑着与本应用同权限的插件 UI。
  *
- * `desktop_system_state` / `set_autostart` / `set_keep_awake` / `set_background_enabled` /
+ * `desktop_system_state` / `set_autostart` / `set_keep_awake` /
  * `request_notification_permission` 同样属于壳的职责：它们只接操作系统登录项、休眠与
  * 通知权限，不认识工作区、会话或外部接入。
  */
@@ -49,7 +49,6 @@ export const INVOKE_ALLOWLIST = [
   'open_external',
   'desktop_system_state',
   'set_autostart',
-  'set_background_enabled',
   'set_keep_awake',
   'request_notification_permission',
   'open_notification_settings',

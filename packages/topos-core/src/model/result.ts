@@ -19,6 +19,7 @@ import {
   type ModelCallResult,
   type ModelStopReason,
   type ModelUsage,
+  type ReasoningReplay,
 } from './types.js';
 
 /** 计数必须是非负整数：小数与负数只可能来自解析错误，接受它们等于把错误摊进账单。 */
@@ -83,6 +84,7 @@ export interface ResultDraft {
    */
   readonly rawStopReason?: string | undefined;
   readonly usage?: unknown;
+  readonly reasoningReplay?: ReasoningReplay | undefined;
 }
 
 /**
@@ -108,6 +110,7 @@ export function finalizeResult(draft: ResultDraft): ModelCallResult {
     toolCalls: draft.toolCalls,
     ...unknownIfContradictory(draft.stopReason, draft),
     usage: parseUsage(draft.usage),
+    ...(draft.reasoningReplay === undefined ? {} : { reasoningReplay: draft.reasoningReplay }),
   };
 }
 

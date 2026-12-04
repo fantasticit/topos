@@ -1,10 +1,11 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
+import type { UserConfig as ViteConfig } from 'vite';
+import type { UserConfig as VitestConfig } from 'vitest/config';
 
 // 别名表住在单独一份文件里，理由与机检见 `vitest.alias.ts` 的注释。
 import { TEST_ALIAS } from './vitest.alias.js';
 
-export default defineConfig({
+export default {
   plugins: [react()],
   resolve: {
     dedupe: ['react', 'react-dom', 'antd'],
@@ -54,4 +55,4 @@ export default defineConfig({
       // 只允许上调，不允许为了让新代码过关而下调。
     },
   },
-});
+} satisfies ViteConfig & Pick<VitestConfig, 'test'>;

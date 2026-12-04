@@ -19,7 +19,9 @@
  */
 import type { RunBudget } from './budget.js';
 import type { SessionTable } from './session-table.js';
-import type { QueuedInput, QueuedItem, SessionPhase } from './types.js';
+import type { InputImages, QueuedInput, QueuedItem, SessionPhase } from './types.js';
+import { hasInputImages } from './input-images.js';
+import { isHostError } from './errors.js';
 
 /** 控制面队列快照显式列白名单，认领者的私有状态和授权参数不出宿主。 */
 export function publicQueueItems(
@@ -28,13 +30,15 @@ export function publicQueueItems(
     readonly text: string;
     readonly at: number;
     readonly annotations?: QueuedItem['annotations'] | undefined;
+    readonly imageAttachmentPaths?: readonly string[];
   }[],
 ): QueuedItem[] {
-  return inputs.map(({ id, text, at, annotations }) => ({
-    id,
-    text,
-    at,
-    ...(annotations === undefined ? {} : { annotations }),
+  return inputs.map((input) => ({
+    id: input.id,
+    text: input.text,
+    at: input.at,
+    ...(input.annotations === undefined ? {} : { annotations: input.annotations }),
+    ...(hasInputImages(input) ? { hasImageAttachments: true } : {}),
   }));
 }
 
@@ -252,6 +256,13 @@ function dispatchClaimed(host: RunQueueHost, sessionId: string, input: QueuedInp
   void host
     .resumeQueued(sessionId, input)
     .catch((error: unknown) => {
+      if (
+        isHostError(error) &&
+        ['IMAGE_INPUT_UNAVAILABLE', 'IMAGE_ATTACHMENT_INVALID'].includes(error.code)
+      ) {
+        host.sessions.requeueFront(sessionId, input);
+        host.emitQueue(sessionId);
+      }
       host.emitStatus(sessionId, 'error', error instanceof Error ? error.message : String(error));
     })
     .finally(() => {
@@ -409,18 +420,29 @@ export function updateQueued(
   sessionId: string,
   id: string,
   text: string,
+  images?: InputImages,
+  expected?: QueuedInput,
 ): QueueChange {
   const found = locate(host, sessionId, id);
   if (!found.ok) {
     return found;
   }
   const item = host.sessions.queueOf(sessionId).find((one) => one.id === id);
+  if (expected !== undefined && item !== expected) {
+    return { ok: false, reason: 'already-dispatched' };
+  }
   if (item?.preapproval !== undefined) {
     return { ok: false, reason: 'preapproved' };
   }
-  host.sessions.updateQueued(sessionId, id, text);
+  host.sessions.updateQueued(sessionId, id, text, images);
   host.sessions.endQueuedEdit(sessionId, id);
   host.emitQueue(sessionId);
+  if (
+    host.sessions.get(sessionId)?.phase === 'error' &&
+    (images !== undefined || hasInputImages(item ?? {}))
+  ) {
+    host.emitStatus(sessionId, 'queued');
+  }
   pumpQueuedSessions(host);
   return { ok: true };
 }
@@ -468,9 +490,13 @@ export function promoteQueued(host: RunQueueHost, sessionId: string, id: string)
     return found;
   }
   reorderQueue(host, sessionId, [id]);
-  const live = runInFlight(host.sessions.get(sessionId)?.phase ?? 'idle');
+  const phase = host.sessions.get(sessionId)?.phase ?? 'idle';
+  const live = runInFlight(phase);
   if (live) {
     host.abortCurrentRun(sessionId, PROMOTE_STOP_REASON);
+  } else if (phase === 'error' && hasInputImages(host.sessions.queueOf(sessionId)[0] ?? {})) {
+    host.emitStatus(sessionId, 'queued');
+    pumpQueuedSessions(host);
   }
   return { ok: true, aborted: live };
 }

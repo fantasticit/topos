@@ -210,6 +210,9 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         layout={props.surface.layout}
         delayFeedback
         compactFeedback={props.surface.slot === 'conversation-tab'}
+        actionFeedback={
+          props.surface.slot === 'composer-addon' && props.surface.composerPlacement === 'action'
+        }
         focus={focusAfterRetry.current}
       >
         {null}
@@ -227,9 +230,13 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
         layout={props.surface.layout}
         delayFeedback
         compactFeedback={props.surface.slot === 'conversation-tab'}
+        actionFeedback={
+          props.surface.slot === 'composer-addon' && props.surface.composerPlacement === 'action'
+        }
         focus={focusAfterRetry.current}
       >
         <PluginSurfaceEmbedded
+          presented={props.presented !== false && visible && connected}
           location={platform.current.location}
           exportName={session.exportName}
           fallback={
@@ -296,6 +303,9 @@ export function PluginSurfaceHost(props: PluginSurfaceHostProps) {
       layout={props.surface.layout}
       delayFeedback
       compactFeedback={props.surface.slot === 'conversation-tab'}
+      actionFeedback={
+        props.surface.slot === 'composer-addon' && props.surface.composerPlacement === 'action'
+      }
       focus={focusAfterRetry.current}
     >
       <iframe

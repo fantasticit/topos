@@ -1,12 +1,17 @@
+import type { BackgroundLifecycleParticipant } from '@topos/plugin-node-api';
 import { CALENDAR_CAPABILITY_ID } from '../browser.js';
 import { requireCalendar, type CalendarHost } from './control.js';
 import { createCalendarSync, type CalendarSyncPorts } from './sync-service.js';
 const services = new WeakMap<object, ReturnType<typeof createCalendarSync>>();
-export function startCalendarSync(owner: object, ports: CalendarSyncPorts) {
+export function startCalendarSync(
+  owner: object,
+  ports: CalendarSyncPorts,
+): BackgroundLifecycleParticipant {
   const service = createCalendarSync(ports);
   services.get(owner)?.stop();
   services.set(owner, service);
   service.start();
+  return service.lifecycle;
 }
 export function stopCalendarSync(owner: object) {
   services.get(owner)?.stop();

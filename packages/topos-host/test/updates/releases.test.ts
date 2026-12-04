@@ -37,6 +37,16 @@ describe('发行版本与资产选择', () => {
     ).toBeUndefined();
     expect(selectRelease([release('garbage')], 'darwin', 'arm64', false)).toBeUndefined();
   });
+  it('免安装目录优先选择 ZIP，安装版优先选择安装程序', () => {
+    const installer = 'Topos-1.2.0-windows-x64.exe';
+    const portable = 'Topos-1.2.0-windows-x64-portable.zip';
+    const assets = [asset(installer), asset(portable), asset('SHA256SUMS.txt')];
+    const rows = [release('1.2.0', { assets })];
+    expect(selectRelease(rows, 'win32', 'x64', false, true)?.asset?.name).toBe(portable);
+    expect(selectRelease(rows, 'win32', 'x64', false)?.asset?.name).toBe(installer);
+    assets.reverse();
+    expect(selectRelease(rows, 'win32', 'x64', false)?.asset?.name).toBe(installer);
+  });
   it('只接受精确文件名的完整 SHA256，不匹配前缀', () => {
     const hash = 'a'.repeat(64);
     expect(checksumFor(`${hash}  app.dmg\n`, 'app.dmg')).toBe(hash);

@@ -2,6 +2,20 @@
   "vitest": [
     {
       "sources": [
+        "packages/topos-app/src/features/native-desktop/application/use-desktop-layout.ts"
+      ],
+      "workspace": "@topos/app",
+      "windowsTests": ["test/features/native-desktop/application/use-desktop-layout.test.tsx"],
+      "tests": ["test/features/native-desktop/application/use-desktop-layout.test.tsx"]
+    },
+    {
+      "sources": ["packages/topos-app/src/app/composition/use-history-durations.ts"],
+      "workspace": "@topos/app",
+      "windowsTests": ["test/app/composition/history-switch-stability.test.tsx"],
+      "tests": ["test/app/composition/history-switch-stability.test.tsx"]
+    },
+    {
+      "sources": [
         "packages/topos-app/src/features/preferences/ui/BackgroundMedia.tsx",
         "packages/topos-app/src/features/preferences/model/background-resource.ts",
         "packages/topos-app/test/wallpaper-pixels-preview.tsx",
@@ -357,6 +371,15 @@
         "test/protocol/version.test.ts"
       ],
       "tests": ["test/protocol/"]
+    },
+    {
+      "sources": ["packages/topos-core/src/model/openai/"],
+      "workspace": "@topos/core",
+      "windowsTests": [
+        "test/model/openai/transport.test.ts",
+        "test/model/openai/responses-transport.test.ts"
+      ],
+      "tests": ["test/model/openai/"]
     },
     {
       "sources": [
@@ -811,26 +834,8 @@
       "tests": ["test/"]
     },
     {
-      "sources": ["packages/topos-plugin-side-inquiry/src/"],
-      "workspace": "@topos/plugin-side-inquiry",
-      "windowsTests": ["test/"],
-      "tests": ["test/"]
-    },
-    {
-      "sources": ["packages/topos-plugin-learning/src/"],
-      "workspace": "@topos/plugin-learning",
-      "windowsTests": ["test/"],
-      "tests": ["test/"]
-    },
-    {
       "sources": ["packages/topos-plugin-ssh/src/"],
       "workspace": "@topos/plugin-ssh",
-      "windowsTests": ["test/"],
-      "tests": ["test/"]
-    },
-    {
-      "sources": ["packages/topos-plugin-document-workshop/src/"],
-      "workspace": "@topos/plugin-document-workshop",
       "windowsTests": ["test/"],
       "tests": ["test/"]
     },
@@ -1048,6 +1053,33 @@
         "test/preference-rpc.test.ts"
       ],
       "tests": ["test/native/", "test/restart-readiness.test.ts", "test/preference-rpc.test.ts"]
+    },
+    {
+      "sources": [
+        "packages/topos-host/src/native/lifecycle.ts",
+        "packages/topos-host/src/plugin-background-services.ts",
+        "packages/topos-host/src/restart-readiness.ts",
+        "packages/topos-plugin-app-theme/src/plugin.ts",
+        "packages/topos-plugin-assistant-channels/src/channel-runtime.ts",
+        "packages/topos-plugin-assistant-channels/src/engine.ts",
+        "packages/topos-plugin-automation/src/node/background-service.ts",
+        "packages/topos-plugin-automation/src/node/loop.ts",
+        "packages/topos-plugin-calendar/src/node/sync-control.ts",
+        "packages/topos-plugin-calendar/src/node/sync-service.ts",
+        "packages/topos-plugin-calendar/src/plugin.ts",
+        "packages/topos-plugin-companions/src/background.ts",
+        "packages/topos-plugin-companions/src/plugin.ts",
+        "packages/topos-plugin-document-render/src/warmup.ts",
+        "packages/topos-plugin-local-engines/src/node/profile-check-control.ts",
+        "packages/topos-plugin-memory/src/proposal-execution-pool.ts",
+        "packages/topos-plugin-memory/src/proposal-owner.ts",
+        "packages/topos-plugin-memory/src/work-executor.ts",
+        "packages/topos-plugin-node-api/src/background-lifecycle.ts",
+        "packages/topos-plugin-team/src/node/definition-reference-runtime.ts"
+      ],
+      "workspace": "@topos/plugin-acceptance",
+      "windowsTests": ["test/host/background-exit-wire.test.ts"],
+      "tests": ["test/host/background-exit-wire.test.ts"]
     },
     {
       "sources": ["packages/topos-plugin-ui-api/src/surface-lifecycle.ts"],

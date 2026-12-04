@@ -30,8 +30,22 @@
 }
 
 .panel {
-  width: min(340px, calc(100vw - 36px));
+  width: min(340px, calc(100vw - 48px));
   padding: 4px;
+}
+
+/* 菜单关闭后触发钮停入隐藏容器，窄窗不依赖该节点重新计算横向位置。 */
+@media (max-width: 720px) {
+  .popover {
+    position: fixed;
+    top: 50% !important;
+    right: 12px !important;
+    bottom: auto !important;
+    left: auto !important;
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    translate: 0 -50%;
+  }
 }
 
 .header {
@@ -59,4 +73,13 @@
 
 .ring[data-pressure='high'] .ringProgress {
   stroke: hsl(var(--tone-amber));
+}
+.inputAction {
+  --surface-inline-min-height: 32px;
+  min-width: 32px;
+  width: auto;
+}
+
+:global([data-composer-replacement]) .inputAction {
+  width: 100%;
 }

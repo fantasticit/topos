@@ -34,6 +34,8 @@ interface EmbeddedPluginSurfaceProps {
   readonly src: string;
   readonly surface: PluginCatalogSurface;
   readonly visible?: boolean | undefined;
+  /** 浮层等驻留界面此刻是否真正展示，不改变后台装载与订阅。 */
+  readonly presented?: boolean | undefined;
   /** 断连冻结：内容留在原位、不可交互。 */
   readonly inert?: boolean | undefined;
   readonly onDismiss?: (() => boolean) | undefined;
@@ -51,6 +53,10 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
   const topicBridge = useRef<SurfaceTopicBridge | undefined>(undefined);
   const resumeMount = useRef<(() => void) | undefined>(undefined);
   const currentSurface = useRef(surface);
+  const notifyPresentation = useRef<((visible: boolean) => void) | undefined>(undefined);
+  useLayoutEffect(() => {
+    notifyPresentation.current?.(props.presented !== false);
+  }, [props.presented]);
   const instances = useRef(props.instances);
   const callbacks = useRef(props);
   currentSurface.current = surface;
@@ -123,6 +129,8 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
         return request;
       },
     });
+    notifyPresentation.current = handle.pushVisibility;
+    handle.pushVisibility(callbacks.current.presented !== false);
     receiveTopic = handle.receiveTopic;
     if (instances.current !== undefined) {
       handle.pushInstances(instances.current);
@@ -199,6 +207,7 @@ export function EmbeddedPluginSurface(props: EmbeddedPluginSurfaceProps) {
       });
     return () => {
       disposed = true;
+      notifyPresentation.current = undefined;
       resumeMount.current = undefined;
       topicBridge.current = undefined;
       finishDisposed();

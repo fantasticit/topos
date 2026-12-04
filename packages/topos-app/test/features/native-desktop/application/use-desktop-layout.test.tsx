@@ -63,3 +63,40 @@ it('关闭自动展开时仍读取布局与比例，用户分屏操作继续可�
   act(() => result.current.split());
   await waitFor(() => expect(open).toHaveBeenCalledOnce());
 });
+
+it('保存布局时切换任务，成功响应的修订继续用于下一次窗口布局保存', async () => {
+  let revision = 3;
+  let release: (() => void) | undefined;
+  const expected: unknown[] = [];
+  const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
+    if (method === 'desktop.layout.read') {
+      return { revision, root: null };
+    }
+    expected.push(params?.expectedRevision);
+    if (params?.expectedRevision !== revision) {
+      throw new Error('布局修订冲突');
+    }
+    revision += 1;
+    if (expected.length === 1) {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    }
+    return { revision, root: params?.root };
+  });
+  const { result, rerender } = renderHook(
+    ({ sessionId }) =>
+      useDesktopLayout({ call, sessionId, enabled: true, open: vi.fn(), close: vi.fn() }),
+    { initialProps: { sessionId: 'first' } },
+  );
+  await waitFor(() => expect(result.current.ready).toBe(true));
+  act(() => result.current.saveRatio(350, 1000));
+  await waitFor(() => expect(release).toBeDefined());
+  rerender({ sessionId: 'second' });
+  await act(async () => release?.());
+  await waitFor(() => expect(result.current.ready).toBe(true));
+  act(() => result.current.saveRatio(400, 1000));
+  await waitFor(() => expect(expected).toHaveLength(2));
+  expect(expected).toEqual([3, 4]);
+  await waitFor(() => expect(revision).toBe(5));
+});

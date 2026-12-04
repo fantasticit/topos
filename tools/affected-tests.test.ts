@@ -1749,21 +1749,28 @@ describe('pre-push 输入', () => {
         },
       });
       expect(invoked.status).toBe(0);
-      const expectedCalls = [
-        [
-          '--filter',
-          '@topos/core',
-          'exec',
-          'vitest',
-          'run',
-          'test/composition/builtin-assets.test.ts',
-          'test/composition/prompt-audits.test.ts',
-          'test/new.test.ts',
-          'test/package/',
-          'test/prompt/builtin-sections.test.ts',
-        ],
-        ['run', 'test:bdd', 'e2e/features/session-recovery.feature'],
-      ];
+      const expectedCalls =
+        process.platform === 'win32'
+          ? [
+              ['--recursive', '--filter', '@topos/core', 'run', 'typecheck'],
+              ['--filter', '@topos/core', 'exec', 'vitest', 'run', 'test/new.test.ts'],
+              ['run', 'test:bdd', 'e2e/features/session-recovery.feature'],
+            ]
+          : [
+              [
+                '--filter',
+                '@topos/core',
+                'exec',
+                'vitest',
+                'run',
+                'test/composition/builtin-assets.test.ts',
+                'test/composition/prompt-audits.test.ts',
+                'test/new.test.ts',
+                'test/package/',
+                'test/prompt/builtin-sections.test.ts',
+              ],
+              ['run', 'test:bdd', 'e2e/features/session-recovery.feature'],
+            ];
       expect(
         readFileSync(fakeEnvironment.TOPOS_FAKE_RECORD as string, 'utf8')
           .trim()

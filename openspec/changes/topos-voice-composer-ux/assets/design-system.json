@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T08:28:29.793142+00:00",
+  "title": "Topos 输入区局部维护记录",
+  "extensions": {
+    "motion": [
+      {
+        "name": "转写处理旋转",
+        "value": "voice-composer-turn 1.2s linear infinite",
+        "purpose": "仅处理状态；系统 prefers-reduced-motion: reduce 和宿主 data-motion=reduce 均停用。"
+      },
+      {
+        "name": "真实音量反馈",
+        "value": "约 80ms / 64 柱历史",
+        "purpose": "实际 RMS 输入反馈；系统和宿主减少动态效果模式将可见波形柱限为 2px 静态点线，保留采样与时长。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "波形紧凑",
+        "value": "720px"
+      },
+      {
+        "name": "录音条紧凑",
+        "value": "480px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "主要动作",
+      "kind": "button",
+      "description": "本次录音主动授权转写后发送；调用停止动作后显式聚焦取消。静态片段仅呈现视觉，不包含该交互逻辑。",
+      "html": "<button class=\"ds-control ds-primary\" aria-label=\"转写并发送任务\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M12 19V5m-7 7 7-7 7 7\"/></svg></button>",
+      "css": ".ds-control{font-family:var(--font);font-size:13px;height:32px;min-width:32px;border:1px solid var(--surface-border);border-radius:999px;padding:0 12px;background:var(--surface-control);color:hsl(var(--foreground));font-weight:400;transition:color .16s,background-color .16s,border-color .16s,opacity .16s}.ds-control:hover{background:var(--surface-row-hover)}.ds-control:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--text-readable-secondary)}.ds-control:active{background:var(--surface-row-selected)}.ds-control:disabled{cursor:default;opacity:.55}@media(prefers-reduced-motion:reduce){.ds-control{transition:none}}.ds-primary{width:32px;padding:0;background:hsl(var(--brand));color:var(--action-foreground)}.ds-primary:hover{background:var(--action-hover)}.ds-primary:active{background:var(--action-active)}.ds-primary:focus-visible{box-shadow:inset 0 0 0 2px hsl(var(--background)/.82)}"
+    },
+    {
+      "name": "原位输入条",
+      "kind": "custom",
+      "description": "中性表面、弹性波形与单行状态；宿主移动同一动作挂载节点时保留内部焦点。片段仅展示静态结构。",
+      "html": "<section class=\"ds-bar\"><span class=\"ds-wave\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></span><span class=\"ds-status\" role=\"status\">正在转写，完成后发送</span></section>",
+      "css": ".ds-bar{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--surface-border);border-radius:999px;background:var(--surface-control);color:hsl(var(--foreground));font-family:var(--font)}.ds-wave{display:flex;flex:1;min-width:12px;height:30px;align-items:center;justify-content:space-between;gap:4px;overflow:hidden}.ds-wave i{flex:1;min-width:1px;max-width:4px;height:2px;border-radius:3px;background:var(--text-readable-secondary)}.ds-status{white-space:nowrap;font-size:var(--fs-xs);color:var(--text-readable-secondary)}@media(max-width:480px){.ds-bar{gap:6px;padding:8px}.ds-status{font-size:11px}.ds-wave{gap:2px}}@media(prefers-reduced-motion:reduce){.ds-wave i{max-height:2px}}[data-motion='reduce'] .ds-wave i{max-height:2px}"
+    }
+  ],
+  "narrative": {
+    "overview": "仅记录本次原位输入替换与语音插件界面，不建立全应用设计标准。公共平台维护通用输入机制，插件维护录音与转写语义。验证状态具体以本 change 的 tasks.md 为准。",
+    "keyCharacteristics": [
+      "使用现有主题角色，保持控件尺寸与焦点稳定。",
+      "停止后编辑与明确授权发送分为两条路径。",
+      "取消拒收迟到结果，失败重试只回填。",
+      "停止或发送动作后聚焦取消；动作挂载节点移动时恢复内部焦点且不滚动。"
+    ]
+  }
+}

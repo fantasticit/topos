@@ -28,7 +28,12 @@
  * 声明过的口径与推断出来的口径在观测里一眼可分，而拒绝服务只会让人拿不到任何数。
  */
 import type { ModelUsage } from '../types.js';
-import { normalizeTransportUsage, type UsageField } from '../usage.js';
+import {
+  normalizeTransportUsage,
+  type FillNoticeGate,
+  type OnceNoticeGate,
+  type UsageField,
+} from '../usage.js';
 
 /** 端点线上的字段名。嵌套的那两项用点号写全，位置本身就是要记录的事实。 */
 export const OPENAI_USAGE_WIRE_NAMES = {
@@ -37,6 +42,56 @@ export const OPENAI_USAGE_WIRE_NAMES = {
   cacheReadTokens: 'prompt_tokens_details.cached_tokens',
   cacheWriteTokens: 'prompt_tokens_details.cache_write_tokens',
 } as const satisfies Readonly<Record<UsageField, string>>;
+
+/**
+ * Responses 接口的用量字段名。口径与 chat completions 相同：缓存命中量计在输入量之内，
+ * 输出量已含推理 token。名字不同，所以 `reported` 要按这张表如实报。
+ */
+export const RESPONSES_USAGE_WIRE_NAMES = {
+  inputTokens: 'input_tokens',
+  outputTokens: 'output_tokens',
+  cacheReadTokens: 'input_tokens_details.cached_tokens',
+  cacheWriteTokens: 'input_tokens_details.cache_write_tokens',
+} as const satisfies Readonly<Record<UsageField, string>>;
+
+/**
+ * 传输层实例持有的两道提醒闸门。
+ *
+ * 两条提醒说的都是**关于这个端点**的一句话（「它不回传缓存写入量」「它的缓存口径与
+ * 默认口径相反」），因此说一遍就够了；挂在每次调用上，用户会在每一轮看到同一句话。
+ */
+export interface TransportGates {
+  readonly fill: FillNoticeGate;
+  readonly cacheScope: OnceNoticeGate;
+}
+
+/** 非流式解析需要的那两项传输层选项：缓存口径声明与用量观察出口。 */
+export interface UsageReportOptions {
+  readonly cachedTokensIncludedInPrompt?: boolean | undefined;
+  readonly onUsage?: ((observation: UsageObservation) => void) | undefined;
+}
+
+/**
+ * Responses 的用量 → merger 认识的形状。
+ *
+ * 只搬端点**确实给了**的字段，缺的继续缺，补零与提醒仍归 `normalizeTransportUsage`。
+ */
+export function responsesUsageOf(raw: unknown): Record<string, unknown> {
+  const usage = recordOf(raw);
+  const details = recordOf(usage.input_tokens_details);
+  const promptDetails: Record<string, unknown> = {};
+  if (typeof details.cached_tokens === 'number') {
+    promptDetails.cached_tokens = details.cached_tokens;
+  }
+  if (typeof details.cache_write_tokens === 'number') {
+    promptDetails.cache_write_tokens = details.cache_write_tokens;
+  }
+  return {
+    ...(typeof usage.input_tokens === 'number' ? { prompt_tokens: usage.input_tokens } : {}),
+    ...(typeof usage.output_tokens === 'number' ? { completion_tokens: usage.output_tokens } : {}),
+    ...(Object.keys(promptDetails).length === 0 ? {} : { prompt_tokens_details: promptDetails }),
+  };
+}
 
 export interface UsageObservation {
   readonly usage: ModelUsage;
@@ -71,6 +126,8 @@ export interface UsageMergerOptions {
    * 负数的解释记账并标记为推断（`cacheScopeInferred`）。**声明省掉的是推断，不是记账**。
    */
   readonly cachedTokensIncludedInPrompt?: boolean | undefined;
+  /** `reported` 用的线上字段名表。缺省为 chat completions 的那一份。 */
+  readonly wireNames?: Readonly<Record<UsageField, string>> | undefined;
 }
 
 export interface UsageMerger {
@@ -100,6 +157,7 @@ interface RawCounts {
 export function createUsageMerger(options: UsageMergerOptions = {}): UsageMerger {
   const counts: RawCounts = {};
   const reported = new Set<string>();
+  const wireNames = options.wireNames ?? OPENAI_USAGE_WIRE_NAMES;
 
   const take = (
     field: UsageField,
@@ -112,7 +170,7 @@ export function createUsageMerger(options: UsageMergerOptions = {}): UsageMerger
       return;
     }
     counts[key] = value;
-    reported.add(OPENAI_USAGE_WIRE_NAMES[field]);
+    reported.add(wireNames[field]);
   };
 
   return {

@@ -14,6 +14,10 @@
     "types": ["node"],
     "jsx": "react-jsx",
     "paths": {
+      "@test-plugin/assistant-channels": ["../topos-plugin-assistant-channels/src/plugin.ts"],
+      "@test-plugin/calendar": ["../topos-plugin-calendar/src/plugin.ts"],
+      "@test-plugin/document-render": ["../topos-plugin-document-render/src/plugin.ts"],
+      "@test-plugin/local-engines": ["../topos-plugin-local-engines/src/plugin.ts"],
       "@test-plugin/companions": ["../topos-plugin-companions/src/plugin.ts"],
       "@test-plugin/artifact": ["../topos-plugin-artifact/src/plugin.ts"],
       "@test-plugin/automation": ["../topos-plugin-automation/src/plugin.ts"],

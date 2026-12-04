@@ -48,7 +48,7 @@ export interface ComposerModelProps {
    * 菜单挂出来时把「打开菜单」登记给宿主，返回撤销函数；没有可选模型（只剩配置入口）时不登记。
    * 只打开，由用户自己挑，登记方不能借它改写所选模型。
    */
-  readonly bindOpen?: ((open: () => void) => () => void) | undefined;
+  readonly bindOpen?: ((open: (filter?: 'vision') => void) => () => void) | undefined;
   /**
    * 插件贡献的整会话引擎行。选中只经 `onChange` 写 `kind: 'engine'`，不走 `onSelect`
    * （那是改主模型默认档案）。不给即菜单与今天一致。
@@ -93,7 +93,11 @@ export function ComposerModel(props: ComposerModelProps) {
     if (!menu || bindOpen === undefined) {
       return undefined;
     }
-    return bindOpen(() => {
+    return bindOpen((filter) => {
+      if (filter !== undefined) {
+        setCategory(filter);
+        setQuery('');
+      }
       setOpen(true);
       onOpen?.();
     });

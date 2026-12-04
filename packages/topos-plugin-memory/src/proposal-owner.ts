@@ -10,6 +10,7 @@ import { readFile } from 'node:fs/promises';
 import type { RunContext } from '@topos/core';
 import {
   backgroundServiceContribution,
+  idleBackgroundLifecycle,
   runContribution,
   type PluginRunContext,
   type PluginRunContribution,
@@ -161,7 +162,7 @@ export function createMemoryProposalOwner(): {
   const states = new WeakMap<object, OwnerState>();
   const background = backgroundServiceContribution((context) => {
     if (context.runtime === undefined) {
-      return { close() {} };
+      return { lifecycle: idleBackgroundLifecycle, close() {} };
     }
     const process = context.runtime;
     const state = {
@@ -170,6 +171,7 @@ export function createMemoryProposalOwner(): {
     };
     states.set(process, state);
     return {
+      lifecycle: state.executions.lifecycle,
       close() {
         state.executions.close(new Error('记忆候选整理后台服务已停止。'));
         if (states.get(process) === state) {

@@ -6,14 +6,16 @@ import { tempRoot } from '../support/host.ts';
 interface World {
   capabilities?: CapabilityFixture;
 }
+const COMMAND_TOOL = process.platform === 'win32' ? 'PowerShell' : 'Bash';
+
 After(async function (this: World) {
   await this.capabilities?.host.dispose();
 });
-Given('两位伙伴和普通对话均可使用执行命令', async function (this: World) {
+Given('两位伙伴和普通对话均可使用执行命令', { timeout: 15_000 }, async function (this: World) {
   this.capabilities = await capabilityFixture(await tempRoot());
   const f = this.capabilities;
   for (const id of [f.a.canonicalSessionId, f.b.canonicalSessionId, f.ordinary]) {
-    assert.ok((await f.run(id)).includes('Bash'));
+    assert.ok((await f.run(id)).includes(COMMAND_TOOL));
   }
 });
 When('用户通过能力配置关闭第一位伙伴的执行命令', async function (this: World) {
@@ -29,15 +31,15 @@ When('用户通过能力配置关闭第一位伙伴的执行命令', async funct
     expectedRevision: f.a.revision,
     requestId: 'disable',
     tools: tools
-      .filter((tool) => tool.available && tool.id !== 'Bash')
+      .filter((tool) => tool.available && tool.id !== COMMAND_TOOL)
       .flatMap((tool) => tool.toolNames),
   })) as typeof f.a;
 });
 Then('第一位伙伴运行不含命令工具而其他对话仍可用', async function (this: World) {
   const f = this.capabilities!;
-  assert.ok(!(await f.run(f.a.canonicalSessionId)).includes('Bash'));
-  assert.ok((await f.run(f.b.canonicalSessionId)).includes('Bash'));
-  assert.ok((await f.run(f.ordinary)).includes('Bash'));
+  assert.ok(!(await f.run(f.a.canonicalSessionId)).includes(COMMAND_TOOL));
+  assert.ok((await f.run(f.b.canonicalSessionId)).includes(COMMAND_TOOL));
+  assert.ok((await f.run(f.ordinary)).includes(COMMAND_TOOL));
 });
 When('用户恢复第一位伙伴跟随全局', async function (this: World) {
   const f = this.capabilities!;
@@ -51,5 +53,5 @@ When('用户恢复第一位伙伴跟随全局', async function (this: World) {
 });
 Then('第一位伙伴运行重新包含命令工具', async function (this: World) {
   const f = this.capabilities!;
-  assert.ok((await f.run(f.a.canonicalSessionId)).includes('Bash'));
+  assert.ok((await f.run(f.a.canonicalSessionId)).includes(COMMAND_TOOL));
 });

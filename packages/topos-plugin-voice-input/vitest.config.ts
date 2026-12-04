@@ -9,5 +9,5 @@ export default {
       '@': path.resolve(__dirname, 'src'),
     },
   },
-  test: { environment: 'node', include: ['test/**/*.test.ts'] },
+  test: { environment: 'node', include: ['test/**/*.test.ts', 'test/**/*.test.tsx'] },
 };

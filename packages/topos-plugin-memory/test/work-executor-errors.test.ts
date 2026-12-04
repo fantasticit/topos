@@ -149,6 +149,7 @@ describe('memory work 执行错误边界', () => {
     const fixture = executeFixture(current, {
       organizer: { organize },
       executions: {
+        lifecycle: createMemoryProposalExecutionPool().lifecycle,
         start: () => ({ signal: controller.signal, abort: vi.fn(), release }),
         isRunning: () => true,
         wait: async () => undefined,

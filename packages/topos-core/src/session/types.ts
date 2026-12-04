@@ -116,8 +116,25 @@ export interface ToolCallRecord {
   readonly malformedInput?: string;
 }
 
+/**
+ * 传输层的推理续传状态：**对 core 不透明**，只有产出它的传输层认识。
+ *
+ * 有的接口在不保存服务端会话（`store:false`）时，要求把上一步的推理项原样回传，否则每一步
+ * 都从头推理。core 只负责落盘与带回，不解析 `items`；传输层只在 `wire` 与 `model` 都与本次
+ * 请求一致时才回放——别的模型或别的线上形状解不开这份数据。
+ */
+export interface ReasoningReplay {
+  /** 产出它的线上形状标识。 */
+  readonly wire: string;
+  /** 产出它的远端模型标识。 */
+  readonly model: string;
+  readonly items: readonly unknown[];
+}
+
 export interface AssistantMessageEvent extends SessionEventBase {
   readonly reasoning?: string;
+  /** 协议次版本 12 起：推理续传状态。老端忽略即按不续传处理。 */
+  readonly reasoningReplay?: ReasoningReplay;
   readonly type: 'assistant.message';
   /** 只调工具不说话是常态，故文本可缺省。 */
   readonly text?: string;
@@ -467,7 +484,7 @@ export type ModelContentBlock =
   | BlobBlock
   | ToolUseBlock
   | ToolResultBlock
-  | { readonly kind: 'reasoning'; readonly text: string };
+  | { readonly kind: 'reasoning'; readonly text: string; readonly replay?: ReasoningReplay };
 
 /** 消息的出身：它由哪个会话的哪条日志记录、哪种事件派生而来。 */
 export interface MessageOrigin {

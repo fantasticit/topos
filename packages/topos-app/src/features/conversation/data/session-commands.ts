@@ -28,6 +28,7 @@ export async function submitTurn(
   inputId?: string,
   /** 交给整会话执行引擎时的权限档；没有引擎选择即不带，请求里没有这一格。 */
   permission?: EnginePermissionChoice,
+  imageAttachmentPaths?: readonly string[],
 ): Promise<void> {
   /*
    * **模型跟着这一次提交走，不改全局默认。**
@@ -47,6 +48,7 @@ export async function submitTurn(
     ...(annotations === undefined ? {} : { annotations }),
     ...(inputId === undefined ? {} : { inputId }),
     ...(permission === undefined ? {} : { permission }),
+    ...(imageAttachmentPaths === undefined ? {} : { imageAttachmentPaths }),
     ...(modelSelection === undefined
       ? legacySelection(modelProfileId, thinkingValue)
       : { modelSelection }),

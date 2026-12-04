@@ -3,6 +3,7 @@ import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { ActionButton, SelectField, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import type { VoiceSettings } from '../settings.js';
 import './voice-input.css';
+import { supportsAudioRecording } from './audio-recorder.js';
 import { VoiceLibrarySettings } from './VoiceLibrarySettings.js';
 
 export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
@@ -20,7 +21,7 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
         props.client.callControl('voice-input.readiness'),
       ]);
       setSettings((value as { value: VoiceSettings }).value);
-      setReason((readiness as { needsConfig: string }).needsConfig);
+      setReason((readiness as { needsConfig?: string }).needsConfig ?? '');
       setTranscriptionReady((readiness as { transcriptionReady: boolean }).transcriptionReady);
     } catch {
       setError('语音输入设置暂时无法读取。请检查连接后重试。');
@@ -77,7 +78,7 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup title="基础" id="input">
-        <SettingsRow title="识别语言" description="保存语言偏好；在转写引擎接入后使用。">
+        <SettingsRow title="识别语言" description="用于录音与音频文件的转写。">
           <SelectField
             label="识别语言"
             value={settings.language}
@@ -91,11 +92,14 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
         </SettingsRow>
         <SettingsRow
           title="麦克风"
-          description="本机录音端口未连接。您仍可在任务输入框中选择音频文件转写。"
+          description="首次录音时由系统请求麦克风授权；关闭语音浮层后停止录音。"
         >
-          <span>未连接</span>
+          <span>{supportsAudioRecording() ? '可申请录音' : '当前环境不支持'}</span>
         </SettingsRow>
-        <SettingsRow title="语音快捷键" description="录音不可用时不占用快捷键，也不在后台录音。">
+        <SettingsRow
+          title="语音快捷键"
+          description="本阶段从任务输入框的语音入口操作，不占用全局快捷键。"
+        >
           <span>未启用</span>
         </SettingsRow>
       </SettingsGroup>

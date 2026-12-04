@@ -219,28 +219,23 @@ describe('只读那条路开放哪些根', () => {
  * `desktop` 挡掉也能过；只断后者，什么都不挡也能过。
  */
 describe('desktop 下面两个子目录待遇相反', () => {
-  const HOME = '/srv/topos-home';
-
   it('prompts 挡得住，且理由指向那一层而不是整个 desktop', () => {
     // 断的是**理由里点的那条路径**：`toBeDefined` 只证明「抛了句什么」，
     // 而把整个 `desktop` 挡掉同样会「抛句什么」——两者要分得开。
-    expect(runtimeCriticalReason(HOME, `${HOME}/desktop/prompts/01-x.md`)).toContain(
-      `${HOME}/desktop/prompts`,
-    );
-    expect(runtimeCriticalReason(HOME, `${HOME}/desktop/prompts`)).toContain(
-      `${HOME}/desktop/prompts`,
-    );
+    const prompts = under('desktop', 'prompts');
+    expect(runtimeCriticalReason(HOME, path.join(prompts, '01-x.md'))).toContain(prompts);
+    expect(runtimeCriticalReason(HOME, prompts)).toContain(prompts);
   });
 
   it('scratch 放得过——那是模型存条目的落点', () => {
     expect(
-      runtimeCriticalReason(HOME, `${HOME}/desktop/scratch-a/deep-sea/item.json`),
+      runtimeCriticalReason(HOME, under('desktop', 'scratch-a', 'deep-sea', 'item.json')),
     ).toBeUndefined();
-    expect(runtimeCriticalReason(HOME, `${HOME}/desktop/scratch-a`)).toBeUndefined();
+    expect(runtimeCriticalReason(HOME, under('desktop', 'scratch-a'))).toBeUndefined();
   });
 
   it('desktop 本身不整个挡掉——挡掉就顺手打死了 scratch', () => {
-    expect(runtimeCriticalReason(HOME, `${HOME}/desktop`)).toBeUndefined();
+    expect(runtimeCriticalReason(HOME, under('desktop'))).toBeUndefined();
   });
 });
 

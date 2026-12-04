@@ -1,5 +1,5 @@
 import type { CalendarSyncStatus } from '../sync-types.js';
-import { userDataDocKey } from '@topos/plugin-node-api';
+import { createBackgroundLifecycle, userDataDocKey } from '@topos/plugin-node-api';
 import { calendarStore, type CalendarDocuments } from './store.js';
 import type { LocalCalendarReader } from './outlook/local.js';
 
@@ -22,6 +22,7 @@ export function createCalendarSync(ports: CalendarSyncPorts) {
 class CalendarSyncService {
   private store: ReturnType<typeof calendarStore>;
   private active: { abort: AbortController; promise: Promise<void> } | undefined;
+  readonly lifecycle = createBackgroundLifecycle();
   private error = '';
   private stopped = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -41,7 +42,10 @@ class CalendarSyncService {
     }
     signal.throwIfAborted();
   };
-  exclusive = async (action: (signal: AbortSignal) => Promise<void>) => {
+  exclusive = (action: (signal: AbortSignal) => Promise<void>) =>
+    this.lifecycle.run(() => this.runExclusive(action));
+
+  private async runExclusive(action: (signal: AbortSignal) => Promise<void>) {
     if (this.active) {
       throw new Error('正在处理当前连接，请稍后重试。');
     }
@@ -57,7 +61,7 @@ class CalendarSyncService {
     } finally {
       this.active = undefined;
     }
-  };
+  }
   status = async (): Promise<CalendarSyncStatus> => {
     const saved = await this.read();
     return {
@@ -107,16 +111,17 @@ class CalendarSyncService {
       }
     });
   connect = () => this.synchronize(true);
-  disconnect = async () => {
-    const running = this.active;
-    running?.abort.abort();
-    await running?.promise.catch(() => undefined);
-    await this.exclusive(async () => {
-      const saved = await this.read();
-      await this.ports.docs.write(this.key(), JSON.stringify({ ...saved, connected: false }));
+  disconnect = () =>
+    this.lifecycle.run(async () => {
+      const running = this.active;
+      running?.abort.abort();
+      await running?.promise.catch(() => undefined);
+      await this.runExclusive(async () => {
+        const saved = await this.read();
+        await this.ports.docs.write(this.key(), JSON.stringify({ ...saved, connected: false }));
+      });
+      this.error = '';
     });
-    this.error = '';
-  };
   tick = async () => {
     if (this.stopped) {
       return;
@@ -126,6 +131,7 @@ class CalendarSyncService {
         const saved = await this.read();
         if (
           !this.active &&
+          !this.lifecycle.frozen &&
           saved?.connected &&
           Date.now() >= this.nextAttempt &&
           (saved.lastSync === null || Date.now() - saved.lastSync >= INTERVAL)

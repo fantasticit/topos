@@ -78,6 +78,8 @@ export interface PluginSurfaceClient {
    */
   onInstances(listener: (instances: SurfaceInstancesPush['instances']) => void): () => void;
   onLocation?(listener: (value: string | null) => void): () => void;
+  /** 嵌入承载器提供实际展示状态；订阅立即收到当前值，关闭时为 false。 */
+  onVisibility?(listener: (visible: boolean) => void): () => void;
   close(): void;
 }
 

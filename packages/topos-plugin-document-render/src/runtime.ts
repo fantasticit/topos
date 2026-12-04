@@ -48,14 +48,8 @@ export function documentRenderRunContribution(renderers: RendererSource): Plugin
 
 /** 配置口袋里有渲染器才装那一件工具；**一件都装不上是合法状态**。 */
 export function documentRenderToolExtension(): ToolExtension {
-  return ({ run, config, knownToolNames }): readonly Tool[] => {
+  return ({ run, config }): readonly Tool[] => {
     const own = runConfigOf(config.extensions?.[DOCUMENT_RENDER_CONFIG_KEY]);
-    return own === undefined
-      ? []
-      : [
-          createRenderDocumentTool(own.access, run.signal, () =>
-            knownToolNames().includes('image_describe'),
-          ),
-        ];
+    return own === undefined ? [] : [createRenderDocumentTool(own.access, run.signal)];
   };
 }

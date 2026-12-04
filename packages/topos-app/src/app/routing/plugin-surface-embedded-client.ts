@@ -15,6 +15,7 @@ export interface EmbeddedSurfaceClient {
   report(summary: SurfaceReport): Promise<void>;
   onInstances(listener: (instances: SurfaceInstancesPush['instances']) => void): () => void;
   onLocation?(listener: (value: string | null) => void): () => void;
+  onVisibility?(listener: (visible: boolean) => void): () => void;
   close(): void;
 }
 
@@ -26,6 +27,7 @@ interface TopicListener {
 export interface EmbeddedSurfaceClientHandle {
   readonly client: EmbeddedSurfaceClient;
   receiveTopic(push: SurfaceTopicPush): void;
+  pushVisibility(visible: boolean): void;
   pushInstances(instances: SurfaceInstancesPush['instances']): void;
 }
 
@@ -39,6 +41,38 @@ function normalizedFailure(error: unknown): unknown {
   }
   const message = error instanceof Error ? error.message : '该操作未能完成。';
   return Object.assign(new Error(message), { code: surfaceErrorCode(error) });
+}
+
+/** 展示状态独立于装载状态；驻留模块可据此释放交互资源。 */
+function visibilityFeed() {
+  let visible = true;
+  let closed = false;
+  const listeners = new Set<(visible: boolean) => void>();
+  return {
+    subscribe(listener: (visible: boolean) => void) {
+      if (closed) {
+        listener(false);
+        return () => undefined;
+      }
+      listeners.add(listener);
+      listener(visible);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    push(value: boolean) {
+      if (closed || visible === value) {
+        return;
+      }
+      visible = value;
+      listeners.forEach((listener) => listener(value));
+    },
+    close() {
+      closed = true;
+      listeners.forEach((listener) => listener(false));
+      listeners.clear();
+    },
+  };
 }
 
 /** embedded 模块与 iframe 共用上层 request dispatcher；这里只把函数调用适配成同一份 client。 */
@@ -56,6 +90,7 @@ export function createEmbeddedSurfaceClient(input: {
   let latestInstances: SurfaceInstancesPush['instances'] | undefined;
   let sequence = 0;
   let closed = false;
+  const visibility = visibilityFeed();
   const nextId = (): string => `embedded-${String(++sequence)}`;
   const client: EmbeddedSurfaceClient = {
     call(method, params = {}) {
@@ -95,6 +130,7 @@ export function createEmbeddedSurfaceClient(input: {
         locationSubscriptions.delete(stop);
       };
     },
+    onVisibility: visibility.subscribe,
     onInstances(listener) {
       instanceListeners.add(listener);
       if (latestInstances !== undefined) {
@@ -107,6 +143,7 @@ export function createEmbeddedSurfaceClient(input: {
         return;
       }
       closed = true;
+      visibility.close();
       listeners.clear();
       locationSubscriptions.forEach((stop) => stop());
       locationSubscriptions.clear();
@@ -116,6 +153,7 @@ export function createEmbeddedSurfaceClient(input: {
   };
   return {
     client: Object.freeze(client),
+    pushVisibility: visibility.push,
     receiveTopic(push) {
       const listener = listeners.get(push.subscriptionId);
       if (listener === undefined) {

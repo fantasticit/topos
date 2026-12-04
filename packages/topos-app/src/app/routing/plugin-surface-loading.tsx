@@ -1,4 +1,4 @@
-import { Unlink as LinkBreak } from '@topos/ui/icons.js';
+import { LoaderCircle, Unlink as LinkBreak } from '@topos/ui/icons.js';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import styles from './plugin-surface-host.module.css';
@@ -18,6 +18,7 @@ export function LoadingSurface(props: {
   readonly layout: string;
   readonly delayFeedback: boolean;
   readonly compactFeedback?: boolean;
+  readonly actionFeedback?: boolean;
   readonly focus: boolean;
   /** 断连冻结（断连状态 / 断连保留）：内容留在原位、不可交互；页面型布局顶部再出一条说明。 */
   readonly frozen?: boolean | undefined;
@@ -47,7 +48,12 @@ export function LoadingSurface(props: {
     >
       {notice ? <FrozenNotice /> : null}
       {props.children}
-      {showSkeleton ? <SurfaceSkeleton compact={props.compactFeedback === true} /> : null}
+      {showSkeleton ? (
+        <SurfaceSkeleton
+          compact={props.compactFeedback === true}
+          action={props.actionFeedback === true}
+        />
+      ) : null}
     </div>
   );
 }
@@ -74,7 +80,25 @@ export function FrozenNotice(props: {
   );
 }
 
-function SurfaceSkeleton({ compact }: { readonly compact: boolean }) {
+function SurfaceSkeleton({
+  compact,
+  action,
+}: {
+  readonly compact: boolean;
+  readonly action: boolean;
+}) {
+  if (action) {
+    return (
+      <span
+        className={styles.actionLoading}
+        data-surface-state="loading"
+        role="status"
+        aria-label="正在打开界面"
+      >
+        <LoaderCircle size={16} aria-hidden="true" />
+      </span>
+    );
+  }
   if (compact) {
     return (
       <p className={styles.compactLoading} data-surface-state="loading" role="status">

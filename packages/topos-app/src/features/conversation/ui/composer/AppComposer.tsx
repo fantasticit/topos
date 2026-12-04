@@ -1,5 +1,11 @@
+import { useComposerInputPort } from './use-composer-input-port.js';
 import { ModelRequiredNotice } from './ModelRequiredNotice.js';
-import { ComposerToolbarSlot } from './composer-toolbar-context.js';
+import {
+  ComposerToolbarSlot,
+  ComposerActionSlot,
+  ComposerReplacementSlot,
+  useComposerToolbar,
+} from './composer-toolbar-context.js';
 import { useSessionIdentity } from '../session-presentation-context.js';
 import {
   composerModelGate,
@@ -27,6 +33,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   appendAttachments,
+  imageAttachmentPaths,
   splitDraftAttachments,
 } from '@/features/conversation/model/attachments/attachment-text.js';
 import { AttachmentCards } from '@/features/conversation/ui/attachments/AttachmentCards.js';
@@ -420,6 +427,8 @@ export function AppComposer(props: {
   const workspaces = props.workspaces ?? [];
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
+  const submissions = useRef(0);
+  const { replacing } = useComposerToolbar();
   const toolbarRef = useComposerToolbarFit();
   const { draft, setDraft, attachments, setAttachments } = useComposerDraft(props.draftKey);
   const draftWithAttachments = appendAttachments(draft, attachments);
@@ -444,16 +453,16 @@ export function AppComposer(props: {
   const blocked = props.sendBlockedReason;
   const locked = props.lock !== undefined;
   const address = useComposerAddress();
-  useEffect(
-    () =>
-      address.bindInput?.({
-        captureInput: () =>
-          props.lock === undefined ? (editorRef.current?.captureInput() ?? null) : null,
-        applyInput: (ticket, text) =>
-          props.lock === undefined && (editorRef.current?.applyInput(ticket, text) ?? false),
-      }),
-    [address, props.lock],
-  );
+  useComposerInputPort({
+    address,
+    attachments,
+    editor: editorRef,
+    form: formRef,
+    submissions,
+    locked,
+    replacing,
+    canSubmit: props.onSend !== undefined,
+  });
   // 这一句交给插件（选了引擎行，或这条会话归插件处理）时不要求主模型；
   // 但模型优先绑定的会话不收起模型与权限控件（判据在 `composer-engine.ts`）。
   const { addressed, collapsed } = composerRouting(address);
@@ -848,24 +857,31 @@ export function AppComposer(props: {
               setAttemptedSend(true);
               return;
             }
+            const imagePaths = imageAttachmentPaths(attachments);
             props.onSend?.(
               buildPayload({
                 workspaceId: props.workspaceId,
                 sandboxMode: props.sandboxMode,
                 text: appendAttachments(submission.text, attachments),
+                ...(imagePaths.length === 0 || addressed
+                  ? {}
+                  : { imageAttachmentPaths: imagePaths }),
                 ...modelChoice(props.currentModelId),
                 ...(props.thinkingValue === undefined
                   ? {}
                   : { thinkingValue: props.thinkingValue }),
               }),
             );
+            setAttemptedSend(false);
+            submissions.current++;
             setAttachments([]);
             editorRef.current?.noteDraftEdit();
             editorRef.current?.clear();
             setDraft(editorRef.current?.serialized() ?? '');
           }}
         >
-          <div data-glass-layer="content">
+          <ComposerReplacementSlot />
+          <div data-glass-layer="content" hidden={replacing} inert={replacing}>
             <ComposerBeam busy={props.busy === true} disabled={locked}>
               <div className={styles.body} data-composer-body="true">
                 <DocumentOverlay anchor={formRef} open={atListing}>
@@ -1064,6 +1080,7 @@ export function AppComposer(props: {
                       />
                     </NativeControls>
                     <ComposerToolbarSlot />
+                    <ComposerActionSlot />
                     <SendButton
                       /*
                        * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
