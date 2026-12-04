@@ -9,9 +9,9 @@ use tokio_tungstenite::tungstenite::{client::IntoClientRequest, Message};
 // 关闭选择与退出检查共用门闩，确认退出后直接交给检查流程。
 static CHECKING: AtomicBool = AtomicBool::new(false);
 
-const HIDE_TO_TRAY: &str = "缩小到系统托盘";
+const HIDE_TO_TRAY: &str = "后台运行";
 const MINIMIZE_WINDOW: &str = "最小化窗口";
-const EXIT_APPLICATION: &str = "退出应用";
+const EXIT_APPLICATION: &str = "退出梅莉";
 const CANCEL_CLOSE: &str = "取消";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -36,13 +36,26 @@ pub(super) fn request_window_close(window: &Window) {
   }
   let app = window.app_handle().clone();
   let (background_action, description) = if app.tray_by_id("main").is_some() {
-    (HIDE_TO_TRAY, "缩小后，应用会继续运行。可从系统托盘重新打开窗口。")
+    let location = match std::env::consts::OS {
+      "windows" => "任务栏通知区域",
+      "macos" => "菜单栏",
+      _ => "系统托盘",
+    };
+    (
+      HIDE_TO_TRAY,
+      format!("后台运行会隐藏窗口，正在运行的任务可继续执行。\n可从{location}重新打开梅莉。"),
+    )
   } else {
-    (MINIMIZE_WINDOW, "系统托盘不可用。最小化后，可通过系统窗口入口返回。")
+    let recovery = match std::env::consts::OS {
+      "windows" => "可从任务栏恢复窗口。",
+      "macos" => "可从程序坞恢复窗口。",
+      _ => "再次打开梅莉可恢复窗口。",
+    };
+    (MINIMIZE_WINDOW, format!("最小化后，梅莉会继续运行。\n{recovery}"))
   };
   let dialog = app.dialog()
     .message(description)
-    .title("关闭梅莉")
+    .title("关闭窗口后，梅莉是否继续运行？")
     .parent(window)
     .buttons(MessageDialogButtons::YesNoCancelCustom(
       background_action.into(), EXIT_APPLICATION.into(), CANCEL_CLOSE.into(),
