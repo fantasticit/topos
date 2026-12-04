@@ -92,6 +92,57 @@ describe('空闲回收', () => {
     expect(kernel.isRunning()).toBe(false);
   });
 
+  it('最后一次调用之后用户在页面上有输入：到点不回收，推迟到那次输入之后满时限', async () => {
+    const { launcher, timers, kernel } = setup();
+    await kernel.open('s1', A);
+    timers.advance(4 * MINUTE);
+    launcher.browser.emitUserInput();
+    timers.advance(6 * MINUTE);
+    expect(kernel.isRunning()).toBe(true);
+    timers.advance(4 * MINUTE - 1);
+    expect(kernel.isRunning()).toBe(true);
+    timers.advance(1);
+    expect(kernel.isRunning()).toBe(false);
+    expect(launcher.browser.closeCalls).toBe(1);
+  });
+
+  it('输入接连不断就一直推迟，以最近一次为准', async () => {
+    const { launcher, timers, kernel } = setup();
+    await kernel.open('s1', A);
+    for (let minute = 0; minute < 30; minute += 5) {
+      timers.advance(5 * MINUTE);
+      launcher.browser.emitUserInput();
+    }
+    expect(kernel.isRunning()).toBe(true);
+    timers.advance(IDLE_RECYCLE_MS - 1);
+    expect(kernel.isRunning()).toBe(true);
+    timers.advance(1);
+    expect(kernel.isRunning()).toBe(false);
+  });
+
+  it('调用进行期间的输入不算：从调用结束起满时限照常回收', async () => {
+    const { launcher, timers, kernel } = setup();
+    const { tab } = await kernel.open('s1', A);
+    const page = launcher.browser.pages[0];
+    if (page === undefined) {
+      throw new Error('no page');
+    }
+    const gate = deferred();
+    page.gotoGate = gate.promise;
+    const navigating = kernel.navigate('s1', tab.id, B);
+    await vi.waitFor(() => expect(page.calls).toContain(`goto ${B}`));
+    timers.advance(MINUTE);
+    // 驱动库自己的动作同样产生可信的输入事件，它们都落在调用期间。
+    launcher.browser.emitUserInput();
+    timers.advance(MINUTE);
+    gate.release();
+    await navigating;
+    timers.advance(IDLE_RECYCLE_MS - 1);
+    expect(kernel.isRunning()).toBe(true);
+    timers.advance(1);
+    expect(kernel.isRunning()).toBe(false);
+  });
+
   it('有用户自己开的页面时到点不回收，顺延再查；页面关掉后的下一个时限才回收', async () => {
     const { launcher, timers, kernel } = setup();
     await kernel.open('s1', A);

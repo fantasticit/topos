@@ -85,6 +85,11 @@ export interface DriverBrowser {
   showWindow(): Promise<void>;
   /** 不是经 `openPage` 开出来的页面出现时通知。 */
   onPage(listener: (page: DriverPage) => void): void;
+  /**
+   * 任何页面（含内嵌框架）上出现可信的键盘按下、指针按下或滚轮时通知，不带输入内容；
+   * 同一份文档每秒至多通知一次。指针移动不算：没有人操作时浏览器也会自己补发。
+   */
+  onUserInput(listener: () => void): void;
   /** 浏览器断开（含自己退出）时通知。 */
   onClosed(listener: () => void): void;
   /** 形如 `Chrome/131.0.6778.86` 的产品串。 */

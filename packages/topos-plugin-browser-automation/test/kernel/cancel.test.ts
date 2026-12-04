@@ -120,6 +120,44 @@ describe('取消进行中的调用', () => {
     expect(second.closed).toBe(true);
   });
 
+  it('浏览器启动期间取消打开：不开标签页、不导航', async () => {
+    const world = setup();
+    const launching = deferred();
+    world.launcher.gate = launching.promise;
+    const cancel = new AbortController();
+    const opening = codeOf(world.kernel.open('s1', A, cancel.signal));
+    await vi.waitFor(() => expect(world.launcher.launches).toBe(1));
+    cancel.abort();
+    expect(await opening).toBe('BROWSER_CANCELLED');
+    launching.release();
+    // 排在同一会话后面的调用轮到时，被取消的那次打开已经收场。
+    expect(await world.kernel.list('s1')).toEqual([]);
+    expect(world.launcher.browser.pages).toEqual([]);
+  });
+
+  it('开标签页期间取消打开：关掉刚开的标签页，不导航', async () => {
+    const world = setup();
+    await opened(world);
+    const browser = world.launcher.browser;
+    const openPage = browser.openPage.bind(browser);
+    const pageGate = deferred();
+    browser.openPage = async () => {
+      const page = await openPage();
+      await pageGate.promise;
+      return page;
+    };
+    const cancel = new AbortController();
+    const opening = codeOf(world.kernel.open('s1', B, cancel.signal));
+    await vi.waitFor(() => expect(browser.pages).toHaveLength(2));
+    cancel.abort();
+    expect(await opening).toBe('BROWSER_CANCELLED');
+    pageGate.release();
+    expect(await world.kernel.list('s1')).toHaveLength(1);
+    const second = browser.pages[1];
+    expect(second?.calls).toEqual(['close']);
+    expect(second?.closed).toBe(true);
+  });
+
   it('动作已经发出之后取消：不再取后置快照', async () => {
     const world = setup();
     const { tabId, page } = await opened(world);

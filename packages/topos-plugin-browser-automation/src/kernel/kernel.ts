@@ -4,7 +4,8 @@
  * - 启动与关闭见 `browser-lifecycle.ts`。
  * - 同一会话的调用串行排队，不同会话互不阻塞。
  * - 带取消信号的调用在信号中止时立刻以 `BROWSER_CANCELLED` 结算（见 `serial-queue.ts`）。
- * - 没有在途调用满 `IDLE_RECYCLE_MS` 就关掉浏览器，下一次调用重新启动（见 `idle-recycle.ts`）。
+ * - 没有在途调用、页面上也没有用户输入满 `IDLE_RECYCLE_MS` 就关掉浏览器，下一次调用重新启动
+ *   （见 `idle-recycle.ts`）。
  * - 内核不做授权判断，只在导航前与交出内容前问站点闸门（见 `types.ts` 的 `OriginGate`）。
  */
 import { createBrowserLifecycle } from './browser-lifecycle.js';
@@ -79,6 +80,7 @@ function createBrowserState(options: BrowserKernelOptions) {
       unowned.add(page);
       page.onClosed(() => unowned.delete(page));
     },
+    onUserInput: () => idle.userInput(),
     onGone() {
       registry.clear();
       unowned.clear();
@@ -109,6 +111,17 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
     await tab.page.close().catch(() => undefined);
   };
 
+  /**
+   * `open` 途中被取消：调用方已经按取消结算，拿不到这个标签页的标识；留着它就成了没人知道的
+   * 标签页，所以先关掉再结算。
+   */
+  const closeIfCancelled = async (tab: Tab, signal: AbortSignal | undefined) => {
+    if (signal?.aborted === true) {
+      await closePage(tab);
+    }
+    throwIfCancelled(signal);
+  };
+
   const open = async (
     sessionId: string,
     url: string,
@@ -117,6 +130,8 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
     const target = await admitNavigation(context, sessionId, undefined, url);
     throwIfCancelled(signal);
     const browser = await lifecycle.ensure();
+    // 启动可能要好几秒，期间被取消就不再开页。
+    throwIfCancelled(signal);
     let page: DriverPage;
     try {
       page = await browser.openPage();
@@ -124,17 +139,14 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
       throw new BrowserKernelError('BROWSER_OPEN_FAILED', detailOf(error));
     }
     const tab = registry.add(sessionId, page);
+    await closeIfCancelled(tab, signal);
     try {
       await page.goto(target, context.navigationTimeoutMs);
     } catch (error) {
       await closePage(tab);
       throw new BrowserKernelError('BROWSER_NAVIGATION_FAILED', detailOf(error));
     }
-    if (signal?.aborted === true) {
-      // 调用方已经按取消结算，拿不到这个标签页的标识；留着它就成了没人知道的标签页。
-      await closePage(tab);
-    }
-    throwIfCancelled(signal);
+    await closeIfCancelled(tab, signal);
     return viewOf(context, tab);
   };
 

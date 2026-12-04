@@ -17,6 +17,8 @@ export interface LifecycleHooks {
   readonly launch: LaunchBrowser;
   /** 不是内核自己开的页面出现了。 */
   readonly onPage: (page: DriverPage) => void;
+  /** 页面上出现了用户输入。 */
+  readonly onUserInput: () => void;
   /** 浏览器不在了（主动关闭或自己退出），它的页面全部作废。 */
   readonly onGone: () => void;
 }
@@ -51,6 +53,7 @@ export function createBrowserLifecycle(hooks: LifecycleHooks) {
       throw new BrowserKernelError('BROWSER_LAUNCH_FAILED', detailOf(error));
     }
     launched.onPage(hooks.onPage);
+    launched.onUserInput(hooks.onUserInput);
     launched.onClosed(() => {
       // 只处理「当前这一份」自己退出；主动关闭时这里已经换掉了。
       if (state.browser === launched) {

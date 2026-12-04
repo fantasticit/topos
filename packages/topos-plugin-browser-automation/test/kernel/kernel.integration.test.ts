@@ -8,6 +8,7 @@ import { chmod, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { chromium, type BrowserContext } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { isExecutableFile } from '@/detect.js';
 import { BrowserKernelError } from '@/kernel/errors.js';
@@ -306,6 +307,7 @@ describe.skipIf(executable === undefined)('真实浏览器', { timeout: 90_000 }
     const kernel = createBrowserKernel({
       launch: () => launchBrowser({ executable: executable as string, profileDir }),
       timers: {
+        now: () => Date.now(),
         set: (run) => setTimeout(run, idleMs),
         clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
       },
@@ -356,6 +358,54 @@ describe.skipIf(executable === undefined)('真实浏览器', { timeout: 90_000 }
     const again = await kernel.open('s1', `${site.base}/show-cookie`);
     await kernel.wait('s1', again.tab.id, { text: 'cookies:' });
     expect((await kernel.read('s1', again.tab.id)).content?.text).toContain('kept=yes');
+  });
+
+  it('空闲回收：最后一次调用之后页面上有用户输入，到点不回收，推迟到那次输入之后满时限', async () => {
+    profileDir = await mkdtemp(path.join(tmpdir(), 'topos-browser-automation-test-'));
+    // 用户的输入只能经驱动库在调用之外模拟：截下驱动层起的浏览器上下文，绕过内核直接操作页面。
+    const contexts: BrowserContext[] = [];
+    const launchContext = chromium.launchPersistentContext.bind(chromium);
+    const spy = vi
+      .spyOn(chromium, 'launchPersistentContext')
+      .mockImplementation(async (...args) => {
+        const context = await launchContext(...args);
+        contexts.push(context);
+        return context;
+      });
+    // 时钟整体加速：内核的 10 分钟在这里是 3 秒，时刻与时限按同一个比例换算。
+    const scale = 200;
+    /** 每次到点之后浏览器是否还在。 */
+    const afterDue: boolean[] = [];
+    const kernel = createBrowserKernel({
+      launch: () => launchBrowser({ executable: executable as string, profileDir }),
+      timers: {
+        now: () => Date.now() * scale,
+        set: (run, ms) =>
+          setTimeout(() => {
+            run();
+            afterDue.push(kernel.isRunning());
+          }, ms / scale),
+        clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      },
+    });
+    kernels.push(kernel);
+    try {
+      await kernel.open('s1', `${site.base}/`);
+      const page = contexts[0]?.pages().find((one) => one.url() === `${site.base}/`);
+      if (page === undefined) {
+        throw new Error('no page');
+      }
+      await page.mouse.wheel(0, 100);
+      await vi.waitFor(() => expect(kernel.isRunning()).toBe(false), {
+        timeout: 30_000,
+        interval: 50,
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    // 第一次到点时浏览器还在（被推迟了），之后再无输入才回收。
+    expect(afterDue[0]).toBe(true);
+    expect(afterDue.at(-1)).toBe(false);
   });
 
   it.skipIf(frontmostSkipReason !== undefined)(

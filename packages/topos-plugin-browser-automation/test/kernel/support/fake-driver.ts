@@ -180,6 +180,7 @@ export class FakeBrowser implements DriverBrowser {
   private serial = 0;
   private readonly pageListeners: ((page: DriverPage) => void)[] = [];
   private readonly closedListeners: (() => void)[] = [];
+  private readonly userInputListeners: (() => void)[] = [];
 
   async openPage() {
     const page = new FakePage(`target-${++this.serial}`);
@@ -191,6 +192,9 @@ export class FakeBrowser implements DriverBrowser {
   }
   onClosed(listener: () => void) {
     this.closedListeners.push(listener);
+  }
+  onUserInput(listener: () => void) {
+    this.userInputListeners.push(listener);
   }
   async product() {
     return 'Chrome/1.2.3.4';
@@ -221,6 +225,12 @@ export class FakeBrowser implements DriverBrowser {
       listener(page);
     }
     return page;
+  }
+  /** 某个页面上有人按了键、按了指针或滚了滚轮。 */
+  emitUserInput() {
+    for (const listener of this.userInputListeners) {
+      listener();
+    }
   }
   /** 浏览器不经内核自己退出了。 */
   die() {
@@ -265,6 +275,9 @@ export function manualTimers() {
   let serial = 0;
   const pending = new Map<number, { readonly at: number; readonly run: () => void }>();
   return {
+    now(): number {
+      return now;
+    },
     set(run: () => void, ms: number): unknown {
       serial += 1;
       pending.set(serial, { at: now + ms, run });

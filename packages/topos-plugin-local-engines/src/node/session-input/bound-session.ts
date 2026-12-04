@@ -397,6 +397,10 @@ function observeBound(scope: BoundSessions, task: ExternalTask, event?: Provider
   // 收场的任务只交还本插件此刻持有的那一轮，不为了报一次空闲再把会话接管回来。
   const terminal = !ACTIVE.has(task.status);
   if (terminal ? !host.owns(session) : !host.hold(session)) {
+    if (terminal) {
+      // 平台已收回认领：不交还，但这一句的值守记录同样要忘掉（与 `settleTurn` 一致）。
+      host.forgetUnattended(session.sessionId);
+    }
     return;
   }
   // 按轮执行不用任务自己的队接后来的话（忙时交平台排队）：队列交还平台，界面与队列操作都落在
