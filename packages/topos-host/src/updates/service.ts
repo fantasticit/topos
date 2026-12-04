@@ -13,6 +13,7 @@ export interface ReleaseUpdateState {
   received?: number | undefined;
   total?: number | undefined;
   path?: string | undefined;
+  sha256?: string | undefined;
   error?: string | undefined;
 }
 export interface ReleaseUpdateOptions {
@@ -40,6 +41,7 @@ export function createReleaseUpdateService(options: ReleaseUpdateOptions) {
       ...state,
       phase: 'failed',
       path: undefined,
+      sha256: undefined,
       error: updateFailure(reason),
       errorCode: reason instanceof UpdateFailure ? reason.code : undefined,
     };
@@ -57,8 +59,8 @@ export function createReleaseUpdateService(options: ReleaseUpdateOptions) {
       await pending;
       return { ...state, releasePage };
     },
-    check(beta: boolean) {
-      if (pending || (state.phase === 'ready' && beta === includePrerelease)) {
+    check(beta: boolean, windowsPortable = false, retry = false) {
+      if (pending || (!retry && state.phase === 'ready' && beta === includePrerelease)) {
         return { ...state, releasePage };
       }
       includePrerelease = beta;
@@ -74,6 +76,7 @@ export function createReleaseUpdateService(options: ReleaseUpdateOptions) {
           options.platform,
           options.arch,
           beta,
+          windowsPortable,
         );
         if (!candidate) {
           throw new Error('当前仓库尚无可用发行版本，请稍后重新检查。');
@@ -105,7 +108,7 @@ export function createReleaseUpdateService(options: ReleaseUpdateOptions) {
       const candidate = state.candidate;
       state = { phase: 'downloading', candidate, received: 0, total: candidate.asset?.size };
       start(async () => {
-        const path = await downloadRelease(
+        const verified = await downloadRelease(
           options.fetch,
           candidate,
           options.downloadDirectory,
@@ -113,7 +116,7 @@ export function createReleaseUpdateService(options: ReleaseUpdateOptions) {
             state = { ...state, received, total };
           },
         );
-        state = { ...state, phase: 'ready', path };
+        state = { ...state, phase: 'ready', ...verified };
       });
       return { ...state, releasePage };
     },
@@ -158,10 +161,14 @@ export async function releaseUpdateCall(
   operation: 'read' | 'check' | 'download',
   params: Record<string, unknown>,
 ) {
-  onlyKeys(params, operation === 'check' ? ['includePrerelease'] : []);
+  onlyKeys(params, operation === 'check' ? ['includePrerelease', 'windowsPortable', 'retry'] : []);
   const service = await serviceOf(host);
   if (operation === 'check') {
-    return service.check(params.includePrerelease === true);
+    return service.check(
+      params.includePrerelease === true,
+      params.windowsPortable === true,
+      params.retry === true,
+    );
   }
   return operation === 'download' ? service.download() : service.read();
 }

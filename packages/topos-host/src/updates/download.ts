@@ -69,7 +69,7 @@ export async function downloadRelease(
   candidate: ReleaseCandidate,
   directory: string,
   progress: (received: number, total: number) => void,
-): Promise<string> {
+): Promise<{ path: string; sha256: string }> {
   if (!candidate.asset || !candidate.checksums) {
     throw new Error('此发行缺少安装包或校验清单，请重新检查更新。');
   }
@@ -118,7 +118,7 @@ export async function downloadRelease(
     await file.sync();
     await file.close();
     await rename(temporary, destination);
-    return destination;
+    return { path: destination, sha256: expected };
   } finally {
     await file.close();
     await rm(temporary, { force: true });

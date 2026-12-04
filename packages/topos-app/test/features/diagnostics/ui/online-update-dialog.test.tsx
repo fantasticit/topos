@@ -3,32 +3,35 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { ExternalLinkProvider } from '@/shared/ui/ExternalLinkProvider.js';
 import { OnlineUpdateDialog } from '@/features/diagnostics/ui/OnlineUpdateDialog.js';
 afterEach(cleanup);
-it('安装只从已就绪的签名更新入口调用，失败可重新检查', () => {
-  const execute = vi.fn(async () => undefined);
-  const view = render(
-    <OnlineUpdateDialog
-      state={{ phase: 'available', route: 'signed' }}
-      execute={execute}
-      onClose={vi.fn()}
-    />,
-  );
-  fireEvent.click(screen.getByRole('button', { name: '下载更新' }));
-  expect(execute).toHaveBeenCalledWith('download');
-  view.rerender(
-    <OnlineUpdateDialog
-      state={{ phase: 'ready', route: 'signed' }}
-      execute={execute}
-      onClose={vi.fn()}
-    />,
-  );
-  fireEvent.click(screen.getByRole('button', { name: '重启并安装' }));
-  expect(execute).toHaveBeenCalledWith('install');
-  view.rerender(
-    <OnlineUpdateDialog state={{ phase: 'failed' }} execute={execute} onClose={vi.fn()} />,
-  );
-  fireEvent.click(screen.getByRole('button', { name: '重新检查' }));
-  expect(execute).toHaveBeenCalledWith('check');
-});
+it.each([{ route: 'signed' }, { route: 'package', canInstall: true }] as const)(
+  '已就绪的更新可以重启安装，失败可重新检查',
+  (route) => {
+    const execute = vi.fn(async () => undefined);
+    const view = render(
+      <OnlineUpdateDialog
+        state={{ phase: 'available', ...route }}
+        execute={execute}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '下载更新' }));
+    expect(execute).toHaveBeenCalledWith('download');
+    view.rerender(
+      <OnlineUpdateDialog
+        state={{ phase: 'ready', ...route }}
+        execute={execute}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '重启并安装' }));
+    expect(execute).toHaveBeenCalledWith('install');
+    view.rerender(
+      <OnlineUpdateDialog state={{ phase: 'failed' }} execute={execute} onClose={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '重新检查' }));
+    expect(execute).toHaveBeenCalledWith('check');
+  },
+);
 
 it('安装被阻挡后保留可重试入口，发布源失败交给系统浏览器打开配置地址', () => {
   const execute = vi.fn(async () => undefined);

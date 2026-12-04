@@ -70,6 +70,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 #[path = "online-update.rs"]
 mod online_update;
+#[path = "package-update.rs"]
+mod package_update;
 
 use tauri::path::BaseDirectory;
 use tauri::{
@@ -1933,6 +1935,7 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
  */
 
 pub fn run() {
+  if package_update::run_worker() { return; }
   log_stamp::mark_shell_started();
   tauri::Builder::default()
     /*

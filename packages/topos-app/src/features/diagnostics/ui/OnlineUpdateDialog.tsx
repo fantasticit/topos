@@ -8,6 +8,7 @@ import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 import { ExternalLinkProvider } from '@/shared/ui/ExternalLinkProvider.js';
 import '@/shared/ui/markdown.css';
 import {
+  canInstallUpdate,
   releaseNotes,
   updateProgress,
   updateStatus,
@@ -33,6 +34,8 @@ export function OnlineUpdateDialog({
       }
     : undefined;
   const busy = ['checking', 'downloading', 'installing'].includes(state.phase);
+  const installable = canInstallUpdate(state);
+  const showPackage = state.phase === 'ready' && state.path && (!installable || state.error);
   const openPackage = async () => {
     if (!state.path) {
       return;
@@ -77,14 +80,14 @@ export function OnlineUpdateDialog({
               下载更新
             </Button>
           ) : null}
-          {state.phase === 'ready' && state.route === 'signed' ? (
-            <Button type="primary" onClick={() => void execute('install')}>
-              重启并安装
+          {showPackage ? (
+            <Button type={installable ? 'default' : 'primary'} onClick={() => void openPackage()}>
+              打开下载目录
             </Button>
           ) : null}
-          {state.phase === 'ready' && state.route !== 'signed' ? (
-            <Button type="primary" onClick={() => void openPackage()}>
-              打开下载目录
+          {installable ? (
+            <Button type="primary" onClick={() => void execute('install')}>
+              重启并安装
             </Button>
           ) : null}
         </DialogFooter>
@@ -115,15 +118,7 @@ export function OnlineUpdateDialog({
             )}
           </div>
         ) : null}
-        {state.phase === 'ready' && state.route !== 'signed' ? (
-          <>
-            <p>
-              打开下载目录后，macOS 请打开安装包并将应用拖入「应用程序」；Windows
-              请运行安装向导，便携包请解压后替换原目录；Linux 请替换原应用文件。完成后重新启动应用。
-            </p>
-            <p className={styles.path}>{state.path}</p>
-          </>
-        ) : null}
+        {showPackage ? <p className={styles.path}>{state.path}</p> : null}
         {error ? <p role="alert">{error}</p> : null}
       </div>
     </AppModal>
