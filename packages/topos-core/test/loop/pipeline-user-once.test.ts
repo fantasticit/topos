@@ -34,6 +34,8 @@ interface Scenario {
   /** 不给应答方即无人值守。 */
   readonly attended?: boolean;
   readonly preapproved?: boolean;
+  /** 闸门不带审批策略（`ApprovalGateOptions.policy` 缺省）。 */
+  readonly withoutPolicy?: boolean;
 }
 
 interface Dispatched {
@@ -63,15 +65,19 @@ async function dispatched(scenario: Scenario): Promise<Dispatched> {
     const requests: PermissionRequest[] = [];
     const { audit, events } = recordingAudit();
     const gate = createApprovalGate({
-      policy: {
-        load: async () => ({
-          mode: 'standard',
-          modeSource: 'user-default',
-          rules: [],
-          ...scenario.loaded,
-        }),
-        audit,
-      },
+      ...(scenario.withoutPolicy === true
+        ? {}
+        : {
+            policy: {
+              load: async () => ({
+                mode: 'standard' as const,
+                modeSource: 'user-default' as const,
+                rules: [],
+                ...scenario.loaded,
+              }),
+              audit,
+            },
+          }),
       ...(scenario.preapproved === true
         ? {
             preapproval: parseUnattendedPreapproval({
@@ -209,6 +215,36 @@ describe('userOnceOf：只认人工当场的单次放行', () => {
 
     expect(result.requests).toHaveLength(0);
     expect(result.ran).toBe(0);
+  });
+
+  /*
+   * 闸门不带审批策略时，置位的写类调用没有越界，曾按「未穿越边界」静默放行。
+   * 封口：置位本身就是需要当场经用户的边界——出卡问一次，无应答通道判不可用。
+   */
+  it.each([true, false])('闸门不带审批策略：置位 %s', async (value) => {
+    const result = await dispatched({ security: once(value), withoutPolicy: true });
+
+    expect(result.requests).toHaveLength(value ? 1 : 0);
+    expect(result.requests[0]?.userOnce).toBe(value ? true : undefined);
+    expect(result.ran).toBe(1);
+    expect(result.approval?.cause).toBe(value ? 'answered' : 'not-required');
+  });
+
+  it.each([
+    [true, 0],
+    [false, 1],
+  ] as const)('闸门不带审批策略且无人值守：置位 %s → 执行 %i 次', async (value, ran) => {
+    const result = await dispatched({
+      security: once(value),
+      withoutPolicy: true,
+      attended: false,
+    });
+
+    expect(result.requests).toHaveLength(0);
+    expect(result.ran).toBe(ran);
+    if (value) {
+      expect(result.approval).toMatchObject({ decision: 'unavailable', cause: 'no-channel' });
+    }
   });
 
   it.each([
