@@ -42,6 +42,32 @@ const TEXT_TIMEOUT_MS = 5_000;
 /** 交给用户的那个标签页的起始页：浏览器自己的新标签页，地址栏已聚焦，用户直接输入网址。 */
 const USER_START_URL = 'chrome://newtab/';
 
+/** 页面向宿主报告「有用户输入」用的回调名。页面看得到它，调用它的后果只是推迟空闲回收。 */
+const USER_INPUT_BINDING = '__userInputSeen';
+const USER_INPUT_THROTTLE_MS = 1_000;
+
+/**
+ * 在每份文档里执行（初始化脚本）：可信的键盘按下、指针按下、滚轮发生时告诉宿主，只报
+ * 「发生过」，不读也不传任何输入内容；同一份文档每秒至多报一次。不改动页面，不做任何隐藏
+ * 自动化特征的处理。依据见 `research/spike-playwright.md` 第 9 节。
+ */
+function watchUserInput(input: { binding: string; throttleMs: number }) {
+  let last = -Infinity;
+  const report = (event: Event) => {
+    if (!event.isTrusted || performance.now() - last < input.throttleMs) {
+      return;
+    }
+    last = performance.now();
+    const notify = (globalThis as Record<string, unknown>)[input.binding];
+    if (typeof notify === 'function') {
+      (notify as () => Promise<void>)().catch(() => undefined);
+    }
+  };
+  for (const type of ['keydown', 'pointerdown', 'wheel']) {
+    globalThis.addEventListener(type, report, { capture: true, passive: true });
+  }
+}
+
 /** 把驱动库的超时统一成内核认识的那一种。 */
 async function guarded<T>(work: Promise<T>): Promise<T> {
   try {
@@ -143,7 +169,27 @@ async function targetInfoOf(context: BrowserContext, page: Page): Promise<Target
   }
 }
 
-function driverOf(context: BrowserContext, control: CDPSession, profileDir: string): DriverBrowser {
+/** 在之后出现的每份文档里挂上用户输入的监听，返回登记通知对象的入口。 */
+async function userInputOf(context: BrowserContext): Promise<(listener: () => void) => void> {
+  const listeners: (() => void)[] = [];
+  await context.exposeBinding(USER_INPUT_BINDING, () => {
+    listeners.forEach((listener) => listener());
+  });
+  await context.addInitScript(watchUserInput, {
+    binding: USER_INPUT_BINDING,
+    throttleMs: USER_INPUT_THROTTLE_MS,
+  });
+  return (listener) => {
+    listeners.push(listener);
+  };
+}
+
+function driverOf(
+  context: BrowserContext,
+  control: CDPSession,
+  profileDir: string,
+  onUserInput: (listener: () => void) => void,
+): DriverBrowser {
   const claims = createTargetClaims<DriverPage>(PAGE_ARRIVAL_MS);
   const pageListeners: ((page: DriverPage) => void)[] = [];
   const adopt = async (page: Page) => {
@@ -176,6 +222,7 @@ function driverOf(context: BrowserContext, control: CDPSession, profileDir: stri
     onPage: (listener) => {
       pageListeners.push(listener);
     },
+    onUserInput,
     onClosed: (listener) => {
       context.on('close', listener);
     },
@@ -207,7 +254,8 @@ export async function launchBrowser(input: LaunchInput): Promise<DriverBrowser> 
     if (browser === null) {
       throw new Error('browser handle unavailable');
     }
-    return driverOf(context, await browser.newBrowserCDPSession(), input.profileDir);
+    const onUserInput = await userInputOf(context);
+    return driverOf(context, await browser.newBrowserCDPSession(), input.profileDir, onUserInput);
   } catch (error) {
     await context.close().catch(() => undefined);
     await waitForProfileExit({ profileDir: input.profileDir });

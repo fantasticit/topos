@@ -4,7 +4,8 @@
  * - 启动与关闭见 `browser-lifecycle.ts`。
  * - 同一会话的调用串行排队，不同会话互不阻塞。
  * - 带取消信号的调用在信号中止时立刻以 `BROWSER_CANCELLED` 结算（见 `serial-queue.ts`）。
- * - 没有在途调用满 `IDLE_RECYCLE_MS` 就关掉浏览器，下一次调用重新启动（见 `idle-recycle.ts`）。
+ * - 没有在途调用、页面上也没有用户输入满 `IDLE_RECYCLE_MS` 就关掉浏览器，下一次调用重新启动
+ *   （见 `idle-recycle.ts`）。
  * - 内核不做授权判断，只在导航前与交出内容前问站点闸门（见 `types.ts` 的 `OriginGate`）。
  */
 import { createBrowserLifecycle } from './browser-lifecycle.js';
@@ -69,6 +70,7 @@ function createBrowserState(options: BrowserKernelOptions) {
       unowned.add(page);
       page.onClosed(() => unowned.delete(page));
     },
+    onUserInput: () => idle.userInput(),
     onGone() {
       registry.clear();
       unowned.clear();
