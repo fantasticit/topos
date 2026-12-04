@@ -35,8 +35,15 @@ import { responseOf } from './chat-response.js';
 import { createChunkTranslator, type ChunkTranslatorOptions } from './chunks.js';
 import { toEndpointError } from './errors.js';
 import { buildChatRequest, type RequestBuildOptions } from './request.js';
+import {
+  completePromptResponses,
+  completeResponses,
+  streamResponses,
+  type ResponsesCallDeps,
+} from './responses-transport.js';
 import { loadOpenAISdk, requestOptionsOf } from './sdk.js';
 import type { TransportGates, UsageObservation } from './usage.js';
+import { defaultWireApiOf, type OpenAIWireApi } from './wire-api.js';
 
 /**
  * 单次请求的等待上限。
@@ -71,6 +78,11 @@ export interface OpenAITransportOptions extends RequestBuildOptions {
   readonly onUsage?: (observation: UsageObservation) => void;
   /** 每条原始分块的旁路出口，供冒烟录制真实形态。 */
   readonly onRawChunk?: (raw: unknown) => void;
+  /**
+   * 对话调用的线上形状。缺省按端点地址选（`wire-api.ts`）：官方主机走 Responses，
+   * 其余走 chat completions。向量与模型目录不受它影响。
+   */
+  readonly wireApi?: OpenAIWireApi;
 }
 
 /**
@@ -144,6 +156,20 @@ function translatorOptionsOf(
     ...(options.onUsage === undefined ? {} : { onUsage: options.onUsage }),
     ...(options.onRawChunk === undefined ? {} : { onRawChunk: options.onRawChunk }),
   };
+}
+
+async function listModelsWithClient(
+  clientOf: () => Promise<OpenAI>,
+  context: TransportContext,
+  fail: (error: unknown) => unknown,
+): Promise<readonly ModelCatalogEntry[]> {
+  try {
+    /* 不走 `client.models.list`：它只认 `data` 数组，而有的网关回的是 `models` 映射。 */
+    const client = await clientOf();
+    return parseModelListing(await client.get('/models', requestOptionsOf(context)));
+  } catch (error: unknown) {
+    throw fail(error);
+  }
 }
 
 async function embedWithClient(
@@ -255,18 +281,15 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
   const clientOf = (): Promise<OpenAI> => (client ??= construct());
   const buildOptions = requestBuildOptionsOf(options);
   const fail = (error: unknown): unknown => toEndpointError(error, { apiKey: options.apiKey });
+  const wire = options.wireApi ?? defaultWireApiOf(options.baseUrl);
+  const responses: ResponsesCallDeps | undefined =
+    wire === 'responses' ? { clientOf, options, gates, fail } : undefined;
 
   return {
     id: options.id ?? 'openai',
 
     async listModels(context: TransportContext): Promise<readonly ModelCatalogEntry[]> {
-      try {
-        /* 不走 `client.models.list`：它只认 `data` 数组，而有的网关回的是 `models` 映射。 */
-        const client = await clientOf();
-        return parseModelListing(await client.get('/models', requestOptionsOf(context)));
-      } catch (error: unknown) {
-        throw fail(error);
-      }
+      return listModelsWithClient(clientOf, context, fail);
     },
 
     async embed(
@@ -280,6 +303,9 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
       request: AuxiliaryPromptRequest,
       context: TransportContext,
     ): Promise<string> {
+      if (responses !== undefined) {
+        return completePromptResponses(responses, request, context);
+      }
       return completePromptWithClient(clientOf, request, context, options, gates, fail);
     },
 
@@ -287,6 +313,10 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
       request: TransportRequest,
       context: TransportContext,
     ): AsyncIterable<ModelStreamChunk> {
+      if (responses !== undefined) {
+        yield* streamResponses(responses, request, context);
+        return;
+      }
       const body = buildChatRequest({ ...request, stream: true }, buildOptions);
       const translator = createChunkTranslator(translatorOptionsOf(options, gates, request.model));
       let stream;
@@ -320,6 +350,9 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
       request: TransportRequest,
       context: TransportContext,
     ): Promise<ModelCallResponse> {
+      if (responses !== undefined) {
+        return completeResponses(responses, request, context);
+      }
       const body = buildChatRequest({ ...request, stream: false }, buildOptions);
       let completion;
       try {

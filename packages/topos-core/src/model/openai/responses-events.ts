@@ -136,26 +136,18 @@ interface PendingCall {
   sawDelta: boolean;
 }
 
-export function createResponsesTranslator(
-  options: ResponsesTranslatorOptions,
-): ResponsesTranslator {
-  const gates = options.gates ?? {
-    fill: createFillNoticeGate(),
-    cacheScope: createOnceNoticeGate(),
-  };
-  const calls = new Map<string, PendingCall>();
-  const facts: ResponseFacts = { sawFunctionCall: false, sawRefusal: false, sawText: false };
-  let reasoningSection: string | undefined;
+interface CallTracker {
+  start(item: Raw): readonly ModelStreamChunk[];
+  argumentsDelta(event: Raw): readonly ModelStreamChunk[];
+  finish(item: Raw): readonly ModelStreamChunk[];
+}
 
-  const reasoningDelta = (event: Raw, section: string): readonly ModelStreamChunk[] => {
-    const delta = stringOf(event.delta);
-    if (delta === '') {
-      return [];
-    }
-    const gap = reasoningSection !== undefined && reasoningSection !== section ? '\n\n' : '';
-    reasoningSection = section;
-    return [{ type: 'reasoning_delta', text: `${gap}${delta}` }];
-  };
+/**
+ * `item_id → call_id` 的归并。增量事件只带 `item_id`，**按 `call_id` 或「最近开始的那次
+ * 调用」去找都是错的**：两个并行调用交错发增量时，参数会拼到别人头上。
+ */
+function createCallTracker(facts: ResponseFacts): CallTracker {
+  const calls = new Map<string, PendingCall>();
 
   const startCall = (item: Raw): readonly ModelStreamChunk[] => {
     const itemId = stringOf(item.id);
@@ -185,6 +177,30 @@ export function createResponsesTranslator(
         ? [{ type: 'tool_call_input_delta', callId: pending.callId, partialJson: args }]
         : [];
     return [...started, ...fill, { type: 'tool_call_end', callId: pending.callId }];
+  };
+
+  return { start: startCall, argumentsDelta, finish: finishCall };
+}
+
+export function createResponsesTranslator(
+  options: ResponsesTranslatorOptions,
+): ResponsesTranslator {
+  const gates = options.gates ?? {
+    fill: createFillNoticeGate(),
+    cacheScope: createOnceNoticeGate(),
+  };
+  const facts: ResponseFacts = { sawFunctionCall: false, sawRefusal: false, sawText: false };
+  const calls = createCallTracker(facts);
+  let reasoningSection: string | undefined;
+
+  const reasoningDelta = (event: Raw, section: string): readonly ModelStreamChunk[] => {
+    const delta = stringOf(event.delta);
+    if (delta === '') {
+      return [];
+    }
+    const gap = reasoningSection !== undefined && reasoningSection !== section ? '\n\n' : '';
+    reasoningSection = section;
+    return [{ type: 'reasoning_delta', text: `${gap}${delta}` }];
   };
 
   const terminal = (event: Raw): readonly ModelStreamChunk[] => {
@@ -219,12 +235,12 @@ export function createResponsesTranslator(
       reasoningDelta(event, `${stringOf(event.item_id)}@${String(event.content_index)}`),
     'response.output_item.added': (event) => {
       const item = recordOf(event.item);
-      return item.type === 'function_call' ? startCall(item) : [];
+      return item.type === 'function_call' ? calls.start(item) : [];
     },
-    'response.function_call_arguments.delta': argumentsDelta,
+    'response.function_call_arguments.delta': (event) => calls.argumentsDelta(event),
     'response.output_item.done': (event) => {
       const item = recordOf(event.item);
-      return item.type === 'function_call' ? finishCall(item) : [];
+      return item.type === 'function_call' ? calls.finish(item) : [];
     },
     'response.completed': terminal,
     'response.incomplete': terminal,

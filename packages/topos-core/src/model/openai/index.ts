@@ -23,4 +23,5 @@ export type { UsageMerger, UsageMergerOptions, UsageObservation } from './usage.
 export { OPENAI_USAGE_WIRE_NAMES, createUsageMerger } from './usage.js';
 
 export type { OpenAITransportOptions } from './transport.js';
+export type { OpenAIWireApi } from './wire-api.js';
 export { createOpenAITransport } from './transport.js';
