@@ -373,6 +373,15 @@
       "tests": ["test/protocol/"]
     },
     {
+      "sources": ["packages/topos-core/src/model/openai/"],
+      "workspace": "@topos/core",
+      "windowsTests": [
+        "test/model/openai/transport.test.ts",
+        "test/model/openai/responses-transport.test.ts"
+      ],
+      "tests": ["test/model/openai/"]
+    },
+    {
       "sources": [
         "packages/topos-core/src/scope/",
         "packages/topos-core/src/security/",

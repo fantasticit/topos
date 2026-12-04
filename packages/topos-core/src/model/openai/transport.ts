@@ -1,4 +1,4 @@
-import { isMiniMaxModel, splitInlineReasoning } from './inline-reasoning.js';
+import { isMiniMaxModel } from './inline-reasoning.js';
 /**
  * 基于 OpenAI 官方 SDK 的传输层（design D1 / D5）。
  *
@@ -17,34 +17,33 @@ import { isMiniMaxModel, splitInlineReasoning } from './inline-reasoning.js';
  */
 import type OpenAI from 'openai';
 
-import type { ToolCallRecord } from '../../session/types.js';
 import {
   ModelError,
   type AuxiliaryPromptRequest,
   type EmbeddingTransportRequest,
   type ModelCallResponse,
   type ModelCatalogEntry,
-  type ModelStopReason,
   type ModelStreamChunk,
   type ModelTransport,
   type TransportContext,
   type TransportRequest,
 } from '../types.js';
-import {
-  createFillNoticeGate,
-  createOnceNoticeGate,
-  type FillNoticeGate,
-  type OnceNoticeGate,
-  type UsageField,
-} from '../usage.js';
-import { argumentsText, parseToolInput } from '../tool-input.js';
+import { createFillNoticeGate, createOnceNoticeGate, type UsageField } from '../usage.js';
 import { parseModelListing } from './model-listing.js';
 
+import { responseOf } from './chat-response.js';
 import { createChunkTranslator, type ChunkTranslatorOptions } from './chunks.js';
 import { toEndpointError } from './errors.js';
 import { buildChatRequest, type RequestBuildOptions } from './request.js';
-import { loadOpenAISdk } from './sdk.js';
-import { createUsageMerger, type UsageObservation } from './usage.js';
+import {
+  completePromptResponses,
+  completeResponses,
+  streamResponses,
+  type ResponsesCallDeps,
+} from './responses-transport.js';
+import { loadOpenAISdk, requestOptionsOf } from './sdk.js';
+import type { TransportGates, UsageObservation } from './usage.js';
+import { defaultWireApiOf, type OpenAIWireApi } from './wire-api.js';
 
 /**
  * 单次请求的等待上限。
@@ -79,21 +78,12 @@ export interface OpenAITransportOptions extends RequestBuildOptions {
   readonly onUsage?: (observation: UsageObservation) => void;
   /** 每条原始分块的旁路出口，供冒烟录制真实形态。 */
   readonly onRawChunk?: (raw: unknown) => void;
+  /**
+   * 对话调用的线上形状。缺省按端点地址选（`wire-api.ts`）：官方主机走 Responses，
+   * 其余走 chat completions。向量与模型目录不受它影响。
+   */
+  readonly wireApi?: OpenAIWireApi;
 }
-
-/**
- * 端点终止原因（非流式）→ 本包词汇表。与流式那份共用一张表，避免两条路各判各的。
- *
- * 表里没有、但端点确实给了值的，折成 `unknown` 并原样留痕（见 `stopOf`）——
- * 与流式那条路同一处置。
- */
-const FINISH_REASONS: Readonly<Record<string, ModelStopReason>> = {
-  stop: 'end_turn',
-  tool_calls: 'tool_use',
-  function_call: 'tool_use',
-  length: 'max_output_tokens',
-  content_filter: 'refusal',
-};
 
 /**
  * 地址得是一条**绝对的 http(s) 地址**。
@@ -151,17 +141,6 @@ function authOf(options: OpenAITransportOptions): 'bearer' | 'none' {
   return typeof options.apiKey === 'string' && options.apiKey.trim() === '' ? 'none' : 'bearer';
 }
 
-/**
- * 传输层实例持有的两道提醒闸门。
- *
- * 两条提醒说的都是**关于这个端点**的一句话（「它不回传缓存写入量」「它的缓存口径与
- * 默认口径相反」），因此说一遍就够了；挂在每次调用上，用户会在每一轮看到同一句话。
- */
-interface TransportGates {
-  readonly fill: FillNoticeGate;
-  readonly cacheScope: OnceNoticeGate;
-}
-
 function translatorOptionsOf(
   options: OpenAITransportOptions,
   gates: TransportGates,
@@ -179,32 +158,18 @@ function translatorOptionsOf(
   };
 }
 
-function requestOptionsOf(context: TransportContext): { signal?: AbortSignal } {
-  return context.signal === undefined ? {} : { signal: context.signal };
-}
-
-/**
- * 非流式响应里的工具调用 → 本包的调用记录。
- *
- * 入参解析失败**不报错也不执行**：原文挂在 `malformedInput` 上，由循环把
- * 「你给的入参不是合法 JSON」当作工具结果回灌给模型让它重发（与流式那条路同一处置，
- * 见 `stream.ts` 的 `closeToolCall`）。两条路不能有两套判定标准。
- */
-function toolCallsOf(raw: unknown): readonly ToolCallRecord[] {
-  const calls = Array.isArray(raw) ? raw : [];
-  return calls.map((entry) => {
-    const call = entry as { id?: string; function?: { name?: string; arguments?: unknown } };
-    const callId = call.id ?? '';
-    const name = call.function?.name ?? '';
-    const args = argumentsText(call.function?.arguments);
-    if (args.trim() === '') {
-      return { callId, name };
-    }
-    const parsed = parseToolInput(args);
-    return parsed.ok
-      ? { callId, name, input: parsed.value }
-      : { callId, name, malformedInput: args };
-  });
+async function listModelsWithClient(
+  clientOf: () => Promise<OpenAI>,
+  context: TransportContext,
+  fail: (error: unknown) => unknown,
+): Promise<readonly ModelCatalogEntry[]> {
+  try {
+    /* 不走 `client.models.list`：它只认 `data` 数组，而有的网关回的是 `models` 映射。 */
+    const client = await clientOf();
+    return parseModelListing(await client.get('/models', requestOptionsOf(context)));
+  } catch (error: unknown) {
+    throw fail(error);
+  }
 }
 
 async function embedWithClient(
@@ -316,18 +281,15 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
   const clientOf = (): Promise<OpenAI> => (client ??= construct());
   const buildOptions = requestBuildOptionsOf(options);
   const fail = (error: unknown): unknown => toEndpointError(error, { apiKey: options.apiKey });
+  const wire = options.wireApi ?? defaultWireApiOf(options.baseUrl);
+  const responses: ResponsesCallDeps | undefined =
+    wire === 'responses' ? { clientOf, options, gates, fail } : undefined;
 
   return {
     id: options.id ?? 'openai',
 
     async listModels(context: TransportContext): Promise<readonly ModelCatalogEntry[]> {
-      try {
-        /* 不走 `client.models.list`：它只认 `data` 数组，而有的网关回的是 `models` 映射。 */
-        const client = await clientOf();
-        return parseModelListing(await client.get('/models', requestOptionsOf(context)));
-      } catch (error: unknown) {
-        throw fail(error);
-      }
+      return listModelsWithClient(clientOf, context, fail);
     },
 
     async embed(
@@ -341,6 +303,9 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
       request: AuxiliaryPromptRequest,
       context: TransportContext,
     ): Promise<string> {
+      if (responses !== undefined) {
+        return completePromptResponses(responses, request, context);
+      }
       return completePromptWithClient(clientOf, request, context, options, gates, fail);
     },
 
@@ -348,6 +313,10 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
       request: TransportRequest,
       context: TransportContext,
     ): AsyncIterable<ModelStreamChunk> {
+      if (responses !== undefined) {
+        yield* streamResponses(responses, request, context);
+        return;
+      }
       const body = buildChatRequest({ ...request, stream: true }, buildOptions);
       const translator = createChunkTranslator(translatorOptionsOf(options, gates, request.model));
       let stream;
@@ -381,6 +350,9 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
       request: TransportRequest,
       context: TransportContext,
     ): Promise<ModelCallResponse> {
+      if (responses !== undefined) {
+        return completeResponses(responses, request, context);
+      }
       const body = buildChatRequest({ ...request, stream: false }, buildOptions);
       let completion;
       try {
@@ -398,75 +370,4 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
       return responseOf(raw, options, gates, request.model);
     },
   };
-}
-
-function responseOf(
-  completion: Record<string, unknown>,
-  options: OpenAITransportOptions,
-  gates: TransportGates,
-  model: string,
-): ModelCallResponse {
-  const choice = (Array.isArray(completion.choices) ? completion.choices[0] : {}) as {
-    message?: Record<string, unknown>;
-    finish_reason?: string;
-  };
-  const message = choice.message ?? {};
-  const merger = createUsageMerger(
-    options.cachedTokensIncludedInPrompt === undefined
-      ? {}
-      : { cachedTokensIncludedInPrompt: options.cachedTokensIncludedInPrompt },
-  );
-  merger.merge(completion.usage);
-  const observed = merger.observe();
-  options.onUsage?.(observed);
-  const toolCalls = toolCallsOf(message.tool_calls);
-  const notice = gates.fill.take(observed.filled);
-  const scopeNotice = observed.cacheScopeInferred === true && gates.cacheScope.take();
-  const stop = stopOf(choice.finish_reason ?? '', toolCalls.length > 0);
-  const reasoning = [message.reasoning_content, message.reasoning].find(
-    (value) => typeof value === 'string' && value !== '',
-  );
-  const separated = splitInlineReasoning(
-    typeof message.content === 'string' ? message.content : '',
-    model,
-  );
-  const nativeReasoning = typeof reasoning === 'string' ? reasoning : '';
-  const reasoningParts = [
-    ...new Set([nativeReasoning, separated.reasoning].filter((part) => part !== '')),
-  ];
-  return {
-    ...(typeof completion.id === 'string' ? { messageId: completion.id } : {}),
-    text: separated.text,
-    reasoning: reasoningParts.join('\n'),
-    toolCalls,
-    ...stop,
-    usage: observed.usage,
-    ...(notice.length === 0 ? {} : { fillNotice: notice }),
-    ...(scopeNotice ? { cacheScopeNotice: true as const } : {}),
-  };
-}
-
-/**
- * 非流式那条路的终止原因判定。与流式的 `stopChunkOf` 一一对应：
- * 端点说 `stop` 却发了工具调用时按工具调用记；**说了工具调用却一个都没给时折成
- * `unknown` 并留原文**（那个值解释不了这次响应，而正文不该因此被丢掉）；
- * 认不出的值同样折成 `unknown` 并留原文；
- * **端点什么都没说时仍然什么都不给**——那是「缺失」，由 `finalizeResult` 报错。
- */
-function stopOf(
-  finish: string,
-  sawToolCall: boolean,
-): { stopReason?: ModelStopReason; rawStopReason?: string } {
-  if (finish === '') {
-    return {};
-  }
-  const mapped = FINISH_REASONS[finish];
-  if (mapped === undefined) {
-    return { stopReason: 'unknown', rawStopReason: finish };
-  }
-  const reason = mapped === 'end_turn' && sawToolCall ? 'tool_use' : mapped;
-  if (reason === 'tool_use' && !sawToolCall) {
-    return { stopReason: 'unknown', rawStopReason: finish };
-  }
-  return { stopReason: reason };
 }

@@ -640,6 +640,20 @@ async function escalateTruncation(
   }
 }
 
+/** 一次模型调用的结果 → 落盘的 `assistant.message`。空字段不写。 */
+function assistantMessageOf(result: ModelCallResult, at: number, durationMs: number): SessionEvent {
+  return {
+    type: 'assistant.message',
+    at,
+    durationMs,
+    ...(result.reasoning === '' ? {} : { reasoning: result.reasoning }),
+    // 传输层的推理续传状态，对循环不透明：原样落盘，由投影在下一次请求里带回。
+    ...(result.reasoningReplay === undefined ? {} : { reasoningReplay: result.reasoningReplay }),
+    ...(result.text === '' ? {} : { text: result.text }),
+    ...(result.toolCalls.length === 0 ? {} : { toolCalls: result.toolCalls }),
+  };
+}
+
 export async function runStep(state: RunState): Promise<StepResult> {
   await recoverToolPresentationReceipts(state);
   const finalizing = shouldFinalize(state);
@@ -701,15 +715,7 @@ export async function runStep(state: RunState): Promise<StepResult> {
     };
     return STOPPED;
   }
-  const modelDurationMs = now() - modelStartedAt;
-  const message: SessionEvent = {
-    type: 'assistant.message',
-    at: modelStartedAt,
-    durationMs: modelDurationMs,
-    ...(outcome.result.reasoning === '' ? {} : { reasoning: outcome.result.reasoning }),
-    ...(outcome.result.text === '' ? {} : { text: outcome.result.text }),
-    ...(toolCalls.length === 0 ? {} : { toolCalls }),
-  };
+  const message = assistantMessageOf(outcome.result, modelStartedAt, now() - modelStartedAt);
   await appendPresentedAssistantMessage(state, message, toolCalls);
 
   if (toolCalls.length === 0) {

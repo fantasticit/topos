@@ -313,8 +313,14 @@ registerModelVisibleEvent<UserMessageEvent>('user.message', (event) =>
 
 registerModelVisibleEvent<AssistantMessageEvent>('assistant.message', (event) => {
   const content: ModelContentBlock[] = [];
-  if (event.reasoning !== undefined && event.reasoning !== '') {
-    content.push({ kind: 'reasoning', text: event.reasoning });
+  // 不请求推理摘要时文字为空而续传状态仍在：只看文字就会把续传状态一起丢掉。
+  const hasText = event.reasoning !== undefined && event.reasoning !== '';
+  if (hasText || event.reasoningReplay !== undefined) {
+    content.push({
+      kind: 'reasoning',
+      text: event.reasoning ?? '',
+      ...(event.reasoningReplay === undefined ? {} : { replay: event.reasoningReplay }),
+    });
   }
   if (event.text !== undefined && event.text !== '') {
     content.push(text(event.text));
