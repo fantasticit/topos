@@ -31,3 +31,32 @@ export interface BrowserSettingsView extends BrowserSettings {
 export interface BrowserClearResult {
   readonly cleared: boolean;
 }
+
+/** 「已授权的网站」：列出与撤销（后端在 `approvals-control.ts`）。 */
+export const SITES_LIST = 'browser-automation.sites.list';
+export const SITES_REVOKE = 'browser-automation.sites.revoke';
+
+export const SITES_METHODS = [SITES_LIST, SITES_REVOKE] as const;
+
+/** 授权范围：只有这两种有已批的文字（§13.1 的 30、31）。 */
+export type SiteGrantScope =
+  | { readonly kind: 'workspace'; readonly name: string }
+  | { readonly kind: 'task'; readonly title: string };
+
+/** 一行「已授权的网站」。`id` 是平台给的不透明句柄，只用于撤销。 */
+export interface SiteGrant {
+  readonly id: string;
+  /** `协议://主机[:端口]`。 */
+  readonly site: string;
+  readonly scope: SiteGrantScope;
+}
+
+export interface SiteGrantList {
+  /** 按授权时间新的在前。 */
+  readonly grants: readonly SiteGrant[];
+}
+
+/** 撤销的答复：只有成与不成。 */
+export interface SiteRevokeResult {
+  readonly revoked: boolean;
+}

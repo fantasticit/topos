@@ -4,13 +4,14 @@ import {
   type PluginRegistrar,
   type ToposPluginModule,
 } from '@topos/plugin-node-api';
+import { createApprovalsControl } from './approvals-control.js';
 import { sensitiveRefs } from './authority/sensitive-refs.js';
 import { sessionSites } from './authority/session-sites.js';
 import { PLUGIN_DESCRIPTION, SETTINGS_TITLE } from './copy.js';
 import { browserKernels } from './kernel-registry.js';
 import { createReadinessControl, READINESS_METHOD } from './readiness.js';
 import { browserToolExtension } from './runtime.js';
-import { createSettingsControl, SETTINGS_METHODS } from './settings-control.js';
+import { createSettingsControl, SETTINGS_METHODS, SITES_METHODS } from './settings-control.js';
 import { BROWSER_TOOL_NAME } from './tool/browser-tool.js';
 
 export const LIFECYCLE_ID = 'browser-automation-scope';
@@ -78,6 +79,10 @@ const plugin: ToposPluginModule = {
     const settings = createSettingsControl();
     for (const method of SETTINGS_METHODS) {
       registrar.register('control', method, settings);
+    }
+    const approvals = createApprovalsControl();
+    for (const method of SITES_METHODS) {
+      registrar.register('control', method, approvals);
     }
     registrar.register('surface', SETTINGS_SURFACE.id, {
       definition: SETTINGS_SURFACE,
