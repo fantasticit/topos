@@ -7,6 +7,8 @@
  * `clearing` 确认后一直不答，停在进行中；`clear-failed` 确认后答没有清除。
  * 「已授权的网站」几态由地址参数 `sites` 决定（确认气泡点任一行的「撤销授权」即可看到）：
  * 缺省三行、撤销答成功；`empty` 没有授权；`revoke-failed` 三行、撤销答没有撤销。
+ * 接管卡（S4）在 `view=handoff` 下：地址参数 `handoff` 缺省时「打开浏览器」答成功；
+ * `reveal-failed` 答不成；`long` 模型给出的原因很长。
  */
 import { createRoot } from 'react-dom/client';
 import zhCN from 'antd/locale/zh_CN';
@@ -24,6 +26,8 @@ import {
   type SiteGrant,
 } from '../src/settings-methods.js';
 import { BrowserSettings } from '../src/surface/BrowserSettings.js';
+import { HANDOFF_REVEAL, type HandoffPayload } from '../src/handoff-methods.js';
+import { HandoffCard } from '../src/surface/handoff/HandoffCard.js';
 
 const SAMPLE_EXECUTABLE = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const FOUND: Extract<BrowserSettingsView['status'], { available: true }> = {
@@ -109,6 +113,43 @@ function sampleClient(state: string, sites: string): PluginSurfaceClient {
   return { callControl } as unknown as PluginSurfaceClient;
 }
 
+/** 初稿 S4 的示例数据（本机地址与模型原话的示例，不是产品文字）。 */
+const SAMPLE_HANDOFF: HandoffPayload = {
+  sessionId: 'sample-session',
+  tabId: 'sample-tab',
+  site: 'http://127.0.0.1:8080',
+  reason: '该页面要求登录后才能查看账单。',
+};
+const LONG_REASON =
+  '该页面要求登录后才能查看账单。登录页启用了两步验证，验证码会发送到绑定的手机上，需要由账户本人输入后才能继续导出上个月的账单。';
+
+/** 接管卡的假后端：作答只是收下；「打开浏览器」答成功，`handoff=reveal-failed` 时答不成。 */
+function sampleHandoffClient(handoff: string) {
+  return {
+    call: async () => ({ accepted: true }),
+    callControl: async (method: string) =>
+      method === HANDOFF_REVEAL ? { revealed: handoff !== 'reveal-failed' } : {},
+  };
+}
+
+function previewOf(query: URLSearchParams) {
+  if (query.get('view') === 'handoff') {
+    const handoff = query.get('handoff') ?? 'main';
+    const payload =
+      handoff === 'long' ? { ...SAMPLE_HANDOFF, reason: LONG_REASON } : SAMPLE_HANDOFF;
+    return (
+      <main className="ba-handoff-page">
+        <HandoffCard client={sampleHandoffClient(handoff)} payload={payload} />
+      </main>
+    );
+  }
+  return (
+    <BrowserSettings
+      client={sampleClient(query.get('state') ?? 'main', query.get('sites') ?? 'main')}
+    />
+  );
+}
+
 export function mountPluginSurface(element: HTMLElement) {
   const query = new URLSearchParams(location.search);
   const scheme = document.documentElement.dataset.scheme === 'dark' ? 'dark' : 'light';
@@ -116,16 +157,15 @@ export function mountPluginSurface(element: HTMLElement) {
   root.render(
     // 与装载入口一样用中文语言包：确认气泡的「取消」取自它。
     <SurfaceConfigProvider scheme={scheme} locale={zhCN}>
-      <BrowserSettings
-        client={sampleClient(query.get('state') ?? 'main', query.get('sites') ?? 'main')}
-      />
+      {previewOf(query)}
     </SurfaceConfigProvider>,
   );
   return () => root.unmount();
 }
 
-/** 仅供通用 gallery 发现，不注册产品路由。 */
+/** 仅供通用 gallery 发现，不注册产品路由。接管卡在产品里画在输入区，这里借会话页签的位置看。 */
 export const previewEntryUrl = import.meta.url;
 export const previewScenes = [
   { view: 'settings', title: '浏览器自动化', placement: 'settings', icon: 'globe' },
+  { view: 'handoff', title: '浏览器自动化', placement: 'settings', icon: 'globe' },
 ] as const;
