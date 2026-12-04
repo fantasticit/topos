@@ -7,11 +7,14 @@ import {
 import { sensitiveRefs } from './authority/sensitive-refs.js';
 import { sessionSites } from './authority/session-sites.js';
 import { PLUGIN_DESCRIPTION, SETTINGS_TITLE } from './copy.js';
+import { createHandoffControl } from './handoff-control.js';
+import { HANDOFF_METHODS } from './handoff-methods.js';
 import { browserKernels } from './kernel-registry.js';
 import { createReadinessControl, READINESS_METHOD } from './readiness.js';
 import { browserToolExtension } from './runtime.js';
 import { createSettingsControl, SETTINGS_METHODS } from './settings-control.js';
 import { BROWSER_TOOL_NAME } from './tool/browser-tool.js';
+import { handoffBrake } from './tool/handoff.js';
 
 export const LIFECYCLE_ID = 'browser-automation-scope';
 
@@ -31,10 +34,14 @@ export const SETTINGS_SURFACE = {
   description: PLUGIN_DESCRIPTION,
 } as const;
 
-/** 会话结束：关掉它的标签页，忘掉它的站点登记与敏感提交预判。浏览器留给同一用户的其他会话。 */
+/**
+ * 会话结束：关掉它的标签页，忘掉它的站点登记、敏感提交预判与接管刹车。浏览器留给同一用户的
+ * 其他会话。
+ */
 async function endSession(sessionId: string): Promise<void> {
   sessionSites.endSession(sessionId);
   sensitiveRefs.endSession(sessionId);
+  handoffBrake.endSession(sessionId);
   await browserKernels.endSession(sessionId);
 }
 
@@ -78,6 +85,10 @@ const plugin: ToposPluginModule = {
     const settings = createSettingsControl();
     for (const method of SETTINGS_METHODS) {
       registrar.register('control', method, settings);
+    }
+    const handoff = createHandoffControl();
+    for (const method of HANDOFF_METHODS) {
+      registrar.register('control', method, handoff);
     }
     registrar.register('surface', SETTINGS_SURFACE.id, {
       definition: SETTINGS_SURFACE,

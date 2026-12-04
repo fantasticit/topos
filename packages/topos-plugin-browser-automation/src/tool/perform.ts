@@ -19,7 +19,10 @@ export interface PerformContext {
   readonly signal?: AbortSignal | undefined;
 }
 
-type InputOf<A extends BrowserInput['action']> = Extract<BrowserInput, { readonly action: A }>;
+/** 交给内核执行的那些调用；接管在工具层等用户，见 `handoff.ts`。 */
+export type PerformedInput = Exclude<BrowserInput, { readonly action: 'handoff' }>;
+
+type InputOf<A extends PerformedInput['action']> = Extract<PerformedInput, { readonly action: A }>;
 
 /** 记下快照带回的站点与敏感提交预判；没有带回快照（站点被拦）时清掉旧表，旧编号本已失效。 */
 function observeSnapshot(
@@ -30,8 +33,32 @@ function observeSnapshot(
   sensitive.record(sessionId, result.tab.id, result.snapshot?.submits ?? {});
 }
 
+/** 取一份快照并记下；`done` 是结果最前那一句回执。 */
+async function takeSnapshot(
+  context: PerformContext,
+  tabId: string,
+  maxChars: number | undefined,
+  done?: string,
+): Promise<ToolResult> {
+  const { kernel, sessionId, signal } = context;
+  const options = maxChars === undefined ? {} : { maxChars };
+  const taken = await kernel.snapshot(sessionId, tabId, options, signal);
+  observeSnapshot(context, taken);
+  return snapshotResult(taken, done);
+}
+
+/** 用户在接管卡上说做完了：取一份新快照交回，提醒模型这只是用户的说法。 */
+export function confirmHandoff(context: PerformContext, tabId: string): Promise<ToolResult> {
+  return takeSnapshot(
+    context,
+    tabId,
+    undefined,
+    'The user says the step in the browser is done. Check the page below before continuing.',
+  );
+}
+
 type Handlers = {
-  readonly [A in BrowserInput['action']]: (
+  readonly [A in PerformedInput['action']]: (
     context: PerformContext,
     input: InputOf<A>,
   ) => Promise<ToolResult>;
@@ -59,13 +86,7 @@ const HANDLERS: Handlers = {
     sensitive.forgetTab(sessionId, input.tabId);
     return { ok: true, output: `Closed tab ${input.tabId}.` };
   },
-  async snapshot(context, input) {
-    const { kernel, sessionId, signal } = context;
-    const options = input.maxChars === undefined ? {} : { maxChars: input.maxChars };
-    const taken = await kernel.snapshot(sessionId, input.tabId, options, signal);
-    observeSnapshot(context, taken);
-    return snapshotResult(taken);
-  },
+  snapshot: (context, input) => takeSnapshot(context, input.tabId, input.maxChars),
   async act(context, input) {
     const { kernel, sensitive, sessionId, signal } = context;
     // 动作之后总是带回一份新快照：模型下一步要用的编号只能来自它。审批时安全声明查的是同一张
@@ -106,11 +127,11 @@ const HANDLERS: Handlers = {
 
 export function performBrowserAction(
   context: PerformContext,
-  input: BrowserInput,
+  input: PerformedInput,
 ): Promise<ToolResult> {
   const handler = HANDLERS[input.action] as (
     context: PerformContext,
-    input: BrowserInput,
+    input: PerformedInput,
   ) => Promise<ToolResult>;
   return handler(context, input);
 }

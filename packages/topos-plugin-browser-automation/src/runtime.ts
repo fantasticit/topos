@@ -18,6 +18,7 @@ import { createLocalBrowserKernel, type LocalKernelInput } from './kernel/index.
 import type { BrowserKernel } from './kernel/types.js';
 import { createBrowserSettings } from './settings.js';
 import { createBrowserTool, type KernelAccess } from './tool/browser-tool.js';
+import { handoffBrake, handoffTimeout, type HandoffBrake } from './tool/handoff.js';
 
 /** 清单 `declares.storage` 里声明的那个数据目录名。 */
 export const DATA_DIR_NAME = 'browser-automation';
@@ -30,6 +31,9 @@ export interface BrowserRuntimeDeps {
   readonly kernels: KernelRegistry;
   readonly sites: SessionSites;
   readonly sensitive: SensitiveRefs;
+  readonly brake: HandoffBrake;
+  /** 每次接管的等待时限信号；缺省 8 分钟。 */
+  readonly handoffDeadline: () => AbortSignal;
   readonly createKernel: (input: LocalKernelInput) => BrowserKernel;
 }
 
@@ -38,6 +42,8 @@ const DEFAULT_DEPS: BrowserRuntimeDeps = {
   kernels: browserKernels,
   sites: sessionSites,
   sensitive: sensitiveRefs,
+  brake: handoffBrake,
+  handoffDeadline: handoffTimeout,
   createKernel: createLocalBrowserKernel,
 };
 
@@ -87,7 +93,8 @@ export async function kernelFor(
 
 export function browserToolExtension(overrides: Partial<BrowserRuntimeDeps> = {}): ToolExtension {
   const deps = runtimeDepsOf(overrides);
-  return ({ run }) => {
+  // 提问通道取自本次装配的配置（主运行与会话工具访问都这样给）；没有时接管降级为「无法显示」。
+  return ({ run, config }) => {
     const { sessionId, workspace } = run.session;
     return [
       createBrowserTool({
@@ -95,6 +102,9 @@ export function browserToolExtension(overrides: Partial<BrowserRuntimeDeps> = {}
         sites: deps.sites,
         sensitive: deps.sensitive,
         kernel: () => kernelFor(workspace.process, workspace.userId, deps),
+        ask: config.ask,
+        brake: deps.brake,
+        handoffDeadline: deps.handoffDeadline,
       }),
     ];
   };

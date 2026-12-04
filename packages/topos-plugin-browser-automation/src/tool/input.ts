@@ -17,6 +17,7 @@ export const BROWSER_ACTIONS = [
   'read',
   'wait',
   'upload',
+  'handoff',
 ] as const;
 export type BrowserActionName = (typeof BROWSER_ACTIONS)[number];
 
@@ -37,6 +38,7 @@ export const LIMITS = {
   waitText: 500,
   waitMs: 30_000,
   path: 4096,
+  reason: 200,
 } as const;
 
 export type BrowserInput =
@@ -64,7 +66,9 @@ export type BrowserInput =
       readonly tabId: string;
       readonly ref: string;
       readonly path: string;
-    };
+    }
+  /** 请用户本人在浏览器里完成一步；`reason` 是模型的原话，原样上接管卡。 */
+  | { readonly action: 'handoff'; readonly tabId: string; readonly reason: string };
 
 export type ParsedInput =
   | { readonly ok: true; readonly input: BrowserInput }
@@ -136,6 +140,7 @@ const SHAPES: Readonly<Record<Exclude<BrowserActionName, 'act'>, Shape>> = {
     },
   },
   upload: { required: { ...TAB, ...REF, path: text(LIMITS.path) } },
+  handoff: { required: { ...TAB, reason: text(LIMITS.reason) } },
 };
 
 const KIND = { kind: oneOf(ACT_KINDS) };
@@ -249,7 +254,9 @@ const DESCRIPTIONS = {
     'session’s tabs. close: close a tab. snapshot: get the page structure with element refs. ' +
     'act: perform one interaction on an element ref. read: get the visible page text. ' +
     'wait: wait for text or an element to appear or disappear. ' +
-    'upload: put one workspace file into a file input element.',
+    'upload: put one workspace file into a file input element. ' +
+    'handoff: ask the user to do a step themselves in the browser window (sign in, ' +
+    'verification code, two-step verification) and wait until they confirm or cancel.',
   url: 'Full http(s) address. Used by open and navigate.',
   tabId: 'Tab id returned by open or tabs. Required by every action except open and tabs.',
   kind: 'act only. Which interaction to perform.',
@@ -267,6 +274,9 @@ const DESCRIPTIONS = {
   state: 'wait only: wait until the target is visible (default) or hidden.',
   timeoutMs: 'wait only: how long to wait in milliseconds. Default 10000.',
   path: 'upload only: the file to upload, relative to the workspace or absolute. Must be inside the workspace.',
+  reason:
+    'handoff only: one short sentence telling the user what to do in the browser and why, ' +
+    'in the language of the conversation. Shown to the user as written.',
 } as const;
 
 export const BROWSER_INPUT_SCHEMA: ToolInputSchema = {
@@ -306,6 +316,7 @@ export const BROWSER_INPUT_SCHEMA: ToolInputSchema = {
       description: DESCRIPTIONS.timeoutMs,
     },
     path: { type: 'string', maxLength: LIMITS.path, description: DESCRIPTIONS.path },
+    reason: { type: 'string', maxLength: LIMITS.reason, description: DESCRIPTIONS.reason },
   },
   required: ['action'],
 };

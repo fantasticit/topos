@@ -20,6 +20,34 @@ export function leftSiteNote(site: string): string {
   return `页面已跳转到 ${site}，该网站尚未授权，内容未返回。`;
 }
 
+/** 接管卡·标题（16）。 */
+export const HANDOFF_TITLE = '需要您在浏览器中完成操作';
+
+/** 接管卡·按钮：已完成（17）。 */
+export const HANDOFF_DONE = '已完成，继续';
+
+/** 接管卡·按钮：取消（18）。 */
+export const HANDOFF_CANCEL = '取消';
+
+/** 接管卡·说明（20）。 */
+export const HANDOFF_INSTRUCTION = '请在浏览器窗口中完成登录或验证，完成后回到此处继续。';
+
+/** 接管卡·网站（21）。 */
+export function handoffSiteLine(site: string): string {
+  return `网站：${site}`;
+}
+
+/** 工具行·用户取消接管（22）。 */
+export const HANDOFF_CANCELLED = '您已取消在浏览器中的操作，本步骤未继续。';
+
+/** 工具行·接管等待超时（23）。 */
+export const HANDOFF_TIMED_OUT =
+  '等待已超时：未收到您完成操作的确认，本步骤未继续。如需继续，请在对话中重新发起。';
+
+/** 工具行·无法显示接管卡（24）。 */
+export const HANDOFF_UNAVAILABLE =
+  '此步骤需要您本人在浏览器窗口中完成登录或验证。请完成后在对话中告知梅莉继续。';
+
 /** 审批卡·操作说明：提交含密码字段的表单（26）。 */
 export const SUBMIT_PASSWORD_FORM = '提交包含密码的表单';
 

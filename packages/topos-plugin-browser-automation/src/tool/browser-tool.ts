@@ -10,15 +10,28 @@
  *
  * 只读沙箱下平台不拦外部动作，所以交互类动作在这里拒绝。
  */
-import type { ApprovalMatcher, Tool, ToolContext, ToolEffect, ToolResult } from '@topos/core';
+import type {
+  ApprovalMatcher,
+  InputResponder,
+  Tool,
+  ToolContext,
+  ToolEffect,
+  ToolResult,
+} from '@topos/core';
 import { checkSite, matcherOfOrigin, originOfMatcher } from '../authority/site.js';
 import type { SensitiveRefs } from '../authority/sensitive-refs.js';
 import type { SessionSites } from '../authority/session-sites.js';
 import { SUBMIT_PASSWORD_FORM, SUBMIT_PAYMENT_FORM, TOOL_TITLE } from '../copy.js';
 import type { BrowserStatus } from '../detect.js';
 import type { BrowserKernel, SubmitSensitivity } from '../kernel/types.js';
+import { awaitHandoff, type HandoffBrake } from './handoff.js';
 import { BROWSER_INPUT_SCHEMA, parseBrowserInput, type BrowserInput } from './input.js';
-import { performBrowserAction, reconcileAfterFailure } from './perform.js';
+import {
+  confirmHandoff,
+  performBrowserAction,
+  reconcileAfterFailure,
+  type PerformContext,
+} from './perform.js';
 import { browserFailure, kernelFailure, unavailableFailure } from './result.js';
 import { uploadActionOf, workspaceFileOf } from './upload.js';
 
@@ -41,7 +54,7 @@ const DESCRIPTION = [
   '',
   'Rules:',
   '- Always take a snapshot first and copy refs from the newest snapshot of that tab. Refs expire when the page navigates or a newer snapshot is taken. On BROWSER_REF_STALE, BROWSER_REF_INVALID or BROWSER_ACTION_TIMEOUT, take a new snapshot; never guess a ref.',
-  '- You cannot fill passwords, one-time verification codes or payment card fields (BROWSER_FIELD_SENSITIVE). Ask the user to complete them personally in the browser window, then continue.',
+  '- You cannot fill passwords, one-time verification codes or payment card fields (BROWSER_FIELD_SENSITIVE). When a page needs the user in person (sign-in, verification code, two-step verification), call "handoff" on that tab with a short reason; it waits until the user confirms in the conversation and then returns a fresh snapshot. "Confirmed" is only what the user says: check the snapshot. If the user cancels, do not hand off again right away; ask them how to proceed.',
   '- Submitting a form that contains password or payment-card fields (by click or Enter) needs the user’s confirmation every time; you cannot skip it. On BROWSER_SUBMIT_UNCONFIRMED, take a new snapshot and repeat the action.',
   '- "upload" puts one file from the workspace into a file input element (input type=file) given by ref. Files outside the workspace cannot be uploaded. The user must confirm every upload.',
   '- Access is approved per site (scheme, host and port). If a page moves to a site not approved for the call, its content is withheld (BROWSER_ORIGIN_UNAPPROVED); call the tool again on that tab to request access to the new site.',
@@ -61,6 +74,12 @@ export interface BrowserToolDeps {
   readonly sensitive: SensitiveRefs;
   /** 取当前用户的内核；本机没有可用的浏览器时给出原因。 */
   readonly kernel: () => Promise<KernelAccess>;
+  /** 装配配置里的提问通道，接管卡经它发出；这次装配没有时为空。 */
+  readonly ask: InputResponder | undefined;
+  /** 用户取消接管之后的刹车。 */
+  readonly brake: HandoffBrake;
+  /** 每次接管的等待时限信号。 */
+  readonly handoffDeadline: () => AbortSignal;
 }
 
 /** 校验过的一次调用，以及它涉及的站点（不碰页面内容的动作没有）。 */
@@ -195,6 +214,15 @@ async function execute(
   if ('ok' in input) {
     return input;
   }
+  return run(deps, planned, input, context);
+}
+
+async function run(
+  deps: BrowserToolDeps,
+  planned: Plan,
+  input: BrowserInput,
+  context: ToolContext,
+): Promise<ToolResult> {
   const access = await deps.kernel();
   if ('unavailable' in access) {
     return unavailableFailure(access.unavailable);
@@ -209,14 +237,63 @@ async function execute(
   };
   // 平台放行的是哪个站点，这次执行就只许碰哪个站点；没有审批闸门时按入参算出的那个。
   const granted = originOfMatcher(context.callApproval) ?? planned.origin;
-  return sites.withGrant(sessionId, granted, async () => {
-    try {
-      return await performBrowserAction(performing, input);
-    } catch (error) {
-      await reconcileAfterFailure(performing, input, error);
-      return kernelFailure(error);
-    }
-  });
+  const result =
+    input.action === 'handoff'
+      ? await handOff(deps, performing, input, granted)
+      : await sites.withGrant(sessionId, granted, () =>
+          guarded(performing, input, () => performBrowserAction(performing, input)),
+        );
+  if (result.ok && 'tabId' in input) {
+    deps.brake.release(sessionId, input.tabId);
+  }
+  return result;
+}
+
+/** 内核报错时把登记对齐，再整形成失败结果。 */
+async function guarded(
+  performing: PerformContext,
+  input: BrowserInput,
+  run: () => Promise<ToolResult>,
+): Promise<ToolResult> {
+  try {
+    return await run();
+  } catch (error) {
+    await reconcileAfterFailure(performing, input, error);
+    return kernelFailure(error);
+  }
+}
+
+/**
+ * 接管：在站点队列之外等用户作答；用户说做完了，才进站点队列取一份新快照。卡上的站点就是这次
+ * 调用获准的那个（接管的目标与别的标签页动作一样，是标签页最近一次看到的站点）。
+ */
+async function handOff(
+  deps: BrowserToolDeps,
+  performing: PerformContext,
+  input: Extract<BrowserInput, { action: 'handoff' }>,
+  granted: string | undefined,
+): Promise<ToolResult> {
+  if (granted === undefined) {
+    return browserFailure('BROWSER_TAB_NOT_WEB');
+  }
+  const answered = await awaitHandoff(
+    {
+      sessionId: deps.sessionId,
+      ask: deps.ask,
+      brake: deps.brake,
+      deadline: deps.handoffDeadline,
+      kernel: performing.kernel,
+      signal: performing.signal,
+    },
+    input,
+    granted,
+  );
+  if (answered !== 'done') {
+    return answered;
+  }
+  return deps.sites.withGrant(deps.sessionId, granted, () =>
+    guarded(performing, input, () => confirmHandoff(performing, input.tabId)),
+  );
 }
 
 export function createBrowserTool(deps: BrowserToolDeps): Tool {

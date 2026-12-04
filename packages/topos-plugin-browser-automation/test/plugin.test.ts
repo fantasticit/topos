@@ -11,6 +11,8 @@ import type {
 } from '@topos/plugin-node-api';
 import { sensitiveRefs } from '@/authority/sensitive-refs.js';
 import { sessionSites } from '@/authority/session-sites.js';
+import { PLUGIN_ID } from '@/handoff-methods.js';
+import { handoffBrake } from '@/tool/handoff.js';
 import { browserKernels } from '@/kernel-registry.js';
 import { createBrowserKernel } from '@/kernel/kernel.js';
 import plugin from '@/plugin.js';
@@ -56,6 +58,7 @@ function toolsOf(contribution: unknown): readonly Tool[] {
   const extension = (contribution as ToolExtensionContribution).toolExtension;
   const context = {
     run: { session: { sessionId: 'manifest-check', workspace: { userId: 'u', process: {} } } },
+    config: {},
   } as unknown as Parameters<ToolExtension>[0];
   return extension(context);
 }
@@ -119,6 +122,11 @@ describe('插件清单与注册', () => {
     expect(tool?.security?.networkAccess).toBeUndefined();
   });
 
+  it('接管卡请求里的插件标识就是清单里的插件标识：应用据它找到接管卡界面', async () => {
+    const { manifest } = await activated();
+    expect(PLUGIN_ID).toBe(manifest.id);
+  });
+
   it('清单为这件工具声明了对会话工具访问开放：不声明的话，由别的插件执行的会话里用不到它', async () => {
     const { manifest } = await activated();
     expect(manifest.declares.tools.map((tool) => [tool.id, tool.sessionAccess])).toEqual([
@@ -170,6 +178,8 @@ describe('会话作用域与标签页的寿命', () => {
     const submits = { '1.e3': { click: 'password' } } as const;
     sensitiveRefs.record('session-ending', ending.tab.id, submits);
     sensitiveRefs.record('session-staying', staying.tab.id, submits);
+    handoffBrake.engage('session-ending', ending.tab.id);
+    handoffBrake.engage('session-staying', staying.tab.id);
     return { kernel, launcher, ending, staying };
   }
 
@@ -189,9 +199,12 @@ describe('会话作用域与标签页的寿命', () => {
     const step = { kind: 'click', ref: '1.e3' } as const;
     expect(sensitiveRefs.submitOf('session-ending', ending.tab.id, step)).toBeUndefined();
     expect(sensitiveRefs.submitOf('session-staying', staying.tab.id, step)).toBe('password');
+    expect(handoffBrake.engaged('session-ending', ending.tab.id)).toBe(false);
+    expect(handoffBrake.engaged('session-staying', staying.tab.id)).toBe(true);
     expect(launcher.browser.closeCalls).toBe(0);
     sessionSites.endSession('session-staying');
     sensitiveRefs.endSession('session-staying');
+    handoffBrake.endSession('session-staying');
     await browserKernels.closeUser('user-four');
   });
 
