@@ -22,7 +22,7 @@ import { type QueuedItem } from '@/platform/host/contracts/queued-item.js';
 export type SessionQueuePort = ComposerQueueProps & {
   readonly editing?: QueuedItem | undefined;
   /** 返回 true 表示这次提交是在保存队列编辑，不应再创建新消息。 */
-  readonly onCommitEdit: (text: string) => boolean;
+  readonly onCommitEdit: (text: string, imageAttachmentPaths?: readonly string[]) => boolean;
 };
 
 interface QueueEdit {
@@ -190,7 +190,7 @@ export function useSessionQueue(
             failed(error);
           });
       },
-      onCommitEdit: (text) => {
+      onCommitEdit: (text, imageAttachmentPaths) => {
         const active = editingRef.current;
         if (
           active === null ||
@@ -200,7 +200,7 @@ export function useSessionQueue(
           return false;
         }
         void service
-          .updateQueued(sessionId, active.item.id, text)
+          .updateQueued(sessionId, active.item.id, text, imageAttachmentPaths)
           .then((receipt) => {
             if (accept(receipt)) {
               setEditing(null);

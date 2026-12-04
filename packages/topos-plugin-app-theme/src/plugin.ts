@@ -1,4 +1,5 @@
 import {
+  idleBackgroundLifecycle,
   backgroundServiceContribution,
   toolExtensionContribution,
   type PluginRegistrar,
@@ -40,7 +41,10 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register(
       'background-service',
       'theme-directory-watch',
-      backgroundServiceContribution(startThemeDirectoryWatch),
+      backgroundServiceContribution((context) => ({
+        ...startThemeDirectoryWatch(context),
+        lifecycle: idleBackgroundLifecycle,
+      })),
     );
   },
 });

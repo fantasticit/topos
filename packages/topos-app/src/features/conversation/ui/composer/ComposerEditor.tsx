@@ -32,7 +32,7 @@ import {
 export interface ComposerEditorHandle {
   captureInput(): ComposerInputTicket | null;
   applyInput(ticket: ComposerInputTicket, text: string): boolean;
-  focus(): void;
+  focus(position?: 'end' | 'selection'): void;
   noteDraftEdit(): void;
   /**
    * 插一枚芯片，**并且把光标前那根触发针（`/xxx` 或 `@`）一起吃掉**。
@@ -270,8 +270,8 @@ export function ComposerEditor(props: {
           editor.view.dispatch(editor.state.tr.insertText(text, ticket.from, ticket.to));
           return true;
         },
-        focus() {
-          editor.commands.focus('end');
+        focus(position = 'end') {
+          editor.commands.focus(position === 'selection' ? undefined : 'end');
         },
         noteDraftEdit() {
           recall.noteUpdate();

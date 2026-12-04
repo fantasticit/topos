@@ -24,7 +24,8 @@ export function createConversationService(
     promoteQueued: (sessionId, id) => promoteQueued(bridge, sessionId, id),
     removeQueued: (sessionId, id) => removeQueued(bridge, sessionId, id),
     reorderQueue: (sessionId, ids) => reorderQueue(bridge, sessionId, ids),
-    updateQueued: (sessionId, id, text) => updateQueued(bridge, sessionId, id, text),
+    updateQueued: (sessionId, id, text, imageAttachmentPaths) =>
+      updateQueued(bridge, sessionId, id, text, imageAttachmentPaths),
     listBackgroundProcesses: (sessionId) => listBackgroundProcesses(bridge, sessionId),
     stopBackgroundProcess: (sessionId, processId) =>
       stopBackgroundProcess(bridge, sessionId, processId),

@@ -13,14 +13,13 @@ export function parseComposerRequest(
   if (capability === 'composer.captureInput') {
     return exactKeys(input, []) ? { capability, input: {} } : null;
   }
-  if (capability === 'composer.applyInput') {
-    const ticket = parseComposerInputTicket(input.ticket);
-    return exactKeys(input, ['ticket', 'text']) &&
-      ticket !== null &&
-      nonEmptyText(input.text) &&
-      input.text.length <= 32000
-      ? { capability, input: { ticket, text: input.text } }
+  if (capability === 'composer.presentInput') {
+    return exactKeys(input, ['active']) && typeof input.active === 'boolean'
+      ? { capability, input: { active: input.active } }
       : null;
+  }
+  if (capability === 'composer.applyInput' || capability === 'composer.submitInput') {
+    return parseInputCommit(capability, input);
   }
   if (capability === 'composer.draft' || capability === 'composer.openModelMenu') {
     return exactKeys(input, []) ? { capability, input: {} } : null;
@@ -38,4 +37,17 @@ export function parseComposerRequest(
   }
   const value = smallJsonObjectOf(input.value);
   return value === null ? null : { capability, input: { value } };
+}
+
+function parseInputCommit(
+  capability: 'composer.applyInput' | 'composer.submitInput',
+  input: Readonly<Record<string, unknown>>,
+): SurfacePlatformRequest | null {
+  const ticket = parseComposerInputTicket(input.ticket);
+  return exactKeys(input, ['ticket', 'text']) &&
+    ticket !== null &&
+    nonEmptyText(input.text) &&
+    input.text.length <= 32000
+    ? { capability, input: { ticket, text: input.text } }
+    : null;
 }

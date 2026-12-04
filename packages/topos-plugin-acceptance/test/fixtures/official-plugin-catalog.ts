@@ -17,7 +17,7 @@ const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const POLICY = parsePluginDistributionPolicy(
   readFileSync(path.join(WORKSPACE_ROOT, 'distribution/topos-plugin-bundles.json'), 'utf8'),
 );
-const DESKTOP_PROFILE = POLICY.profiles.desktop;
+export const DESKTOP_PROFILE = POLICY.profiles.desktop;
 if (DESKTOP_PROFILE === undefined) {
   throw new Error('插件发行策略缺少 desktop profile。');
 }

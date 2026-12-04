@@ -25,6 +25,8 @@ interface PluginSurfaceEmbeddedProps {
   readonly src: string | null;
   readonly surface: PluginCatalogSurface;
   readonly visible?: boolean | undefined;
+  /** 浮层等驻留界面此刻是否真正展示，不改变后台装载与订阅。 */
+  readonly presented?: boolean | undefined;
   readonly inert?: boolean | undefined;
 }
 
@@ -34,6 +36,7 @@ export function PluginSurfaceEmbedded(props: PluginSurfaceEmbeddedProps) {
     props.fallback
   ) : (
     <EmbeddedPluginSurface
+      presented={props.presented}
       location={props.location}
       exportName={props.exportName}
       instances={props.instances}

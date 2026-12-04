@@ -515,7 +515,7 @@ export function createMemoryProposalWorkRuntime(
         if (options.organizer === undefined) {
           throw new Error('当前未配置记忆候选整理器。');
         }
-        return scheduleWork(ownedOptions, exclusive, input);
+        return options.executions.lifecycle.run(() => scheduleWork(ownedOptions, exclusive, input));
       },
     },
     recover:

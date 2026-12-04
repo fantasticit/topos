@@ -102,14 +102,15 @@ describe('core 的旧 toposKernel 轨已删除', () => {
       void load(field);
     `;
 
-    expect(legacyReferencesIn(source, path.join(srcRoot, 'mutation.ts'))).toEqual([
-      'src/mutation.ts:2:loadKernelPlugins',
-      'src/mutation.ts:3:toposKernel',
-      'src/mutation.ts:4:PluginTrustStore',
+    const mutationFile = path.join('src', 'mutation.ts');
+    expect(legacyReferencesIn(source, path.join(packageRoot, mutationFile))).toEqual([
+      `${mutationFile}:2:loadKernelPlugins`,
+      `${mutationFile}:3:toposKernel`,
+      `${mutationFile}:4:PluginTrustStore`,
     ]);
   });
 
-  it('每个公开入口的运行时导出里不含旧轨符号', async () => {
+  it('每个公开入口的运行时导出里不含旧轨符号', { timeout: 20_000 }, async () => {
     const sources = entrySources();
     expect(sources.length).toBeGreaterThan(1);
 

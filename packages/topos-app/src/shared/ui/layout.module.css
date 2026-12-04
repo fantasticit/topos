@@ -683,6 +683,10 @@
   /* 正文滚动区复用 .main 的唯一阅读衬底；壁纸开启时也不重复绘制第二层。 */
 }
 
+.body[data-catalog-page='true'] {
+  padding-block-start: 16px;
+}
+
 .bodyTranscript {
   padding: 0;
   overflow: hidden;

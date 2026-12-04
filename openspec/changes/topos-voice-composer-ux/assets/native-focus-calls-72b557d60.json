@@ -1,0 +1,27 @@
+{
+  "commit": "72b557d606d100c6cf75b3c7fd0e71709c7734ac",
+  "calls": [
+    {
+      "path": "/v1/audio/transcriptions",
+      "bytes": 1747393
+    },
+    {
+      "path": "/v1/audio/transcriptions",
+      "bytes": 259164
+    },
+    {
+      "path": "/v1/audio/transcriptions",
+      "bytes": 125455
+    },
+    {
+      "path": "/v1/audio/transcriptions",
+      "bytes": 61674
+    },
+    {
+      "path": "/v1/chat/completions",
+      "bytes": 24361
+    }
+  ],
+  "provider": "本机转写与聊天替身，固定返回测试文本；不代表识别质量",
+  "recording": "最终该轮未替换 getUserMedia，验证当前默认输入设备、原生MediaRecorder和本机接口调用链；设备选择、首次授权、拒绝后恢复及真实供应商质量未独立验收"
+}

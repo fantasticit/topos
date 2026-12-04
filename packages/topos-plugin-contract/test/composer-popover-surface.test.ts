@@ -54,6 +54,24 @@ const POPOVER = {
   lifecycle: 'runtime',
 } as const;
 
+it('独立输入动作可声明 inline action 位置，且两种凭证操作严格验参', () => {
+  const surface = { ...POPOVER, layout: 'inline', composerPlacement: 'action' };
+  expect(parseToposPluginManifest(manifestWith(surface)).declares.surfaces).toEqual([surface]);
+  const ticket = { draftId: 'draft', revision: 1, capture: 1, from: 0, to: 0 };
+  expect(parseSurfacePlatformRequest('composer.submitInput', { ticket, text: '任务' })).toEqual({
+    capability: 'composer.submitInput',
+    input: { ticket, text: '任务' },
+  });
+  expect(
+    parseSurfacePlatformRequest('composer.submitInput', { ticket, text: '任务', extra: 1 }),
+  ).toBeNull();
+  expect(parseSurfacePlatformRequest('composer.presentInput', { active: true })).toEqual({
+    capability: 'composer.presentInput',
+    input: { active: true },
+  });
+  expect(parseSurfacePlatformRequest('composer.presentInput', { active: 'true' })).toBeNull();
+});
+
 describe('输入框工具条浮层的声明', () => {
   it('composer-addon 槽可以声明 popover 布局', () => {
     expect(parseToposPluginManifest(manifestWith(POPOVER)).declares.surfaces).toEqual([POPOVER]);

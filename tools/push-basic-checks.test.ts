@@ -52,6 +52,36 @@ afterEach(() => {
   }
 });
 
+it('读取超过 1 MiB 的 Git 文件清单时保留全部路径', () => {
+  const { dir, base } = fixture();
+  const blob = git(dir, 'rev-parse', `${base}:entry.js`);
+  const files = Array.from(
+    { length: 5200 },
+    (_, i) => `entry-${String(i).padStart(4, '0')}-${'a'.repeat(220)}.txt`,
+  );
+  const tree = execFileSync('git', ['mktree'], {
+    cwd: dir,
+    env,
+    encoding: 'utf8',
+    input: files.map((file) => `100644 blob ${blob}\t${file}\n`).join(''),
+  }).trim();
+
+  const rootTree = execFileSync('git', ['mktree'], {
+    cwd: dir,
+    env,
+    encoding: 'utf8',
+    input: `${git(dir, 'ls-tree', base)}\n040000 tree ${tree}\tarchive\n`,
+  }).trim();
+  const wideBase = git(dir, 'commit-tree', rootTree, '-p', base, '-m', '大文件树');
+  git(dir, 'sparse-checkout', 'init', '--cone');
+  git(dir, 'checkout', '--detach', wideBase);
+  git(dir, 'update-ref', 'refs/remotes/origin/main', wideBase);
+
+  put(dir, 'entry.js', 'void 1;\n');
+  const head = commit(dir);
+  expect(basicFilesForPush(input(head, wideBase), dir, 'origin')).toEqual(['entry.js']);
+});
+
 it('后续只推文档也检查整个 PR 中已推过的源文件，排除删除和第三方资产', () => {
   const { dir, base } = fixture();
   put(dir, 'entry.js', 'void 1;\n');

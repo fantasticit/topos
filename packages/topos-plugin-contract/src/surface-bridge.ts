@@ -17,6 +17,8 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'composer.draft',
   'composer.captureInput',
   'composer.applyInput',
+  'composer.submitInput',
+  'composer.presentInput',
   'composer.annotate',
   'composer.openModelMenu',
   'composer.holdSend',
@@ -154,9 +156,14 @@ export type SurfacePlatformRequest =
    * 别的插件的一律答 `null`；`modelMenu` 说此刻有没有可打开的模型菜单。
    */
   | { readonly capability: 'composer.draft'; readonly input: Readonly<Record<never, never>> }
+  | { readonly capability: 'composer.presentInput'; readonly input: { readonly active: boolean } }
   | { readonly capability: 'composer.captureInput'; readonly input: Readonly<Record<never, never>> }
   | {
       readonly capability: 'composer.applyInput';
+      readonly input: { readonly ticket: ComposerInputTicket; readonly text: string };
+    }
+  | {
+      readonly capability: 'composer.submitInput';
       readonly input: { readonly ticket: ComposerInputTicket; readonly text: string };
     }
   /**

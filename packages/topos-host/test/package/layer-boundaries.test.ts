@@ -43,7 +43,10 @@ describe('层边界', () => {
 
   it('src/ 下不出现任何宿主业务词汇', () => {
     const offenders = filesUnder(srcRoot)
-      .map((file) => ({ path: path.relative(packageRoot, file), text: readFileSync(file, 'utf8') }))
+      .map((file) => ({
+        path: path.relative(packageRoot, file).split(path.sep).join('/'),
+        text: readFileSync(file, 'utf8'),
+      }))
       .flatMap((file) => {
         const hits = FORBIDDEN.filter((word) =>
           FORMAT_ADAPTERS.has(file.path) && (word === 'pptx' || word === 'powerpoint')

@@ -25,7 +25,7 @@ describe('条目运行就绪归通用插件附件协议', () => {
     expect(driver).not.toContain('readyWorkRuntime');
     expect(driver).not.toContain('ready(attachedConfig)');
     expect(driver).toMatch(
-      /const agent = createAgent\(run, attachedConfig\);\s*await pluginRun\.ready\(agent, attachedConfig\);\s*pluginGeneration\.assertCurrent\(\);\s*startPreparedAgent/u,
+      /const agent = createAgent\(run, attachedConfig\);\s*await pluginRun\.ready\(agent, attachedConfig\);\s*pluginGeneration\.assertCurrent\(\);\s*await startPreparedAgent/u,
     );
   });
 

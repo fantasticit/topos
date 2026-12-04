@@ -5,13 +5,9 @@
   min-height: 0;
   color: hsl(var(--foreground));
   background: transparent;
-  max-width: 920px;
-  margin-inline: auto;
 }
 .content {
   width: 100%;
-  max-width: 920px;
-  margin-inline: auto;
   container-type: inline-size;
   container-name: plugin-catalog;
 }
@@ -275,15 +271,12 @@
 .card:has(.cardError) {
   flex-wrap: wrap;
 }
-.page > section > div > header {
-  margin-bottom: 16px;
-}
 .actions > :global(.ant-btn) {
   min-height: 32px;
 }
 
 .pluginGroup {
-  margin-block: 16px 24px;
+  margin-block-end: 24px;
 }
 .pluginGroup h2,
 .pluginGroup summary {

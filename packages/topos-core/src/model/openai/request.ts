@@ -54,7 +54,7 @@ interface WireToolCall {
  * 写着「未执行」「无法确认」的那些，而 `22-errors.md` 把「执行了但失败」与「从未执行」
  * 分成两类——前缀说「执行失败」会与正文自相矛盾。
  */
-const ERROR_PREFIX = '[工具调用未成功] ';
+export const ERROR_PREFIX = '[工具调用未成功] ';
 
 function toolCallOf(block: Extract<ModelContentBlock, { kind: 'tool_use' }>): WireToolCall {
   return {

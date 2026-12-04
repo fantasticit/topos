@@ -9,6 +9,7 @@
  * 用的是平台交给所有插件的通用后台服务口子，平台不需要知道这件事。
  */
 import {
+  idleBackgroundLifecycle,
   backgroundServiceContribution,
   type PluginBackgroundServiceContribution,
 } from '@topos/plugin-node-api';
@@ -31,6 +32,9 @@ export function documentRenderWarmupService(
         .status()
         .catch(() => undefined);
     }
-    return Object.freeze({ close: (): void => undefined });
+    return Object.freeze({
+      close: (): void => undefined,
+      lifecycle: idleBackgroundLifecycle,
+    });
   });
 }

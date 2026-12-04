@@ -76,6 +76,7 @@ export function git(repoRoot, args, allowFailure = false) {
   const result = spawnSync('git', args, {
     cwd: repoRoot,
     encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
     env: withoutGitRepositoryEnvironment(process.env),
   });
   if (result.status !== 0 && !allowFailure) {

@@ -490,3 +490,16 @@
 .toolbar[data-toolbar-fit='tight'] [data-workspace-pick] > span {
   max-width: 4ch;
 }
+.form > [data-glass-layer='content'][hidden],
+.form > [data-composer-replacement][hidden] {
+  display: none;
+}
+.form > [data-composer-replacement] > span {
+  display: block;
+  width: 100%;
+}
+
+.toolbarRight > [data-composer-action-slot],
+.toolbarRight > [data-composer-action-slot] > span {
+  display: contents;
+}

@@ -1,5 +1,5 @@
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
-import { Alert } from 'antd';
+import { Alert, Button } from 'antd';
 import { useState } from 'react';
 
 import { BRAND_NAME } from '../../../shared/lib/brand.js';
@@ -22,6 +22,7 @@ export interface SubmitErrorProps {
   readonly code?: string | undefined;
   readonly onDismiss?: (() => void) | undefined;
   readonly onTakeover?: (() => void) | undefined;
+  readonly onChooseImageModel?: (() => void) | undefined;
 }
 
 export function SubmitError(props: SubmitErrorProps) {
@@ -29,6 +30,7 @@ export function SubmitError(props: SubmitErrorProps) {
     return null;
   }
   const locked = props.code === SESSION_LOCKED_CODE;
+  const imageUnavailable = props.code === 'IMAGE_INPUT_UNAVAILABLE';
   return (
     <Alert
       type={locked ? 'warning' : 'error'}
@@ -43,6 +45,15 @@ export function SubmitError(props: SubmitErrorProps) {
       description={locked ? <LockedDetail message={props.message} /> : undefined}
       {...(locked && props.onTakeover !== undefined
         ? { action: <TakeoverButton key={props.message} onTakeover={props.onTakeover} /> }
+        : {})}
+      {...(imageUnavailable && props.onChooseImageModel !== undefined
+        ? {
+            action: (
+              <Button size="small" onClick={props.onChooseImageModel}>
+                选择支持图片的模型
+              </Button>
+            ),
+          }
         : {})}
       onClose={() => {
         props.onDismiss?.();

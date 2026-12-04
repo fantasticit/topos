@@ -52,12 +52,21 @@ export function pickModelGroup(
   group: ModelGroup,
   doc: ModelProfileDoc,
   cursor: ModelGroupCursor = {},
+  preferImage = false,
 ): ModelGroupPick {
   const candidates = group.members.map((member) => ({
     ...member,
     reason: memberReason(member, doc),
   }));
-  const eligible = candidates.filter((one) => one.reason === null);
+  const available = candidates.filter((one) => one.reason === null);
+  const withImage = preferImage
+    ? available.filter((one) =>
+        doc.profiles
+          .find((profile) => profile.id === one.profileId)
+          ?.inputModalities.includes('image'),
+      )
+    : [];
+  const eligible = withImage.length === 0 ? available : withImage;
   const scores: Record<string, number> = { ...(cursor.scores ?? {}) };
   let selected = eligible[0];
   if (group.strategy === 'rotate') {
@@ -312,6 +321,7 @@ export async function acceptModelGroup(
   userId: string,
   request: ModelGroupRequest,
   doc: ModelProfileDoc,
+  preferImage = false,
 ): Promise<AcceptedModelSelection> {
   validateRequest(request);
   const key = userDocKey(userId, 'model-group-state.json');
@@ -333,11 +343,20 @@ export async function acceptModelGroup(
     }
     const sessionKey = JSON.stringify([request.workspaceId, request.sessionId]);
     const pinned = state.sessions[sessionKey];
-    const usePinned = group.reselection === 'session' && pinned?.groupId === group.id;
-    const pick = pickModelGroup(group, doc, cursorOf(state, group));
+    const inPinnedGroup = group.reselection === 'session' && pinned?.groupId === group.id;
+    const pick = pickModelGroup(group, doc, cursorOf(state, group), preferImage);
+    const usePinned =
+      inPinnedGroup &&
+      (!preferImage ||
+        pinned.profile.inputModalities.includes('image') ||
+        !doc.profiles
+          .find((profile) => profile.id === pick.profileId)
+          ?.inputModalities.includes('image'));
     const result = usePinned ? pinned : accepted(group, pick, doc);
     state.inputs[inputKey] = result;
-    state.sessions[sessionKey] = result;
+    if (!inPinnedGroup || usePinned) {
+      state.sessions[sessionKey] = result;
+    }
     if (!usePinned) {
       state.cursors[group.id] = {
         revision: group.revision,

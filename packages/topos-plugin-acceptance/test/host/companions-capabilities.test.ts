@@ -31,6 +31,7 @@ type Companion = {
   toolNames?: string[];
 };
 type ToolItem = { id: string; available: boolean; toolNames: string[] };
+const COMMAND_TOOL = process.platform === 'win32' ? 'PowerShell' : 'Bash';
 
 it('真实控制入口关闭命令后经 host 装配进入模型的工具表被裁剪，隔离且可恢复', async () => {
   const fixture = await startRuntimePlugins([
@@ -85,8 +86,7 @@ it('真实控制入口关闭命令后经 host 装配进入模型的工具表被�
           requestId: 'second',
         })) as Companion;
         const catalog = (await call('companions.tools')) as ToolItem[];
-        const command = catalog.find((one) => one.id === 'Bash')!;
-        expect(command.available).toBe(true);
+        expect(catalog.find((one) => one.id === COMMAND_TOOL)?.available).toBe(true);
         expect(a.toolNames).toBeUndefined();
         const run = async (sessionId: string) => {
           const count = requests.length;
@@ -97,24 +97,24 @@ it('真实控制入口关闭命令后经 host 装配进入模型的工具表被�
           });
           return requests.at(-1)!;
         };
-        expect(await run(a.canonicalSessionId)).toContain('Bash');
+        expect(await run(a.canonicalSessionId)).toContain(COMMAND_TOOL);
         a = (await call('companions.update', {
           id: a.id,
           name: a.name,
           expectedRevision: a.revision,
           requestId: 'disable',
           tools: catalog
-            .filter((one) => one.available && one.id !== command.id)
+            .filter((one) => one.available && one.id !== COMMAND_TOOL)
             .flatMap((one) => one.toolNames),
         })) as Companion;
         const restricted = await run(a.canonicalSessionId);
-        expect(restricted).not.toContain('Bash');
+        expect(restricted).not.toContain(COMMAND_TOOL);
         expect(restricted).toContain('ask_user');
-        expect(await run(b.canonicalSessionId)).toContain('Bash');
+        expect(await run(b.canonicalSessionId)).toContain(COMMAND_TOOL);
         await host.createSession('ordinary', 'w1');
-        expect(await run('ordinary')).toContain('Bash');
+        expect(await run('ordinary')).toContain(COMMAND_TOOL);
         a = (await call('companions.get', { id: a.id })) as Companion;
-        expect(a.toolNames).not.toContain('Bash');
+        expect(a.toolNames).not.toContain(COMMAND_TOOL);
         a = (await call('companions.update', {
           id: a.id,
           name: a.name,
@@ -123,7 +123,7 @@ it('真实控制入口关闭命令后经 host 装配进入模型的工具表被�
           tools: null,
         })) as Companion;
         expect(a.toolNames).toBeUndefined();
-        expect(await run(a.canonicalSessionId)).toContain('Bash');
+        expect(await run(a.canonicalSessionId)).toContain(COMMAND_TOOL);
         a = (await call('companions.update', {
           id: a.id,
           name: a.name,
@@ -137,11 +137,11 @@ it('真实控制入口关闭命令后经 host 装配进入模型的工具表被�
           name: a.name,
           expectedRevision: a.revision,
           requestId: 'only-command',
-          tools: ['Bash'],
+          tools: [COMMAND_TOOL],
         })) as Companion;
-        await saveBuiltinTool(host, 'w1', 'user', 0, 'Bash', false);
+        await saveBuiltinTool(host, 'w1', 'user', 0, COMMAND_TOOL, false);
         const disabled = (await call('companions.tools')) as ToolItem[];
-        expect(disabled.find((one) => one.id === 'Bash')?.available).toBe(false);
+        expect(disabled.find((one) => one.id === COMMAND_TOOL)?.available).toBe(false);
         expect(await run(a.canonicalSessionId)).toEqual([]);
         await expect(
           call('companions.update', {
@@ -149,7 +149,7 @@ it('真实控制入口关闭命令后经 host 装配进入模型的工具表被�
             name: b.name,
             expectedRevision: b.revision,
             requestId: 'global-bypass',
-            tools: ['Bash'],
+            tools: [COMMAND_TOOL],
           }),
         ).rejects.toThrow();
         await call('companions.update', {
@@ -159,7 +159,7 @@ it('真实控制入口关闭命令后经 host 装配进入模型的工具表被�
           requestId: 'restore-while-disabled',
           tools: null,
         });
-        expect(await run(a.canonicalSessionId)).not.toContain('Bash');
+        expect(await run(a.canonicalSessionId)).not.toContain(COMMAND_TOOL);
       },
       {
         pluginContributions: fixture.runtime.registry,

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>会话图片输入 · UX-01 v1</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px; background: #eae9e6; color: #232323; font: 14px "Microsoft YaHei UI", sans-serif; }
+    h1 { font-size: 25px; margin: 0 0 20px; }
+    main { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    article { border: 1px solid #d5d3cf; border-radius: 15px; padding: 16px; background: #f9f8f6; }
+    article.dark { background: #242426; border-color: #444449; color: #eee; }
+    h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+    .composer { border: 1px solid #dddad5; background: white; border-radius: 13px; padding: 13px; }
+    .dark .composer { border-color: #49494d; background: #303033; }
+    .attachment, footer, aside { display: flex; align-items: center; gap: 10px; }
+    .attachment { width: max-content; max-width: 100%; padding: 5px 8px 5px 5px; border: 1px solid #ddd; border-radius: 9px; }
+    .dark .attachment { border-color: #505056; }
+    .thumbnail { width: 35px; height: 28px; border: 1px solid #9caeb9; border-radius: 4px; background: #d7e6ef; display: grid; align-content: center; gap: 3px; padding: 4px; }
+    .thumbnail i { border-radius: 2px; height: 3px; width: 100%; background: #607988; }
+    .thumbnail i:last-child { width: 60%; }
+    button { font: inherit; color: inherit; background: transparent; border: none; border-radius: 5px; }
+    button:focus-visible { outline: 2px solid #717dd9; outline-offset: 3px; }
+    p { margin: 14px 0; min-height: 32px; }
+    footer { color: #555; justify-content: space-between; }
+    .dark footer { color: #ddd; }
+    .send { color: white; background: #28282c; border-radius: 8px; padding: 5px 12px; }
+    .dark .send { color: #252528; background: #eee; }
+    .send:disabled { opacity: .43; }
+    aside { flex-wrap: wrap; background: #f8f1e4; color: #694510; border-radius: 7px; padding: 8px 9px; margin-bottom: 11px; line-height: 1.5; }
+    aside button { padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+    .dark aside { background: #433726; color: #f5d7a3; }
+  </style>
+  <h1>会话图片输入</h1>
+  <main>
+    <article>
+      <h2>A · 原生图片输入</h2>
+      <div class="composer">
+        <div class="attachment"><span class="thumbnail" aria-hidden="true"><i></i><i></i></span>界面截图.png <button aria-label="移除界面截图.png">×</button></div>
+        <p>帮我分析这张截图。</p>
+        <footer><button>多模态模型 ▾</button><button class="send">发送</button></footer>
+      </div>
+    </article>
+    <article class="dark">
+      <h2>B · 已配置备用读图</h2>
+      <div class="composer">
+        <div class="attachment"><span class="thumbnail" aria-hidden="true"><i></i><i></i></span>界面截图.png <button aria-label="移除界面截图.png">×</button></div>
+        <p>帮我分析这张截图。</p>
+        <footer><button>纯文本模型 ▾</button><button class="send">发送</button></footer>
+      </div>
+    </article>
+    <article class="dark">
+      <h2>C · 当前会话无法读取图片</h2>
+      <div class="composer">
+        <div class="attachment"><span class="thumbnail" aria-hidden="true"><i></i><i></i></span>界面截图.png <button aria-label="移除界面截图.png">×</button></div>
+        <p>帮我分析这张截图。</p>
+        <aside>当前会话无法读取图片。<button>选择支持图片的模型</button></aside>
+        <footer><button>纯文本模型 ▾</button><button class="send">发送</button></footer>
+      </div>
+    </article>
+    <article>
+      <h2>D · 附件校验失败</h2>
+      <div class="composer">
+        <div class="attachment"><span class="thumbnail" aria-hidden="true"><i></i><i></i></span>原始截图.png <button aria-label="移除原始截图.png">×</button></div>
+        <p>帮我分析这张截图。</p>
+        <aside>原始截图.png 超过 5 MiB。请缩小图片后重新添加。</aside>
+        <footer><button>多模态模型 ▾</button><button class="send">发送</button></footer>
+      </div>
+    </article>
+  </main>
+</html>

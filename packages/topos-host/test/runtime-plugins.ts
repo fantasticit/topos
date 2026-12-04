@@ -13,6 +13,7 @@ import {
 
 export interface RuntimePluginFixture {
   readonly manifest: ToposPluginManifest;
+  readonly policy?: BundledPluginCatalog['entries'][number]['policy'];
   /** 每次激活（每个 generation）都会重新调用；夹具借此观察换代。 */
   readonly activate: (registrar: PluginRegistrar) => void;
 }
@@ -38,7 +39,7 @@ export async function startRuntimePlugins(
       packageRoot: `packages/${key}`,
       digest: await pluginPackageDigest(packageRoot),
       pluginKey: key,
-      policy: { trusted: true, removable: false, nativeCapabilities: [] },
+      policy: plugin.policy ?? { trusted: true, removable: false, nativeCapabilities: [] },
       dependencyClosure: plugin.manifest.capability.dependencies.map((dependency) => dependency.id),
     });
   }

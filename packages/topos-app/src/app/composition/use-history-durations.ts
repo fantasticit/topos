@@ -36,12 +36,10 @@ export function useHistoryRuns(
   sessionId: string | null,
   workspaceId: string,
   phase?: UiSession['phase'],
-): readonly HistoricalRun[] {
+): { readonly runs: readonly HistoricalRun[]; readonly ready: boolean } {
   const [snapshot, setSnapshot] = useState<{
     bridge: HostBridge;
-    sessionId: string;
-    workspaceId: string;
-    runs: readonly HistoricalRun[];
+    scopes: ReadonlyMap<string, readonly HistoricalRun[]>;
   }>();
   const lastScope = useRef<{
     bridge: HostBridge | undefined;
@@ -50,6 +48,7 @@ export function useHistoryRuns(
   }>(undefined);
   const hasLoaded = useRef(false);
   const settled = phase === 'idle';
+  const scopeKey = JSON.stringify([workspaceId, sessionId]);
 
   useEffect(() => {
     let active = true;
@@ -72,6 +71,12 @@ export function useHistoryRuns(
         active = false;
       };
     }
+    const publish = (runs: readonly HistoricalRun[]) => {
+      setSnapshot((previous) => ({
+        bridge,
+        scopes: new Map(previous?.bridge === bridge ? previous.scopes : []).set(scopeKey, runs),
+      }));
+    };
     void readSessionReplay(bridge, {
       sessionId,
       ...(workspaceId === '' ? {} : { workspaceId }),
@@ -79,34 +84,42 @@ export function useHistoryRuns(
       .then((replay) => {
         if (active) {
           hasLoaded.current = true;
-          setSnapshot({
-            bridge,
-            sessionId,
-            workspaceId,
-            runs: replay.runs.filter(hasVisibleOutput).map((run) => ({
-              ...(run.runId === undefined ? {} : { runId: run.runId }),
-              ...(run.status === undefined ? {} : { status: run.status }),
-              ...(run.durationMs === undefined ? {} : { durationMs: run.durationMs }),
-              ...(run.endedAt === undefined ? {} : { finishedAt: run.endedAt }),
-            })),
-          });
+          publish(replay.runs.filter(hasVisibleOutput).map(historicalRunOf));
         }
       })
       .catch(() => {
-        // 老宿主没有可观测端点时安全降级：缺席不是 0，也不打断对话。
+        // 读取失败也完成首次等待；已有快照继续保留，不把未知结局当作成功。
+        if (active) {
+          setSnapshot((previous) =>
+            previous?.bridge === bridge && previous.scopes.has(scopeKey)
+              ? previous
+              : {
+                  bridge,
+                  scopes: new Map(previous?.bridge === bridge ? previous.scopes : []).set(
+                    scopeKey,
+                    NO_HISTORICAL_RUNS,
+                  ),
+                },
+          );
+        }
       });
     return () => {
       active = false;
     };
-  }, [bridge, sessionId, workspaceId, settled]);
+  }, [bridge, sessionId, workspaceId, settled, scopeKey]);
 
-  if (
-    snapshot === undefined ||
-    snapshot.bridge !== bridge ||
-    snapshot.sessionId !== sessionId ||
-    snapshot.workspaceId !== workspaceId
-  ) {
-    return NO_HISTORICAL_RUNS;
-  }
-  return snapshot.runs;
+  const runs = snapshot?.bridge === bridge ? snapshot?.scopes.get(scopeKey) : undefined;
+  return {
+    runs: runs ?? NO_HISTORICAL_RUNS,
+    ready: bridge === undefined || sessionId === null || sessionId === '' || runs !== undefined,
+  };
+}
+
+function historicalRunOf(run: SessionReplayRun): HistoricalRun {
+  return {
+    ...(run.runId === undefined ? {} : { runId: run.runId }),
+    ...(run.status === undefined ? {} : { status: run.status }),
+    ...(run.durationMs === undefined ? {} : { durationMs: run.durationMs }),
+    ...(run.endedAt === undefined ? {} : { finishedAt: run.endedAt }),
+  };
 }

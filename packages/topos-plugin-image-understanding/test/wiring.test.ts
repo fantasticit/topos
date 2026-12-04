@@ -11,6 +11,9 @@
  * 少一件工具，**界面上一切正常、一处都不报错**。因此这里同时钉住两头——给了就有、
  * 没给就没有——以及那个键**必须来自常量**：抄错一个字的后果同样是整块安静地不装。
  */
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { makeToolContext } from '@topos/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import type { PluginResolvedModelBinding } from '@topos/plugin-node-api';
 
@@ -62,6 +65,47 @@ describe('装不装那件工具', () => {
 
   it('没有交来绑定即一件都不装——装一条问了必然失败的路比没有更糟', () => {
     expect(namesOf(undefined)).toEqual([]);
+  });
+
+  it.each([{ modelInputModalities: ['text'] }, { modelInputModalities: ['text', 'image'] }])(
+    '主模型输入模态为 $modelInputModalities 时保留已绑定的备用工具',
+    (config) => {
+      expect(toolsOf(BINDING, config)).toMatchObject([
+        { name: IMAGE_UNDERSTANDING_TOOL_NAME, referencedInputModalities: ['image'] },
+      ]);
+      expect(toolsOf(undefined, config)).toEqual([]);
+    },
+  );
+
+  it('多模态会话可通过备用端点读取超过原生上限的工作区图片', async () => {
+    const workspace = makeToolContext('vision-fallback');
+    const image = Buffer.alloc(6 * 1024 * 1024);
+    image.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const received: Uint8Array[] = [];
+    const fetchImage = vi.fn(async (_url: string, init: RequestInit) => {
+      const request = JSON.parse(String(init.body)) as {
+        messages: { content: { image_url?: { url: string } }[] }[];
+      };
+      const url = request.messages[0]?.content.find((block) => block.image_url)?.image_url?.url;
+      const prefix = 'data:image/png;base64,';
+      expect(url?.startsWith(prefix)).toBe(true);
+      received.push(Buffer.from(url?.slice(prefix.length) ?? '', 'base64'));
+      return Response.json({ choices: [{ message: { content: '图片描述' } }] });
+    });
+    vi.stubGlobal('fetch', fetchImage);
+    try {
+      await writeFile(path.join(workspace.root, 'large.png'), image);
+      const [fallback] = toolsOf(BINDING, { modelInputModalities: ['text', 'image'] });
+      const result = await fallback?.execute({ path: 'large.png' }, workspace.ctx);
+
+      expect(result?.ok).toBe(true);
+      expect(fetchImage).toHaveBeenCalledOnce();
+      expect(received[0]?.byteLength).toBe(image.byteLength);
+      expect(Buffer.compare(Buffer.from(received[0] ?? []), image)).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+      workspace.cleanup();
+    }
   });
 
   it('共享配置口袋里放着可解析的东西也不读它', () => {

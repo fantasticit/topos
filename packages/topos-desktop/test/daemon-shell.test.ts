@@ -136,29 +136,23 @@ describe('只读那三档的失败文案两边逐字节相同', () => {
 });
 
 describe('壳退出时怎么带走后台服务', () => {
-  /**
-   * **三个退出入口都走 `quit_app`：先隐藏、后台收尾，UI 线程上不等后台服务。**
-   * （`openspec/changes/topos-desktop-quit-and-startup-latency`）
-   *
-   * 从前关窗退出与托盘「退出」在 UI 线程上直接 `shutdown_from` 再 `exit`：窗口在后台服务收场的
-   * 那几秒里一直显示断线状态。编排本身由 `quit.rs` 的用例守着；这里守**接线**——Tauri 回调在单测里
-   * 造不出来，而「把同步等待放回回调里」是改回去之后现象看着差不多、没有任何一处会红的头号候选。
-   *
-   * Windows 自绘关闭钮走 `plugin:window|close`，触发的是同一个 `CloseRequested`。
-   */
-  it('关窗退出与托盘退出都走退出流程，不在回调里同步收场', () => {
+  it('主窗口等待用户选择，明确退出后才进入后台退出流程', () => {
     const run = functionBody(lib, 'pub fn run(');
-    const exitBranch = run.slice(
-      run.indexOf('CloseBehavior::Exit =>'),
+    const closeHandler = run.slice(
+      run.lastIndexOf('if let WindowEvent::CloseRequested'),
       run.indexOf('.build(tauri::generate_context'),
     );
-    // 托盘之后紧跟的是 `pub fn run`，`functionBody` 只认 `\nfn ` 为界，这里截到它为止。
+    const lifecycle = readFileSync(path.join(root, 'src-tauri/src/lifecycle.rs'), 'utf8');
+    const prompt = functionBody(lifecycle, 'fn request_window_close(');
     const trayAndRest = functionBody(lib, 'fn install_tray(');
     const tray = trayAndRest.slice(0, trayAndRest.indexOf('pub fn run('));
 
-    expect(exitBranch).toContain('api.prevent_close()');
-    expect(exitBranch).toContain('quit_app(window.app_handle())');
-    expect(exitBranch).not.toContain('shutdown_from');
+    expect(closeHandler).toContain('api.prevent_close()');
+    expect(closeHandler).toContain('lifecycle::request_window_close(window)');
+    expect(closeHandler).not.toContain('quit_app(');
+    expect(prompt).toContain('.show_with_result(');
+    expect(prompt).toContain('WindowCloseAction::Exit) => return start_exit(app, false)');
+    expect(prompt).not.toContain('shutdown_from');
     expect(tray).toContain('quit_app(app)');
     expect(tray).not.toContain('shutdown_from');
     expect(lib).not.toContain('kill_sidecar');

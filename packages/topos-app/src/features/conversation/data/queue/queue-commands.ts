@@ -42,8 +42,16 @@ export async function updateQueued(
   sessionId: string,
   id: string,
   text: string,
+  imageAttachmentPaths?: readonly string[],
 ): Promise<QueueReceipt> {
-  return receiptOf(await bridge.call('session.queue.update', { sessionId, id, text }));
+  return receiptOf(
+    await bridge.call('session.queue.update', {
+      sessionId,
+      id,
+      text,
+      ...(imageAttachmentPaths === undefined ? {} : { imageAttachmentPaths }),
+    }),
+  );
 }
 
 export async function beginQueuedEdit(

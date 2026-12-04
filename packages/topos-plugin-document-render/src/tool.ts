@@ -1,7 +1,7 @@
 /**
  * `render_document`：把工作区里的一份文档按页渲染成 PNG（design §七）。
  *
- * - **读文件走与 `image_describe` 同一道闸**（`guardConfinedReadPath` + `ToolContext.fs`）；
+ * - 文件读取由 `guardConfinedReadPath` 与 `ToolContext.fs` 约束；
  *   渲染器只收字节，不认识工作区。
  * - **只读类工具**：页图写在数据根的缓存目录，不写工作区，因此不过 `guardWriteMode`——
  *   只读运行下核对版面是合理的。
@@ -83,18 +83,23 @@ function rejected(message: string): Parsed {
   return { kind: 'rejected', result: toolFailure('invalid-input', message) };
 }
 
-/** 怎么看页图：主模型能看图时 `Read` 直接可见；装了识图工具时再给它作为退路。只在回执里说这一处。 */
-function viewingStepOf(hasImageDescribe: boolean): string {
-  return hasImageDescribe
-    ? '用 Read 查看页图；看不到图像内容时改用 image_describe。'
-    : '用 Read 查看页图。';
+function viewingStepOf(context: ToolContext): string {
+  if (context.imageInput === true && context.availableTools?.some((tool) => tool.name === 'Read')) {
+    return '用 Read 查看页图。';
+  }
+  const reader = context.availableTools?.find((tool) =>
+    tool.referencedInputModalities?.includes('image'),
+  );
+  return reader === undefined
+    ? '页图已生成，当前会话无法读取图片内容。'
+    : `用 ${reader.name} 查看页图。`;
 }
 
 /** 结果正文：总页数 + 每页一行 + 截断与缺页的如实说明 + 下一步。 */
 export function formatRenderResult(
   result: RenderResult,
   requested: readonly number[] | undefined,
-  hasImageDescribe = false,
+  viewingStep?: string,
 ): string {
   const lines = [`共 ${String(result.totalPages)} 页，已渲染 ${String(result.pages.length)} 页：`];
   for (const page of result.pages) {
@@ -109,8 +114,8 @@ export function formatRenderResult(
   if (absent.length > 0) {
     lines.push(`第 ${absent.join('、')} 页不存在。`);
   }
-  if (result.pages.length > 0) {
-    lines.push(viewingStepOf(hasImageDescribe));
+  if (result.pages.length > 0 && viewingStep !== undefined) {
+    lines.push(viewingStep);
   }
   return lines.join('\n');
 }
@@ -141,11 +146,7 @@ export function renderFailureOf(error: unknown, signal: AbortSignal | undefined)
   return toolFailure('command-failed', `文档渲染失败：${reason} 原样重试不会得到不同结果。`);
 }
 
-export function createRenderDocumentTool(
-  access: RenderAccess,
-  signal?: AbortSignal,
-  hasImageDescribe: () => boolean = () => false,
-): Tool {
+export function createRenderDocumentTool(access: RenderAccess, signal?: AbortSignal): Tool {
   return {
     name: RENDER_DOCUMENT_TOOL_NAME,
     uiPresentation: { title: '渲染文档', tone: 'cyan', icon: 'image' },
@@ -183,7 +184,7 @@ export function createRenderDocumentTool(
         });
         return {
           ok: true,
-          output: formatRenderResult(result, options.pages, hasImageDescribe()),
+          output: formatRenderResult(result, options.pages, viewingStepOf(context)),
         };
       } catch (error) {
         return renderFailureOf(error, signal);
