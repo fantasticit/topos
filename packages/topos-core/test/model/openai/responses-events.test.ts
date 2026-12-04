@@ -268,6 +268,7 @@ describe('Responses 非流式解析', () => {
       response,
       {},
       { fill: createFillNoticeGate(), cacheScope: createOnceNoticeGate() },
+      MODEL,
     );
 
     expect(parsed).toMatchObject({
@@ -280,5 +281,81 @@ describe('Responses 非流式解析', () => {
       { callId: 'call_1', name: 'Read', input: { path: 'a.md' } },
       { callId: 'call_2', name: 'Read', malformedInput: '{"pa' },
     ]);
+  });
+});
+
+describe('Responses 加密推理续传', () => {
+  const reasoningItem = {
+    type: 'reasoning',
+    id: 'rs_1',
+    summary: [],
+    encrypted_content: 'enc-1',
+    status: 'completed',
+  };
+  const expected = {
+    wire: 'openai-responses',
+    model: MODEL,
+    items: [
+      { type: 'reasoning', id: 'rs_1', encrypted_content: 'enc-1', summary: [] },
+      { type: 'message', phase: 'commentary' },
+    ],
+  };
+
+  it('流式：reasoning 项与消息 phase 收进续传状态，随结果交出', async () => {
+    const result = await resultOf([
+      created,
+      event('response.output_item.done', { output_index: 0, item: reasoningItem }),
+      event('response.output_item.done', {
+        output_index: 1,
+        item: {
+          type: 'message',
+          id: 'msg_1',
+          role: 'assistant',
+          status: 'completed',
+          phase: 'commentary',
+          content: [],
+        },
+      }),
+      event('response.output_item.done', {
+        output_index: 2,
+        item: { type: 'reasoning', id: 'rs_2', summary: [], status: 'completed' },
+      }),
+      completed(),
+    ]);
+
+    // 不带加密内容的 reasoning 项（rs_2）不收：store:false 下回放它会被按 id 查找而 400。
+    expect(result.reasoningReplay).toEqual(expected);
+  });
+
+  it('非流式：同一份续传状态', async () => {
+    const output = [
+      reasoningItem,
+      {
+        type: 'message',
+        id: 'msg_1',
+        role: 'assistant',
+        status: 'completed',
+        phase: 'commentary',
+        content: [{ type: 'output_text', text: '好', annotations: [] }],
+      },
+    ];
+    const response = await clientOf([
+      { json: { id: 'resp_1', object: 'response', status: 'completed', output, usage: usageOf() } },
+    ]).responses.create({ model: MODEL, input: 'x' });
+
+    const parsed = responsesResultOf(
+      response,
+      {},
+      { fill: createFillNoticeGate(), cacheScope: createOnceNoticeGate() },
+      MODEL,
+    );
+
+    expect(parsed.reasoningReplay).toEqual(expected);
+  });
+
+  it('没有可续传的项时不交出续传状态', async () => {
+    const result = await resultOf([created, completed()]);
+
+    expect(result.reasoningReplay).toBeUndefined();
   });
 });

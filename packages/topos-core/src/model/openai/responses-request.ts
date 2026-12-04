@@ -19,6 +19,7 @@ import type { ModelContentBlock, ModelMessage } from '../../session/types.js';
 import type { InlineMedia, ToolSchema, TransportRequest } from '../types.js';
 
 import { ERROR_PREFIX } from './request.js';
+import { RESPONSES_REPLAY_WIRE } from './wire-api.js';
 
 type Item = Record<string, unknown>;
 type InputImage = {
@@ -65,11 +66,37 @@ function outputsOf(message: ModelMessage): Item[] {
     });
 }
 
-function assistantItems(message: ModelMessage): Item[] {
-  const items: Item[] = [];
+/**
+ * 这一步可回放的续传项。**只认同一线上形状、同一模型产出的**：别的模型解不开这份加密
+ * 内容，服务端会整体 400；来自 chat completions 那条路的纯文字推理一律不回放。
+ */
+function replayOf(message: ModelMessage, model: string): readonly Item[] {
+  for (const block of message.content) {
+    if (
+      block.kind === 'reasoning' &&
+      block.replay?.wire === RESPONSES_REPLAY_WIRE &&
+      block.replay.model === model
+    ) {
+      return block.replay.items.filter(
+        (item): item is Item => typeof item === 'object' && item !== null,
+      );
+    }
+  }
+  return [];
+}
+
+function assistantItems(message: ModelMessage, model: string): Item[] {
+  const replay = replayOf(message, model);
+  const items: Item[] = replay.filter((item) => item.type === 'reasoning');
+  const phase = replay.find((item) => item.type === 'message')?.phase;
   const text = textOf(message.content);
   if (text !== '') {
-    items.push({ type: 'message', role: 'assistant', content: text });
+    items.push({
+      type: 'message',
+      role: 'assistant',
+      content: text,
+      ...(typeof phase === 'string' ? { phase } : {}),
+    });
   }
   for (const block of message.content) {
     if (block.kind === 'tool_use') {
@@ -96,15 +123,15 @@ function userItems(message: ModelMessage, images: readonly InputImage[]): Item[]
 /** 一条本包消息 → 零到多项；工具结果带的图交回调用方，等这一批 output 排完再发。 */
 function itemsOf(
   message: ModelMessage,
-  media: Readonly<Record<string, InlineMedia>>,
+  request: TransportRequest,
 ): { readonly items: readonly Item[]; readonly toolImages: readonly InputImage[] } {
   const outputs = outputsOf(message);
-  const images = imagesOf(message, media);
+  const images = imagesOf(message, request.inlineMedia ?? {});
   if (message.role === 'tool') {
     return { items: outputs, toolImages: images };
   }
   if (message.role === 'assistant') {
-    return { items: [...outputs, ...assistantItems(message)], toolImages: [] };
+    return { items: [...outputs, ...assistantItems(message, request.model)], toolImages: [] };
   }
   if (message.role === 'system') {
     const text = textOf(message.content);
@@ -132,7 +159,6 @@ function splitInstructions(messages: readonly ModelMessage[]): {
 }
 
 function inputOf(messages: readonly ModelMessage[], request: TransportRequest): Item[] {
-  const media = request.inlineMedia ?? {};
   const out: Item[] = [];
   let pending: InputImage[] = [];
   const flush = (): void => {
@@ -142,7 +168,7 @@ function inputOf(messages: readonly ModelMessage[], request: TransportRequest): 
     }
   };
   for (const message of messages) {
-    const { items, toolImages } = itemsOf(message, media);
+    const { items, toolImages } = itemsOf(message, request);
     if (message.role !== 'tool') {
       flush();
     }

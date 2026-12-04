@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { ERROR_PREFIX } from '@/model/openai/request';
+import { ERROR_PREFIX, buildChatRequest } from '@/model/openai/request';
 import { buildResponsesRequest } from '@/model/openai/responses-request';
 import type { TransportRequest } from '@/model/types';
 import type { SessionEvent } from '@/session/types';
@@ -202,5 +202,75 @@ describe('Responses 请求装配：参数', () => {
     expect('max_tokens' in body).toBe(false);
     expect('top_p' in body).toBe(false);
     expect('previous_response_id' in body).toBe(false);
+  });
+});
+
+describe('Responses 请求装配：加密推理续传', () => {
+  const REASONING = {
+    type: 'reasoning',
+    id: 'rs_1',
+    encrypted_content: 'enc-1',
+    summary: [],
+  };
+
+  function historyWith(replay?: { wire: string; model: string }): SessionEvent[] {
+    return [
+      { type: 'user.message', text: '读一下' },
+      {
+        type: 'assistant.message',
+        text: '我先读一下',
+        toolCalls: [{ callId: 'call_a', name: 'Read', input: { path: 'a.md' } }],
+        ...(replay === undefined
+          ? {}
+          : {
+              reasoningReplay: {
+                ...replay,
+                items: [REASONING, { type: 'message', phase: 'commentary' }],
+              },
+            }),
+      },
+      { type: 'tool.result', callId: 'call_a', name: 'Read', output: 'A' },
+    ];
+  }
+
+  it('模型与线上形状一致：reasoning 项排在这一步的消息与调用之前，phase 原样回填', () => {
+    const body = buildResponsesRequest(
+      requestOf(historyWith({ wire: 'openai-responses', model: 'm-1' })),
+    );
+
+    expect(inputOf(body).slice(1, 4)).toEqual([
+      REASONING,
+      { type: 'message', role: 'assistant', content: '我先读一下', phase: 'commentary' },
+      { type: 'function_call', call_id: 'call_a', name: 'Read', arguments: '{"path":"a.md"}' },
+    ]);
+  });
+
+  it('换了模型不回放', () => {
+    const body = buildResponsesRequest(
+      requestOf(historyWith({ wire: 'openai-responses', model: 'm-0' })),
+    );
+
+    expect(inputOf(body).some((item) => item.type === 'reasoning')).toBe(false);
+    expect(inputOf(body).some((item) => 'phase' in item)).toBe(false);
+  });
+
+  it('线上形状不同不回放', () => {
+    const body = buildResponsesRequest(
+      requestOf(historyWith({ wire: 'other-wire', model: 'm-1' })),
+    );
+
+    expect(inputOf(body).some((item) => item.type === 'reasoning')).toBe(false);
+  });
+
+  it('chat completions 的请求体不受续传数据影响，与不带时逐字节相同', () => {
+    const plain = historyWith();
+    const thinking = { toggle: { parameter: 'thinking.type' as const, enabled: true } };
+    const withReplay = requestOf(historyWith({ wire: 'openai-responses', model: 'm-1' }), {
+      thinking,
+    });
+
+    expect(JSON.stringify(buildChatRequest(withReplay))).toBe(
+      JSON.stringify(buildChatRequest(requestOf(plain, { thinking }))),
+    );
   });
 });

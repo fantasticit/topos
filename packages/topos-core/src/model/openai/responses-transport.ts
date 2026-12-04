@@ -86,9 +86,9 @@ async function createResponse(
   }
 }
 
-function resultOf(deps: ResponsesCallDeps, response: unknown): ModelCallResponse {
+function resultOf(deps: ResponsesCallDeps, response: unknown, model: string): ModelCallResponse {
   try {
-    return responsesResultOf(response, deps.options, deps.gates);
+    return responsesResultOf(response, deps.options, deps.gates, model);
   } catch (error: unknown) {
     throw deps.fail(error);
   }
@@ -100,7 +100,7 @@ export async function completeResponses(
   context: TransportContext,
 ): Promise<ModelCallResponse> {
   const body = buildResponsesRequest({ ...request, stream: false });
-  return resultOf(deps, await createResponse(deps, body, context));
+  return resultOf(deps, await createResponse(deps, body, context), request.model);
 }
 
 /** 单轮补全：温度只在给出时透传——推理模型可能拒收它，缺省不替调用方做决定。 */
@@ -116,7 +116,7 @@ export async function completePromptResponses(
     store: false,
     ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
   };
-  const text = resultOf(deps, await createResponse(deps, body, context)).text;
+  const text = resultOf(deps, await createResponse(deps, body, context), request.model).text;
   if (typeof text !== 'string' || text.trim() === '') {
     throw new ModelError('MODEL_RESPONSE_INVALID', '文本补全端点没有返回正文。');
   }

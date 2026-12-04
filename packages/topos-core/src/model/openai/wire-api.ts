@@ -13,6 +13,9 @@ export type OpenAIWireApi = 'chat-completions' | 'responses';
 
 const OFFICIAL_HOST = 'api.openai.com';
 
+/** Responses 线上形状产出的推理续传状态的标识（`ReasoningReplay.wire`）。 */
+export const RESPONSES_REPLAY_WIRE = 'openai-responses';
+
 export function defaultWireApiOf(baseUrl: string): OpenAIWireApi {
   let host: string;
   try {

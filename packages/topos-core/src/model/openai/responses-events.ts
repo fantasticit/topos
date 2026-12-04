@@ -14,7 +14,13 @@
  * 认不出的事件一律折成 `unknown`（读取端忽略），端点加一个新事件不该把所有运行打挂。
  */
 import type { ToolCallRecord } from '../../session/types.js';
-import type { ModelCallResponse, ModelStopReason, ModelStreamChunk, UsageField } from '../types.js';
+import type {
+  ModelCallResponse,
+  ModelStopReason,
+  ModelStreamChunk,
+  ReasoningReplay,
+  UsageField,
+} from '../types.js';
 import { createFillNoticeGate, createOnceNoticeGate } from '../usage.js';
 import { parseToolInput } from '../tool-input.js';
 
@@ -27,6 +33,7 @@ import {
   type UsageObservation,
   type UsageReportOptions,
 } from './usage.js';
+import { RESPONSES_REPLAY_WIRE } from './wire-api.js';
 
 type Raw = Record<string, unknown>;
 
@@ -129,6 +136,30 @@ function usageChunkOf(report: UsageReport): ModelStreamChunk {
   };
 }
 
+/**
+ * 一个已完成的输出项里**需要续传的部分**：带加密内容的 reasoning 项原样保留（不带的不收——
+ * `store:false` 下回放它会被按 id 查找而 400），消息项只留 `phase`（新模型续轮时要原样回传）。
+ * 正文与工具调用不收：它们已经在 `assistant.message` 的 `text` / `toolCalls` 里了。
+ */
+function replayItemOf(item: Raw): Raw | undefined {
+  if (item.type === 'reasoning' && typeof item.encrypted_content === 'string') {
+    return {
+      type: 'reasoning',
+      id: stringOf(item.id),
+      encrypted_content: item.encrypted_content,
+      summary: Array.isArray(item.summary) ? item.summary : [],
+    };
+  }
+  if (item.type === 'message' && typeof item.phase === 'string') {
+    return { type: 'message', phase: item.phase };
+  }
+  return undefined;
+}
+
+function replayOf(items: readonly Raw[], model: string): ReasoningReplay | undefined {
+  return items.length === 0 ? undefined : { wire: RESPONSES_REPLAY_WIRE, model, items };
+}
+
 /** 正在拼装中的一次调用：`call_id` 与名字来自 `output_item.added`。 */
 interface PendingCall {
   readonly callId: string;
@@ -191,6 +222,7 @@ export function createResponsesTranslator(
   };
   const facts: ResponseFacts = { sawFunctionCall: false, sawRefusal: false, sawText: false };
   const calls = createCallTracker(facts);
+  const replayItems: Raw[] = [];
   let reasoningSection: string | undefined;
 
   const reasoningDelta = (event: Raw, section: string): readonly ModelStreamChunk[] => {
@@ -206,7 +238,9 @@ export function createResponsesTranslator(
   const terminal = (event: Raw): readonly ModelStreamChunk[] => {
     const response = recordOf(event.response);
     const stop = stopOfResponse(response, facts);
+    const replay = replayOf(replayItems, options.model);
     return [
+      ...(replay === undefined ? [] : [{ type: 'reasoning_replay' as const, replay }]),
       {
         type: 'stop',
         reason: stop.stopReason,
@@ -240,6 +274,10 @@ export function createResponsesTranslator(
     'response.function_call_arguments.delta': (event) => calls.argumentsDelta(event),
     'response.output_item.done': (event) => {
       const item = recordOf(event.item);
+      const kept = replayItemOf(item);
+      if (kept !== undefined) {
+        replayItems.push(kept);
+      }
       return item.type === 'function_call' ? calls.finish(item) : [];
     },
     'response.completed': terminal,
@@ -278,6 +316,7 @@ interface OutputParts {
   readonly text: string[];
   readonly reasoning: string[];
   readonly toolCalls: ToolCallRecord[];
+  readonly replay: Raw[];
   readonly facts: ResponseFacts;
 }
 
@@ -299,10 +338,15 @@ function collectOutput(output: unknown): OutputParts {
     text: [],
     reasoning: [],
     toolCalls: [],
+    replay: [],
     facts: { sawFunctionCall: false, sawRefusal: false, sawText: false },
   };
   for (const raw of Array.isArray(output) ? output : []) {
     const item = recordOf(raw);
+    const kept = replayItemOf(item);
+    if (kept !== undefined) {
+      parts.replay.push(kept);
+    }
     if (item.type === 'message') {
       collectMessage(item, parts);
     } else if (item.type === 'function_call') {
@@ -325,6 +369,7 @@ export function responsesResultOf(
   response: unknown,
   options: UsageReportOptions,
   gates: TransportGates,
+  model: string,
 ): ModelCallResponse {
   const raw = recordOf(response);
   if (raw.status === 'failed') {
@@ -333,6 +378,7 @@ export function responsesResultOf(
   const parts = collectOutput(raw.output);
   const stop = stopOfResponse(raw, parts.facts);
   const report = reportUsage(raw.usage, options, gates);
+  const replay = replayOf(parts.replay, model);
   return {
     ...(typeof raw.id === 'string' ? { messageId: raw.id } : {}),
     text: parts.text.join(''),
@@ -342,5 +388,6 @@ export function responsesResultOf(
     usage: report.observed.usage,
     ...(report.fillNotice.length === 0 ? {} : { fillNotice: report.fillNotice }),
     ...(report.cacheScopeNotice ? { cacheScopeNotice: true as const } : {}),
+    ...(replay === undefined ? {} : { reasoningReplay: replay }),
   };
 }
