@@ -101,6 +101,17 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
     await tab.page.close().catch(() => undefined);
   };
 
+  /**
+   * `open` 途中被取消：调用方已经按取消结算，拿不到这个标签页的标识；留着它就成了没人知道的
+   * 标签页，所以先关掉再结算。
+   */
+  const closeIfCancelled = async (tab: Tab, signal: AbortSignal | undefined) => {
+    if (signal?.aborted === true) {
+      await closePage(tab);
+    }
+    throwIfCancelled(signal);
+  };
+
   const open = async (
     sessionId: string,
     url: string,
@@ -109,6 +120,8 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
     const target = await admitNavigation(context, sessionId, undefined, url);
     throwIfCancelled(signal);
     const browser = await lifecycle.ensure();
+    // 启动可能要好几秒，期间被取消就不再开页。
+    throwIfCancelled(signal);
     let page: DriverPage;
     try {
       page = await browser.openPage();
@@ -116,17 +129,14 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
       throw new BrowserKernelError('BROWSER_OPEN_FAILED', detailOf(error));
     }
     const tab = registry.add(sessionId, page);
+    await closeIfCancelled(tab, signal);
     try {
       await page.goto(target, context.navigationTimeoutMs);
     } catch (error) {
       await closePage(tab);
       throw new BrowserKernelError('BROWSER_NAVIGATION_FAILED', detailOf(error));
     }
-    if (signal?.aborted === true) {
-      // 调用方已经按取消结算，拿不到这个标签页的标识；留着它就成了没人知道的标签页。
-      await closePage(tab);
-    }
-    throwIfCancelled(signal);
+    await closeIfCancelled(tab, signal);
     return viewOf(context, tab);
   };
 
