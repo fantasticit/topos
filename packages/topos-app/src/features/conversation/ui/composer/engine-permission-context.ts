@@ -10,6 +10,10 @@
 import { createContext, createElement, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { SessionEnginePermission } from '@topos/plugin-contract';
 
+import {
+  readEnginePermission,
+  writeEnginePermission,
+} from '@/features/conversation/data/engine-permission-memory.js';
 import { effectiveEnginePermission } from '@/features/conversation/model/composer/engine-permission.js';
 import {
   ComposerAddressContext,
@@ -51,22 +55,32 @@ export function ComposerAddressScope(props: {
 }
 
 /**
- * 用户在这一作用域（工作区 × 会话）里选过的档。**换作用域即作废**：新会话从缺省档或会话绑定
- * 记下的那一档重新开始，不把上一条会话里举过的「完全放行」带过来。
+ * 用户在这一作用域（工作区 × 会话）里选过的档。**换作用域即作废**：新会话依次取会话绑定记下
+ * 的那一档、这款引擎上次主动选的受限档（本机记住，「完全放行」不记）、缺省档，
+ * 不把上一条会话里举过的「完全放行」带过来。
  */
 export function useEngineComposerPermission(
   scope: number,
   engine: ComposerEngineFact | undefined,
 ): EngineComposerPermission | undefined {
   const [picked, setPicked] = useState<{ scope: number; level: SessionEnginePermission }>();
-  const chosen = picked?.scope === scope ? picked.level : engine?.permission;
+  const remembered =
+    engine === undefined ? undefined : readEnginePermission(engine.owner, engine.engineId);
+  const chosen = picked?.scope === scope ? picked.level : (engine?.permission ?? remembered);
   const levels = engine?.permissionLevels;
   const value = effectiveEnginePermission(chosen, levels);
   return useMemo(
     () =>
       engine === undefined
         ? undefined
-        : { value, levels, onChange: (level) => setPicked({ scope, level }) },
+        : {
+            value,
+            levels,
+            onChange: (level) => {
+              setPicked({ scope, level });
+              writeEnginePermission(engine.owner, engine.engineId, level);
+            },
+          },
     [engine, value, levels, scope],
   );
 }
