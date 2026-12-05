@@ -26,8 +26,17 @@ export class FakePage implements DriverPage {
   snapshotText = '- button "ok" [ref=e1]';
   text = '';
   closed = false;
-  /** 按原始编号登记的字段事实；没登记的按普通文本框算。 */
+  /** 按原始编号登记的字段事实；没登记的按普通文本框算。登记了的也是文档里的表单字段。 */
   readonly fields = new Map<string, FieldFacts>();
+  /** 元素所属的表单（按原始编号记表单名）；没记的不在任何表单里。 */
+  readonly forms = new Map<string, string>();
+  /** 这些原始编号取提交事实时失败。 */
+  readonly submitFactsFailing = new Set<string>();
+  /** 设了之后页面级的字段探测失败。 */
+  fieldProbeFailure: Error | undefined;
+  /** 页面级字段探测与逐个取提交事实的次数。 */
+  fieldProbes = 0;
+  readonly submitFactsCalls: string[] = [];
   /** 这些原始编号的动作一律超时，模拟元素已不在页面上。 */
   readonly missing = new Set<string>();
   readonly hidden = new Set<string>();
@@ -87,10 +96,32 @@ export class FakePage implements DriverPage {
       select: (values) => act(`select[${values.join(',')}]`),
       hover: () => act('hover'),
       scrollIntoView: () => act('scrollIntoView'),
+      setFiles: (files) => act(`setFiles[${files.join(',')}]`),
       isVisible: async () => !this.hidden.has(rawRef) && !this.missing.has(rawRef),
       facts: async () => this.fields.get(rawRef) ?? PLAIN_FIELD,
+      submitFacts: async () => {
+        this.submitFactsCalls.push(rawRef);
+        if (this.missing.has(rawRef) || this.submitFactsFailing.has(rawRef)) {
+          throw new DriverTimeoutError(`no submit facts for ${rawRef}`);
+        }
+        const form = this.forms.get(rawRef);
+        return {
+          form: form === undefined ? null : this.fieldsWhere((ref) => this.forms.get(ref) === form),
+          loose: this.fieldsWhere((ref) => !this.forms.has(ref)),
+        };
+      },
       frameUrl: async () => this.frameUrls.get(rawRef),
     };
+  }
+  private fieldsWhere(keep: (rawRef: string) => boolean): FieldFacts[] {
+    return [...this.fields.entries()].filter(([ref]) => keep(ref)).map(([, facts]) => facts);
+  }
+  async fieldFacts() {
+    this.fieldProbes += 1;
+    if (this.fieldProbeFailure !== undefined) {
+      throw this.fieldProbeFailure;
+    }
+    return [...this.fields.values()];
   }
   frameNavigations() {
     return this.frameNavigationCount;
@@ -101,6 +132,14 @@ export class FakePage implements DriverPage {
   }
   async scrollBy(deltaY: number) {
     this.calls.push(`scrollBy ${deltaY}`);
+  }
+  /** 设了之后带到前台失败。 */
+  bringFailure: Error | undefined;
+  async bringToFront() {
+    if (this.bringFailure !== undefined) {
+      throw this.bringFailure;
+    }
+    this.calls.push('bringToFront');
   }
   async close() {
     this.calls.push('close');
@@ -168,9 +207,14 @@ export class FakeBrowser implements DriverBrowser {
   }
   /** 设了之后关闭会停在这里，直到测试放行（模拟进程还没退完）。 */
   closeGate: Promise<void> | undefined;
+  /** 设了之后关闭会失败（模拟进程关不掉）。 */
+  closeFailure: Error | undefined;
   async close() {
     this.closeCalls += 1;
     await this.closeGate;
+    if (this.closeFailure !== undefined) {
+      throw this.closeFailure;
+    }
   }
 
   /** 不是内核开的页面出现了（点链接开的新标签页，或用户自己开的）。 */

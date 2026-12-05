@@ -86,11 +86,26 @@ export function approvalCommandDigest(command: string): string {
   return createHash('sha256').update(command).digest('hex');
 }
 
+function userOnceViolationOf(subject: ApprovalSubject): BoundaryViolation {
+  const effect = subject.effect;
+  return effect === undefined || effect === 'read' || effect === 'unknown'
+    ? {
+        kind: 'tool.unknown-side-effect',
+        tool: subject.toolName,
+        inputHash: approvalInputDigest(subject.input),
+      }
+    : { kind: 'tool.side-effect', tool: subject.toolName, effect };
+}
+
 export function effectiveViolationOf(
   subject: ApprovalSubject,
   violation: BoundaryViolation | undefined,
   policy: Pick<PreparedApprovalPolicy, 'effect' | 'target'> | undefined,
 ): BoundaryViolation | undefined {
+  if (violation === undefined && policy === undefined && subject.userOnce === true) {
+    // 不带审批策略时没有模式与规则可判；单次放行本身就是要当场经用户的边界，不能按未越界放行。
+    return userOnceViolationOf(subject);
+  }
   if (violation !== undefined || policy === undefined || policy.effect === 'read') {
     return violation;
   }

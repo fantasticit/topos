@@ -8,6 +8,7 @@
 import {
   type ApprovalPolicyRuntime,
   type ApprovalRule,
+  type InputResponder,
   type PermissionResponder,
   type ToolCallOutcome,
   type ToolExtension,
@@ -35,6 +36,8 @@ export interface HarnessOptions {
   readonly sessionId?: string;
   /** 缺省每张卡都按「本会话」允许。可以异步：用例借此让一张卡迟迟不答。 */
   readonly answer?: (request: PermissionRequest) => CardAnswer | Promise<CardAnswer>;
+  /** 装配配置里的提问通道（工具扩展从 `config.ask` 取）；缺省不给，即这次装配没有提问通道。 */
+  readonly ask?: InputResponder;
 }
 
 export async function startToolHarness(options: HarnessOptions) {
@@ -42,6 +45,8 @@ export async function startToolHarness(options: HarnessOptions) {
   const rules: ApprovalRule[] = [];
   /** 平台出过的每一张审批卡的目标。 */
   const cards: unknown[] = [];
+  /** 平台出过的每一张审批卡的完整请求。 */
+  const requests: PermissionRequest[] = [];
   const fixture = await makeAgentFixture({
     attempts,
     ...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }),
@@ -75,6 +80,7 @@ export async function startToolHarness(options: HarnessOptions) {
 
   const permission: PermissionResponder = async (request) => {
     cards.push(request.target);
+    requests.push(request);
     const answer = (await options.answer?.(request)) ?? 'session';
     const picked = (request.candidates ?? []).find(
       (candidate) => candidate.action === 'allow' && candidate.scope === answer,
@@ -83,6 +89,8 @@ export async function startToolHarness(options: HarnessOptions) {
       ? { type: 'permission', decision: 'rejected' }
       : { type: 'permission', decision: 'allowed-once', candidateId: picked.id };
   };
+
+  const asking = options.ask === undefined ? {} : { ask: options.ask };
 
   let serial = 0;
   /** 让模型发出一批工具调用（同一批在平台里并行分发），返回各自的结局。 */
@@ -98,6 +106,7 @@ export async function startToolHarness(options: HarnessOptions) {
       approvalPolicy,
       permission,
       deploymentMode: options.sandbox ?? 'workspace-write',
+      ...asking,
     });
     const result = await agent.start({ input: userInput('go') });
     return calls.map((call) => {
@@ -117,6 +126,7 @@ export async function startToolHarness(options: HarnessOptions) {
     const agent = fixture.agent({
       toolExtensions: [options.extension],
       deploymentMode: options.sandbox ?? 'workspace-write',
+      ...asking,
     });
     const tool = agent.tools.find((one) => one.name === BROWSER_TOOL_NAME);
     if (tool === undefined) {
@@ -129,6 +139,7 @@ export async function startToolHarness(options: HarnessOptions) {
     fixture,
     rules,
     cards,
+    requests,
     callAll,
     execute,
     async call(input: unknown): Promise<ToolCallOutcome> {

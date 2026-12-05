@@ -22,7 +22,7 @@
     "**/*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts",
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.surface.config.ts && vite build --config vite.surface.config.ts --mode handoff",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "test": "vitest run"
@@ -63,7 +63,7 @@
     ]
   },
   "toposPlugin": {
-    "protocol": "1.16",
+    "protocol": "1.17",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -86,8 +86,13 @@
         "browser-automation.settings.read",
         "browser-automation.settings.save",
         "browser-automation.settings.redetect",
-        "browser-automation.settings.open"
+        "browser-automation.settings.open",
+        "browser-automation.settings.clear",
+        "browser-automation.handoff.reveal",
+        "browser-automation.sites.list",
+        "browser-automation.sites.revoke"
       ],
+      "toolApprovalAccess": true,
       "readiness": {
         "status": "browser-automation.readiness"
       },
@@ -127,6 +132,15 @@
           "settingsGroup": "data-security",
           "settingsOrder": 120,
           "description": "让梅莉在独立的浏览器中打开网页、阅读内容并完成操作。"
+        },
+        {
+          "id": "browser-automation-handoff",
+          "title": "需要您在浏览器中完成操作",
+          "icon": "globe",
+          "slot": "input-request",
+          "layout": "inline",
+          "entry": "dist/surface-app/handoff/index.html",
+          "lifecycle": "runtime"
         }
       ],
       "events": [],

@@ -17,6 +17,17 @@ export interface FieldFacts {
   readonly label: string;
 }
 
+/**
+ * 判定「这个元素会不会提交敏感表单」要用到的事实，都取自元素所在的那份文档。
+ * 归属按浏览器自己的表单关联（含 `form` 属性）；表单里开放影子树中的字段也算这张表单的。
+ */
+export interface SubmitFacts {
+  /** 元素所属表单里的字段；不在任何表单里为 null。 */
+  readonly form: readonly FieldFacts[] | null;
+  /** 同一份文档里不属于任何表单的字段。 */
+  readonly loose: readonly FieldFacts[];
+}
+
 export interface DriverLocator {
   click(timeoutMs: number): Promise<void>;
   /** 整体替换输入框内容。 */
@@ -25,8 +36,11 @@ export interface DriverLocator {
   select(values: readonly string[], timeoutMs: number): Promise<void>;
   hover(timeoutMs: number): Promise<void>;
   scrollIntoView(timeoutMs: number): Promise<void>;
+  /** 把这些本机文件设到文件输入框上，替换原有的选择。 */
+  setFiles(files: readonly string[], timeoutMs: number): Promise<void>;
   isVisible(): Promise<boolean>;
   facts(timeoutMs: number): Promise<FieldFacts>;
+  submitFacts(timeoutMs: number): Promise<SubmitFacts>;
   /** 这个元素是内嵌框架时，它里面那份文档的地址；不是框架或查不到则没有。 */
   frameUrl(timeoutMs: number): Promise<string | undefined>;
 }
@@ -46,7 +60,14 @@ export interface DriverPage {
   /** 按最近一次快照里的原始编号定位。 */
   locator(rawRef: string): DriverLocator;
   visibleText(): Promise<string>;
+  /** 各级框架里全部表单字段（含开放影子树里的）的事实；只用来判「页面上有没有敏感字段」。 */
+  fieldFacts(timeoutMs: number): Promise<readonly FieldFacts[]>;
   scrollBy(deltaY: number): Promise<void>;
+  /**
+   * 把这个标签页交给用户：激活它所在的窗口并选中它。会抢焦点，只在用户主动要时调用（探针结论
+   * 见 `research/spike-playwright.md` 第 9 节）。
+   */
+  bringToFront(): Promise<void>;
   close(): Promise<void>;
   onMainFrameNavigated(listener: () => void): void;
   /** 各级框架（含主框架）累计的导航次数，用来发现「取快照途中有框架换了文档」。 */

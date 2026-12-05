@@ -44,6 +44,23 @@ export interface BrowserKernelOptions {
   readonly pollMs?: number;
   /** 空闲回收用的定时器；缺省是真实定时器。 */
   readonly timers?: KernelTimers;
+  /**
+   * 清空这份资料：`clearData` 在浏览器退出之后调它。缺省什么都不删（自带驱动的内核没有
+   * 资料目录）；本机内核给的是 `profile-wipe.ts` 的 `wipeProfile`。
+   */
+  readonly wipeProfile?: () => Promise<void>;
+}
+
+/**
+ * 一次提交要逐次问用户的原因：表单里有密码字段，或（没有密码时）有银行卡字段；判不出来的记
+ * `unknown`，同样要问。验证码不在其列。
+ */
+export type SubmitSensitivity = 'password' | 'card' | 'unknown';
+
+/** 快照里一个编号作为提交入口的结论，按手势分（点击、按回车）；不敏感的手势不出现。 */
+export interface SubmitRisk {
+  readonly click?: SubmitSensitivity;
+  readonly enter?: SubmitSensitivity;
 }
 
 export interface SnapshotContent {
@@ -51,6 +68,11 @@ export interface SnapshotContent {
   readonly truncated: boolean;
   /** 截断前的总字符数。 */
   readonly totalChars: number;
+  /**
+   * 敏感提交的预判：本份快照里点击或按回车会提交含密码或银行卡字段表单的编号（对外写法，
+   * 含截断掉的），以及原因。没有这类编号时为空表。判据见 `sensitive.ts` 的 `submitRiskOf`。
+   */
+  readonly submits: Readonly<Record<string, SubmitRisk>>;
 }
 
 export interface TabResult {
@@ -82,7 +104,12 @@ export type BrowserAction =
   | { readonly kind: 'select'; readonly ref: string; readonly values: readonly string[] }
   | { readonly kind: 'hover'; readonly ref: string }
   /** 给编号则把该元素滚进视口；不给则整页纵向滚动 `deltaY` 像素（缺省 600）。 */
-  | { readonly kind: 'scroll'; readonly ref?: string; readonly deltaY?: number };
+  | { readonly kind: 'scroll'; readonly ref?: string; readonly deltaY?: number }
+  /**
+   * 把一个本机文件设到文件输入框（`input[type=file]`）上；目标不是文件输入框报
+   * `BROWSER_NOT_FILE_INPUT`。`file` 是绝对路径，内核不判它能不能给：调用方已限定在工作区内。
+   */
+  | { readonly kind: 'upload'; readonly ref: string; readonly file: string };
 
 export interface SnapshotOptions {
   /** 缺省 4000。 */
@@ -92,6 +119,11 @@ export interface SnapshotOptions {
 export interface ActOptions {
   /** 给了就在动作之后取一份新快照一并返回。 */
   readonly snapshot?: SnapshotOptions;
+  /**
+   * 这次动作已按敏感提交经用户当场放行（工具层据快照时的预判要求了单次放行）。不为真而动作
+   * 执行前现判为敏感提交时，以 `BROWSER_SUBMIT_UNCONFIRMED` 拒绝、不执行。
+   */
+  readonly sensitiveSubmitConfirmed?: boolean;
 }
 
 export interface ReadOptions {
@@ -123,6 +155,17 @@ export interface BrowserKernel {
    * 启动失败报 `BROWSER_LAUNCH_FAILED`，窗口带不到前台报 `BROWSER_OPEN_FAILED`。
    */
   show(): Promise<void>;
+  /**
+   * 把该会话的一个标签页交给用户：激活它所在的窗口并选中它（接管卡上的「打开浏览器」）。不排在
+   * 会话队列里，不过站点闸门，浏览器没在运行时不启动。标签页不属于该会话或已不在报
+   * `BROWSER_TAB_NOT_FOUND`，带不到前台报 `BROWSER_OPEN_FAILED`。
+   */
+  reveal(sessionId: string, tabId: string): Promise<void>;
+  /**
+   * 把一段与浏览器无关的等待记为在途：期间不做空闲回收，结束后空闲时限重新起算。给接管等用户
+   * 那一段用——用户正在这个浏览器里操作，内核却看不到任何调用。
+   */
+  hold<T>(work: () => Promise<T>): Promise<T>;
   /*
    * 以下按会话的调用都可以在末位带一个取消信号。信号中止时这次调用立刻以
    * `BROWSER_CANCELLED` 失败：还没轮到的不执行；已经在进行的不再做后续步骤，但已交给
@@ -161,6 +204,14 @@ export interface BrowserKernel {
   ): Promise<TabResult>;
   /** 关掉这个会话的全部标签页。 */
   endSession(sessionId: string): Promise<void>;
+  /**
+   * 清除浏览数据：正常关闭浏览器并等进程退出，然后清空资料目录，使之回到全新状态。不是终态：
+   * 各会话原来的标签页此后按 `BROWSER_TAB_NOT_FOUND` 处理，下一次 `open` 或 `show` 重新启动
+   * 浏览器。清除期间到来的 `open` 与 `show` 排在清除之后才启动，不与清空资料并发；清除开始时
+   * 正在进行的调用随浏览器关闭而失败。浏览器关不掉或资料清不掉时以原始错误拒绝（没有错误码，
+   * 不是给用户看的）；内核已关闭时报 `BROWSER_CLOSED`。
+   */
+  clearData(): Promise<void>;
   /** 关闭浏览器并等进程退出。终态：之后需要页面的调用以 `BROWSER_CLOSED` 失败。 */
   close(): Promise<void>;
 }

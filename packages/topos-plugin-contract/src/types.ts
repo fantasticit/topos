@@ -447,6 +447,11 @@ export interface PluginContributionDeclarations {
    */
   readonly sessionToolAccess?: true | undefined;
   /**
+   * 工具审批规则访问（协议 1.17 起）：本插件要列出并撤销由自己清单所声明工具的审批卡产生的
+   * 审批规则（工作区、用户级与任务范围）。没有这条声明，平台不签发该端口。取值只有 `true` 或缺省。
+   */
+  readonly toolApprovalAccess?: true | undefined;
+  /**
    * 整会话执行引擎（协议 1.13 起）：本插件能接手整条会话的执行方，模型行由 `models` control 列出。
    * 平台只校验结构与清单内引用，不认识任何具体引擎。
    */

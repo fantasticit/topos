@@ -130,6 +130,7 @@ function approvalBodyOf(request: PermissionRequest): Extract<PromptBody, { kind:
       ? {}
       : { approvalModeSource: request.approvalModeSource }),
     ...(request.target === undefined ? {} : { target: targetSummaryOf(request.target) }),
+    ...(request.action === undefined ? {} : { action: request.action }),
   };
 }
 

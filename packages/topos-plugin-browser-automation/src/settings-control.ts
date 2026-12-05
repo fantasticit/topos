@@ -1,5 +1,5 @@
 /**
- * 设置页的 control：读（设置 + 本机浏览器状态）、保存、重新检测、打开浏览器。
+ * 设置页的 control：读（设置 + 本机浏览器状态）、保存、重新检测、打开浏览器、清除浏览数据。
  *
  * - 判据只有侦测器一处，与就绪自报、工具执行时用的是同一个。
  * - 保存前只校验用户填的这一项（是不是完整路径、那里有没有可执行文件），校验不过答
@@ -7,6 +7,9 @@
  * - 打开浏览器：取该用户的内核（与工具是同一个），启动并把窗口带到前台，供用户自己去登录。
  *   程序路径由后端按设置与侦测决定，不认入参。启动不了时答「无法启动」这一状态，由设置页
  *   按状态显示，不另抛错。
+ * - 清除浏览数据：取该用户的内核，关掉浏览器并清空他的资料目录。清哪个目录由内核创建时的
+ *   入参定（见 `runtime.ts` 的 `kernelFor`），不认 control 的入参。只答成与不成：浏览器不可用、
+ *   关不掉或清不掉都答不成，不抛给界面。
  */
 import type { ProcessContext } from '@topos/core';
 import { ControlError } from '@topos/core/plugin-control';
@@ -14,10 +17,12 @@ import { controlContribution, type PluginControlContext } from '@topos/plugin-no
 import { isAbsoluteFor } from './locate.js';
 import { browserSettingsOf, kernelFor, runtimeDepsOf, type BrowserRuntimeDeps } from './runtime.js';
 import {
+  SETTINGS_CLEAR,
   SETTINGS_METHODS,
   SETTINGS_OPEN,
   SETTINGS_REDETECT,
   SETTINGS_SAVE,
+  type BrowserClearResult,
   type BrowserSettingsView,
   type ExecutableProblem,
 } from './settings-methods.js';
@@ -74,17 +79,37 @@ async function open(scope: Scope, deps: BrowserRuntimeDeps): Promise<BrowserSett
   return { ...current, status: await deps.detector.status(current.executable) };
 }
 
+async function clear(scope: Scope, deps: BrowserRuntimeDeps): Promise<BrowserClearResult> {
+  const access = await kernelFor(scope.runtime, scope.userId, deps);
+  if (!('kernel' in access)) {
+    return { cleared: false };
+  }
+  try {
+    await access.kernel.clearData();
+    return { cleared: true };
+  } catch {
+    return { cleared: false };
+  }
+}
+
 export function createSettingsControl(overrides: Partial<BrowserRuntimeDeps> = {}) {
   const deps = runtimeDepsOf(overrides);
   return controlContribution(
     SETTINGS_METHODS,
-    async (context: PluginControlContext, method, params): Promise<BrowserSettingsView> => {
+    async (
+      context: PluginControlContext,
+      method,
+      params,
+    ): Promise<BrowserSettingsView | BrowserClearResult> => {
       const scope = scopeOf(context);
       if (method === SETTINGS_SAVE) {
         return save(scope, params, deps, context.signal);
       }
       if (method === SETTINGS_OPEN) {
         return open(scope, deps);
+      }
+      if (method === SETTINGS_CLEAR) {
+        return clear(scope, deps);
       }
       const current = await browserSettingsOf(scope.runtime, scope.userId).read();
       const status = await deps.detector.status(current.executable, method === SETTINGS_REDETECT);

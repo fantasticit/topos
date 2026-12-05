@@ -12,6 +12,7 @@ import type { LocalKernelInput } from '@/kernel/index.js';
 import type { ProbeResult } from '@/probe.js';
 import {
   createSettingsControl,
+  SETTINGS_CLEAR,
   SETTINGS_METHODS,
   SETTINGS_OPEN,
   SETTINGS_READ,
@@ -58,13 +59,23 @@ function harness(present: string[], answers: ProbeResult[] = [{ ok: true, versio
   });
   const launcher = fakeLauncher();
   const created: LocalKernelInput[] = [];
+  /** 「清空资料」这一步：记下是哪份资料目录被清空，可设成失败。 */
+  const wipe = { dirs: [] as string[], failure: undefined as Error | undefined };
   const kernels = createKernelRegistry();
   const control = createSettingsControl({
     detector,
     kernels,
     createKernel: (input) => {
       created.push(input);
-      return createBrowserKernel({ launch: launcher.launch });
+      return createBrowserKernel({
+        launch: launcher.launch,
+        wipeProfile: async () => {
+          if (wipe.failure !== undefined) {
+            throw wipe.failure;
+          }
+          wipe.dirs.push(input.profileDir);
+        },
+      });
     },
   });
   const contextOf = (userId: string) =>
@@ -78,7 +89,7 @@ function harness(present: string[], answers: ProbeResult[] = [{ ok: true, versio
   const call = (method: string, params: Record<string, unknown> = {}, userId = 'u1') =>
     control.handle(contextOf(userId), method, params) as Promise<Record<string, unknown>>;
   const filesOf = (userId: string) => storeOf(`/data/${userId}/browser-automation`).files;
-  return { call, probe, launcher, created, kernels, filesOf, control };
+  return { call, probe, launcher, created, kernels, filesOf, control, wipe };
 }
 
 describe('读取与重新检测', () => {
@@ -253,10 +264,69 @@ describe('打开浏览器', () => {
   });
 });
 
+describe('清除浏览数据', () => {
+  it('关掉该用户的浏览器并清空他的资料目录，答成功；资料目录由后端定，不认入参', async () => {
+    const { call, launcher, created, wipe } = harness([CHROME]);
+    await call(SETTINGS_OPEN);
+    expect(await call(SETTINGS_CLEAR, { profileDir: '/tmp/other', dataDir: '/' })).toEqual({
+      cleared: true,
+    });
+    expect(launcher.browser.closeCalls).toBe(1);
+    expect(wipe.dirs).toEqual(['/data/u1/browser-automation/profile']);
+    expect(created).toEqual([
+      expect.objectContaining({
+        profileDir: '/data/u1/browser-automation/profile',
+        dataDir: '/data/u1/browser-automation',
+      }),
+    ]);
+  });
+
+  it('清除之后「打开浏览器」照常重新启动，用的还是同一个内核', async () => {
+    const { call, launcher, created } = harness([CHROME]);
+    await call(SETTINGS_OPEN);
+    await call(SETTINGS_CLEAR);
+    expect(await call(SETTINGS_OPEN)).toMatchObject({ status: { available: true } });
+    expect(created).toHaveLength(1);
+    expect(launcher.launches).toBe(2);
+    expect(launcher.browser).toMatchObject({ showCalls: 1, closeCalls: 0 });
+  });
+
+  it('浏览器没在运行也能清除，不为此启动浏览器', async () => {
+    const { call, launcher, wipe } = harness([CHROME]);
+    expect(await call(SETTINGS_CLEAR)).toEqual({ cleared: true });
+    expect(wipe.dirs).toHaveLength(1);
+    expect(launcher.launches).toBe(0);
+  });
+
+  it('只清发起的那个用户：别的用户的浏览器与资料不动', async () => {
+    const { call, launcher, wipe } = harness([CHROME]);
+    await call(SETTINGS_OPEN, {}, 'u1');
+    await call(SETTINGS_OPEN, {}, 'u2');
+    await call(SETTINGS_CLEAR, {}, 'u2');
+    expect(wipe.dirs).toEqual(['/data/u2/browser-automation/profile']);
+    expect(launcher.browsers.map((browser) => browser.closeCalls)).toEqual([0, 1]);
+  });
+
+  it('清不掉时答失败，不抛给界面；之后可以重试', async () => {
+    const { call, wipe } = harness([CHROME]);
+    wipe.failure = new Error('EBUSY');
+    expect(await call(SETTINGS_CLEAR)).toEqual({ cleared: false });
+    wipe.failure = undefined;
+    expect(await call(SETTINGS_CLEAR)).toEqual({ cleared: true });
+  });
+
+  it('浏览器不可用时答失败，不建内核也不清空', async () => {
+    const { call, created, wipe } = harness([]);
+    expect(await call(SETTINGS_CLEAR)).toEqual({ cleared: false });
+    expect(created).toHaveLength(0);
+    expect(wipe.dirs).toEqual([]);
+  });
+});
+
 describe('方法表', () => {
-  it('四个方法都由同一个 control 处理', () => {
+  it('五个方法都由同一个 control 处理', () => {
     expect([...SETTINGS_METHODS].sort()).toEqual(
-      [SETTINGS_OPEN, SETTINGS_READ, SETTINGS_REDETECT, SETTINGS_SAVE].sort(),
+      [SETTINGS_CLEAR, SETTINGS_OPEN, SETTINGS_READ, SETTINGS_REDETECT, SETTINGS_SAVE].sort(),
     );
   });
 });

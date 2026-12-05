@@ -118,6 +118,11 @@ export type ProviderToolDescriptor = import('@topos/plugin-node-api').PluginSess
 export interface ProviderToolResult {
   readonly content: readonly { readonly type: 'text'; readonly text: string }[];
   readonly isError: boolean;
+  /**
+   * 端口给出的结局是取消（工具自报取消、或被撤回）。不交给程序：适配器据它把引擎会话里那一行
+   * 收成已取消（`providers/tool-bridge.ts` 的 `noteCancelled`）。
+   */
+  readonly cancelled?: true;
 }
 
 export interface ProviderToolsPort {

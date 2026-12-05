@@ -1,6 +1,7 @@
 /** 内核对工具层的公开面。接口说明见本 change 的 `research/kernel-interface.md`。 */
 import { createBrowserKernel } from './kernel.js';
 import { launchBrowser } from './playwright-driver.js';
+import { wipeProfile } from './profile-wipe.js';
 import type { BrowserKernel, OriginGate } from './types.js';
 
 export { BROWSER_ERROR_CODES, BrowserKernelError, type BrowserErrorCode } from './errors.js';
@@ -15,6 +16,8 @@ export interface LocalKernelInput {
   readonly executable: string;
   /** 资料目录，须在插件自己的数据目录之下。 */
   readonly profileDir: string;
+  /** 插件自己的数据目录。清除浏览数据前据此核对资料目录确实在它之下。 */
+  readonly dataDir: string;
   readonly gate?: OriginGate;
 }
 
@@ -22,6 +25,7 @@ export interface LocalKernelInput {
 export function createLocalBrowserKernel(input: LocalKernelInput): BrowserKernel {
   return createBrowserKernel({
     launch: () => launchBrowser({ executable: input.executable, profileDir: input.profileDir }),
+    wipeProfile: () => wipeProfile({ profileDir: input.profileDir, dataDir: input.dataDir }),
     ...(input.gate === undefined ? {} : { gate: input.gate }),
   });
 }

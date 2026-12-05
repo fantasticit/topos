@@ -153,7 +153,7 @@ describe('工具调用', () => {
   });
 
   it.each(['rejected', 'cancelled'] as const)(
-    '%s：翻成错误结果，正文是平台给的那一句',
+    '%s：翻成错误结果，正文是平台给的那一句；只有取消另记一笔取消',
     async (status) => {
       const { host, access } = rig({ unattended: false });
       const port = engineToolsPort(host, task(), 'turn-1')!;
@@ -163,6 +163,7 @@ describe('工具调用', () => {
       expect(await pending).toEqual({
         content: [{ type: 'text', text: platformText(status) }],
         isError: true,
+        ...(status === 'cancelled' ? { cancelled: true } : {}),
       });
     },
   );
@@ -196,6 +197,7 @@ describe('工具调用', () => {
     expect(await pending).toEqual({
       content: [{ type: 'text', text: platformText('cancelled') }],
       isError: true,
+      cancelled: true,
     });
   });
 

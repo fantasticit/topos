@@ -1,11 +1,15 @@
 /**
  * 设置页给用户看的文字。来源只有两处，逐字使用：
- * - 本 change `design.md` §7.4 的已批文字清单（括号里是清单编号）；
+ * - 本 change `design.md` §7.4 与 §13.1 的已批文字清单（括号里是清单编号，1–19 在前者，20–40 在后者）；
  * - 旧设置页已上线的文字（标「旧页」）。
  * 判据只有后端 `status` 一处；这里只把它翻成一句话，不另判一次。
  */
 import type { BrowserStatus } from '../detect.js';
-import type { BrowserSettingsView, ExecutableProblem } from '../settings-methods.js';
+import type {
+  BrowserSettingsView,
+  ExecutableProblem,
+  SiteGrantScope,
+} from '../settings-methods.js';
 
 export type { BrowserStatus, BrowserSettingsView, ExecutableProblem };
 
@@ -56,6 +60,46 @@ export const PROFILE_HINT =
   '此浏览器使用独立的资料，与您日常使用的浏览器互不影响。在这里登录过的网站会保持登录状态。';
 /** 设置·登录·按钮（8）。 */
 export const OPEN_BROWSER = '打开浏览器';
+
+/** 设置·数据·行标题（35）。 */
+export const DATA_TITLE = '浏览数据';
+/** 设置·数据·行说明（36）。 */
+export const DATA_HINT = '清除后，需要在此浏览器中重新登录各网站。';
+/** 设置·数据·按钮（12）；同时是确认对话框的确定按钮。 */
+export const CLEAR_DATA = '清除浏览数据';
+/** 设置·数据·确认·标题（37）。 */
+export const CLEAR_CONFIRM_TITLE = '清除浏览数据？';
+/** 设置·数据·确认（13）。 */
+export const CLEAR_CONFIRM_BODY = '将删除此浏览器中保存的登录状态与网站数据，此操作无法撤销。';
+/** 设置·数据·进行中（38）。 */
+export const CLEARING = '正在清除…';
+/** 设置·数据·完成（39）。 */
+export const CLEARED = '浏览数据已清除。';
+/** 设置·数据·失败（40）。 */
+export const CLEAR_FAILED = '浏览数据未清除。请关闭此浏览器的所有窗口后重试。';
+
+/** 设置·站点·标题（9）。 */
+export const SITES_TITLE = '已授权的网站';
+/** 设置·站点·空态（10）。 */
+export const SITES_EMPTY = '尚未授权任何网站。梅莉首次访问某个网站时会请您确认。';
+/** 设置·站点·按钮（11）；同时是确认气泡的确定按钮。 */
+export const REVOKE = '撤销授权';
+
+/** 设置·站点·范围：工作区（30）、任务（31）。 */
+export function scopeLineOf(scope: SiteGrantScope): string {
+  return scope.kind === 'workspace'
+    ? `工作区「${scope.name}」· 始终允许`
+    : `任务「${scope.title}」· 本次任务期间`;
+}
+
+/** 设置·站点·撤销确认·标题（32）。 */
+export function revokeConfirmTitleOf(site: string): string {
+  return `撤销对 ${site} 的授权？`;
+}
+/** 设置·站点·撤销确认·说明（33）。 */
+export const REVOKE_CONFIRM_BODY = '撤销后，梅莉再次访问该网站时会重新请您确认。';
+/** 设置·站点·撤销失败（34）。 */
+export const REVOKE_FAILED = '授权未撤销，请重新读取后重试。';
 
 /** 读取与保存失败（旧页）。 */
 export const READ_FAILED = '浏览器设置读取失败，请重试。';

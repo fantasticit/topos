@@ -21,7 +21,6 @@ import type { ToolKind } from '../protocol/events.js';
 import type { ApprovalMatcher } from '../protocol/requests.js';
 import { parseToolInput } from '../model/index.js';
 import type { EventBus } from '../registry/events.js';
-import { applyPreapproval } from '../security/approval.js';
 import { matchesApprovalTarget } from '../security/approval-policy.js';
 import { approvalInputDigest } from '../security/approval-policy-gate.js';
 import type { ApprovalGate, ApprovalOutcome } from '../security/types.js';
@@ -33,10 +32,10 @@ import {
   type ToolResult,
   type ToolOutputBudget,
 } from '../tools/types.js';
-import { requiresSandboxWriteApproval } from '../tools/security.js';
 
 import { TOOLS_POST_EXECUTE, TOOLS_PRE_EXECUTE, type ToolPreDecision } from './events.js';
 import { classifyToolFailure } from './failure.js';
+import { authorizeToolCall } from './tool-authorization.js';
 import { outputPolicyOf, outputBudgetOf, presentToolOutcome } from './tool-output.js';
 import type { ToolOutputPolicy } from './tool-output.js';
 import {
@@ -294,62 +293,6 @@ async function decidePre(
 }
 
 /**
- * 走一次审批，再把这次运行的**任务预先批准**叠上去。
- *
- * ## 为什么强制点在这里
- *
- * 宿主拿不到"之后再决定"的钩子：下面那个
- * `decision !== 'allowed-once'` 当场把结局变成一条 `ok:false` 的工具结果，
- * **工具根本没执行**；而 `TOOLS_PRE_EXECUTE` 排在审批之后，且只能 `deny` /
- * `substitute`——它没有"把不放行改成放行"这个能力，也不该有。
- *
- * ## 为什么不是"给闸门配一个总是同意的应答方"
- *
- * 那条路绕过的正是 core 唯一的强制点，而且绕过去之后审计分不清是谁放的行：
- * `answeredVerdict` 给放行填的固定文案是「用户本次允许该操作。」，于是机器放行与
- * 人点头在 `ApprovalOutcome` 里逐字节不可区分。这里的做法相反——闸门照旧产生
- * `unavailable` / `no-channel` 并归档它，`applyPreapproval` 在它之外另起一条
- * 成因为 `preapproved` 的结局。两条记录共用同一个 `approvalId`。
- */
-async function authorize(
-  options: ToolDispatchOptions,
-  tool: Tool,
-  call: ToolCallRecord,
-): Promise<ApprovalOutcome | undefined> {
-  const gate = options.gate;
-  if (gate === undefined) {
-    return undefined;
-  }
-  const target =
-    options.context === undefined
-      ? undefined
-      : tool.security?.target?.(call.input, options.context);
-  const effect = tool.security?.effectOf?.(call.input) ?? tool.security?.effect;
-  const outcome = await gate.authorize({
-    callId: call.callId,
-    toolName: call.name,
-    input: call.input,
-    ...(effect === undefined ? {} : { effect }),
-    ...(target === undefined ? {} : { target }),
-    pathTarget: tool.security?.pathTarget,
-    searchesDescendants: tool.security?.searchesDescendants,
-    networkAccess: tool.security?.networkAccess,
-    /*
-     * **这次运行的沙箱模式**，只给「本次任务内这个工具不再逐条问」那一档用
-     * （`ApprovalMatcher` 的 `tool`）。它不在任何目标匹配器里：`command` 只带命令哈希，
-     * `exact-call` 只带入参摘要。不交这一份，那一档候选永远生成不出来——
-     * 而它正是 78% 推不出命令模式的调用唯一的出路。
-     */
-    ...(options.context === undefined ? {} : { sandboxMode: options.context.policy.mode }),
-    requiresApproval:
-      requiresSandboxWriteApproval(target, options.context, tool.security, call.input) ||
-      (options.context?.policy.mode === 'read-only' &&
-        (effect === 'write' || effect === 'destructive')),
-  });
-  return applyPreapproval(outcome, gate.preapproval);
-}
-
-/**
  * **描述未来范围的那几种授权，不能当成本次执行的目标。**
  *
  * `command-pattern` 说的是"以后这一类命令都行"，`tool` 说的是"本次任务内这个工具都行"
@@ -426,7 +369,7 @@ async function attempt(
   }
   let approval: ApprovalOutcome | undefined;
   try {
-    approval = await authorize(options, tool, call);
+    approval = await authorizeToolCall(options, tool, call);
   } catch {
     // 损坏配置的异常可能含原文片段，不把它送进模型或会话事实链。
     return {
@@ -494,7 +437,8 @@ async function attempt(
     }
     const result = await tool.execute(input, callContext);
     await recordExecution(options, approval, result);
-    if (!result.ok && callContext.signal?.aborted === true) {
+    // 失败且（本次调用被中止，或工具自报用户当场取消）记取消：不做失败分类，这一轮继续。
+    if (!result.ok && (callContext.signal?.aborted === true || result.cancelled === true)) {
       return { result, status: 'cancelled', approval };
     }
     return { result, status: statusOf(result), approval };

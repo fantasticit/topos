@@ -19,6 +19,7 @@ const kernel: BrowserKernel = browserKernels.acquire(userId, () =>
 | ------------ | ----------------------------------------------------------------------------------- |
 | `executable` | 浏览器程序的绝对路径，由 `createBrowserDetector().status()` 给出                    |
 | `profileDir` | 资料目录。**必须由调用方从插件运行时给的 `dataDir` 之下取**，内核不自己决定存储位置 |
+| `dataDir`    | 插件自己的数据目录。清除浏览数据前据此核对资料目录确实在它之下（第 8 节）           |
 | `gate`       | 站点闸门，见第 4 节；缺省全部放行                                                   |
 
 `browserKernels.closeUser(userId)` 关掉该用户的浏览器；`src/plugin.ts` 已在用户作用域失效与生命周期资源关闭时调用它。
@@ -117,7 +118,8 @@ type BrowserAction =
   | { kind: 'press'; ref: string; key: string } // 键名如 Enter、Tab、a、Shift+A
   | { kind: 'select'; ref: string; values: readonly string[] } // 按选项的值或文字
   | { kind: 'hover'; ref: string }
-  | { kind: 'scroll'; ref?: string; deltaY?: number }; // 给编号则滚进视口；不给则整页滚 deltaY 像素（缺省 600）
+  | { kind: 'scroll'; ref?: string; deltaY?: number } // 给编号则滚进视口；不给则整页滚 deltaY 像素（缺省 600）
+  | { kind: 'upload'; ref: string; file: string }; // 把一个本机文件设到 input[type=file] 上；file 是绝对路径，调用方已限定在工作区内
 
 type WaitCondition =
   { text: string; state?: 'visible' | 'hidden' } | { ref: string; state?: 'visible' | 'hidden' };
@@ -210,6 +212,7 @@ isPrintableKey(key: string): boolean;
 | `BROWSER_REF_STALE`         | 编号所属快照已作废                                   | 重新取快照                 |
 | `BROWSER_FRAME_BLOCKED`     | 编号落在未获准站点的内嵌框架里，拒绝操作             | 如实告知，不要重试         |
 | `BROWSER_FIELD_SENSITIVE`   | 目标是敏感字段，拒绝代填                             | 已批文字第 14 条；转接管   |
+| `BROWSER_NOT_FILE_INPUT`    | 上传的目标不是文件输入框本身，文件没有设上           | 重新取快照，找文件输入框   |
 | `BROWSER_ORIGIN_BLOCKED`    | 闸门不放行：导航未发生，或拒绝在未放行站点上执行动作 | 已批文字第 15 条或发起授权 |
 | `BROWSER_NAVIGATION_FAILED` | 连不上、超时等                                       | 如实告知                   |
 | `BROWSER_ACTION_TIMEOUT`    | 动作在时限内没完成：元素不在、被遮挡或不可操作       | 重新取快照                 |
@@ -237,17 +240,37 @@ isPrintableKey(key: string): boolean;
 - 宿主进程退出：调试管道随宿主关闭，浏览器自己退出，不留孤儿（探针 `p8-host-death.mjs` 的结论；本包没有为此另写自动化用例）。
 - 浏览器自己退出（用户关掉、崩溃）后登记清空，下一次 `open` 重新启动。
 - 空闲回收（`idle-recycle.ts`，时限常量 `IDLE_RECYCLE_MS`，10 分钟）：
-  - 判据：没有在途的调用，且距最后一次调用结束满时限。按会话的各方法与 `show` 都算调用；在途指已经轮到、
+  - 判据：没有在途的调用，且距最后一次调用结束满时限。按会话的各方法与 `show`、`reveal` 都算调用；在途指已经轮到、
     真正在跑的那一段（取消之后还没收场的遗留工作也算）。有调用在途时不挂定时器，最后一个结束时重新起算。
+  - `hold(work)`（P3 接管）把一段与浏览器无关的等待记为在途：工具层等用户在接管卡上作答的那一段包在里面，
+    用户在浏览器里操作时内核看不到任何调用，不这样做就可能在用户登录到一半时回收浏览器。
   - 到点时先看页面上最近一次用户输入：距今不满时限就推迟到「那次输入 + 时限」再判。用户输入是任何页面（含内嵌
     框架）上可信的键盘按下、指针按下、滚轮，驱动层经初始化脚本加暴露的回调报给内核，只报「发生过」、不带内容，
     每份文档每秒至多一次；内核按收到的时刻记。指针移动不算（没人操作时浏览器也会补发）。驱动库自己的动作同样
-    产生可信事件，但都早于调用结束，而到点时离调用结束已满时限，所以不起作用。依据见 `spike-playwright.md` 第 9 节。
+    产生可信事件，但都早于调用结束，而到点时离调用结束已满时限，所以不起作用。依据见 `spike-playwright.md` 第 10 节。
   - 到点时有无归属的页面（没有来源、或来源不归任何会话的页面，含 `show` 开出的那一个）就不回收，顺延一个时限再查。
   - 回收走与 `close` 相同的正常关闭（等进程退出，宽限期逻辑不变），但不是终态：登记清空，旧标签页此后报
     `BROWSER_TAB_NOT_FOUND`，下一次 `open` 或 `show` 等被回收的那一份退完再重新启动。
   - 浏览器没在运行时不挂定时器；`close` 撤掉定时器。时钟与定时器经 `BrowserKernelOptions.timers` 注入（`now`、
     `set`、`clear`，同一个时间尺度），缺省是不拖住宿主退出的真实定时器。
+- 交给用户（P3 接管卡上的「打开浏览器」，`reveal(sessionId, tabId): Promise<void>`）：按会话归属取标签页（不属于
+  该会话或已不在报 `BROWSER_TAB_NOT_FOUND`），驱动页面的 `bringToFront` 激活它所在的窗口并选中它，带不到前台报
+  `BROWSER_OPEN_FAILED`。不排在会话队列里（接管时会话里可能正有调用在途），不过站点闸门，浏览器没在运行时不启动。
+  会抢焦点，只在用户点按钮时调用。做法的依据是 `spike-playwright.md` 第 9 节。
+- 清除浏览数据（`clearData(): Promise<void>`，不带 `sessionId`，设置页用）：
+  - 顺序：走与 `close` 相同的正常关闭（等进程退出，宽限期逻辑不变）→ 清空资料目录。正在启动的浏览器等它起来再关；
+    被空闲回收的那一份还在退出的等它退完。浏览器没在运行时直接清空，不为此启动。期间记为在途，不做空闲回收。
+  - 不是终态：登记清空，旧标签页此后报 `BROWSER_TAB_NOT_FOUND`，下一次 `open` 或 `show` 重新启动，资料是全新的。
+  - 并发：从调用那一刻起，`open` 与 `show` 一律排在清除之后才启动浏览器，清空资料时没有浏览器在用它。清除开始时
+    已经在进行的调用随浏览器关闭而失败（错误码取决于它停在哪一步，没有专门的码）。
+  - 清空（`profile-wipe.ts` 的 `wipeProfile`）：删掉资料目录里的全部内容，目录本身留着；目录里的符号链接只删链接。
+    动手前三道检查，任何一道不过就什么都不删：资料目录在 `dataDir` 之下（按字面路径）；按真实路径再比一次
+    （资料目录是指向别处的符号链接也拒绝）；按 `--user-data-dir` 查不到还在用它的进程。两条路径都来自创建内核时的
+    入参，不接受别的来源。
+  - 失败：浏览器关不掉时不清空；关闭或清空失败时 `clearData` 以原始错误拒绝（没有错误码），不影响之后的启动。
+    清到一半失败时，已删掉的不会回来，剩下的留在原处。内核已关闭时报 `BROWSER_CLOSED`。
+  - 自带驱动的内核经 `BrowserKernelOptions.wipeProfile` 注入清空这一步，缺省什么都不删。
+  - **Windows 未验证**：那里查不到进程（按没有进程处理），文件被占用时删除会失败。
 
 ## 9. 浏览器侦测
 
@@ -262,6 +285,7 @@ isPrintableKey(key: string): boolean;
 - 按会话回收闲置的标签页：只有整个浏览器的空闲回收（第 8 节），别的会话还在用时，闲置会话的标签页留着。
 - 撤回已经交给浏览器的那一步：取消只让调用方立刻结算，在途的导航或动作仍跑到落地或超时（见第 2 节）。
 - 等导航（`wait` 只支持文字与元素）。
-- 截图、坐标点击、上传、下载、对话框、拖拽。
+- 截图、坐标点击、下载、对话框、拖拽。
+- 经「点了才弹文件选择器」的按钮上传：上传只认文件输入框本身。
 - 接管时把窗口带到前台。
 - Windows 与 Linux 的真机验证；Windows 上关闭后不核对进程是否退出。

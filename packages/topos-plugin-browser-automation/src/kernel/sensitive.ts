@@ -6,6 +6,7 @@
  * 普通文本，所以不能只看类型。
  */
 import type { FieldFacts } from './driver.js';
+import type { BrowserAction, SubmitRisk, SubmitSensitivity } from './types.js';
 
 export type SensitiveKind = 'password' | 'otp' | 'card';
 
@@ -40,6 +41,80 @@ export function classifySensitiveField(facts: FieldFacts): SensitiveKind | undef
     return 'card';
   }
   return undefined;
+}
+
+/** 会提交表单的两种动作：点击，与按回车（隐式提交）。 */
+export type SubmitGesture = 'click' | 'enter';
+
+/** 字段取不到时的记号：判不出来。 */
+export type Unknowable<T> = T | 'unknown';
+
+/** 点击会提交的角色：按钮与链接。 */
+const CLICK_ROLES = new Set(['button', 'link']);
+/** 按回车会提交的角色：按钮、链接与文字输入类。 */
+const ENTER_ROLES = new Set([...CLICK_ROLES, 'textbox', 'searchbox', 'combobox', 'spinbutton']);
+
+/** 快照里这个角色的元素可能是提交入口（点击或按回车）。 */
+export function isSubmitCandidate(role: string): boolean {
+  return ENTER_ROLES.has(role);
+}
+
+/** 这次动作按哪种手势提交。在按钮上按空格与点击是同一回事。 */
+export function submitGestureOf(action: BrowserAction): SubmitGesture | undefined {
+  if (action.kind === 'click') {
+    return 'click';
+  }
+  if (action.kind !== 'press') {
+    return undefined;
+  }
+  const key = action.key.split('+').at(-1);
+  if (key === 'Enter') {
+    return 'enter';
+  }
+  return key === 'Space' || key === ' ' ? 'click' : undefined;
+}
+
+/** 这组字段里有没有会让提交变成敏感提交的（密码或银行卡）。 */
+export function hasSubmitSensitiveField(fields: readonly FieldFacts[]): boolean {
+  return fieldsKindOf(fields) !== undefined;
+}
+
+/** 一组字段里有密码就是密码，否则有银行卡就是银行卡；只用 `classifySensitiveField`。 */
+function fieldsKindOf(fields: Unknowable<readonly FieldFacts[]>): SubmitSensitivity | undefined {
+  if (fields === 'unknown') {
+    return 'unknown';
+  }
+  const kinds = new Set(fields.map(classifySensitiveField));
+  if (kinds.has('password')) {
+    return 'password';
+  }
+  return kinds.has('card') ? 'card' : undefined;
+}
+
+/**
+ * 快照里一个编号点击或按回车会不会提交含密码或银行卡字段的表单。
+ *
+ * - `role`：快照里这个编号的角色。点击只看按钮与链接，回车另含文字输入类。
+ * - `form`：它所属表单里的字段；不在任何表单里为 `null`。
+ * - `loose`：文档里不在任何表单里的字段。目标也不在表单里时看它们：无表单的页面（单页应用常见）
+ *   靠脚本提交，判不出哪个按钮提交哪些字段，按钮类一律算；输入框不在表单里时回车不会隐式
+ *   提交，不算。
+ *
+ * 不看字段是否为空：空密码框的登录表单点提交同样要问。
+ */
+export function submitRiskOf(
+  role: string,
+  form: Unknowable<readonly FieldFacts[] | null>,
+  loose: Unknowable<readonly FieldFacts[]>,
+): SubmitRisk {
+  if (!ENTER_ROLES.has(role) || (form === null && !CLICK_ROLES.has(role))) {
+    return {};
+  }
+  const kind = fieldsKindOf(form ?? loose);
+  if (kind === undefined) {
+    return {};
+  }
+  return CLICK_ROLES.has(role) ? { click: kind, enter: kind } : { enter: kind };
 }
 
 const COMMAND_MODIFIERS = new Set(['Control', 'Meta', 'Alt', 'ControlOrMeta']);

@@ -75,6 +75,16 @@ describe('合法入参', () => {
       timeoutMs: 500,
     });
   });
+
+  it('upload 带标签页、编号与原样路径', () => {
+    const raw = { action: 'upload', tabId: 't1', ref: '1.e1', path: 'docs/a.txt' };
+    expect(accepted(raw)).toEqual(raw);
+  });
+
+  it('handoff 带标签页与原样原因', () => {
+    const raw = { action: 'handoff', tabId: 't1', reason: 'The site asks for a sign-in.' };
+    expect(accepted(raw)).toEqual(raw);
+  });
 });
 
 describe('校验层拒绝', () => {
@@ -105,6 +115,10 @@ describe('校验层拒绝', () => {
     ['select 缺选项', { action: 'act', tabId: 't1', kind: 'select', ref: '1.e1' }],
     ['wait 既没有文字也没有编号', { action: 'wait', tabId: 't1' }],
     ['wait 文字与编号都给了', { action: 'wait', tabId: 't1', text: 'a', ref: '1.e1' }],
+    ['upload 缺路径', { action: 'upload', tabId: 't1', ref: '1.e1' }],
+    ['upload 缺编号', { action: 'upload', tabId: 't1', path: 'a.txt' }],
+    ['handoff 缺原因', { action: 'handoff', tabId: 't1' }],
+    ['handoff 缺标签页', { action: 'handoff', reason: 'sign-in' }],
   ])('缺字段：%s', (_name, raw) => {
     expect(rejected(raw)).toBe(true);
   });
@@ -136,6 +150,13 @@ describe('校验层拒绝', () => {
     ['等待状态未知', { action: 'wait', tabId: 't1', text: 'a', state: 'gone' }],
     ['滚动超范围', { action: 'act', tabId: 't1', kind: 'scroll', deltaY: LIMITS.scroll + 1 }],
     ['选项为空表', { action: 'act', tabId: 't1', kind: 'select', ref: '1.e1', values: [] }],
+    ['上传路径为空', { action: 'upload', tabId: 't1', ref: '1.e1', path: '' }],
+    [
+      '上传路径过长',
+      { action: 'upload', tabId: 't1', ref: '1.e1', path: 'a'.repeat(LIMITS.path + 1) },
+    ],
+    ['接管原因为空', { action: 'handoff', tabId: 't1', reason: '' }],
+    ['接管原因过长', { action: 'handoff', tabId: 't1', reason: 'a'.repeat(LIMITS.reason + 1) }],
     ['选项含非字符串', { action: 'act', tabId: 't1', kind: 'select', ref: '1.e1', values: [1] }],
     [
       '输入文字过长',
@@ -168,6 +189,8 @@ describe('给模型的参数模式', () => {
       offset: { action: 'read', tabId: 't1', offset: 1 },
       state: { action: 'wait', tabId: 't1', text: 'a', state: 'visible' },
       timeoutMs: { action: 'wait', tabId: 't1', text: 'a', timeoutMs: 1 },
+      path: { action: 'upload', tabId: 't1', ref: '1.e1', path: 'a.txt' },
+      reason: { action: 'handoff', tabId: 't1', reason: 'sign-in' },
     };
     const fields = Object.keys(BROWSER_INPUT_SCHEMA.properties).filter((name) => name !== 'action');
     expect(fields.sort()).toEqual(Object.keys(samples).sort());

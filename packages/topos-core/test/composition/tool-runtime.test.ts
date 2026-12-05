@@ -234,6 +234,17 @@ describe('取消与复核', () => {
     expect(probe.inputs).toEqual([]);
   });
 
+  it('工具执行后自报取消：结局是取消，结果原样交回', async () => {
+    const result: ToolResult = { ok: false, output: '未完成', cancelled: true };
+    const tool: Tool = { ...probeTool('example_a').tool, execute: async () => result };
+    const { runtime } = await runtimeOf([tool], allowOnce);
+
+    const outcome = await runtime.call({ callId: 'c1', name: 'example_a' }, { signal: never });
+
+    expect(outcome.status).toBe('cancelled');
+    expect(outcome.result).toMatchObject(result);
+  });
+
   it('放行落定后复核不成立：改判取消，工具不执行', async () => {
     const probe = probeTool('example_a');
     const { runtime, asked } = await runtimeOf([probe.tool], allowOnce);

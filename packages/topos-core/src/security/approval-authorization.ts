@@ -61,6 +61,7 @@ async function auditBefore(
   context: ApprovalContext,
   policy: PreparedApprovalPolicy | undefined,
   violation: BoundaryViolation | undefined,
+  action: string | undefined,
 ): Promise<AuditedContext> {
   const audit = runtime.options.policy?.audit;
   if (
@@ -71,7 +72,12 @@ async function auditBefore(
     return { ok: true, context };
   }
   try {
-    const auditId = await audit.requested({ context, policy, violation });
+    const auditId = await audit.requested({
+      context,
+      policy,
+      violation,
+      ...(action === undefined ? {} : { action }),
+    });
     return { ok: true, context: { ...context, auditId } };
   } catch (error) {
     audit.failed?.('before', error);
@@ -242,6 +248,9 @@ function requestOf(
     violation,
     callId: subject.callId,
     toolName: subject.toolName,
+    ...(subject.toolTitle === undefined ? {} : { toolTitle: subject.toolTitle }),
+    ...(subject.action === undefined ? {} : { action: subject.action }),
+    ...(subject.userOnce === true ? { userOnce: true } : {}),
     ...(policy === undefined
       ? {}
       : {
@@ -412,7 +421,13 @@ async function finishAuthorization(
   const { subject: frozenSubject, violation, policy } = prepared;
   let context = prepared.context;
   const effectiveViolation = effectiveViolationOf(frozenSubject, violation, policy);
-  const audited = await auditBefore(runtime, context, policy, effectiveViolation);
+  const audited = await auditBefore(
+    runtime,
+    context,
+    policy,
+    effectiveViolation,
+    frozenSubject.action,
+  );
   if (!audited.ok) {
     return audited.outcome;
   }

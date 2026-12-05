@@ -261,7 +261,8 @@ export function claudeBlockEvent(
  * `user` 消息里的工具结果逐个定形为工具结束；一个都没有就交回 `undefined`。
  *
  * `interrupted(callId)` 为真的失败结果按取消定形、不带输出：这一轮已被用户停止时，程序会给还没
- * 结束的调用合成一份失败结果，那段文字说的不是实际发生的事。调用方只对桥接工具这样判。
+ * 结束的调用合成一份失败结果，那段文字说的不是实际发生的事；端口按取消结算的调用，程序只看得到
+ * 错误标记。调用方只对桥接工具这样判。
  */
 export function claudeUserEvents(
   raw: Record<string, unknown>,

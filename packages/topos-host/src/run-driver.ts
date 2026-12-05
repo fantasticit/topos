@@ -170,6 +170,12 @@ function permissionSlotOf(
  *
  * **两条路共用同一个判据，是刻意的**：这一档不是"派生运行专用"，任何一件要问用户的工具
  * 在无人值守下都是同一个死法，逐个包去打补丁只会漏掉下一个。
+ *
+ * ## 撤回：发起方不再等时收卡
+ *
+ * `context.signal` 中止（发起方超时、运行中止、调用方自己撤回）时，把还停着的槽按取消兑现
+ * 并广播最新的待答名单，与权限应答通道的收卡同一写法（`permission-responder.ts`）。
+ * 已经答过的槽不在了，兑现是空操作。时限由发起方定，这里不设任何时限。
  */
 function askResponderOf(
   host: ToposHost,
@@ -179,12 +185,26 @@ function askResponderOf(
   if (submit.preapproval !== undefined) {
     return async () => ({ outcome: 'unavailable' });
   }
-  return async (request) => {
+  return async (request, context) => {
     const id = randomUUID();
     const frame = journal.request(id, request);
     host.emitFrame(submit.sessionId, frame);
     host.emitStatus(submit.sessionId, 'needs-input');
-    return host.requests.parkInput(submit.sessionId, id, request);
+    const answer = host.requests.parkInput(submit.sessionId, id, request);
+    const withdraw = (): void => {
+      host.answerRequest(submit.sessionId, id, { type: 'input', outcome: 'cancelled' });
+    };
+    if (context.signal?.aborted === true) {
+      withdraw();
+    } else {
+      context.signal?.addEventListener('abort', withdraw, { once: true });
+    }
+    try {
+      return await answer;
+    } finally {
+      // 作答或收场后摘掉：发起方的信号可能比这张卡活得久，监听不能随提问次数累积。
+      context.signal?.removeEventListener('abort', withdraw);
+    }
   };
 }
 

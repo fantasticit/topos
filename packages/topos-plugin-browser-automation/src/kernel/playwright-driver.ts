@@ -23,8 +23,10 @@ import {
   type DriverLocator,
   type DriverPage,
   type FieldFacts,
+  type SubmitFacts,
 } from './driver.js';
 import { browserLaunchArgs } from './launch-args.js';
+import { inspectInPage, type InspectMode } from './page-inspect.js';
 import { waitForProfileExit } from './process-exit.js';
 import { createTargetClaims } from './target-claims.js';
 
@@ -49,7 +51,7 @@ const USER_INPUT_THROTTLE_MS = 1_000;
 /**
  * 在每份文档里执行（初始化脚本）：可信的键盘按下、指针按下、滚轮发生时告诉宿主，只报
  * 「发生过」，不读也不传任何输入内容；同一份文档每秒至多报一次。不改动页面，不做任何隐藏
- * 自动化特征的处理。依据见 `research/spike-playwright.md` 第 9 节。
+ * 自动化特征的处理。依据见 `research/spike-playwright.md` 第 10 节。
  */
 function watchUserInput(input: { binding: string; throttleMs: number }) {
   let last = -Infinity;
@@ -80,21 +82,12 @@ async function guarded<T>(work: Promise<T>): Promise<T> {
   }
 }
 
-/** 在页面里执行：收集判定敏感字段要用的事实。 */
-function collectFacts(element: Element): FieldFacts {
-  const attr = (name: string) => element.getAttribute(name) ?? '';
-  const labels = [...((element as HTMLInputElement).labels ?? [])].map(
-    (label) => label.textContent ?? '',
-  );
-  return {
-    tag: element.tagName.toLowerCase(),
-    type: attr('type'),
-    autocomplete: attr('autocomplete'),
-    name: attr('name'),
-    id: element.id,
-    placeholder: attr('placeholder'),
-    label: [...labels, attr('aria-label')].join(' ').trim(),
-  };
+/** 按模式在元素所在的页面里收集事实（见 `page-inspect.ts`）。 */
+async function inspect(locator: Locator, mode: 'field', timeout: number): Promise<FieldFacts>;
+async function inspect(locator: Locator, mode: 'submit', timeout: number): Promise<SubmitFacts>;
+async function inspect(locator: Locator, mode: 'document', timeout: number): Promise<FieldFacts[]>;
+async function inspect(locator: Locator, mode: InspectMode, timeout: number) {
+  return guarded(locator.evaluate(inspectInPage, mode, { timeout }));
 }
 
 function wrapLocator(locator: Locator): DriverLocator {
@@ -107,8 +100,10 @@ function wrapLocator(locator: Locator): DriverLocator {
     },
     hover: (timeout) => guarded(locator.hover({ timeout })),
     scrollIntoView: (timeout) => guarded(locator.scrollIntoViewIfNeeded({ timeout })),
+    setFiles: (files, timeout) => guarded(locator.setInputFiles([...files], { timeout })),
     isVisible: () => locator.isVisible(),
-    facts: (timeout) => guarded(locator.evaluate(collectFacts, undefined, { timeout })),
+    facts: (timeout) => inspect(locator, 'field', timeout),
+    submitFacts: (timeout) => inspect(locator, 'submit', timeout),
     frameUrl: async (timeout) => {
       const element = await guarded(locator.elementHandle({ timeout }));
       try {
@@ -139,7 +134,14 @@ function wrapPage(page: Page, id: string, openerId: string | undefined): DriverP
     ariaSnapshot: () => page.ariaSnapshot({ mode: 'ai' }),
     locator: (rawRef) => wrapLocator(page.getByRef(rawRef)),
     visibleText: () => guarded(page.locator('body').innerText({ timeout: TEXT_TIMEOUT_MS })),
+    fieldFacts: async (timeout) => {
+      const perFrame = await Promise.all(
+        page.frames().map((frame) => inspect(frame.locator(':root'), 'document', timeout)),
+      );
+      return perFrame.flat();
+    },
     scrollBy: (deltaY) => page.evaluate((dy) => window.scrollBy(0, dy), deltaY),
+    bringToFront: () => page.bringToFront(),
     close: () => page.close(),
     onMainFrameNavigated: (listener) => {
       page.on('framenavigated', (frame) => {
