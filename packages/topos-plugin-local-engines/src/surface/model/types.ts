@@ -60,6 +60,14 @@ export interface LocalEnginesPort {
   openGuide?(url: string): Promise<void>;
   /** 本插件的任务一变就回调（订本插件的任务变化主题）。 */
   watch?(changed: () => void): () => void;
+  /** 这款引擎上一轮撞了账号用量上限的登记；没有或读不到即 `undefined`（读不到不冒充上限）。 */
+  usageLimit?(engineId: string): Promise<UsageLimit | undefined>;
+}
+
+/** 用量上限登记（切片 C4-1）：时刻均为毫秒。 */
+export interface UsageLimit {
+  readonly recordedAt: number;
+  readonly resetsAt?: number;
 }
 
 export type EngineProgram = Pick<ExternalProfile, 'id' | 'provider' | 'command'>;
