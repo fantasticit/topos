@@ -184,6 +184,26 @@ export class CodexQuota implements CodexAccountObserver {
     }
   }
 
+  /**
+   * 用量上限的恢复时刻：所有已耗尽窗口（用量 ≥ 100%）里最晚的重置时刻（毫秒）。不能只看周窗口——
+   * 5 小时窗口用尽而周额度有余时，那会说成几天后恢复。
+   */
+  public exhaustedResetsAt(): number | undefined {
+    const resets = [...(this.limits?.windows.values() ?? [])]
+      .filter((window) => window.usedPercent >= 100 && window.resetsAt !== undefined)
+      .map((window) => window.resetsAt! * 1000);
+    return resets.length === 0 ? undefined : Math.max(...resets);
+  }
+
+  /** 读数晚于 `since`、来自活着的宿主、且没有任何窗口耗尽。 */
+  public recoveredSince(since: number): boolean {
+    const limits = this.limits;
+    if (limits === undefined || this.failed || this.detached || limits.capturedAt <= since) {
+      return false;
+    }
+    return [...limits.windows.values()].every((window) => window.usedPercent < 100);
+  }
+
   /** 平台来问（菜单打开、摘要出现、回合结算后）：到期才读，否则给当前判定。 */
   public async snapshot(): Promise<PluginSourceQuotaSnapshot> {
     const now = this.options.now();

@@ -128,6 +128,49 @@ describe('快照换算', () => {
     });
   });
 
+  it('用量上限恢复时刻取所有已耗尽窗口里最晚的那个；没有耗尽窗口即缺席', async () => {
+    const fiveHourReset = RESETS_AT_S - 3600;
+    const exhaustedShort = quotaWith(
+      reader(
+        subscribed({
+          primary: window(100, 300, fiveHourReset),
+          secondary: window(40, WEEK, RESETS_AT_S),
+        }),
+      ),
+    ).quota;
+    await exhaustedShort.snapshot();
+    expect(exhaustedShort.exhaustedResetsAt()).toBe(fiveHourReset * 1000);
+    const both = quotaWith(
+      reader(
+        subscribed({
+          primary: window(100, 300, fiveHourReset),
+          secondary: window(100, WEEK, RESETS_AT_S),
+        }),
+      ),
+    ).quota;
+    await both.snapshot();
+    expect(both.exhaustedResetsAt()).toBe(RESETS_AT);
+    const none = quotaWith(reader(subscribed({ primary: window(40, WEEK, RESETS_AT_S) }))).quota;
+    await none.snapshot();
+    expect(none.exhaustedResetsAt()).toBeUndefined();
+  });
+
+  it('恢复判定：读数晚于登记且没有窗口耗尽才算恢复', async () => {
+    const time = clock();
+    const { quota } = quotaWith(
+      reader(
+        subscribed({ primary: window(100, 300, 1), secondary: window(40, WEEK, RESETS_AT_S) }),
+        subscribed({ primary: window(10, 300, 1), secondary: window(40, WEEK, RESETS_AT_S) }),
+      ),
+      time,
+    );
+    await quota.snapshot();
+    expect(quota.recoveredSince(T0 - 1)).toBe(false);
+    time.advance(CODEX_QUOTA_MIN_INTERVAL_MS);
+    await quota.snapshot();
+    expect([quota.recoveredSince(T0), quota.recoveredSince(time.now())]).toEqual([true, false]);
+  });
+
   it('不预设 primary 是哪个窗口：周窗口在 secondary 时取 secondary', async () => {
     const { quota } = quotaWith(
       reader(subscribed({ primary: window(90, 300, 1), secondary: window(30, WEEK, RESETS_AT_S) })),

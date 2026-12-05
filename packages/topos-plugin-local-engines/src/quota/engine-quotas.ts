@@ -13,6 +13,7 @@ import { ClaudeQuota, type ClaudeQueryObserver } from './claude-quota.js';
 import { probeClaudeUsage } from './claude-usage-probe.js';
 import { CodexQuota, readCodexQuota } from './codex-quota.js';
 import { probeCodexQuota } from './codex-quota-probe.js';
+import type { UsageLimitQuotas } from './usage-limits.js';
 
 /** 常驻宿主上的读取口（`CodexHosts.onReadyHost`）。 */
 export interface HostedCodexReads {
@@ -28,6 +29,8 @@ export interface ExternalEngineQuotas {
   readonly codexAccount: CodexAccountObserver;
   /** 该引擎各来源的快照；没有声明额度的引擎为空。 */
   read(engineId: string): Promise<readonly PluginSourceQuotaSnapshot[]>;
+  /** 用量上限登记要的两项（`usage-limits.ts`）：只有能读出各窗口用量的 Codex 给。 */
+  readonly usageLimitQuotas: UsageLimitQuotas;
 }
 
 export function createExternalEngineQuotas(options: {
@@ -72,6 +75,12 @@ export function createExternalEngineQuotas(options: {
         return [await claude.snapshot()];
       }
       return engineId === codexEngine.id ? [await codex.snapshot()] : [];
+    },
+    usageLimitQuotas: {
+      exhaustedResetsAt: (engineId: string) =>
+        engineId === codexEngine.id ? codex.exhaustedResetsAt() : undefined,
+      recoveredSince: (engineId: string, since: number) =>
+        engineId === codexEngine.id && codex.recoveredSince(since),
     },
   });
 }

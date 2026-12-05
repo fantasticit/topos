@@ -10,6 +10,7 @@ import { cancelBeforeStart, settlePending } from './task-lifecycle.js';
 import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
 import { createTaskObservation } from './task-observation.js';
 import { recordExternalSuccess } from './config.js';
+import { engineOfProvider } from './engine/engines.js';
 import { invalidateNativeContinuity } from './native-continuity.js';
 import type { WorkItem } from '@topos/plugin-work';
 
@@ -234,11 +235,29 @@ async function finishWithNotification(
   }
 }
 
+/** 用量上限登记：本轮成功即清除，因用量上限失败即记下（召唤与引擎会话同一本机账号）。 */
+function recordUsageLimit(
+  options: ExternalManagerOptions,
+  task: ExternalTask,
+  result: ProviderResult,
+) {
+  const engine = engineOfProvider(task.profile.provider);
+  if (options.usageLimits === undefined || engine === undefined) {
+    return;
+  }
+  if (result.status === 'completed') {
+    options.usageLimits.succeeded(engine.id);
+  } else if (result.status === 'failed' && result.cause === 'usage-limit') {
+    options.usageLimits.record(engine.id, result.resetsAt);
+  }
+}
+
 async function recordAvailability(
   options: ExternalManagerOptions,
   task: ExternalTask,
   result: ProviderResult,
 ) {
+  recordUsageLimit(options, task, result);
   if (result.status !== 'completed') {
     return;
   }
