@@ -78,3 +78,10 @@ Tauri debug 壳由本工作区构建，基础提交 c66613fcf；前端由本工�
 - [暗色辅助配置](assets/live-auxiliary-dark-6ffc7d87e.png)
 - [历史建议 placeholder](assets/live-recommendation-dark-6ffc7d87e.png)
 - [Tab 后的草稿](assets/live-tab-draft-dark-6ffc7d87e.png)
+
+## 合并主干后的兼容验证（2026-12-05）
+
+- 合并主干 `468740c07`，仅 `AppComposer.tsx` 的首段导入冲突；保留主干 `ComposerSurface` / `ComposerToolbar` 和本 PR `usePromptRecommendation`，合并提交为 `753acc935`。现有有效截图构建仍为祖先，未改写证据 SHA。
+- 共享输入器、推荐、插件输入生命周期 3 文件 8 条用例通过；应用类型检查和 UI 构建通过。
+- 首轮受影响验证在退出引导后的任务导航用例失败。独立主干检出 `468740c07` 单跑同一文件，复现相同失败（2 条中 1 条失败），排除为本次导入冲突引入的回归。
+- 根因是测试假宿主没有发送会话就绪回包，而主干首次切换到任务时会等待该回包。用例改为先等待实际订阅，再发送带 `pending: []` 的状态；原有页面、模型入口及订阅断言保留，未改产品代码或放宽超时。修正后 2 条全通过。
