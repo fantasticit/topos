@@ -203,11 +203,7 @@ function assertProtocolCoversDeclares(
     );
   }
   const icons = BRAND_ICONS_MIN_PROTOCOL;
-  if (
-    declares.brandIcons !== undefined &&
-    (protocol.major < icons.major ||
-      (protocol.major === icons.major && protocol.minor < icons.minor))
-  ) {
+  if (declares.brandIcons !== undefined && below(protocol, icons)) {
     fail(
       `toposPlugin.declares.brandIcons 需要 toposPlugin.protocol 至少为 ${String(icons.major)}.${String(icons.minor)}。`,
     );
