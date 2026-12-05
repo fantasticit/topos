@@ -13,7 +13,7 @@ import type { SessionEnginePermission } from '@topos/plugin-contract';
 import {
   readEnginePermission,
   writeEnginePermission,
-} from '@/features/conversation/data/engine-permission-memory.js';
+} from '@/features/conversation/application/engine-permission-memory.js';
 import { effectiveEnginePermission } from '@/features/conversation/model/composer/engine-permission.js';
 import {
   ComposerAddressContext,
