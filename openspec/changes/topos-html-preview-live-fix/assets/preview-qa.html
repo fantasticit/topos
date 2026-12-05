@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><title>HTML 预览真实组件验收</title><body style="margin:0"><div id="root"></div><script type="module">
+import RefreshRuntime from '/@react-refresh';
+RefreshRuntime.injectIntoGlobalHook(window);
+window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>type=>type;window.__vite_plugin_react_preamble_installed__=true;
+await import('/@vite/client');
+</script><script type="module">
+import React from '/node_modules/.vite/deps/react.js';
+import ReactDOM from '/node_modules/.vite/deps/react-dom_client.js';
+import {ConfigProvider} from '/node_modules/.vite/deps/antd.js';
+import {TranscriptPane} from '/src/features/conversation/ui/transcript/AppTranscript.tsx';
+import {antdTheme} from '/src/shared/theme/antd-theme.ts';
+import '/src/shared/theme/tokens.css';
+import '/src/shared/theme/antd-button.css';
+import '/src/shared/ui/markdown.css';
+const h=React.createElement;
+const html='<!doctype html><html><body><h1>Preview report</h1><p>Normal document margins</p><script>parent.postMessage({type:"qa-loaded"},"*")<'+ '/script></body></html>';
+const read=async id=>({mediaType:'text/html',bytes:btoa(id==='old'?html.replace('Normal document margins','Previous revision'):html)});
+window.previewQa={reports:[],loads:0,updates:0};
+window.addEventListener('message',e=>{if(e.data?.type==='topos.html-preview.layout.v1')window.previewQa.reports.push(e.data.width);if(e.data?.type==='qa-loaded')window.previewQa.loads++});
+function Qa(){
+const [scheme,setScheme]=React.useState('light');const [n,setN]=React.useState(0);const [narrow,setNarrow]=React.useState(false);
+window.streamPreview=()=>setN(v=>v+1);window.previewQa.updates=n;
+document.documentElement.dataset.scheme=scheme;
+const rows=[{id:'u',kind:'text',role:'user',text:'请生成 HTML 报告。',seq:1,frozen:true},{id:'a',kind:'text',role:'assistant',text:'报告已更新。'+ '持续输出内容。'.repeat(n),seq:2,frozen:false},{id:'f',kind:'file',fileId:'current',name:'report.html',mediaType:'text/html',bytes:51800,supersedes:'old',seq:3,frozen:true}];
+return h(ConfigProvider,{theme:antdTheme(scheme)},h('main',{style:{height:'100vh',background:'hsl(var(--background))',color:'hsl(var(--foreground))'}},h('nav',{style:{padding:'40px 20px 12px',display:'flex',gap:12}},h('button',{onClick:()=>setScheme(s=>s==='light'?'dark':'light')},'切换主题'),h('button',{onClick:()=>setNarrow(v=>!v)},'切换窄窗'),h('button',{onClick:()=>{let tick=0;const next=()=>{window.streamPreview();if(++tick<60)requestAnimationFrame(next)};requestAnimationFrame(next)}},'连续输出 60 帧')),h('div',{style:{width:narrow?'520px':'100%',maxWidth:'100%',height:'calc(100% - 85px)',margin:'auto'}},h(TranscriptPane,{transcript:{rows,lastSeq:3+n,seen:new Set()},session:{sessionId:'qa',workspaceId:'qa',phase:'running',pendingRequests:[]},onRetrieve:read}))));}
+ReactDOM.createRoot(document.getElementById('root')).render(h(Qa));
+</script></body></html>

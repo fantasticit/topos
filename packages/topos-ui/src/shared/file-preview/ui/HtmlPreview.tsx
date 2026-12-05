@@ -25,7 +25,7 @@ function previewContent(content: string): string {
   );
   const style =
     '<style data-topos-preview="true">' +
-    'html,body{width:max-content;min-width:100%;min-height:100%;overflow:visible;}' +
+    'html,body{min-height:100%;overflow:visible;}' +
     'canvas{display:block;max-width:100%;}' +
     'html,body,*{scrollbar-width:none!important;scrollbar-gutter:auto!important;}' +
     ':is(#topos-preview-scrollbar-guard,*)::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;}' +
