@@ -31,6 +31,14 @@ const kernel: BrowserKernel = browserKernels.acquire(userId, () =>
 
 所有方法的第一个参数都是 `sessionId`。同一个 `sessionId` 的调用串行排队，不同 `sessionId` 互不阻塞。
 
+**取消**：`open`、`navigate`、`list`、`closeTab`、`snapshot`、`act`、`read`、`wait` 都可以在末位再带一个
+`signal?: AbortSignal`（下面的签名里省略）。信号中止时这次调用立刻以 `BROWSER_CANCELLED` 失败：
+
+- 还没轮到的调用不必等前面的调用，轮到时也不执行。
+- 已经在进行的调用不再做后续步骤（动作还没发到页面的不发，不再取后置快照，`wait` 不再探测）；已经交给浏览器的
+  那一步撤不回来，它落地或到自己的时限（导航 30 秒、按编号的动作 5 秒）之前，本会话的下一次调用排在它后面。
+- `open` 途中被取消不留下标签页。取消不影响内核与其余标签页之后的使用。
+
 ```ts
 interface BrowserKernel {
   isRunning(): boolean;
@@ -207,6 +215,7 @@ isPrintableKey(key: string): boolean;
 | `BROWSER_ACTION_TIMEOUT`    | 动作在时限内没完成：元素不在、被遮挡或不可操作       | 重新取快照                 |
 | `BROWSER_ACTION_FAILED`     | 动作、快照或读取出错（非超时），含浏览器中途退出     | 如实告知                   |
 | `BROWSER_WAIT_TIMEOUT`      | 等待的条件在时限内没有满足                           | 如实告知                   |
+| `BROWSER_CANCELLED`         | 调用方的取消信号已中止：没有执行，或在中途放弃       | 以失败结果返回，只带码     |
 
 浏览器侦测与设置沿用搬入代码里的四个普通 `Error` 文本码：`BROWSER_SETTINGS_INVALID`、`BROWSER_SETTINGS_CONFLICT`、
 `BROWSER_LOCK_UNAVAILABLE`、`BROWSER_EXECUTABLE_INVALID`。
@@ -227,6 +236,18 @@ isPrintableKey(key: string): boolean;
 - 关闭：正常关闭 → 按 `--user-data-dir` 匹配进程轮询到零 → 超过 8 秒宽限期才强杀。不先发终止信号。
 - 宿主进程退出：调试管道随宿主关闭，浏览器自己退出，不留孤儿（探针 `p8-host-death.mjs` 的结论；本包没有为此另写自动化用例）。
 - 浏览器自己退出（用户关掉、崩溃）后登记清空，下一次 `open` 重新启动。
+- 空闲回收（`idle-recycle.ts`，时限常量 `IDLE_RECYCLE_MS`，10 分钟）：
+  - 判据：没有在途的调用，且距最后一次调用结束满时限。按会话的各方法与 `show` 都算调用；在途指已经轮到、
+    真正在跑的那一段（取消之后还没收场的遗留工作也算）。有调用在途时不挂定时器，最后一个结束时重新起算。
+  - 到点时先看页面上最近一次用户输入：距今不满时限就推迟到「那次输入 + 时限」再判。用户输入是任何页面（含内嵌
+    框架）上可信的键盘按下、指针按下、滚轮，驱动层经初始化脚本加暴露的回调报给内核，只报「发生过」、不带内容，
+    每份文档每秒至多一次；内核按收到的时刻记。指针移动不算（没人操作时浏览器也会补发）。驱动库自己的动作同样
+    产生可信事件，但都早于调用结束，而到点时离调用结束已满时限，所以不起作用。依据见 `spike-playwright.md` 第 9 节。
+  - 到点时有无归属的页面（没有来源、或来源不归任何会话的页面，含 `show` 开出的那一个）就不回收，顺延一个时限再查。
+  - 回收走与 `close` 相同的正常关闭（等进程退出，宽限期逻辑不变），但不是终态：登记清空，旧标签页此后报
+    `BROWSER_TAB_NOT_FOUND`，下一次 `open` 或 `show` 等被回收的那一份退完再重新启动。
+  - 浏览器没在运行时不挂定时器；`close` 撤掉定时器。时钟与定时器经 `BrowserKernelOptions.timers` 注入（`now`、
+    `set`、`clear`，同一个时间尺度），缺省是不拖住宿主退出的真实定时器。
 
 ## 9. 浏览器侦测
 
@@ -238,8 +259,8 @@ isPrintableKey(key: string): boolean;
 
 ## 10. 本期没有做的
 
-- 空闲回收（10 分钟无调用关闭浏览器）。
-- 取消：方法不接受 `AbortSignal`，一次 `wait` 最长占用会话队列 30 秒。
+- 按会话回收闲置的标签页：只有整个浏览器的空闲回收（第 8 节），别的会话还在用时，闲置会话的标签页留着。
+- 撤回已经交给浏览器的那一步：取消只让调用方立刻结算，在途的导航或动作仍跑到落地或超时（见第 2 节）。
 - 等导航（`wait` 只支持文字与元素）。
 - 截图、坐标点击、上传、下载、对话框、拖拽。
 - 接管时把窗口带到前台。

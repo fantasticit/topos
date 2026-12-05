@@ -141,6 +141,7 @@ export class FakeBrowser implements DriverBrowser {
   private serial = 0;
   private readonly pageListeners: ((page: DriverPage) => void)[] = [];
   private readonly closedListeners: (() => void)[] = [];
+  private readonly userInputListeners: (() => void)[] = [];
 
   async openPage() {
     const page = new FakePage(`target-${++this.serial}`);
@@ -153,6 +154,9 @@ export class FakeBrowser implements DriverBrowser {
   onClosed(listener: () => void) {
     this.closedListeners.push(listener);
   }
+  onUserInput(listener: () => void) {
+    this.userInputListeners.push(listener);
+  }
   async product() {
     return 'Chrome/1.2.3.4';
   }
@@ -162,8 +166,11 @@ export class FakeBrowser implements DriverBrowser {
     }
     this.showCalls += 1;
   }
+  /** 设了之后关闭会停在这里，直到测试放行（模拟进程还没退完）。 */
+  closeGate: Promise<void> | undefined;
   async close() {
     this.closeCalls += 1;
+    await this.closeGate;
   }
 
   /** 不是内核开的页面出现了（点链接开的新标签页，或用户自己开的）。 */
@@ -174,6 +181,12 @@ export class FakeBrowser implements DriverBrowser {
       listener(page);
     }
     return page;
+  }
+  /** 某个页面上有人按了键、按了指针或滚了滚轮。 */
+  emitUserInput() {
+    for (const listener of this.userInputListeners) {
+      listener();
+    }
   }
   /** 浏览器不经内核自己退出了。 */
   die() {
@@ -210,6 +223,45 @@ export function fakeLauncher() {
     },
   };
   return state;
+}
+
+/** 由测试推进的时钟：实现内核的定时接口，`advance` 按到期先后触发，不依赖真实时间。 */
+export function manualTimers() {
+  let now = 0;
+  let serial = 0;
+  const pending = new Map<number, { readonly at: number; readonly run: () => void }>();
+  return {
+    now(): number {
+      return now;
+    },
+    set(run: () => void, ms: number): unknown {
+      serial += 1;
+      pending.set(serial, { at: now + ms, run });
+      return serial;
+    },
+    clear(handle: unknown): void {
+      pending.delete(handle as number);
+    },
+    /** 还没到期也没被取消的定时器个数。 */
+    get armed(): number {
+      return pending.size;
+    },
+    advance(ms: number): void {
+      const until = now + ms;
+      for (;;) {
+        const due = [...pending.entries()]
+          .filter(([, timer]) => timer.at <= until)
+          .sort(([, a], [, b]) => a.at - b.at)[0];
+        if (due === undefined) {
+          break;
+        }
+        pending.delete(due[0]);
+        now = due[1].at;
+        due[1].run();
+      }
+      now = until;
+    },
+  };
 }
 
 /** 可由测试手动放行的闸。 */

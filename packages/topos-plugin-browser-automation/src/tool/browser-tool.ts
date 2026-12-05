@@ -144,7 +144,7 @@ async function execute(
     return unavailableFailure(access.unavailable);
   }
   const { sessionId, sites } = deps;
-  const performing = { kernel: access.kernel, sites, sessionId };
+  const performing = { kernel: access.kernel, sites, sessionId, signal: context.signal };
   // 平台放行的是哪个站点，这次执行就只许碰哪个站点；没有审批闸门时按入参算出的那个。
   const granted = originOfMatcher(context.callApproval) ?? planned.origin;
   return sites.withGrant(sessionId, granted, async () => {

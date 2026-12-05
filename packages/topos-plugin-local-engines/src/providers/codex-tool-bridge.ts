@@ -99,6 +99,20 @@ function deny(response: ServerResponse, status: number): void {
   response.writeHead(status, { 'content-length': '0' }).end();
 }
 
+/**
+ * 这次调用是否属于该登记当前在跑的那一轮：线程号对得上，轮次就是该线程当前的轮次。
+ * 线程号对不上、不是当前轮次、该线程没有在跑的轮次，都是迟到或串线的调用。
+ */
+function isForActiveTurn(entry: Entry, meta: Record<string, unknown>): boolean {
+  const turnId = record(meta['x-codex-turn-metadata']).turn_id;
+  return (
+    entry.threadId !== undefined &&
+    meta.threadId === entry.threadId &&
+    typeof turnId === 'string' &&
+    turnId === entry.activeTurn?.()
+  );
+}
+
 /** 读完请求体；超过上限的只数不存，读完交回 `undefined`（应答要等对方发完才送得到）。 */
 function bodyOf(request: IncomingMessage): Promise<string | undefined> {
   return new Promise((resolve) => {
@@ -346,16 +360,9 @@ export class CodexToolBridge {
     response: ServerResponse,
   ): Promise<McpAnswer> {
     const meta = record(params._meta);
-    const turnId = record(meta['x-codex-turn-metadata']).turn_id;
     const port = entry.port;
-    // 线程号对不上、不是该线程当前轮次（含没有在跑的轮次）：迟到或串线的调用，不执行。
-    if (
-      port === undefined ||
-      entry.threadId === undefined ||
-      meta.threadId !== entry.threadId ||
-      typeof turnId !== 'string' ||
-      turnId !== entry.activeTurn?.()
-    ) {
+    // 这一轮没有端口，或是迟到、串线的调用：不执行。
+    if (port === undefined || !isForActiveTurn(entry, meta)) {
       return { error: JSON_RPC_ERRORS.invalidRequest };
     }
     const callId = meta.callId;

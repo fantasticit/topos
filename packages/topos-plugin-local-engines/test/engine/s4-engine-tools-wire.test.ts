@@ -59,8 +59,15 @@ async function rig(options: { sessionInputs: boolean }) {
   const access = fakeToolAccess(DESCRIPTORS);
   const entry = fakeToolsEntry(access);
   const owned = new Set<string>();
+  /** 平台收回认领之后会话由平台占着，插件接管不回来。 */
+  let revoked = false;
   const control: PluginSessionControl = {
-    adopt: (session) => void owned.add(session.sessionId),
+    adopt: (session) => {
+      if (revoked) {
+        throw new Error('会话已被平台占用');
+      }
+      owned.add(session.sessionId);
+    },
     owns: (session) => owned.has(session.sessionId),
     setPhase: () => undefined,
     // 首句的引擎授权卡：本用例一律同意。
@@ -157,7 +164,12 @@ async function rig(options: { sessionInputs: boolean }) {
       return manager.repository.get(task.id, SESSION.sessionId, SESSION.workspaceId);
     };
   };
-  return { access, entry, observed, say };
+  /** 平台在这一轮途中收回认领（例如用户在别处接管了会话）。 */
+  const revoke = () => {
+    revoked = true;
+    owned.delete(SESSION.sessionId);
+  };
+  return { access, entry, observed, say, control, revoke, toolsFor: wired.toolsFor };
 }
 
 describe('会话工具端口从认领贯穿到平台', () => {
@@ -198,6 +210,33 @@ describe('会话工具端口从认领贯穿到平台', () => {
     await vi.waitFor(() => expect(access.calls).toHaveLength(2));
     access.calls[1]!.settle('rejected');
     await second();
+    expect(entry.requests.map((request) => request.options.unattended)).toEqual([false, true]);
+  });
+
+  it('这一轮交还平台之后不留着它的值守记录：之后不经认领再取端口，按无人值守', async () => {
+    const { access, entry, say, control, toolsFor } = await rig({ sessionInputs: true });
+    const settled = await say('i1', false);
+    await vi.waitFor(() => expect(access.calls).toHaveLength(1));
+    access.calls[0]!.settle('ok');
+    const task = await settled();
+    await vi.waitFor(() => expect(control.owns(SESSION)).toBe(false));
+
+    // 没有新的认领（例如续跑）：上一轮「有人值守」的那一格不该还在。
+    toolsFor!(task, 'later-turn');
+    expect(entry.requests.map((request) => request.options.unattended)).toEqual([false, true]);
+  });
+
+  it('平台在这一轮途中收回了认领：这一轮收场时同样不留着它的值守记录', async () => {
+    const { access, entry, say, control, revoke, toolsFor } = await rig({ sessionInputs: true });
+    const settled = await say('i1', false);
+    await vi.waitFor(() => expect(access.calls).toHaveLength(1));
+    revoke();
+    access.calls[0]!.settle('ok');
+    const task = await settled();
+    expect(task.status).toBe('completed');
+    expect(control.owns(SESSION)).toBe(false);
+
+    toolsFor!(task, 'later-turn');
     expect(entry.requests.map((request) => request.options.unattended)).toEqual([false, true]);
   });
 

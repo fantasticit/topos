@@ -3,11 +3,15 @@
  *
  * - 启动与关闭见 `browser-lifecycle.ts`。
  * - 同一会话的调用串行排队，不同会话互不阻塞。
+ * - 带取消信号的调用在信号中止时立刻以 `BROWSER_CANCELLED` 结算（见 `serial-queue.ts`）。
+ * - 没有在途调用、页面上也没有用户输入满 `IDLE_RECYCLE_MS` 就关掉浏览器，下一次调用重新启动
+ *   （见 `idle-recycle.ts`）。
  * - 内核不做授权判断，只在导航前与交出内容前问站点闸门（见 `types.ts` 的 `OriginGate`）。
  */
 import { createBrowserLifecycle } from './browser-lifecycle.js';
 import type { DriverPage } from './driver.js';
-import { BrowserKernelError, detailOf } from './errors.js';
+import { BrowserKernelError, detailOf, throwIfCancelled } from './errors.js';
+import { createIdleRecycle, IDLE_RECYCLE_MS, SYSTEM_TIMERS } from './idle-recycle.js';
 import {
   actOnTab,
   admitNavigation,
@@ -21,7 +25,7 @@ import {
 import { createRefClock } from './refs.js';
 import { createSerialQueue } from './serial-queue.js';
 import { createTabRegistry, type Tab } from './tab-registry.js';
-import type { BrowserKernel, BrowserKernelOptions, TabResult } from './types.js';
+import type { BrowserKernel, BrowserKernelOptions, TabResult, TabView } from './types.js';
 
 const DEFAULTS = {
   actionTimeoutMs: 5_000,
@@ -41,10 +45,19 @@ function contextOf(options: BrowserKernelOptions): OperationContext {
   };
 }
 
-export function createBrowserKernel(options: BrowserKernelOptions): BrowserKernel {
+async function tabViews(context: OperationContext, tabs: readonly Tab[]): Promise<TabView[]> {
+  const views = [];
+  for (const tab of tabs) {
+    views.push((await viewOf(context, tab)).tab);
+  }
+  return views;
+}
+
+/** 标签页登记、浏览器进程与空闲回收：三样连在一起，页面出现时分归属，浏览器不在了全部作废。 */
+function createBrowserState(options: BrowserKernelOptions) {
   const registry = createTabRegistry();
-  const queue = createSerialQueue();
-  const context = contextOf(options);
+  /** 没有归属的页面：用户自己在这个窗口里开的。有它们在就不回收浏览器。 */
+  const unowned = new Set<DriverPage>();
   const lifecycle = createBrowserLifecycle({
     launch: options.launch,
     /** 页面打开的新标签页归来源页所属的会话；找不到来源的不登记，对任何会话都不可见。 */
@@ -52,19 +65,63 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
       const opener = page.openerId === undefined ? undefined : registry.byPageId(page.openerId);
       if (opener !== undefined) {
         registry.add(opener.sessionId, page);
+        return;
       }
+      unowned.add(page);
+      page.onClosed(() => unowned.delete(page));
     },
-    onGone: () => registry.clear(),
+    onUserInput: () => idle.userInput(),
+    onGone() {
+      registry.clear();
+      unowned.clear();
+    },
   });
+  const idle = createIdleRecycle({
+    idleMs: IDLE_RECYCLE_MS,
+    timers: options.timers ?? SYSTEM_TIMERS,
+    isRunning: lifecycle.isRunning,
+    held: () => unowned.size > 0,
+    recycle: lifecycle.recycle,
+  });
+  return { registry, lifecycle, idle };
+}
+
+export function createBrowserKernel(options: BrowserKernelOptions): BrowserKernel {
+  const { registry, lifecycle, idle } = createBrowserState(options);
+  const serial = createSerialQueue();
+  const context = contextOf(options);
+  /** 排进会话队列；轮到并真正在跑的那一段记为在途，期间不做空闲回收。 */
+  const queue = {
+    run: <T>(sessionId: string, task: () => Promise<T>, signal?: AbortSignal) =>
+      serial.run(sessionId, () => idle.track(task), signal),
+  };
 
   const closePage = async (tab: Tab) => {
     registry.remove(tab);
     await tab.page.close().catch(() => undefined);
   };
 
-  const open = async (sessionId: string, url: string): Promise<TabResult> => {
+  /**
+   * `open` 途中被取消：调用方已经按取消结算，拿不到这个标签页的标识；留着它就成了没人知道的
+   * 标签页，所以先关掉再结算。
+   */
+  const closeIfCancelled = async (tab: Tab, signal: AbortSignal | undefined) => {
+    if (signal?.aborted === true) {
+      await closePage(tab);
+    }
+    throwIfCancelled(signal);
+  };
+
+  const open = async (
+    sessionId: string,
+    url: string,
+    signal: AbortSignal | undefined,
+  ): Promise<TabResult> => {
     const target = await admitNavigation(context, sessionId, undefined, url);
+    throwIfCancelled(signal);
     const browser = await lifecycle.ensure();
+    // 启动可能要好几秒，期间被取消就不再开页。
+    throwIfCancelled(signal);
     let page: DriverPage;
     try {
       page = await browser.openPage();
@@ -72,12 +129,14 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
       throw new BrowserKernelError('BROWSER_OPEN_FAILED', detailOf(error));
     }
     const tab = registry.add(sessionId, page);
+    await closeIfCancelled(tab, signal);
     try {
       await page.goto(target, context.navigationTimeoutMs);
     } catch (error) {
       await closePage(tab);
       throw new BrowserKernelError('BROWSER_NAVIGATION_FAILED', detailOf(error));
     }
+    await closeIfCancelled(tab, signal);
     return viewOf(context, tab);
   };
 
@@ -90,39 +149,52 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
     }
   };
 
-  /** 排进会话队列，轮到时才取标签页：排队期间标签页可能已被关掉。 */
-  const onTab = <T>(sessionId: string, tabId: string, run: (tab: Tab) => Promise<T>) =>
-    queue.run(sessionId, async () => run(registry.get(sessionId, tabId)));
+  /**
+   * 排进会话队列，轮到时才取标签页：排队期间标签页可能已被关掉。`run` 拿到的操作上下文
+   * 带着这一次调用的取消信号。
+   */
+  const onTab = <T>(
+    sessionId: string,
+    tabId: string,
+    signal: AbortSignal | undefined,
+    run: (tab: Tab, scoped: OperationContext) => Promise<T>,
+  ) =>
+    queue.run(
+      sessionId,
+      async () => run(registry.get(sessionId, tabId), { ...context, signal }),
+      signal,
+    );
 
   return {
     isRunning: lifecycle.isRunning,
-    show,
-    open: (sessionId, url) => queue.run(sessionId, () => open(sessionId, url)),
-    navigate: (sessionId, tabId, url) =>
-      onTab(sessionId, tabId, (tab) => navigateTab(context, tab, url)),
-    list: (sessionId) =>
-      queue.run(sessionId, async () => {
-        const views = [];
-        for (const tab of registry.ofSession(sessionId)) {
-          views.push((await viewOf(context, tab)).tab);
-        }
-        return views;
-      }),
-    closeTab: (sessionId, tabId) => onTab(sessionId, tabId, closePage),
-    snapshot: (sessionId, tabId, snapshotOptions) =>
-      onTab(sessionId, tabId, (tab) => snapshotTab(context, tab, snapshotOptions)),
-    act: (sessionId, tabId, action, actOptions) =>
-      onTab(sessionId, tabId, (tab) => actOnTab(context, tab, action, actOptions)),
-    read: (sessionId, tabId, readOptions) =>
-      onTab(sessionId, tabId, (tab) => readTab(context, tab, readOptions)),
-    wait: (sessionId, tabId, condition, waitOptions) =>
-      onTab(sessionId, tabId, (tab) => waitOnTab(context, tab, condition, waitOptions)),
+    // 交给用户也算一次使用：结束后空闲时限重新起算。
+    show: () => idle.track(show),
+    open: (sessionId, url, signal) =>
+      queue.run(sessionId, () => open(sessionId, url, signal), signal),
+    navigate: (sessionId, tabId, url, signal) =>
+      onTab(sessionId, tabId, signal, (tab, scoped) => navigateTab(scoped, tab, url)),
+    list: (sessionId, signal) =>
+      queue.run(sessionId, () => tabViews(context, registry.ofSession(sessionId)), signal),
+    closeTab: (sessionId, tabId, signal) => onTab(sessionId, tabId, signal, closePage),
+    snapshot: (sessionId, tabId, snapshotOptions, signal) =>
+      onTab(sessionId, tabId, signal, (tab, scoped) => snapshotTab(scoped, tab, snapshotOptions)),
+    act: (sessionId, tabId, action, actOptions, signal) =>
+      onTab(sessionId, tabId, signal, (tab, scoped) => actOnTab(scoped, tab, action, actOptions)),
+    read: (sessionId, tabId, readOptions, signal) =>
+      onTab(sessionId, tabId, signal, (tab, scoped) => readTab(scoped, tab, readOptions)),
+    wait: (sessionId, tabId, condition, waitOptions, signal) =>
+      onTab(sessionId, tabId, signal, (tab, scoped) =>
+        waitOnTab(scoped, tab, condition, waitOptions),
+      ),
     endSession: (sessionId) =>
       queue.run(sessionId, async () => {
         for (const tab of registry.ofSession(sessionId)) {
           await closePage(tab);
         }
       }),
-    close: lifecycle.close,
+    close() {
+      idle.dispose();
+      return lifecycle.close();
+    },
   };
 }

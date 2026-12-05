@@ -128,6 +128,27 @@ describe.skipIf(located.kind !== 'found')('真实浏览器上的工具调用', {
     expect(read.result.output).toContain('typed:0');
   });
 
+  it('等一段不会出现的文字时取消：远早于等待时限就按取消结算，随后同一标签页照常取快照', async () => {
+    const tools = await start();
+    const tabId = tabIdOf(await tools.call({ action: 'open', url: `${site.base}/` }));
+    const cancel = new AbortController();
+    const startedAt = Date.now();
+    const waiting = tools.execute(
+      { action: 'wait', tabId, text: 'text that never appears', timeoutMs: 30_000 },
+      cancel.signal,
+    );
+    // 刻意错开：让等待先在真实页面上轮询起来，再取消。
+    setTimeout(() => cancel.abort(), 500);
+    const waited = await waiting;
+    expect(waited.ok).toBe(false);
+    expect(waited.output.startsWith('BROWSER_CANCELLED:')).toBe(true);
+    expect(Date.now() - startedAt).toBeLessThan(10_000);
+
+    const snapshot = await tools.call({ action: 'snapshot', tabId });
+    expect(snapshot.status).toBe('ok');
+    expect(snapshot.result.output).toContain('heading "Home page"');
+  });
+
   it('点击跳到另一个端口上的站点后内容被拦；再次调用为新站点出卡后才给内容', async () => {
     const tools = await start();
     const tabId = tabIdOf(await tools.call({ action: 'open', url: `${site.base}/` }));

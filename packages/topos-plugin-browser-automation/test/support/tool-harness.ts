@@ -11,6 +11,7 @@ import {
   type PermissionResponder,
   type ToolCallOutcome,
   type ToolExtension,
+  type ToolResult,
 } from '@topos/core';
 import {
   makeAgentFixture,
@@ -108,11 +109,28 @@ export async function startToolHarness(options: HarnessOptions) {
     });
   };
 
+  /**
+   * 不经模型循环，直接执行一次工具：上下文取自同一份装配，取消信号由用例给，与分发层
+   * 交给工具的一样。循环被中止时不等工具收场就返回，工具自己的结局只有这样才看得到。
+   */
+  const execute = (input: unknown, signal: AbortSignal): Promise<ToolResult> => {
+    const agent = fixture.agent({
+      toolExtensions: [options.extension],
+      deploymentMode: options.sandbox ?? 'workspace-write',
+    });
+    const tool = agent.tools.find((one) => one.name === BROWSER_TOOL_NAME);
+    if (tool === undefined) {
+      throw new Error('tool not assembled');
+    }
+    return tool.execute(input, { ...agent.toolContext, signal });
+  };
+
   return {
     fixture,
     rules,
     cards,
     callAll,
+    execute,
     async call(input: unknown): Promise<ToolCallOutcome> {
       const [outcome] = await callAll([input]);
       return outcome as ToolCallOutcome;
