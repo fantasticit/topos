@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '@/app/App.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
@@ -45,12 +45,15 @@ it('退出引导后无模型的普通任务切换仍保持会话视图', async (
       return row!;
     });
     fireEvent.click(row);
+    await waitFor(() => expect(host.attached).toContain(session.sessionId));
+    act(() => {
+      host.emit({ type: 'status', sessionId: session.sessionId, phase: 'idle', pending: [] });
+    });
     await waitFor(() =>
       expect(view.container.querySelector('[data-composer-dock="bottom"]')).not.toBeNull(),
     );
     expect(view.container.querySelector('[data-onboarding]')).toBeNull();
     expect(view.container.querySelector('[data-composer-model]')).not.toBeNull();
-    expect(host.attached).toContain(session.sessionId);
   }
 });
 

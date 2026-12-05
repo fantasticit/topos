@@ -1,3 +1,4 @@
+import { DefaultSummary } from './model-pick-default.js';
 import { WaitSkeleton } from '@topos/ui/shared/ui/WaitSkeleton.js';
 import { WaitButton } from '@topos/ui/shared/ui/WaitButton.js';
 import { Alert, Select } from 'antd';
@@ -158,9 +159,13 @@ export function ModelPickStep(props: {
     .filter((group) => group.entries.length > 0);
 
   const purposeOf = (entry: CatalogCandidate) => entry.purpose ?? purposes[entry.id];
-  const visibleIds = visible.flatMap((group) => group.entries.map((entry) => entry.id));
-  const visiblePickedCount = visibleIds.filter((id) => picked.has(id)).length;
   const existingIds = new Set(props.existingModelIds);
+  const alreadyAdded = (entry: CatalogCandidate) =>
+    entry.configuredCount > 0 || existingIds.has(entry.id);
+  const visibleIds = visible.flatMap((group) =>
+    group.entries.filter((entry) => !alreadyAdded(entry)).map((entry) => entry.id),
+  );
+  const visiblePickedCount = visibleIds.filter((id) => picked.has(id)).length;
   const selected = entries.filter(
     (entry) => picked.has(entry.id) && entry.configuredCount === 0 && !existingIds.has(entry.id),
   );
@@ -289,7 +294,8 @@ export function ModelPickStep(props: {
                   <PickRow
                     key={entry.id}
                     entry={entry}
-                    checked={picked.has(entry.id)}
+                    checked={alreadyAdded(entry) || picked.has(entry.id)}
+                    disabled={props.saving || alreadyAdded(entry)}
                     purpose={purposes[entry.id]}
                     options={props.purposeOptions}
                     onToggle={(checked) => toggle([entry.id], checked)}
@@ -400,53 +406,10 @@ function ReadProblem(props: {
   );
 }
 
-function DefaultSummary(props: {
-  requiresDefault: boolean;
-  currentModelName: string | undefined;
-  selectedCount: number;
-  changing: boolean;
-  choices: readonly CatalogCandidate[];
-  defaultId: string | undefined;
-  onChange: (id: string) => void;
-  onChanging: () => void;
-}) {
-  const count = `待添加 ${props.selectedCount} 个模型`;
-  if (props.requiresDefault || props.changing) {
-    return (
-      <>
-        <span>{count}，默认对话模型</span>
-        <Select
-          size="small"
-          aria-label="默认对话模型"
-          data-model-default-select="true"
-          className={styles.defaultSelect ?? ''}
-          placeholder={props.choices.length === 0 ? '请先勾选对话模型' : '请选择'}
-          disabled={props.choices.length === 0}
-          value={props.defaultId ?? null}
-          options={props.choices.map((one) => ({
-            value: one.id,
-            label: one.displayName ?? one.id,
-          }))}
-          onChange={props.onChange}
-        />
-      </>
-    );
-  }
-  return (
-    <>
-      <span>
-        {count}，默认对话模型：{props.currentModelName}
-      </span>
-      <Button type="link" size="small" data-model-default-change="true" onClick={props.onChanging}>
-        更改
-      </Button>
-    </>
-  );
-}
-
 function PickRow(props: {
   entry: CatalogCandidate;
   checked: boolean;
+  disabled: boolean;
   purpose: EditablePurpose | undefined;
   options: readonly ModelPurposeOption[];
   onToggle: (checked: boolean) => void;
@@ -461,6 +424,7 @@ function PickRow(props: {
         aria-label={`选择 ${name}`}
         data-catalog-model={entry.id}
         checked={props.checked}
+        disabled={props.disabled}
         onChange={(event) => props.onToggle(event.target.checked)}
       />
       <div className={styles.rowName}>

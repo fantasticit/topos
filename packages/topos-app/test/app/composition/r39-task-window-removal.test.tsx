@@ -51,6 +51,7 @@ it('主窗口侧栏照常显示任务状态，对话照常打开，且不再读�
   });
   fireEvent.click(row('s1')!);
   await waitFor(() => expect(host.attached).toContain('s1'));
+  act(() => host.emit({ type: 'status', sessionId: 's1', phase: 'running', pending: [] }));
   await waitFor(() =>
     expect(
       view.container.querySelector('[data-main="transcript"]')?.getAttribute('data-session-id'),
