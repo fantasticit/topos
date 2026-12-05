@@ -5,6 +5,7 @@
  * 输入框恢复行都读这一张表，各取各的那一列（说明句与动作），不各判一次。图形只有三种且永远与
  * 状态词同时出现；可用是缺省态，不摆图形与状态词。展示态只进 `data-*`，不上屏。
  */
+import { usageLimitActive } from '../../usage-limit.js';
 import { resetMomentOf, resetTimeText } from './reset-time.js';
 import {
   AVAILABILITY_LABELS,
@@ -276,7 +277,7 @@ export function composerDisplayOf(
   now: number,
 ): EngineDisplay | undefined {
   const base = engineDisplayOf(check, login, false);
-  const limited = limit !== undefined && (limit.resetsAt === undefined || now < limit.resetsAt);
+  const limited = limit !== undefined && usageLimitActive(limit, now);
   return limited && (base === undefined || base === 'ready') ? 'usage-limit' : base;
 }
 

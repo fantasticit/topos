@@ -64,8 +64,17 @@ export function useEngineComposerPermission(
   engine: ComposerEngineFact | undefined,
 ): EngineComposerPermission | undefined {
   const [picked, setPicked] = useState<{ scope: number; level: SessionEnginePermission }>();
-  const remembered =
-    engine === undefined ? undefined : readEnginePermission(engine.owner, engine.engineId);
+  const owner = engine?.owner;
+  const engineId = engine?.engineId;
+  // 只在换引擎或换作用域时读一次本机存储，不每次渲染都读。
+  const remembered = useMemo(
+    () =>
+      owner === undefined || engineId === undefined
+        ? undefined
+        : readEnginePermission(owner, engineId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 换作用域即重读：上一作用域里刚写下的档要在新作用域带入。
+    [owner, engineId, scope],
+  );
   const chosen = picked?.scope === scope ? picked.level : (engine?.permission ?? remembered);
   const levels = engine?.permissionLevels;
   const value = effectiveEnginePermission(chosen, levels);

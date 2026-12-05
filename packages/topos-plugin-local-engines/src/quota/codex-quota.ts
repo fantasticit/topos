@@ -197,11 +197,18 @@ export class CodexQuota implements CodexAccountObserver {
 
   /** 读数晚于 `since`、来自活着的宿主、且没有任何窗口耗尽。 */
   public recoveredSince(since: number): boolean {
+    const limits = this.freshSince(since);
+    return (
+      limits !== undefined &&
+      [...limits.windows.values()].every((window) => window.usedPercent < 100)
+    );
+  }
+
+  /** 晚于 `since` 且来自活着的宿主、读取没失败的那份读数；不满足即没有可信读数。 */
+  private freshSince(since: number): Limits | undefined {
     const limits = this.limits;
-    if (limits === undefined || this.failed || this.detached || limits.capturedAt <= since) {
-      return false;
-    }
-    return [...limits.windows.values()].every((window) => window.usedPercent < 100);
+    const trusted = !this.failed && !this.detached;
+    return trusted && limits !== undefined && limits.capturedAt > since ? limits : undefined;
   }
 
   /** 平台来问（菜单打开、摘要出现、回合结算后）：到期才读，否则给当前判定。 */

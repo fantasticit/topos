@@ -64,11 +64,8 @@ export interface LocalEnginesPort {
   usageLimit?(engineId: string): Promise<UsageLimit | undefined>;
 }
 
-/** 用量上限登记（切片 C4-1）：时刻均为毫秒。 */
-export interface UsageLimit {
-  readonly recordedAt: number;
-  readonly resetsAt?: number;
-}
+/** 用量上限登记（切片 C4-1）：与用户运行时同一份形状。 */
+export type UsageLimit = import('../../usage-limit.js').UsageLimit;
 
 export type EngineProgram = Pick<ExternalProfile, 'id' | 'provider' | 'command'>;
 

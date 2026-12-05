@@ -7,12 +7,9 @@
  * 消失条件：到达重置时刻；该引擎下一轮成功；额度读数晚于登记且没有任何窗口耗尽（只有能证明
  * 「全部窗口都未耗尽」的引擎才用这一条，见 `recoveredSince`）。
  */
-export interface UsageLimit {
-  /** 登记时刻（毫秒）。 */
-  readonly recordedAt: number;
-  /** 重置时刻（毫秒）；程序与额度都说不出时缺席。 */
-  readonly resetsAt?: number;
-}
+import { usageLimitActive, type UsageLimit } from '../usage-limit.js';
+
+export type { UsageLimit } from '../usage-limit.js';
 
 export interface UsageLimitQuotas {
   /** 程序没报时刻时，从额度里已耗尽的窗口取（只有能读出各窗口用量的引擎给）。 */
@@ -46,8 +43,8 @@ export function createEngineUsageLimits(options: {
       if (limit === undefined) {
         return undefined;
       }
-      const reset = limit.resetsAt !== undefined && now() >= limit.resetsAt;
-      if (reset || options.quotas?.recoveredSince?.(engineId, limit.recordedAt) === true) {
+      const recovered = options.quotas?.recoveredSince?.(engineId, limit.recordedAt) === true;
+      if (!usageLimitActive(limit, now()) || recovered) {
         limits.delete(engineId);
         return undefined;
       }

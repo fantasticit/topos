@@ -42,8 +42,8 @@ export function useGrantCatalog(client: PluginSurfaceClient, engineId: string | 
     let live = true;
     setStatus('loading');
     const port = createLocalEnginesPort(client);
-    // 用量上限登记与目录同一节拍重读；读不到当作没有。
-    void Promise.all([port.list(), port.usageLimit?.(engine.id).catch(() => undefined)]).then(
+    // 用量上限登记与目录同一节拍重读；读不到当作没有（端口那一层已兜住）。
+    void Promise.all([port.list(), port.usageLimit?.(engine.id)]).then(
       ([next, nextLimit]) => {
         if (live) {
           setCatalog(next);
