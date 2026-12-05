@@ -230,16 +230,16 @@ describe('更新通知：稀疏合并', () => {
 });
 
 describe('有效性', () => {
-  it('重置时刻已过：尚未更新，保留重置与采集时刻、不给数字', async () => {
+  it('重置时刻已过：照实交出带重置时刻的快照，「已过期」由平台判', async () => {
     const { quota, time } = quotaWith(reader(subscribed(RECORDED_LIMITS)));
     await quota.snapshot();
     // 到期前一毫秒重读一次（同样的数据），随后 1 毫秒内不再读。
     time.advance(RESETS_AT - T0 - 1);
     await expect(quota.snapshot()).resolves.toMatchObject({ state: 'available' });
     time.advance(1);
-    await expect(quota.snapshot()).resolves.toEqual({
+    await expect(quota.snapshot()).resolves.toMatchObject({
       sourceId: SOURCE,
-      state: 'stale',
+      state: 'available',
       resetsAt: RESETS_AT,
       capturedAt: RESETS_AT - 1,
     });

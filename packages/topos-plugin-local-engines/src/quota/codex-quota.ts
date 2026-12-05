@@ -229,8 +229,8 @@ export class CodexQuota implements CodexAccountObserver {
       ...(resetsAt === undefined ? {} : { resetsAt }),
       capturedAt: limits.capturedAt,
     };
-    const expired = resetsAt !== undefined && this.options.now() >= resetsAt;
-    if (this.failed || this.detached || expired) {
+    // 「重置时刻已过」只由平台判（effectiveQuota），这里只报平台不知道的失效：读取失败、宿主断开。
+    if (this.failed || this.detached) {
       return { sourceId, state: 'stale', ...times };
     }
     return {

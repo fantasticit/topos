@@ -209,9 +209,16 @@ describe('来源额度：只在模型菜单组头', () => {
   });
 });
 
-describe('来源额度：替代态组头不摆', () => {
+/** 替代态只摆一句状态（N11–N13），不画条、不带百分比与重置时长。 */
+function expectStateOnly(state: string) {
+  expect(headerQuota('source-a')?.getAttribute('data-quota-state')).toBe(state);
+  expect(document.querySelectorAll('[data-source-quota]')).toHaveLength(1);
+  expect(document.querySelector('[data-quota-bar], [data-quota-percent]')).toBeNull();
+}
+
+describe('来源额度：替代态组头只摆状态句', () => {
   it.each(['stale', 'unavailable', 'not-subscription'])(
-    '%s：组头不摆任何额度元素',
+    '%s：组头只摆该状态，没有额度条与百分比',
     async (state) => {
       fakeNow();
       const harness = mount([
@@ -219,19 +226,21 @@ describe('来源额度：替代态组头不摆', () => {
       ]);
       await openModelMenu();
       await quotaSettled(harness);
-      expect(quotaElements()).toHaveLength(0);
+      await waitFor(() => expect(headerQuota('source-a')).not.toBeNull());
+      expectStateOnly(state);
     },
   );
 
-  it('重置时刻已过：有效快照判为尚未更新，组头不摆', async () => {
+  it('重置时刻已过：有效快照判为尚未更新，组头只摆尚未更新', async () => {
     fakeNow(AVAILABLE.resetsAt + 1);
     const harness = mount([{ quotas: [AVAILABLE], failures: [] }]);
     await openModelMenu();
     await quotaSettled(harness);
-    expect(quotaElements()).toHaveLength(0);
+    await waitFor(() => expect(headerQuota('source-a')).not.toBeNull());
+    expectStateOnly('stale');
   });
 
-  it('读取失败：上一次的数字转尚未更新，再打开菜单时组头不摆', async () => {
+  it('读取失败：上一次的数字转尚未更新，再打开菜单时组头只摆尚未更新', async () => {
     fakeNow();
     const failed = { quotas: [], failures: [{ owner: OWNER, engineId: 'engine-a', code: 'X' }] };
     const harness = mount([{ quotas: [AVAILABLE], failures: [] }, failed]);
@@ -240,7 +249,26 @@ describe('来源额度：替代态组头不摆', () => {
     await user.keyboard('{Escape}');
     await openModelMenu();
     await quotaSettled(harness, 2);
-    expect(quotaElements()).toHaveLength(0);
+    await waitFor(() =>
+      expect(headerQuota('source-a')?.getAttribute('data-quota-state')).toBe('stale'),
+    );
+    expectStateOnly('stale');
+  });
+
+  it('有效且有重置时刻：同一行带重置时长；提供方没给重置时刻时不带', async () => {
+    fakeNow();
+    const withoutReset = { ...AVAILABLE, resetsAt: undefined };
+    const harness = mount([{ quotas: [AVAILABLE], failures: [] }, { quotas: [withoutReset] }]);
+    const user = await openModelMenu();
+    await waitFor(() => expect(headerQuota('source-a')).not.toBeNull());
+    expect(headerQuota('source-a')?.querySelector('[data-quota-reset]')).not.toBeNull();
+    await user.keyboard('{Escape}');
+    await openModelMenu();
+    await quotaSettled(harness, 2);
+    await waitFor(() =>
+      expect(headerQuota('source-a')?.querySelector('[data-quota-reset]')).toBeNull(),
+    );
+    expect(headerQuota('source-a')?.querySelector('[data-quota-percent]')).not.toBeNull();
   });
 });
 
