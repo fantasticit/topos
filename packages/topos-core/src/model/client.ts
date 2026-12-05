@@ -436,6 +436,7 @@ async function attemptOnce(
     stopReason: response.stopReason,
     rawStopReason: response.rawStopReason,
     usage: response.usage,
+    reasoningReplay: response.reasoningReplay,
   });
   fillNotice(client, response.fillNotice ?? []);
   if (response.cacheScopeNotice === true) {

@@ -23,3 +23,10 @@ export function loadOpenAISdk(): Promise<OpenAISdk> {
 export function loadedOpenAISdk(): OpenAISdk | undefined {
   return loaded;
 }
+
+/** 每次 SDK 请求的选项：只透传取消信号。两种线上形状共用这一处。 */
+export function requestOptionsOf(context: { readonly signal?: AbortSignal | undefined }): {
+  signal?: AbortSignal;
+} {
+  return context.signal === undefined ? {} : { signal: context.signal };
+}

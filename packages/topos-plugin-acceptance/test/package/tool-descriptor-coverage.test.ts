@@ -37,8 +37,9 @@ describe('插件工具展示描述迁移棘轮', () => {
         0,
       ),
       // 合并历史检索工具与已撤销能力的移除，完整描述欠账保持为零；
-      // 2026-12-02 旧外部执行插件整包删除，随之少 6 个主模型工具。
-    ).toBe(49);
+      // 2026-12-02 旧外部执行插件整包删除，随之少 6 个主模型工具；
+      // 2026-12-03 新增一件带完整展示描述的工具。
+    ).toBe(50);
     expect(Object.keys(ALLOWED_MISSING_TOOL_DESCRIPTORS)).toHaveLength(0);
     expect(Object.values(ALLOWED_MISSING_TOOL_DESCRIPTORS).flat()).toHaveLength(0);
   });

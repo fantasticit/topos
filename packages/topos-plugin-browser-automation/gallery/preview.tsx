@@ -1,0 +1,84 @@
+/**
+ * 设置页的本地预览夹具：挂的是真实的设置页组件，后端换成内存里的假答复，
+ * 不启动浏览器、不读写磁盘。状态由地址参数 `state` 决定：
+ * `main` 已找到；`empty` 未找到；`invalid` 配置的路径不可用；`disconnected` 无法启动；
+ * `error` 第一次读取失败、重试成功；`loading` 一直读不回来。
+ */
+import { createRoot } from 'react-dom/client';
+import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
+import { SurfaceConfigProvider } from '@topos/ui/shared/theme/SurfaceConfigProvider.js';
+import '@topos/ui/shared/theme/tokens.css';
+import '../src/surface/surface.css';
+import { SETTINGS_READ, SETTINGS_SAVE, type BrowserSettingsView } from '../src/settings-methods.js';
+import { BrowserSettings } from '../src/surface/BrowserSettings.js';
+
+const SAMPLE_EXECUTABLE = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const FOUND: Extract<BrowserSettingsView['status'], { available: true }> = {
+  available: true,
+  name: 'Google Chrome',
+  executable: SAMPLE_EXECUTABLE,
+  source: 'standard',
+  version: '158.0.7000.1',
+};
+
+function initialView(state: string): BrowserSettingsView {
+  if (state === 'empty') {
+    return { revision: 0, executable: '', status: { available: false, reason: 'not-found' } };
+  }
+  if (state === 'invalid') {
+    return {
+      revision: 1,
+      executable: '/opt/browsers/chrome',
+      status: { available: false, reason: 'configured-invalid' },
+    };
+  }
+  if (state === 'disconnected') {
+    return { revision: 0, executable: '', status: { available: false, reason: 'cannot-run' } };
+  }
+  return { revision: 0, executable: '', status: FOUND };
+}
+
+/** 假后端：保存只认完整路径，其余方法答当前状态。 */
+function sampleClient(state: string): PluginSurfaceClient {
+  let view = initialView(state);
+  let reads = 0;
+  const callControl = async (method: string, params?: Record<string, unknown>) => {
+    if (state === 'loading') {
+      return new Promise<never>(() => undefined);
+    }
+    if (method === SETTINGS_READ && state === 'error' && reads++ === 0) {
+      throw new Error('sample read failure');
+    }
+    if (method === SETTINGS_SAVE) {
+      const executable = String(params?.executable ?? '');
+      if (executable !== '' && !executable.startsWith('/')) {
+        return { ...view, rejected: 'not-absolute' };
+      }
+      view = {
+        revision: view.revision + 1,
+        executable,
+        status: executable === '' ? FOUND : { ...FOUND, executable, source: 'configured' },
+      };
+    }
+    return view;
+  };
+  return { callControl } as unknown as PluginSurfaceClient;
+}
+
+export function mountPluginSurface(element: HTMLElement) {
+  const query = new URLSearchParams(location.search);
+  const scheme = document.documentElement.dataset.scheme === 'dark' ? 'dark' : 'light';
+  const root = createRoot(element);
+  root.render(
+    <SurfaceConfigProvider scheme={scheme}>
+      <BrowserSettings client={sampleClient(query.get('state') ?? 'main')} />
+    </SurfaceConfigProvider>,
+  );
+  return () => root.unmount();
+}
+
+/** 仅供通用 gallery 发现，不注册产品路由。 */
+export const previewEntryUrl = import.meta.url;
+export const previewScenes = [
+  { view: 'settings', title: '浏览器自动化', placement: 'settings', icon: 'globe' },
+] as const;

@@ -76,6 +76,8 @@ type LocalTargetLease = {
 
 ## 3. G09：任务内浏览与登录
 
+> 标注（2026-12-03）：本节已被 change `topos-browser-automation` 取代，对应实现已随旧浏览器插件整包删除；以下为历史记录，不再生效。
+
 **用户价值与证据。** 在任务旁查看当前页面、人工登录并将已确认的目标交给执行器。Cindy：`C/renderer/features/right-sidebar/plugins/web-browser/index.tsx`（WebBrowserState）、`BrowserChrome.tsx`、`BrowserTabBody.tsx`；地址栏、加载/崩溃提示与页面控制分别管理。登录入口/后端健康见 `C/renderer/components/settings/ComputerUseSection.tsx`。
 
 **归属、数据与作用域。** app 通用预览继续只读；新浏览器执行插件拥有可控页面 surface、导航与登录入口。插件记录 `{browserSessionId, workspaceId, taskSessionId, profileRef, pageRef, url, title, generation}`，页面内容和登录凭据不写任务历史；本机 profile 由插件自己的公开数据根管理，Cookie 不跨用户/工作区复制。URL、标题来源于实际浏览器事件，不取模型自报值。
@@ -204,6 +206,8 @@ type LocalTargetLease = {
 **实现拆分。** Q5 中性快捷键端口；新设备映射插件 `src/{mapping-store,mapping-runtime,preview-lease}.ts` 与 `src/surface/InputDevices.tsx`；`test/{mapping-runtime,preview-lease}.test.ts`。动作来源缺席时仅禁用该项。UX：Q4-V9。
 
 ## 12. G54：独立浏览器操作、单次授权与取消
+
+> 标注（2026-12-03）：本节已被 change `topos-browser-automation` 取代，对应实现已随旧浏览器插件整包删除；以下为历史记录，不再生效。
 
 **价值与机制。** Agent 对用户看得见的浏览器执行真实导航/读取/点击。Cindy `C/renderer/components/settings/{ComputerUseSection,BrowserBackendSubsection,BrowserRealProfileSubsection}.tsx` 有内置/独立/用户浏览器及健康恢复；real profile 是复制登录态的单独同意，不是普通“启用”的附带行为。
 

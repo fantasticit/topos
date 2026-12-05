@@ -63,8 +63,11 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  * - **11**：插件按轮认领的一句（不持有会话）也是一轮运行：宿主为它发 `run.started` / `run.finished`
  *   帧，并往日志写不配 `run.model` 的 `run.settled`，带可选 `claimedBy`（认领者插件标识）。老端忽略
  *   `claimedBy` 即把它当作一条只有收场的运行（分段规则本就允许 `run.settled` 孤立出现）。
+ * - **12**：`assistant.message` 增加可选 `reasoningReplay`（传输层不透明的推理续传状态，
+ *   `openspec/changes/topos-openai-responses`）；老端忽略即按不续传处理。与 feat/browser-p3 同时
+ *   升到 12，后合者需顺延。
  */
-export const PROTOCOL_MINOR_VERSION = 11;
+export const PROTOCOL_MINOR_VERSION = 12;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

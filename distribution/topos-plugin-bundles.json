@@ -942,7 +942,7 @@
           "nativeCapabilities": []
         },
         {
-          "package": "@topos/plugin-browser-operation",
+          "package": "@topos/plugin-browser-automation",
           "trusted": true,
           "removable": true,
           "nativeCapabilities": []

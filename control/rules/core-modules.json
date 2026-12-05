@@ -373,6 +373,15 @@
       "tests": ["test/protocol/"]
     },
     {
+      "sources": ["packages/topos-core/src/model/openai/"],
+      "workspace": "@topos/core",
+      "windowsTests": [
+        "test/model/openai/transport.test.ts",
+        "test/model/openai/responses-transport.test.ts"
+      ],
+      "tests": ["test/model/openai/"]
+    },
+    {
       "sources": [
         "packages/topos-core/src/scope/",
         "packages/topos-core/src/security/",
@@ -942,10 +951,22 @@
       ]
     },
     {
-      "sources": ["packages/topos-plugin-browser-operation/src/"],
-      "workspace": "@topos/plugin-browser-operation",
-      "windowsTests": ["test/session.test.ts", "test/control.test.ts"],
-      "tests": ["test/session.test.ts", "test/control.test.ts"]
+      "sources": ["packages/topos-plugin-browser-automation/src/"],
+      "workspace": "@topos/plugin-browser-automation",
+      "windowsTests": [
+        "test/kernel/kernel.test.ts",
+        "test/kernel/operations.test.ts",
+        "test/tool/browser-tool.test.ts",
+        "test/settings-control.test.ts",
+        "test/plugin.test.ts"
+      ],
+      "tests": [
+        "test/kernel/kernel.test.ts",
+        "test/kernel/operations.test.ts",
+        "test/tool/browser-tool.test.ts",
+        "test/settings-control.test.ts",
+        "test/plugin.test.ts"
+      ]
     },
     {
       "sources": [

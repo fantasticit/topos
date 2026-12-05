@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // 产出选项集中在这里；少任何一条，装出去的包就没有类型或调试信息。
+    "noEmit": false,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "types": ["node"],
+    // 产出用的 paths 只留包内别名：平台包经 node_modules 解析到各自的 dist，
+    // 否则它们的源码树会被拉进 program 而不在 rootDir 里。
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist", "test", "src/**/*.test.ts"]
+}
