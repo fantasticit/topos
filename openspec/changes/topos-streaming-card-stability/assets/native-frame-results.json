@@ -1,0 +1,378 @@
+{
+  "light": {
+    "frames": 36,
+    "cardSamples": [
+      {
+        "frame": "000.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "001.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "002.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "003.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "004.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "005.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "006.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "007.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "008.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "009.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "010.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "011.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "012.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "013.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "014.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "015.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "016.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "017.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "018.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "019.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "020.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "021.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "022.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "023.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "024.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "025.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "026.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "027.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "028.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "029.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "030.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "031.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "032.png",
+        "top": 732,
+        "bottom": 987
+      },
+      {
+        "frame": "033.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "034.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "035.png",
+        "top": 731,
+        "bottom": 987
+      }
+    ],
+    "topRangePhysicalPx": 1,
+    "textRegionChangedPixels": 18997,
+    "retinaScale": 2
+  },
+  "dark": {
+    "frames": 36,
+    "cardSamples": [
+      {
+        "frame": "000.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "001.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "002.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "003.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "004.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "005.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "006.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "007.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "008.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "009.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "010.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "011.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "012.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "013.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "014.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "015.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "016.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "017.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "018.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "019.png",
+        "top": 731,
+        "bottom": 987
+      },
+      {
+        "frame": "020.png",
+        "top": 733,
+        "bottom": 988
+      },
+      {
+        "frame": "021.png",
+        "top": 733,
+        "bottom": 988
+      },
+      {
+        "frame": "022.png",
+        "top": 733,
+        "bottom": 988
+      },
+      {
+        "frame": "023.png",
+        "top": 733,
+        "bottom": 988
+      },
+      {
+        "frame": "024.png",
+        "top": 733,
+        "bottom": 988
+      },
+      {
+        "frame": "025.png",
+        "top": 733,
+        "bottom": 988
+      },
+      {
+        "frame": "026.png",
+        "top": 733,
+        "bottom": 988
+      },
+      {
+        "frame": "027.png",
+        "top": 733,
+        "bottom": 988
+      },
+      {
+        "frame": "028.png",
+        "top": 733,
+        "bottom": 988
+      },
+      {
+        "frame": "029.png",
+        "top": 733,
+        "bottom": 988
+      },
+      {
+        "frame": "030.png",
+        "top": 733,
+        "bottom": 988
+      },
+      {
+        "frame": "031.png",
+        "top": 733,
+        "bottom": 988
+      },
+      {
+        "frame": "032.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "033.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "034.png",
+        "top": 732,
+        "bottom": 988
+      },
+      {
+        "frame": "035.png",
+        "top": 732,
+        "bottom": 988
+      }
+    ],
+    "topRangePhysicalPx": 2,
+    "textRegionChangedPixels": 15578,
+    "retinaScale": 2
+  }
+}
