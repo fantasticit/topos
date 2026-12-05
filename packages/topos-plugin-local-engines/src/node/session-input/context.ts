@@ -5,7 +5,7 @@
  * 提问计数归本插件自己记：平台的请求表里还可能有别人的提问，本插件只关心自己的那些
  * 是否还挂着（挂着时不能把相位改回运行中，否则授权卡会被状态覆盖）。
  */
-import type { DocStore, InputRequest } from '@topos/core';
+import { toolRuntimeRefusal, type DocStore, type InputRequest } from '@topos/core';
 import type {
   PluginPermissionAnswer,
   PluginPermissionRequest,
@@ -13,6 +13,9 @@ import type {
   PluginSessionControl,
   PluginSessionPresenter,
   PluginSessionRef,
+  PluginSessionToolAccess,
+  PluginSessionToolAccessOptions,
+  PluginSessionToolOutcome,
 } from '@topos/plugin-node-api';
 
 import type { ExternalFileLibrary } from '../../file-library.js';
@@ -41,6 +44,21 @@ export interface ExternalSessionInputContext extends ExternalSessionInputPorts {
     request: PluginPermissionRequest,
     signal: AbortSignal,
   ): Promise<PluginPermissionAnswer>;
+  /**
+   * 取这条会话的工具访问。本插件收场之后、或平台不给（不在认领中、清单没声明）时没有。
+   * 调用期间平台可能停着审批卡，记账与收卡后的相位同 {@link askPermission}；插件收场（quiesce）时
+   * 撤回还在等的调用并当场以取消结算，工具自己不认取消也不让执行链挂住。
+   */
+  tools(
+    session: PluginSessionRef,
+    options: PluginSessionToolAccessOptions,
+  ): PluginSessionToolAccess | undefined;
+  /** 认领的这一句确认送出时记下它是否带着无人值守的预先批准。 */
+  markUnattended(sessionId: string, unattended: boolean): void;
+  /** 这一句收场、会话交还平台时忘掉那一格：记录只在认领着的这一轮有效，也不随会话数无限增长。 */
+  forgetUnattended(sessionId: string): void;
+  /** 这条会话当前这一句是否无人值守；没有经认领记过的（例如重启后续跑）按无人值守。 */
+  unattended(sessionId: string): boolean;
   /** 本插件此刻是否持有这条会话（端口已失效时为否）。 */
   owns(session: PluginSessionRef): boolean;
   /** 本插件在这条会话上还有没有停着的提问。 */
@@ -77,10 +95,54 @@ function resumeRunning(control: PluginSessionControl, session: PluginSessionRef)
   }
 }
 
+/** 取消结局取平台自己的那一份（`toolRuntimeRefusal`），不另写一句。 */
+function cancelledCall(): PluginSessionToolOutcome {
+  return toolRuntimeRefusal('cancelled');
+}
+
+/**
+ * 平台的工具访问包上本插件的收场信号：每次调用前后由 `around` 记账（进入时调用、交回的函数在
+ * 结算后调用）。
+ */
+function guardedToolAccess(
+  access: PluginSessionToolAccess,
+  closing: AbortSignal,
+  around: () => () => void,
+): PluginSessionToolAccess {
+  return {
+    list: () => access.list(),
+    async call(name, input, { callId, signal }) {
+      if (closing.aborted) {
+        return cancelledCall();
+      }
+      const leave = around();
+      let stopWaiting = (): void => undefined;
+      try {
+        const called = access.call(name, input, {
+          callId,
+          signal: AbortSignal.any([signal, closing]),
+        });
+        // 收场先到时这次调用已有结局；平台那边迟到的失败不再有人接。
+        void called.catch(() => undefined);
+        const closed = new Promise<PluginSessionToolOutcome>((resolve) => {
+          const onClose = (): void => resolve(cancelledCall());
+          closing.addEventListener('abort', onClose, { once: true });
+          stopWaiting = () => closing.removeEventListener('abort', onClose);
+        });
+        return await Promise.race([called, closed]);
+      } finally {
+        stopWaiting();
+        leave();
+      }
+    },
+  };
+}
+
 export function createExternalSessionInputContext(
   ports: ExternalSessionInputPorts,
 ): ExternalSessionInputContext {
   const pending = new Map<string, number>();
+  const unattended = new Map<string, boolean>();
   const closing = new AbortController();
   const adjust = (sessionId: string, delta: number) => {
     const next = (pending.get(sessionId) ?? 0) + delta;
@@ -89,6 +151,16 @@ export function createExternalSessionInputContext(
     } else {
       pending.set(sessionId, next);
     }
+  };
+  /** 平台可能停着卡的一段：期间计入停着的提问；结束后再无停着的且未收场时，相位回到运行中。 */
+  const waiting = (session: PluginSessionRef) => {
+    adjust(session.sessionId, 1);
+    return () => {
+      adjust(session.sessionId, -1);
+      if (!pending.has(session.sessionId) && !closing.signal.aborted) {
+        resumeRunning(ports.control, session);
+      }
+    };
   };
   return {
     ...ports,
@@ -112,18 +184,31 @@ export function createExternalSessionInputContext(
       if (closing.signal.aborted) {
         throw new Error(PLUGIN_CLOSING);
       }
-      adjust(session.sessionId, 1);
+      const leave = waiting(session);
       try {
         return await ports.control.askPermission(session, request, {
           signal: AbortSignal.any([signal, closing.signal]),
         });
       } finally {
-        adjust(session.sessionId, -1);
-        if (!pending.has(session.sessionId) && !closing.signal.aborted) {
-          resumeRunning(ports.control, session);
-        }
+        leave();
       }
     },
+    tools(session, options) {
+      if (closing.signal.aborted) {
+        return undefined;
+      }
+      let access: PluginSessionToolAccess;
+      try {
+        access = ports.control.tools(session, options);
+      } catch {
+        // 不在认领中、清单没声明或端口已失效：这一轮没有工具访问。
+        return undefined;
+      }
+      return guardedToolAccess(access, closing.signal, () => waiting(session));
+    },
+    markUnattended: (sessionId, value) => void unattended.set(sessionId, value),
+    forgetUnattended: (sessionId) => void unattended.delete(sessionId),
+    unattended: (sessionId) => unattended.get(sessionId) ?? true,
     owns: (session) => ownsSafely(ports.control, session),
     asking: (sessionId) => (pending.get(sessionId) ?? 0) > 0,
     hold(session) {

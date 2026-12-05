@@ -17,13 +17,7 @@ import {
   type SandboxMode,
   type UsageField,
 } from '@topos/core';
-import {
-  activatePluginRunContributions,
-  createPluginExtensionSlotAccess,
-  createPluginPeerAccess,
-  type ActivePluginRunContributions,
-  type PluginContributionGenerationSnapshot,
-} from '@topos/plugin-runtime';
+import { type ActivePluginRunContributions } from '@topos/plugin-runtime';
 import { type WritableRootsByMode } from '@topos/core/deploy';
 
 import { createDesktopBoundary } from './boundary.js';
@@ -41,12 +35,10 @@ import {
   DEFAULT_TURN_BUDGET,
   runWiringOf,
 } from './run-wiring.js';
-import { openHostPluginRunScope } from './plugin-data-scopes.js';
-import { invokePeerControl } from './plugin-call-rpc.js';
+import { activateScopedPluginRun, toolEnvironmentOf } from './run-assembly.js';
 import { chatModelDefaultsOf } from './model-defaults.js';
 
 import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
-import { HOST_REQUIRED_ENFORCEMENT } from './types.js';
 import { assertInputImageRoute, hasInputImages } from './input-images.js';
 import { userTurnFrame } from './session-frames.js';
 
@@ -178,6 +170,12 @@ function permissionSlotOf(
  *
  * **两条路共用同一个判据，是刻意的**：这一档不是"派生运行专用"，任何一件要问用户的工具
  * 在无人值守下都是同一个死法，逐个包去打补丁只会漏掉下一个。
+ *
+ * ## 撤回：发起方不再等时收卡
+ *
+ * `context.signal` 中止（发起方超时、运行中止、调用方自己撤回）时，把还停着的槽按取消兑现
+ * 并广播最新的待答名单，与权限应答通道的收卡同一写法（`permission-responder.ts`）。
+ * 已经答过的槽不在了，兑现是空操作。时限由发起方定，这里不设任何时限。
  */
 function askResponderOf(
   host: ToposHost,
@@ -187,12 +185,26 @@ function askResponderOf(
   if (submit.preapproval !== undefined) {
     return async () => ({ outcome: 'unavailable' });
   }
-  return async (request) => {
+  return async (request, context) => {
     const id = randomUUID();
     const frame = journal.request(id, request);
     host.emitFrame(submit.sessionId, frame);
     host.emitStatus(submit.sessionId, 'needs-input');
-    return host.requests.parkInput(submit.sessionId, id, request);
+    const answer = host.requests.parkInput(submit.sessionId, id, request);
+    const withdraw = (): void => {
+      host.answerRequest(submit.sessionId, id, { type: 'input', outcome: 'cancelled' });
+    };
+    if (context.signal?.aborted === true) {
+      withdraw();
+    } else {
+      context.signal?.addEventListener('abort', withdraw, { once: true });
+    }
+    try {
+      return await answer;
+    } finally {
+      // 作答或收场后摘掉：发起方的信号可能比这张卡活得久，监听不能随提问次数累积。
+      context.signal?.removeEventListener('abort', withdraw);
+    }
   };
 }
 
@@ -292,7 +304,8 @@ function emitRemedy(
 export function runtimeAccessOf(
   host: ToposHost,
   workspaceRoot: string,
-  submit: Omit<RunSubmit, 'budgetLease'>,
+  // 只读沙箱档与预先批准两格；其余字段照旧可以一并传进来。
+  submit: Pick<RunSubmit, 'sandboxMode' | 'preapproval'> & Partial<Omit<RunSubmit, 'budgetLease'>>,
   writableRootsByMode: WritableRootsByMode,
 ): Pick<
   AgentConfig,
@@ -470,65 +483,6 @@ function emitRunNotices(
   }
 }
 
-async function activateScopedPluginRun(
-  host: ToposHost,
-  workspaceId: string,
-  sessionId: string,
-  runId: string,
-  context: Parameters<typeof activatePluginRunContributions>[1],
-  enabledPluginIds: ReadonlySet<string>,
-  pluginGeneration: PluginContributionGenerationSnapshot,
-): Promise<ActivePluginRunContributions> {
-  const dataRun = await openHostPluginRunScope(
-    host,
-    workspaceId,
-    sessionId,
-    runId,
-    context.run,
-    enabledPluginIds,
-    pluginGeneration.registry,
-  );
-  let attached: ActivePluginRunContributions | undefined;
-  try {
-    attached = await activatePluginRunContributions(
-      pluginGeneration.registry,
-      {
-        ...context,
-        extensionSlots:
-          dataRun?.extensionSlots ?? createPluginExtensionSlotAccess(pluginGeneration.registry),
-      },
-      enabledPluginIds,
-      // 与控制面、后台服务同一种签发：按运行贡献所属插件这一代，授权与在途账本都在平台一侧。
-      (plugin) =>
-        pluginGeneration.registry === undefined
-          ? undefined
-          : createPluginPeerAccess({
-              registry: pluginGeneration.registry,
-              caller: plugin,
-              invoke: (target, method, params, signal, caller) =>
-                invokePeerControl(host, target, method, params, signal, caller),
-            }),
-    );
-    pluginGeneration.assertCurrent();
-    const completed = attached;
-    return {
-      config: completed.config,
-      ready: (agent, config) => completed.ready(agent, config),
-      async close() {
-        await settleCleanup([() => attached?.close(), () => dataRun?.close()], {
-          message: 'Host 插件运行层未能完整释放。',
-        });
-      },
-    };
-  } catch (error) {
-    await settleCleanup([() => attached?.close(), () => dataRun?.close()], {
-      primary: error,
-      message: 'Host 插件运行附件装配失败，且数据作用域未能完整释放。',
-    });
-    throw error;
-  }
-}
-
 /**
  * 装起这一轮并把它交给 agent。**预算那一格由调用方（{@link defaultDriver}）管**：
  * 这里从头到尾可能在任何一个 `await` 上抛（工作区没了、装配失败、沙箱起不来），
@@ -636,19 +590,8 @@ const startRun: RunDriver = async (host, submit) => {
       ...chatModelDefaultsOf(parts.profile),
       ...thinking,
       transport,
-      deploymentMode: submit.sandboxMode as SandboxMode,
-      shell: exec.shell,
-      shellDialect: exec.shellDialect,
-      bashTool: exec.bashTool,
-      env: exec.env,
-      /*
-       * **长驻进程按会话取，不按运行造**（与上面 `members` 同一条理由，也是同一个 bug 的
-       * 两种形态）。这一行就是「起个开发服务器」能活过本轮的全部落地：这里写成
-       * `createBackgroundProcesses()` 的话，每轮一份新的空表，模型下一轮既读不到输出
-       * 也杀不掉它，而进程还在机器上跑着。
-       */
-      background: host.background.of(submit.sessionId),
-      requiredEnforcement: HOST_REQUIRED_ENFORCEMENT,
+      // 沙箱档、壳、环境表、按会话取的长驻进程表与强制级别：与会话工具访问共用一份。
+      ...toolEnvironmentOf(host, submit.sessionId, submit.sandboxMode as SandboxMode, exec),
       // 批准的模式与预先批准都从这里来，**且只从这里来**（见 `runtimeAccessOf`）。
       ...runtimeAccess,
       approvalPolicy: runApprovalPolicy(host, workspace, sessionCtx, submit),

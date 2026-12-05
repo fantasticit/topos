@@ -403,6 +403,7 @@
           "id": "local-engines-session"
         }
       ],
+      "sessionToolAccess": true,
       "providedSlots": [],
       "consumedSlots": [],
       "internalTerms": []

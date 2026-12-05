@@ -104,6 +104,40 @@ export interface ProviderTurn {
    * 越界请求照旧一律自动拒绝。
    */
   readonly permission?: ProviderPermissionPort;
+  /**
+   * 会话里其他插件贡献的工具（会话工具访问）。只有本插件认领的引擎会话才有；没有时不向本机程序
+   * 挂任何工具服务，行为与此前相同。
+   */
+  readonly tools?: ProviderToolsPort;
+}
+
+/** 一件可桥接给本机程序的工具：字段取自平台端口给的那一份，原样。 */
+export type ProviderToolDescriptor = import('@topos/plugin-node-api').PluginSessionToolDescriptor;
+
+/** MCP 工具结果的形状（`CallToolResult` 里本插件用到的两格）。 */
+export interface ProviderToolResult {
+  readonly content: readonly { readonly type: 'text'; readonly text: string }[];
+  readonly isError: boolean;
+  /**
+   * 端口给出的结局是取消（工具自报取消、或被撤回）。不交给程序：适配器据它把引擎会话里那一行
+   * 收成已取消（`providers/tool-bridge.ts` 的 `noteCancelled`）。
+   */
+  readonly cancelled?: true;
+}
+
+export interface ProviderToolsPort {
+  /** 这一轮可见的工具。平台装配失败时拒绝；无人值守的一句给空表。 */
+  descriptors(): Promise<readonly ProviderToolDescriptor[]>;
+  /**
+   * 调用一件工具；审批由平台出卡并等待。`callId` 填**本机程序这次调用的原生标识**，与适配器为
+   * 同一次调用发出的 {@link ProviderEvent} 工具事件的 `callId` 相同——端口按轮次补成工具行标识，
+   * 审批卡据此对上那一行。被拒、取消、工具失败都不拒绝，一律是 `isError` 的结果。
+   */
+  invoke(
+    name: string,
+    input: unknown,
+    options: { readonly callId: string; readonly signal: AbortSignal },
+  ): Promise<ProviderToolResult>;
 }
 
 /** 执行方交来的申请：请求方身份与沙箱档由端口按会话与任务补上，执行方不自报。 */

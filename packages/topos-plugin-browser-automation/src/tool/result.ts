@@ -1,12 +1,19 @@
 /**
  * 把内核的结果与错误整形成给模型的工具结果。
  *
- * 正文是写给模型的英文：稳定的错误码在最前，后面一句说明下一步。两处已批的中文句子
- * （拒填、离站）跟在后面，供模型转述给用户。页面内容一律放在不可信内容提示之后。
+ * 正文是写给模型的英文：稳定的错误码在最前，后面一句说明下一步。已批的中文句子（拒填、
+ * 离站、接管的取消、超时与无法显示）跟在后面，供模型转述给用户。页面内容一律放在不可信
+ * 内容提示之后。
  */
 import type { ToolErrorCode, ToolResult } from '@topos/core';
 import { toolFailure, untrustedContentNote } from '@topos/core/extension';
-import { FIELD_NOT_FILLED, leftSiteNote } from '../copy.js';
+import {
+  FIELD_NOT_FILLED,
+  HANDOFF_CANCELLED,
+  HANDOFF_TIMED_OUT,
+  HANDOFF_UNAVAILABLE,
+  leftSiteNote,
+} from '../copy.js';
 import type { BrowserStatus } from '../detect.js';
 import { BrowserKernelError, type BrowserErrorCode } from '../kernel/errors.js';
 import type { ReadResult, SnapshotResult, TabResult, TabView } from '../kernel/types.js';
@@ -18,7 +25,13 @@ export type ToolLayerCode =
   | 'BROWSER_TAB_NOT_WEB'
   | 'BROWSER_ORIGIN_UNAPPROVED'
   | 'BROWSER_UNAVAILABLE'
-  | 'BROWSER_READ_ONLY';
+  | 'BROWSER_READ_ONLY'
+  | 'BROWSER_PATH_OUTSIDE_WORKSPACE'
+  | 'BROWSER_FILE_NOT_FOUND'
+  | 'BROWSER_HANDOFF_CANCELLED'
+  | 'BROWSER_HANDOFF_DECLINED'
+  | 'BROWSER_HANDOFF_TIMEOUT'
+  | 'BROWSER_HANDOFF_UNAVAILABLE';
 
 export type BrowserResultCode = BrowserErrorCode | ToolLayerCode;
 
@@ -79,8 +92,44 @@ const EXPLANATIONS: Readonly<Record<BrowserResultCode, Explanation>> = {
   },
   BROWSER_FIELD_SENSITIVE: {
     kind: 'invalid-input',
-    text: 'The target is a password, verification-code or payment-card field. Nothing was entered. It must be filled in by the user in person in the browser window; do not retry or work around it. Ask the user to complete it, then continue.',
+    text: 'The target is a password, verification-code or payment-card field. Nothing was entered. It must be filled in by the user in person in the browser window; do not retry or work around it. Call action "handoff" on this tab with a short reason so the user can complete it, then continue from the snapshot it returns.',
     userNote: FIELD_NOT_FILLED,
+  },
+  BROWSER_HANDOFF_CANCELLED: {
+    kind: 'command-failed',
+    text: 'The user cancelled the handoff; the step in the browser was not completed. Do not start another handoff on this tab right away; ask the user in the conversation how to proceed.',
+    userNote: HANDOFF_CANCELLED,
+  },
+  BROWSER_HANDOFF_DECLINED: {
+    kind: 'invalid-input',
+    text: 'The user cancelled the previous handoff on this tab, so no new request was shown. Ask the user in the conversation how to proceed; a handoff can be requested again after another successful action on this tab.',
+    userNote: HANDOFF_CANCELLED,
+  },
+  BROWSER_HANDOFF_TIMEOUT: {
+    kind: 'timeout',
+    text: 'The user did not confirm within the time limit; the step in the browser may not be completed. Ask the user in the conversation whether to continue.',
+    userNote: HANDOFF_TIMED_OUT,
+  },
+  BROWSER_HANDOFF_UNAVAILABLE: {
+    kind: 'command-failed',
+    text: 'The request could not be shown to the user in this conversation. Tell the user what to complete in the browser window and wait for them to say it is done before continuing.',
+    userNote: HANDOFF_UNAVAILABLE,
+  },
+  BROWSER_SUBMIT_UNCONFIRMED: {
+    kind: 'invalid-input',
+    text: `This action would submit a form that contains password or payment-card fields, and the page changed after the snapshot, so the user has not confirmed it. Nothing was done. ${RESNAPSHOT} Repeating the action then asks the user to confirm it.`,
+  },
+  BROWSER_NOT_FILE_INPUT: {
+    kind: 'invalid-input',
+    text: `Upload only works on a file input element itself (input type=file); nothing was uploaded. ${RESNAPSHOT} If the page only offers a button that opens a file picker, uploading there is not supported.`,
+  },
+  BROWSER_PATH_OUTSIDE_WORKSPACE: {
+    kind: 'path-outside-workspace',
+    text: 'Only files inside the workspace can be uploaded; this path resolves outside it, so nothing was uploaded. Do not retry with another spelling of the path; if the file is needed, ask the user to upload it themselves.',
+  },
+  BROWSER_FILE_NOT_FOUND: {
+    kind: 'resource-not-found',
+    text: 'No such file in the workspace; nothing was uploaded. Check the path.',
   },
   BROWSER_ORIGIN_BLOCKED: {
     kind: 'invalid-input',
@@ -106,6 +155,8 @@ const EXPLANATIONS: Readonly<Record<BrowserResultCode, Explanation>> = {
     kind: 'timeout',
     text: 'The condition was not met within the time limit.',
   },
+  // 只有码、没有说明句：取消的结局由分发层按取消信号认定，这里不另写一句话。
+  BROWSER_CANCELLED: { kind: 'invalid-input', text: '' },
   BROWSER_UNAVAILABLE: {
     kind: 'launch-failed',
     text: 'No usable browser is available on this computer. Retrying will not help; tell the user to check the browser automation settings.',
@@ -120,10 +171,15 @@ const EXPLANATIONS: Readonly<Record<BrowserResultCode, Explanation>> = {
 export function browserFailure(code: BrowserResultCode, detail?: string): ToolResult {
   const explanation = EXPLANATIONS[code];
   const lines = [
-    `${code}: ${explanation.text}${detail === undefined ? '' : ` ${detail}`}`,
+    [`${code}:`, explanation.text, detail ?? ''].filter((part) => part !== '').join(' '),
     ...(explanation.userNote === undefined ? [] : [explanation.userNote]),
   ];
   return toolFailure(explanation.kind, lines.join('\n'));
+}
+
+/** 用户当场取消了接管：失败且自报取消，结局记取消、不计失败预算。 */
+export function handoffCancelled(): ToolResult {
+  return { ...browserFailure('BROWSER_HANDOFF_CANCELLED'), cancelled: true };
 }
 
 /**

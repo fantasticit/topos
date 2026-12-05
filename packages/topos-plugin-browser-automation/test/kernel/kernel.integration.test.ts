@@ -4,14 +4,16 @@
  * 并核对该资料目录没有残留进程。本机找不到浏览器时整组跳过并打印原因。
  */
 import { execFile } from 'node:child_process';
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { chromium, type BrowserContext } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { isExecutableFile } from '@/detect.js';
 import { BrowserKernelError } from '@/kernel/errors.js';
-import { createLocalBrowserKernel } from '@/kernel/index.js';
+import { createBrowserKernel, createLocalBrowserKernel } from '@/kernel/index.js';
+import { launchBrowser } from '@/kernel/playwright-driver.js';
 import { listProfileProcesses } from '@/kernel/process-exit.js';
 import type { BrowserKernel, OriginGate } from '@/kernel/types.js';
 import { locateBrowser } from '@/locate.js';
@@ -85,6 +87,7 @@ describe.skipIf(executable === undefined)('真实浏览器', { timeout: 90_000 }
     const kernel = createLocalBrowserKernel({
       executable: executable as string,
       profileDir,
+      dataDir: path.dirname(profileDir),
       ...(gate === undefined ? {} : { gate }),
     });
     kernels.push(kernel);
@@ -295,6 +298,114 @@ describe.skipIf(executable === undefined)('真实浏览器', { timeout: 90_000 }
     const text = (await second.read('s1', tab.id)).content?.text ?? '';
     expect(text).toContain('kept=yes');
     expect(text).toContain('visit=yes');
+  });
+
+  it('空闲回收：到点后浏览器进程退出；再次打开重新启动，登录状态仍在', async () => {
+    profileDir = await mkdtemp(path.join(tmpdir(), 'topos-browser-automation-test-'));
+    // 时限由注入的定时器缩短：内核要等 10 分钟的地方，这里先只等 300 毫秒。
+    let idleMs = 300;
+    const kernel = createBrowserKernel({
+      launch: () => launchBrowser({ executable: executable as string, profileDir }),
+      timers: {
+        now: () => Date.now(),
+        set: (run) => setTimeout(run, idleMs),
+        clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      },
+    });
+    kernels.push(kernel);
+    const { tab } = await kernel.open('s1', `${site.base}/set-cookie`);
+    await vi.waitFor(
+      async () => {
+        expect(kernel.isRunning()).toBe(false);
+        expect(await listProfileProcesses(profileDir)).toEqual([]);
+      },
+      { timeout: 30_000, interval: 100 },
+    );
+    expect(await codeOf(kernel.snapshot('s1', tab.id))).toBe('BROWSER_TAB_NOT_FOUND');
+
+    // 重新启动之后不再回收，免得它在下面几步之间又被关掉。
+    idleMs = 3_600_000;
+    const again = await kernel.open('s1', `${site.base}/show-cookie`);
+    expect(kernel.isRunning()).toBe(true);
+    await kernel.wait('s1', again.tab.id, { text: 'cookies:' });
+    const text = (await kernel.read('s1', again.tab.id)).content?.text ?? '';
+    expect(text).toContain('kept=yes');
+    expect(text).toContain('visit=yes');
+  });
+
+  it('清除浏览数据：进程退出、资料目录清空；再打开时登录状态不在了，浏览器照常可用', async () => {
+    const kernel = await fresh();
+    await kernel.open('s1', `${site.base}/set-cookie`);
+    // 先确认 Cookie 确实在：否则下面的「不在了」什么都证明不了。
+    const before = await kernel.open('s1', `${site.base}/show-cookie`);
+    await kernel.wait('s1', before.tab.id, { text: 'cookies:' });
+    expect((await kernel.read('s1', before.tab.id)).content?.text).toContain('kept=yes');
+
+    await kernel.clearData();
+    expect(kernel.isRunning()).toBe(false);
+    expect(await listProfileProcesses(profileDir)).toEqual([]);
+    expect(await readdir(profileDir)).toEqual([]);
+    expect(await codeOf(kernel.snapshot('s1', before.tab.id))).toBe('BROWSER_TAB_NOT_FOUND');
+
+    const after = await kernel.open('s1', `${site.base}/show-cookie`);
+    expect(kernel.isRunning()).toBe(true);
+    await kernel.wait('s1', after.tab.id, { text: 'cookies:' });
+    const text = (await kernel.read('s1', after.tab.id)).content?.text ?? '';
+    expect(text).not.toContain('kept=yes');
+    expect(text).not.toContain('visit=yes');
+    // 全新的资料上照常能写入：再登录一次，状态又在了。
+    await kernel.open('s1', `${site.base}/set-cookie`);
+    const again = await kernel.open('s1', `${site.base}/show-cookie`);
+    await kernel.wait('s1', again.tab.id, { text: 'cookies:' });
+    expect((await kernel.read('s1', again.tab.id)).content?.text).toContain('kept=yes');
+  });
+
+  it('空闲回收：最后一次调用之后页面上有用户输入，到点不回收，推迟到那次输入之后满时限', async () => {
+    profileDir = await mkdtemp(path.join(tmpdir(), 'topos-browser-automation-test-'));
+    // 用户的输入只能经驱动库在调用之外模拟：截下驱动层起的浏览器上下文，绕过内核直接操作页面。
+    const contexts: BrowserContext[] = [];
+    const launchContext = chromium.launchPersistentContext.bind(chromium);
+    const spy = vi
+      .spyOn(chromium, 'launchPersistentContext')
+      .mockImplementation(async (...args) => {
+        const context = await launchContext(...args);
+        contexts.push(context);
+        return context;
+      });
+    // 时钟整体加速：内核的 10 分钟在这里是 3 秒，时刻与时限按同一个比例换算。
+    const scale = 200;
+    /** 每次到点之后浏览器是否还在。 */
+    const afterDue: boolean[] = [];
+    const kernel = createBrowserKernel({
+      launch: () => launchBrowser({ executable: executable as string, profileDir }),
+      timers: {
+        now: () => Date.now() * scale,
+        set: (run, ms) =>
+          setTimeout(() => {
+            run();
+            afterDue.push(kernel.isRunning());
+          }, ms / scale),
+        clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      },
+    });
+    kernels.push(kernel);
+    try {
+      await kernel.open('s1', `${site.base}/`);
+      const page = contexts[0]?.pages().find((one) => one.url() === `${site.base}/`);
+      if (page === undefined) {
+        throw new Error('no page');
+      }
+      await page.mouse.wheel(0, 100);
+      await vi.waitFor(() => expect(kernel.isRunning()).toBe(false), {
+        timeout: 30_000,
+        interval: 50,
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    // 第一次到点时浏览器还在（被推迟了），之后再无输入才回收。
+    expect(afterDue[0]).toBe(true);
+    expect(afterDue.at(-1)).toBe(false);
   });
 
   it.skipIf(frontmostSkipReason !== undefined)(

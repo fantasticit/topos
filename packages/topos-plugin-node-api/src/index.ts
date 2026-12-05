@@ -8,16 +8,7 @@ import type { PluginModelCallAccess } from './model-call-access.js';
 export * from './model-call-access.js';
 import type { PluginModelProfileAccess } from './model-binding-access.js';
 import type { PluginDiagnosticContribution } from './safe-diagnostics.js';
-export type {
-  PluginSafeDiagnosticContribution,
-  PluginDiagnosticContext,
-  PluginDiagnosticResult,
-  PluginDiagnosticContribution,
-  PluginDiagnosticCollectionContext,
-  PluginSafeDiagnosticEntry,
-  PluginComponentVersion,
-  PluginLicenseEntry,
-} from './safe-diagnostics.js';
+export type * from './safe-diagnostics.js';
 import type { PluginSessionPresentation, ToposPluginManifest } from '@topos/plugin-contract';
 import {
   type AgentRequest,
@@ -62,6 +53,8 @@ export * from './extension-slot-access.js';
 export * from './data-scope.js';
 export * from './session-presenter.js';
 export * from './session-input.js';
+export * from './session-tools.js';
+export * from './tool-approvals.js';
 export * from './session-context.js';
 export * from './summon-provider.js';
 export * from './run-contribution.js';
@@ -559,6 +552,8 @@ export interface PluginControlContext {
   readonly extensionSlots?: PluginExtensionSlotAccess | undefined;
   readonly nativeReveal?: PluginNativeRevealAccess | undefined;
   readonly htmlPreview?: PluginHtmlPreviewAccess | undefined;
+  /** 工具审批规则访问；清单声明了 `declares.toolApprovalAccess` 才有（协议 1.17 起）。 */
+  readonly toolApprovals?: import('./tool-approvals.js').PluginToolApprovalAccess | undefined;
   /** 贡献显式申请后，宿主注入与 owner lifecycle 同代的用户作用域句柄。 */
   readonly userScope?: PluginDataScopeHandle | undefined;
   /**

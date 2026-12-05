@@ -33,16 +33,28 @@ export function createSessionApprovalRuleReader(session: SessionLog) {
   };
 }
 
-/** 完整重放和增量读取使用同一折叠规则；投影不是独立的授权事实。 */
+/**
+ * 完整重放和增量读取使用同一折叠规则；投影不是独立的授权事实。完整重放另带出每条规则的来源：
+ * 同一审批编号的请求事件里的工具名，没有对应请求事件的规则不带来源。
+ */
 export function foldSessionApprovalRules(events: readonly SessionEvent[]): readonly ApprovalRule[] {
   const rules = new Map<string, ApprovalRule>();
+  const origins = new Map<string, string>();
   for (const event of events) {
-    foldInto(rules, event);
+    foldInto(rules, event, origins);
   }
   return [...rules.values()];
 }
 
-function foldInto(rules: Map<string, ApprovalRule>, event: SessionEvent): void {
+function foldInto(
+  rules: Map<string, ApprovalRule>,
+  event: SessionEvent,
+  origins?: Map<string, string>,
+): void {
+  if (event.type === 'approval.requested') {
+    origins?.set(event.approvalId, event.toolName);
+    return;
+  }
   if (
     event.type !== 'approval.resolved' ||
     event.ruleScope !== 'session' ||
@@ -58,7 +70,9 @@ function foldInto(rules: Map<string, ApprovalRule>, event: SessionEvent): void {
     rules.delete(id);
     return;
   }
+  const toolName = origins?.get(event.approvalId);
   rules.set(id, {
+    ...(toolName === undefined ? {} : { origin: { toolName } }),
     id,
     effect: event.decision === 'allowed-once' ? 'allow' : 'deny',
     scope: 'session',

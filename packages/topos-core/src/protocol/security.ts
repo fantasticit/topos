@@ -27,6 +27,11 @@ export interface ApprovalRule {
   readonly matchCount?: number | undefined;
   /** 兼容旧数据的展示元信息，不是后台执行开关；长期规则始终适用于无人值守运行。 */
   readonly affectsUnattended?: boolean | undefined;
+  /**
+   * 这条规则是哪件工具的审批卡产生的。只由宿主在用户从卡上选定长期范围时盖上；手工新建、
+   * 复制与提升得到的规则没有来源。缺省即「来源不明」，不参与匹配。
+   */
+  readonly origin?: { readonly toolName: string } | undefined;
 }
 
 export const APPROVAL_DECISION_SOURCES = [
@@ -93,6 +98,8 @@ export interface SecurityAuditEvent {
   readonly chain?: readonly string[] | undefined;
   /** 审批由插件执行方发起时的请求方；`owner` 由宿主按端口身份盖章（与工具的 `owner` 同义）。主循环发起的没有这一格。 */
   readonly requester?: { readonly owner: string; readonly name: string } | undefined;
+  /** 工具给出的「这一次要做什么」（单行、有长度上限），只在 `approval.requested` 上有。 */
+  readonly action?: string | undefined;
 }
 
 export interface SecurityAuditQuery {

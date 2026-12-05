@@ -20,6 +20,7 @@ import type {
   ProcessSupervisor,
   ProviderPermissionPort,
   ProviderResult,
+  ProviderToolDescriptor,
   ProviderTurn,
 } from '../ports.js';
 import {
@@ -36,7 +37,18 @@ import type { CodexRequest } from './codex-models.js';
 import { codexAsksHost, codexThreadParams, defaultEffortOf, settleCodex } from './codex-params.js';
 import { CodexExecutions, codexServerRequests } from './codex-permission.js';
 import { prepareCodexSession } from './codex-session.js';
+import {
+  maskedObservation,
+  type CodexBridgeSession,
+  type CodexToolBridge,
+} from './codex-tool-bridge.js';
 import { errorText, EventDelivery, record } from './shared.js';
+import {
+  bridgedToolsOf,
+  noteCancelled,
+  toolSetDigest,
+  turnToolDescriptors,
+} from './tool-bridge.js';
 
 export { CODEX_HOST_IDLE_MS, type CodexServerRequest } from './codex-host.js';
 
@@ -54,7 +66,21 @@ export interface CodexHostsOptions {
   readonly requestTimeoutMs?: number;
   /** 账号级推送（额度更新）与进程代退役交给它（P2-9）；缺省不观察。 */
   readonly account?: CodexAccountObserver;
+  /**
+   * 本机工具桥（`codex-tool-bridge.ts`）。由引擎运行时建与收，这里只登记与注销各会话；不给即
+   * 不向程序挂工具服务。
+   */
+  readonly toolBridge?: CodexToolBridge;
 }
+
+/** 这一轮挂给程序的工具：工具表，以及（挂了才有的）会话在桥上的登记与端口按取消结算的调用。 */
+interface TurnTools {
+  readonly descriptors: readonly ProviderToolDescriptor[];
+  readonly session?: CodexBridgeSession;
+  readonly cancelled?: ReadonlySet<string>;
+}
+
+const NO_TURN_TOOLS: TurnTools = { descriptors: [] };
 
 export const unrefTimers: HostTimers = {
   setTimeout(run, delay) {
@@ -94,6 +120,7 @@ class HostedThread implements CodexThreadRoute {
     public readonly threadId: string,
     public readonly config: string,
     private readonly executions: CodexExecutions,
+    private readonly toolBridge: CodexToolBridge | undefined,
   ) {}
 
   public notify(method: string, params: Record<string, unknown>): void {
@@ -120,6 +147,8 @@ class HostedThread implements CodexThreadRoute {
   public retired(error: Error): void {
     this.loaded = false;
     this.executions.forget(this.generation, this.threadId);
+    // 连它的进程没了：桥上的登记注销，下一句续接时重新登记。
+    this.toolBridge?.release(this.key);
     const events = this.events;
     if (events !== undefined && !events.finished) {
       events.error ??= error.message;
@@ -130,8 +159,16 @@ class HostedThread implements CodexThreadRoute {
   }
 }
 
-function configOf(turn: ProviderTurn): string {
-  return JSON.stringify(codexThreadParams(turn));
+/**
+ * 线程配置指纹：发给程序的线程参数，加这一轮的工具集摘要。工具集不在线程参数里（程序连上工具
+ * 服务后自己列），但它变了就得让程序重新连一次、重新列一次，所以也算进指纹。只在内存里比较，
+ * 不落日志——里面有工具服务的令牌。
+ */
+function configOf(params: Record<string, unknown>, tools: TurnTools): string {
+  return JSON.stringify([
+    params,
+    tools.session === undefined ? null : toolSetDigest(tools.descriptors),
+  ]);
 }
 
 /** 一个用户的全部 Codex 常驻宿主（每工作区一个）与各会话的 thread。 */
@@ -200,6 +237,9 @@ export class CodexHosts {
   public async dispose(): Promise<void> {
     const hosts = [...this.hosts.values()];
     this.hosts.clear();
+    for (const key of this.threads.keys()) {
+      this.options.toolBridge?.release(key);
+    }
     this.threads.clear();
     await Promise.allSettled(hosts.map((host) => host.dispose()));
   }
@@ -226,14 +266,22 @@ export class CodexHosts {
   private async runOn(host: CodexHost, turn: ProviderTurn): Promise<ProviderResult> {
     // 启动失败（含平台拒绝码）原样抛出，由任务执行分类，与每轮进程那条路一致。
     const generation = await host.open();
-    const delivery = new EventDelivery(turn);
-    const events = new CodexEvents(delivery);
+    // 程序自己的错误文字可能带着工具桥的完整地址：进观察事件与失败详情之前先把路径段打码。
+    const masked = (text: string): string => this.options.toolBridge?.masked(text) ?? text;
+    const delivery = new EventDelivery({
+      ...turn,
+      emit: (event) => turn.emit(maskedObservation(event, masked)),
+    });
+    const tools = await this.mount(turn);
+    const events = new CodexEvents(delivery, bridgedToolsOf(tools.descriptors), tools.cancelled);
     let thread: HostedThread | undefined;
     let status: ProviderResult['status'] = 'failed';
     try {
-      const acquired = await this.acquire(host, generation, turn, events);
+      const acquired = await this.acquire(host, generation, turn, events, tools);
       thread = acquired.thread;
       thread.events = events;
+      const active = thread;
+      tools.session?.thread(active.threadId, () => active.activeTurn()?.turnId);
       // 只有越界询问档才经宿主出卡；自动档审查器是否会把请求交给人待 12-03 实测（`slices/p3-e.md` §3），
       // 此前一律按协议拒绝。
       thread.permission = codexAsksHost(turn) ? turn.permission : undefined;
@@ -241,9 +289,15 @@ export class CodexHosts {
     } catch (error) {
       events.error ??= errorText(error);
     } finally {
+      // 轮次结束时程序不撤回仍在途的工具调用：这里中止，免得它挂到工具超时。
+      tools.session?.abortCalls();
       if (thread?.events === events) {
         thread.events = undefined;
         thread.permission = undefined;
+      }
+      if (thread === undefined) {
+        // 线程没建成（或退订后没续上）：登记不留着。
+        this.options.toolBridge?.release(turn.sessionKey ?? '');
       }
     }
     if (turn.signal.aborted) {
@@ -251,7 +305,32 @@ export class CodexHosts {
     } else if (events.error !== undefined) {
       status = 'failed';
     }
-    return settleCodex(delivery, events, status, generation.diagnostics);
+    events.error = events.error === undefined ? undefined : masked(events.error);
+    return settleCodex(delivery, events, status, masked(generation.diagnostics));
+  }
+
+  /**
+   * 这一轮挂不挂工具服务。有端口且工具表非空才挂：在桥上登记这条会话（同一条会话地址与令牌不变），
+   * 并把**这一轮**的端口换上去。没有端口、工具表为空、取清单被拒、桥不可用，都按不挂处理，这一轮
+   * 照常进行，此前的登记注销。
+   */
+  private async mount(turn: ProviderTurn): Promise<TurnTools> {
+    const bridge = this.options.toolBridge;
+    const port = turn.tools;
+    const key = turn.sessionKey ?? '';
+    const descriptors = bridge === undefined ? [] : await turnToolDescriptors(turn);
+    if (bridge === undefined || port === undefined || descriptors.length === 0) {
+      bridge?.release(key);
+      return NO_TURN_TOOLS;
+    }
+    try {
+      const session = await bridge.register(key);
+      const cancelled = new Set<string>();
+      session.turn(noteCancelled(port, cancelled), descriptors);
+      return { descriptors, session, cancelled };
+    } catch {
+      return NO_TURN_TOOLS;
+    }
   }
 
   /** 取这个会话在本代上已加载的 thread；没有就续接（或新建），并登记到宿主路由表。 */
@@ -260,16 +339,17 @@ export class CodexHosts {
     generation: CodexGeneration,
     turn: ProviderTurn,
     events: CodexEvents,
+    tools: TurnTools,
   ) {
     const key = turn.sessionKey ?? '';
-    const config = configOf(turn);
+    const params = codexThreadParams(turn, tools.session);
+    const config = configOf(params, tools);
     const loaded = await this.loadedThread(key, host, generation, turn, config);
     if (loaded !== undefined) {
       events.threadId = loaded.threadId;
       await turn.emit({ kind: 'session', sessionId: loaded.threadId });
       return { thread: loaded, continuity: 'resumed' as const };
     }
-    const params = codexThreadParams(turn);
     const { response, continuity } = await prepareCodexSession(
       (method, body) => host.request(generation, method, body),
       turn,
@@ -279,7 +359,15 @@ export class CodexHosts {
     if (typeof id !== 'string') {
       throw new Error('外部程序返回了无效或不匹配的线程标识。');
     }
-    const thread = new HostedThread(key, host, generation.number, id, config, this.executions);
+    const thread = new HostedThread(
+      key,
+      host,
+      generation.number,
+      id,
+      config,
+      this.executions,
+      this.options.toolBridge,
+    );
     this.threads.set(key, thread);
     host.attach(generation, id, thread);
     events.threadId = id;

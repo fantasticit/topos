@@ -9,7 +9,10 @@ import type {
   PluginScopeContext,
   ToolExtensionContribution,
 } from '@topos/plugin-node-api';
+import { sensitiveRefs } from '@/authority/sensitive-refs.js';
 import { sessionSites } from '@/authority/session-sites.js';
+import { HANDOFF_SURFACE_ID, PLUGIN_ID } from '@/handoff-methods.js';
+import { handoffBrake } from '@/tool/handoff.js';
 import { browserKernels } from '@/kernel-registry.js';
 import { createBrowserKernel } from '@/kernel/kernel.js';
 import plugin from '@/plugin.js';
@@ -55,6 +58,7 @@ function toolsOf(contribution: unknown): readonly Tool[] {
   const extension = (contribution as ToolExtensionContribution).toolExtension;
   const context = {
     run: { session: { sessionId: 'manifest-check', workspace: { userId: 'u', process: {} } } },
+    config: {},
   } as unknown as Parameters<ToolExtension>[0];
   return extension(context);
 }
@@ -83,6 +87,11 @@ describe('插件清单与注册', () => {
     );
   });
 
+  it('声明了工具审批规则访问：「已授权的网站」的 control 才拿得到平台端口', async () => {
+    const { manifest } = await activated();
+    expect(manifest.declares.toolApprovalAccess).toBe(true);
+  });
+
   it('设置页界面的定义与清单逐字段一致，放在数据与安全分组，入口指向打包产物', async () => {
     const { manifest, of } = await activated();
     const [declared] = manifest.declares.surfaces;
@@ -101,6 +110,24 @@ describe('插件清单与注册', () => {
     expect(Object.keys(await import('@/surface/embedded.js'))).toContain(registered.export);
   });
 
+  it('接管卡界面声明在输入请求槽，标识与工具发出的请求一致，入口是独立页面', async () => {
+    const { manifest, of } = await activated();
+    const declared = manifest.declares.surfaces.find((one) => one.id === HANDOFF_SURFACE_ID);
+    const registered = of('surface').find((one) => one[1] === HANDOFF_SURFACE_ID)?.[2] as {
+      definition: Record<string, unknown>;
+      entry: string;
+      export: string;
+    };
+    expect(registered.definition).toEqual(declared);
+    expect(declared).toMatchObject({ slot: 'input-request', layout: 'inline' });
+    expect(declared?.execution).toBeUndefined();
+    expect(registered.entry).toBe(declared?.entry);
+    expect(declared?.entry).toMatch(/\.html$/u);
+    expect(Object.keys(await import('@/surface/handoff/standalone.js'))).toContain(
+      registered.export,
+    );
+  });
+
   it('运行时交出的工具与清单声明的名字、标题、图标、摘要规格一致；摘要只取网址', async () => {
     const { manifest, of } = await activated();
     const tools = toolsOf(of('tool')[0]?.[2]);
@@ -116,6 +143,18 @@ describe('插件清单与注册', () => {
     expect(tool?.uiPresentation?.summary?.fields).toEqual(['url']);
     expect(tool?.security).toMatchObject({ effect: 'external' });
     expect(tool?.security?.networkAccess).toBeUndefined();
+  });
+
+  it('接管卡请求里的插件标识就是清单里的插件标识：应用据它找到接管卡界面', async () => {
+    const { manifest } = await activated();
+    expect(PLUGIN_ID).toBe(manifest.id);
+  });
+
+  it('清单为这件工具声明了对会话工具访问开放：不声明的话，由别的插件执行的会话里用不到它', async () => {
+    const { manifest } = await activated();
+    expect(manifest.declares.tools.map((tool) => [tool.id, tool.sessionAccess])).toEqual([
+      ['browser_automation', true],
+    ]);
   });
 });
 
@@ -159,6 +198,11 @@ describe('会话作用域与标签页的寿命', () => {
     const staying = await kernel.open('session-staying', URL_A);
     sessionSites.observe('session-ending', ending.tab);
     sessionSites.observe('session-staying', staying.tab);
+    const submits = { '1.e3': { click: 'password' } } as const;
+    sensitiveRefs.record('session-ending', ending.tab.id, submits);
+    sensitiveRefs.record('session-staying', staying.tab.id, submits);
+    handoffBrake.engage('session-ending', ending.tab.id);
+    handoffBrake.engage('session-staying', staying.tab.id);
     return { kernel, launcher, ending, staying };
   }
 
@@ -175,8 +219,15 @@ describe('会话作用域与标签页的寿命', () => {
     expect(sessionSites.originOfTab('session-ending', ending.tab.id)).toBeUndefined();
     expect(await kernel.list('session-staying')).toHaveLength(1);
     expect(sessionSites.originOfTab('session-staying', staying.tab.id)).toBe(ORIGIN_A);
+    const step = { kind: 'click', ref: '1.e3' } as const;
+    expect(sensitiveRefs.submitOf('session-ending', ending.tab.id, step)).toBeUndefined();
+    expect(sensitiveRefs.submitOf('session-staying', staying.tab.id, step)).toBe('password');
+    expect(handoffBrake.engaged('session-ending', ending.tab.id)).toBe(false);
+    expect(handoffBrake.engaged('session-staying', staying.tab.id)).toBe(true);
     expect(launcher.browser.closeCalls).toBe(0);
     sessionSites.endSession('session-staying');
+    sensitiveRefs.endSession('session-staying');
+    handoffBrake.endSession('session-staying');
     await browserKernels.closeUser('user-four');
   });
 

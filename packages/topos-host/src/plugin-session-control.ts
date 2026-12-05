@@ -22,7 +22,13 @@ import type {
 import type { RunStatus } from '@topos/core/protocol';
 
 import type { ToposHost } from './host.js';
-import { askPluginPermission, type PermissionClaim } from './plugin-session-permission.js';
+import { parkClaimInput } from './plugin-session-ask.js';
+import { askPluginPermission } from './plugin-session-permission.js';
+import {
+  closeToolRuntimes,
+  pluginSessionTools,
+  type ToolAccessClaim,
+} from './plugin-session-tools.js';
 import { closeClaimTurn, openClaimTurn, type ClaimTurn } from './plugin-session-turn.js';
 import { drainAfterRun, publicQueueItems } from './run-queue.js';
 import type { QueuedItem } from './types.js';
@@ -45,7 +51,7 @@ export class PluginSessionUnavailableError extends Error {
   }
 }
 
-interface SessionClaim extends PermissionClaim {
+interface SessionClaim extends ToolAccessClaim {
   readonly pluginId: string;
   queue?: readonly QueuedItem[];
   readonly userFrameIds: Map<string, string>;
@@ -199,6 +205,7 @@ export function recordSessionClaim(
     asks: new Set(),
     permissions: new AbortController(),
     permissionTail: Promise.resolve(),
+    toolRuntimes: new Map(),
     userFrameIds: new Map(),
   };
   table.sessions.set(sessionId, claim);
@@ -265,8 +272,9 @@ function release(
     }
   }
   claim.asks.clear();
-  // 还在等、排着队的权限申请一律以取消结算；放行后复核也据此不再放行。
+  // 还在等、排着队的权限申请与工具调用一律以取消结算；放行后复核也据此不再放行。
   claim.permissions.abort();
+  closeToolRuntimes(claim);
   if (claim.queue !== undefined && host.sessions.get(sessionId) !== undefined) {
     host.emitQueue(sessionId);
   }
@@ -376,6 +384,19 @@ function publishHeld(
   }
 }
 
+/** 认领中的会话交给权限申请与工具访问的那份作用域；不在认领中即抛。 */
+function ownedScope(host: ToposHost, plugin: PluginIdentity, session: PluginSessionRef) {
+  const claim = requireOwned(host, plugin.id, session);
+  return {
+    host,
+    plugin,
+    session,
+    claim,
+    /** 这条会话此刻是否仍归这次认领、且仍在原工作区。 */
+    stillOwned: () => ownedClaim(host, plugin.id, session) === claim,
+  };
+}
+
 /** 按插件身份签发会话控制端口；插件运行时把它绑进生命周期上下文。 */
 export function createPluginSessionControl(
   host: ToposHost,
@@ -404,32 +425,13 @@ export function createPluginSessionControl(
     },
     async ask(session, request) {
       const claim = requireOwned(host, pluginId, session);
-      const id = randomUUID();
       const journal = host.journalOf(session.sessionId, randomUUID());
-      claim.asks.add(id);
-      const answer = host.requests.parkInput(session.sessionId, id, request);
-      host.emitFrame(session.sessionId, journal.request(id, request));
-      host.emitStatus(session.sessionId, 'needs-input');
-      try {
-        return await answer;
-      } finally {
-        claim.asks.delete(id);
-      }
+      return parkClaimInput(host, session.sessionId, claim, journal, request);
     },
     async askPermission(session, request, options) {
-      const claim = requireOwned(host, pluginId, session);
-      return askPluginPermission(
-        {
-          host,
-          plugin,
-          session,
-          claim,
-          stillOwned: () => ownedClaim(host, pluginId, session) === claim,
-        },
-        request,
-        options,
-      );
+      return askPluginPermission(ownedScope(host, plugin, session), request, options);
     },
+    tools: (session, options) => pluginSessionTools(ownedScope(host, plugin, session), options),
     onStop(session, listener) {
       const claim = requireOwned(host, pluginId, session);
       claim.stops.add(listener);

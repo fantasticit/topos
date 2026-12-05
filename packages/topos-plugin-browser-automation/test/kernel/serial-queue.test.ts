@@ -43,4 +43,47 @@ describe('按键串行的队列', () => {
     await expect(failed).rejects.toThrow('boom');
     await expect(next).resolves.toBe('ok');
   });
+
+  it('排队中的任务被取消：不等前面的任务就结算，轮到时不执行，后面的任务照常', async () => {
+    const queue = createSerialQueue();
+    const first = deferred();
+    const log: string[] = [];
+    const a = queue.run('s', async () => {
+      await first.promise;
+      log.push('a');
+    });
+    const cancel = new AbortController();
+    const b = queue.run('s', async () => void log.push('b'), cancel.signal);
+    const c = queue.run('s', async () => void log.push('c'));
+    cancel.abort();
+    await expect(b).rejects.toMatchObject({ code: 'BROWSER_CANCELLED' });
+    expect(log).toEqual([]);
+    first.release();
+    await Promise.all([a, c]);
+    expect(log).toEqual(['a', 'c']);
+  });
+
+  it('进行中的任务被取消：调用方立刻结算，但任务真正收场之前后一个不开始', async () => {
+    const queue = createSerialQueue();
+    const stuck = deferred();
+    const log: string[] = [];
+    const cancel = new AbortController();
+    const a = queue.run(
+      's',
+      async () => {
+        log.push('a:start');
+        await stuck.promise;
+        log.push('a:end');
+      },
+      cancel.signal,
+    );
+    const b = queue.run('s', async () => void log.push('b:start'));
+    await Promise.resolve();
+    cancel.abort();
+    await expect(a).rejects.toMatchObject({ code: 'BROWSER_CANCELLED' });
+    expect(log).toEqual(['a:start']);
+    stuck.release();
+    await b;
+    expect(log).toEqual(['a:start', 'a:end', 'b:start']);
+  });
 });

@@ -18,6 +18,15 @@
   overflow-wrap: anywhere;
 }
 
+/* 清除失败：句首一个警示图标，只有图标用危险色，文字用正文色；形状与文字各自表达失败。 */
+.ba-alert.ba-alert-marked {
+  color: hsl(var(--foreground));
+}
+.ba-alert-glyph {
+  flex: none;
+  color: hsl(var(--danger));
+}
+
 /* 状态行：不可用时句首一个叹号图标，形状与文字各自表达状态，颜色只是第三重。 */
 .ba-status {
   display: inline-flex;
@@ -75,6 +84,87 @@
   overflow: hidden;
 }
 
+/* 「浏览数据」一行的右栏：按钮在上，完成提示在它下方、靠右。 */
+.ba-clear {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+.ba-clear .ba-clear-note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: hsl(var(--subtle));
+  overflow-wrap: anywhere;
+}
+
+/*
+ * 确认对话框里的确定按钮：危险色实底。平台把实底主按钮一律画成前景墨色（标了 danger 的也是），
+ * 这里只改底色与字色，都取主题变量；指向与按下时向前景色靠一档。对话框经 portal 渲染在本页
+ * 之外，所以选择器不挂在 `.ba-settings` 下，类名自带前缀。
+ */
+:root .ba-danger-confirm.ant-btn-primary {
+  background: hsl(var(--danger));
+  color: hsl(var(--background));
+}
+:root .ba-danger-confirm.ant-btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, hsl(var(--danger)) 88%, hsl(var(--foreground)));
+  color: hsl(var(--background));
+}
+:root .ba-danger-confirm.ant-btn-primary:not(:disabled):active {
+  background: color-mix(in srgb, hsl(var(--danger)) 76%, hsl(var(--foreground)));
+  color: hsl(var(--background));
+}
+
+/*
+ * 已授权的网站：每行外面多一层带行标记的容器，它不生成盒子，设置行仍是分组的直接排版子项；
+ * 平台的行间分隔线按「相邻的设置行」画，隔了这一层就画不出，这里照同样的位置与取色补上。
+ */
+.ba-site-grant {
+  display: contents;
+}
+.ba-site-grant + .ba-site-grant > div::before {
+  content: '';
+  position: absolute;
+  inset: 0 16px auto;
+  height: 1px;
+  background: var(--border-subtle);
+  pointer-events: none;
+}
+
+/* 站点用等宽字，在任意字符处换行、不截断；范围用设置行自己的说明层级。 */
+.ba-site {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* 撤销成功后焦点会落到空态那一句上（撤完最后一行时），要看得见。 */
+.ba-sites-empty:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* 撤销确认对话框：标题里带站点，长站点在任意字符处换行。经 portal 渲染在本页之外。 */
+.ba-revoke-confirm .ant-modal-title {
+  overflow-wrap: anywhere;
+}
+
+/* 进行中的转圈：本页唯一的动效。减少动态效果时不转，文字与不可用状态仍表达进行中。 */
+.ba-spin {
+  animation: ba-spin 0.9s linear infinite;
+}
+@keyframes ba-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ba-spin {
+    animation: none;
+  }
+}
+
 /*
  * 窄宽度（按本页宽度，不按窗口）：带 `.ba-below` 的控件换到说明下方，说明占满整行、不被挤窄。
  * 设置行的左右两栏是它的两个直接子元素，这里只按「哪一行装着这个控件」去找那一行。
@@ -90,5 +180,66 @@
   }
   .ba-path {
     width: 100%;
+  }
+  .ba-clear {
+    align-items: flex-start;
+  }
+}
+
+/*
+ * 接管卡（输入请求槽的独立页面）：外观与平台作答面板的卡一致——同一组边框、圆角、底色与内边距
+ * 变量。自上而下标题、说明、网站、模型给出的原因、三个按钮。颜色只取主题变量。
+ */
+.ba-handoff-page {
+  padding: 2px;
+}
+.ba-handoff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-content-gap);
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--card-padding);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-card);
+  color: hsl(var(--foreground));
+  font-family: var(--font);
+  line-height: 1.5;
+}
+.ba-handoff-title {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+.ba-handoff-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* 站点用等宽字，在任意字符处换行、不截断。 */
+.ba-handoff-site {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+/* 模型给出的原因：模型原文，不是产品文字；降一档字号与对比度，左侧一条细线。 */
+.ba-handoff-reason {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--border-subtle);
+  color: var(--conversation-secondary);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+/* 按钮放不下时整枚换行，主按钮始终在最前；按钮文字不折行。 */
+.ba-handoff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ba-handoff .ant-btn {
+    transition: none;
   }
 }

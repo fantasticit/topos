@@ -26,10 +26,16 @@ import type {
   SpawnOptions,
 } from '@anthropic-ai/claude-agent-sdk';
 
-import type { ProcessSupervisor, ProviderResult, ProviderTurn } from '../ports.js';
+import type {
+  ProcessSupervisor,
+  ProviderResult,
+  ProviderToolDescriptor,
+  ProviderTurn,
+} from '../ports.js';
 import type { ClaudeQueryObserver } from '../quota/claude-quota.js';
 import { claudePermission } from './arguments.js';
 import { claudeFallbackFailure, ClaudeEvents, settleClaude } from './claude-events.js';
+import { deferred, InputQueue, type Deferred } from './claude-input.js';
 import { askClaudePermission, claudeAsksHost, ClaudeExecutions } from './claude-permission.js';
 import { spawnSupervisedClaude, type SupervisedClaude } from './claude-spawn.js';
 import {
@@ -37,8 +43,16 @@ import {
   type TaskOutputChannel,
   type TaskOutputTimers,
 } from './claude-task-output.js';
+import { claudeToolBridge, type ClaudeToolBridge } from './claude-tools.js';
 import { failureDetail } from './provider-error.js';
 import { errorText, EventDelivery, providerEnvironment, record } from './shared.js';
+import {
+  bridgedToolsOf,
+  noteCancelled,
+  TOOL_BRIDGE_SERVER,
+  toolSetDigest,
+  turnToolDescriptors,
+} from './tool-bridge.js';
 
 /** 空闲多久关闭常驻进程（用户裁决）；内部策略，不是产品承诺。 */
 export const CLAUDE_SESSION_IDLE_MS = 10 * 60_000;
@@ -65,72 +79,6 @@ const unrefTimers: TaskOutputTimers = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
-interface Deferred {
-  readonly promise: Promise<void>;
-  readonly settled: boolean;
-  resolve(): void;
-}
-
-function deferred(): Deferred {
-  let done!: () => void;
-  const promise = new Promise<void>((resolve) => {
-    done = resolve;
-  });
-  const state = {
-    promise,
-    settled: false,
-    resolve() {
-      state.settled = true;
-      done();
-    },
-  };
-  return state;
-}
-
-/** SDK 的流式输入：每推一句交出一句；关闭后迭代结束（程序随即收到 EOF）。 */
-class InputQueue implements AsyncIterable<SDKUserMessage> {
-  private readonly items: SDKUserMessage[] = [];
-  private waiting: ((result: IteratorResult<SDKUserMessage>) => void) | undefined;
-  private closed = false;
-
-  public push(item: SDKUserMessage): void {
-    const waiting = this.waiting;
-    this.waiting = undefined;
-    if (waiting !== undefined) {
-      waiting({ value: item, done: false });
-    } else {
-      this.items.push(item);
-    }
-  }
-
-  public close(): void {
-    this.closed = true;
-    this.waiting?.({ value: undefined, done: true });
-    this.waiting = undefined;
-  }
-
-  public [Symbol.asyncIterator](): AsyncIterator<SDKUserMessage> {
-    return {
-      next: () => {
-        const item = this.items.shift();
-        if (item !== undefined) {
-          return Promise.resolve({ value: item, done: false });
-        }
-        if (this.closed) {
-          return Promise.resolve({ value: undefined, done: true });
-        }
-        return new Promise((resolve) => {
-          this.waiting = resolve;
-        });
-      },
-      return: () => {
-        this.close();
-        return Promise.resolve({ value: undefined, done: true });
-      },
-    };
-  }
-}
-
 interface ActiveTurn {
   readonly delivery: EventDelivery;
   readonly events: ClaudeEvents;
@@ -154,6 +102,8 @@ interface LiveSession {
   readonly input: InputQueue;
   readonly spawned: SupervisedClaude[];
   readonly channel: TaskOutputChannel;
+  /** 挂给这个进程的工具服务；建会话时没有可桥接的工具即没有。 */
+  readonly bridge: ClaudeToolBridge | undefined;
   query: Query;
   diagnostics: string;
   turn: ActiveTurn | undefined;
@@ -170,8 +120,10 @@ function loadSdk() {
   return sdk;
 }
 
-function configOf(turn: ProviderTurn): string {
+/** 工具服务在建会话时定死，所以工具集（`tools`，这一轮要桥接的）变了也要换一个进程。 */
+function configOf(turn: ProviderTurn, tools: readonly ProviderToolDescriptor[]): string {
   return JSON.stringify([
+    tools.length === 0 ? null : toolSetDigest(tools),
     turn.cwd,
     turn.profile.command,
     turn.profile.model ?? null,
@@ -191,6 +143,9 @@ function configOf(turn: ProviderTurn): string {
  * 再由宿主出卡。越界询问档仍是 `acceptEdits`：冒烟实测（`slices/p3-d.md` §2）它只放行工作区内编辑，
  * 工作区外的写入、经符号链接解析到工作区外的写入与越界命令都会来问，所以工作区内改文件不出卡。
  * 自动档仍是原生 `auto`：分类器拿不准的才来问（`slices/p3-e.md` §2）。
+ *
+ * 有工具服务（`bridge`）时只挂这一个服务、逐件放行它的工具，并让程序只用传入的服务
+ * （`strictMcpConfig`）；没有时这三样都不设，与不桥接工具时完全一样。
  */
 export function claudeSessionOptions(
   turn: ProviderTurn,
@@ -198,6 +153,7 @@ export function claudeSessionOptions(
   resume: string | undefined,
   spawn: (options: SpawnOptions) => SpawnedProcess,
   canUseTool?: CanUseTool,
+  bridge?: Pick<ClaudeToolBridge, 'server' | 'allowedTools'>,
 ): Options {
   const permissionMode = claudePermission(turn.access);
   const asks = canUseTool !== undefined && claudeAsksHost(turn);
@@ -225,6 +181,13 @@ export function claudeSessionOptions(
     ...(turn.profile.effort === undefined
       ? {}
       : { effort: turn.profile.effort as NonNullable<Options['effort']> }),
+    ...(bridge === undefined
+      ? {}
+      : {
+          mcpServers: { [TOOL_BRIDGE_SERVER]: bridge.server },
+          allowedTools: [...bridge.allowedTools],
+          strictMcpConfig: true,
+        }),
   };
 }
 
@@ -246,16 +209,17 @@ export class ClaudeSessions {
       return { status: 'cancelled' };
     }
     const delivery = new EventDelivery(turn);
-    let live = await this.acquire(turn, turn.sessionId);
-    let active = await this.attempt(live, turn, delivery, turn.sessionId);
+    const tools = await turnToolDescriptors(turn);
+    let live = await this.acquire(turn, turn.sessionId, tools);
+    let active = await this.attempt(live, turn, delivery, turn.sessionId, tools);
     if (this.resumeFailed(live, turn, active)) {
       delivery.emit({
         kind: 'observation',
         data: { type: 'continuity-fallback', reason: '原生会话恢复失败。' },
       });
       this.retire(live);
-      live = await this.acquire(turn, undefined);
-      active = await this.attempt(live, turn, delivery, undefined);
+      live = await this.acquire(turn, undefined, tools);
+      active = await this.attempt(live, turn, delivery, undefined, tools);
     }
     return this.settle(live, turn, active);
   }
@@ -271,19 +235,23 @@ export class ClaudeSessions {
     await Promise.allSettled(all.map((live) => live.ended));
   }
 
-  private async acquire(turn: ProviderTurn, resume: string | undefined): Promise<LiveSession> {
+  private async acquire(
+    turn: ProviderTurn,
+    resume: string | undefined,
+    tools: readonly ProviderToolDescriptor[],
+  ): Promise<LiveSession> {
     const key = turn.sessionKey ?? '';
     const pending = this.sessions.get(key);
     if (pending?.stale !== undefined && !(await this.drained(pending.stale))) {
       this.retire(pending);
     }
-    const config = configOf(turn);
+    const config = configOf(turn, tools);
     let live = this.sessions.get(key);
     if (live !== undefined && (live.dead || live.config !== config)) {
       this.retire(live);
       live = undefined;
     }
-    live ??= await this.open(turn, key, config, resume);
+    live ??= await this.open(turn, key, config, resume, tools);
     this.disarm(live);
     return live;
   }
@@ -293,6 +261,7 @@ export class ClaudeSessions {
     key: string,
     config: string,
     resume: string | undefined,
+    tools: readonly ProviderToolDescriptor[],
   ): Promise<LiveSession> {
     const { query } = await loadSdk();
     const decoder = new TextDecoder();
@@ -306,6 +275,10 @@ export class ClaudeSessions {
       input: new InputQueue(),
       spawned: [] as SupervisedClaude[],
       channel: { available: true },
+      bridge:
+        turn.tools !== undefined && tools.length > 0
+          ? claudeToolBridge(tools, turn.tools)
+          : undefined,
       diagnostics: '',
       turn: undefined,
       stale: undefined,
@@ -333,7 +306,7 @@ export class ClaudeSessions {
       this.decide(live, toolName, input, options);
     live.query = query({
       prompt: live.input,
-      options: claudeSessionOptions(turn, this.options.env, resume, spawn, canUseTool),
+      options: claudeSessionOptions(turn, this.options.env, resume, spawn, canUseTool, live.bridge),
     });
     this.sessions.set(key, live);
     this.options.observer?.opened(live.query);
@@ -346,10 +319,15 @@ export class ClaudeSessions {
     turn: ProviderTurn,
     delivery: EventDelivery,
     resume: string | undefined,
+    tools: readonly ProviderToolDescriptor[],
   ): Promise<ActiveTurn> {
     const active: ActiveTurn = {
       delivery,
-      events: new ClaudeEvents(resume === undefined ? {} : { sessionId: resume }, delivery),
+      events: new ClaudeEvents(
+        { ...(resume === undefined ? {} : { sessionId: resume }), signal: turn.signal },
+        delivery,
+        bridgedToolsOf(tools),
+      ),
       output: new ClaudeTaskOutput({
         source: live.query,
         channel: live.channel,
@@ -370,6 +348,10 @@ export class ClaudeSessions {
     }
     live.diagnostics = '';
     live.turn = active;
+    // 端口按轮取：常驻的工具服务从这一轮起把调用交给这一轮的端口；端口按取消结算的调用记给这一轮。
+    if (live.bridge !== undefined && turn.tools !== undefined) {
+      live.bridge.port = noteCancelled(turn.tools, active.events.portCancelled);
+    }
     live.input.push(userMessage(prompt));
     const interrupt = (): void => this.interrupt(live, active);
     turn.signal.addEventListener('abort', interrupt, { once: true });

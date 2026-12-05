@@ -24,7 +24,10 @@ import {
   parseSessionEngineDeclarations,
 } from './session-engine-declaration.js';
 import { parseMetricDeclarations } from './metric-declaration.js';
-import { assertSessionContextsProtocol, sessionDeclarationsOf } from './session-declarations.js';
+import {
+  assertSessionDeclarationsProtocol,
+  sessionDeclarationsOf,
+} from './session-declarations.js';
 import { parsePeerOnlyControls } from './peer-only-control-declaration.js';
 import {
   DECLARATION_KEYS,
@@ -95,6 +98,8 @@ const CONTRIBUTION_KEYS = [
   'readiness',
   'sessionInputs',
   'sessionContexts',
+  'sessionToolAccess',
+  'toolApprovalAccess',
   'sessionEngines',
   'summonProviders',
   'backgroundServices',
@@ -198,11 +203,7 @@ function assertProtocolCoversDeclares(
     );
   }
   const icons = BRAND_ICONS_MIN_PROTOCOL;
-  if (
-    declares.brandIcons !== undefined &&
-    (protocol.major < icons.major ||
-      (protocol.major === icons.major && protocol.minor < icons.minor))
-  ) {
+  if (declares.brandIcons !== undefined && below(protocol, icons)) {
     fail(
       `toposPlugin.declares.brandIcons 需要 toposPlugin.protocol 至少为 ${String(icons.major)}.${String(icons.minor)}。`,
     );
@@ -212,7 +213,7 @@ function assertProtocolCoversDeclares(
       `toposPlugin.declares.deferred 需要 toposPlugin.protocol 至少为 ${String(DEFERRED_MIN_PROTOCOL.major)}.${String(DEFERRED_MIN_PROTOCOL.minor)}。`,
     );
   }
-  assertSessionContextsProtocol(protocol, declares.sessionContexts);
+  assertSessionDeclarationsProtocol(protocol, declares);
 }
 
 function capabilityOf(value: unknown, pluginId: string): PluginCapabilityDeclaration {

@@ -62,7 +62,6 @@ import { readModelDoc } from './model-doc.js';
 import { hostExpertPackagesOf, hostPackagedExpertsOf } from './host-expert-packages.js';
 import type { ToposHost } from './host.js';
 import { runSummonOf, summonFactsOf, type SummonFacts } from './run-wiring-summon.js';
-import type { ModelProfile } from './types.js';
 import type { WiringInput } from './run-wiring-types.js';
 
 /**
@@ -367,7 +366,7 @@ export async function runWiringOf(input: {
     readonly preapproval?: { readonly approvedMode: string } | undefined;
   };
   readonly journal: ReturnType<ToposHost['journalOf']>;
-  readonly profile: ModelProfile;
+  readonly profile?: WiringInput['profile'];
   readonly ask: InputResponder;
 }): Promise<{
   readonly wiring: Partial<AgentConfig>;
@@ -409,7 +408,7 @@ async function pluginWiringOf(
   contributions: PluginContributionRegistry | undefined = input.host.pluginContributions,
 ): Promise<Partial<AgentConfig>> {
   const facts = suppliedFacts ?? (await wiringFactsOf(input));
-  const contextWindow = normalizedContextWindow(input.profile.contextWindow);
+  const contextWindow = normalizedContextWindow(input.profile?.contextWindow);
   const pluginRun = await materializePluginRunContributions(
     contributions,
     {

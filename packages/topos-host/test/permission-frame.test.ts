@@ -35,6 +35,23 @@ it('执行方身份原样进帧；主循环发起的请求没有这一格', () =
   expect(permissionFrameRequest({ type: 'permission', violation })).not.toHaveProperty('requester');
 });
 
+it('操作说明、单次放行标记与工具展示名原样进帧；没有的请求没有这几格', () => {
+  const violation = { kind: 'network.egress' as const, host: 'localhost' };
+  const frame = permissionFrameRequest({
+    type: 'permission',
+    violation,
+    action: '处理条目 7',
+    userOnce: true,
+    toolTitle: '示例工具甲',
+  });
+
+  expect(frame).toMatchObject({ action: '处理条目 7', userOnce: true, toolTitle: '示例工具甲' });
+  const bare = permissionFrameRequest({ type: 'permission', violation });
+  expect(bare).not.toHaveProperty('action');
+  expect(bare).not.toHaveProperty('userOnce');
+  expect(bare).not.toHaveProperty('toolTitle');
+});
+
 it('请求类别原样进帧；没有类别的请求没有这一格', () => {
   const violation = { kind: 'network.egress' as const, host: 'localhost' };
 

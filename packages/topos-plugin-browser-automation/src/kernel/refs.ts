@@ -16,6 +16,8 @@ export interface RefGeneration {
   readonly refs: ReadonlySet<string>;
   /** 这次快照里因为落在未获准站点的内嵌框架里而没有给出的原始编号。 */
   readonly withheld: ReadonlySet<string>;
+  /** 可能是提交入口的原始编号及其在快照里的角色；执行前复核敏感提交时用。 */
+  readonly submitRoles: ReadonlyMap<string, string>;
 }
 
 export function createRefClock() {
@@ -37,7 +39,10 @@ export function encodeRef(seq: number, rawRef: string): string {
 const REF_PATTERN = /^(\d+)\.(\S+)$/u;
 
 /** 把对外编号还原成当前代次里的原始编号；对不上就报错，不猜。 */
-export function resolveRef(current: RefGeneration | undefined, ref: string): string {
+export function resolveRef(
+  current: Omit<RefGeneration, 'submitRoles'> | undefined,
+  ref: string,
+): string {
   const match = REF_PATTERN.exec(ref);
   const rawRef = match?.[2];
   if (match === null || rawRef === undefined) {

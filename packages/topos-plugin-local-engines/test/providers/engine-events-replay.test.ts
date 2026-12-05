@@ -15,7 +15,19 @@ import { createProviderPresentation, providerEventThought } from '@/presentation
 import { ClaudeEvents } from '@/providers/claude.js';
 import { CodexEvents } from '@/providers/codex-events.js';
 import { EventDelivery, record } from '@/providers/shared.js';
+import { bridgedToolsOf } from '@/providers/tool-bridge.js';
 import { claudeShape, loadRecording, type RecordedLine } from '@test/fixtures/engine/recording.js';
+
+/** 一张非空的桥接工具查找表：录制里的工具都是程序自带的，带不带它事件都不该变。 */
+const BRIDGED = bridgedToolsOf([
+  {
+    name: 'Bash',
+    description: '与程序自带工具同名的桥接工具',
+    inputSchema: { type: 'object', properties: {} },
+    kind: 'fetch',
+    presentation: { title: '同名工具', tone: 'blue', icon: 'globe' },
+  },
+]);
 
 /** `codex-schema/v2/ItemCompletedNotification.json` 的 `CommandExecutionStatus` 与 `ThreadItem.type`。 */
 const CODEX_ENUMS = {
@@ -163,6 +175,18 @@ describe('Codex 录制回放：新旧两条路径的转录帧逐字节相同', (
     const output = next.frames[1] as Extract<AgentEvent, { type: 'tool.progress' }>;
     expect(output.text).toHaveLength(28);
   });
+
+  it('这一轮挂着桥接工具：程序自带工具的事件逐字节不变', async () => {
+    const run = (bridged?: typeof BRIDGED) =>
+      deliver((delivery) => {
+        const events = new CodexEvents(delivery, bridged);
+        events.start();
+        for (const { method, params } of notifications) {
+          events.receive(method, params);
+        }
+      });
+    expect(JSON.stringify(await run(BRIDGED))).toBe(JSON.stringify(await run()));
+  });
 });
 
 const CLAUDE_RECORDINGS = [
@@ -236,6 +260,14 @@ describe('Claude 录制回放：新旧两条路径的转录帧逐字节相同', 
       expect(JSON.stringify(next)).toBe(JSON.stringify(previous));
       expect(next.frames.filter((frame) => frame.type === 'tool.finished')).toHaveLength(1);
       expect(next.thoughts.length).toBeGreaterThan(0);
+      // 这一轮挂着桥接工具：程序自带工具的事件逐字节不变。
+      const bridged = await deliver((delivery) => {
+        const events = new ClaudeEvents({} as ProviderTurn, delivery, BRIDGED);
+        for (const { data } of lines) {
+          events.receive(data);
+        }
+      });
+      expect(JSON.stringify(bridged)).toBe(JSON.stringify(fresh));
     });
   }
 });

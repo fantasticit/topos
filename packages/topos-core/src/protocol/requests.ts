@@ -292,6 +292,12 @@ export interface PermissionRequest {
   readonly approvalModeSource?: 'user-default' | 'workspace-override';
   readonly effect?: 'read' | 'write' | 'process' | 'external' | 'destructive' | 'unknown';
   readonly target?: ApprovalMatcher;
+  /** 这一次调用要做什么的一句话，由工具给出、单行且有长度上限；平台不解释内容。 */
+  readonly action?: string;
+  /** 这张卡只能允许一次：候选只有「允许一次」，任何长期授权都不代放行。缺省即普通审批。 */
+  readonly userOnce?: true;
+  /** 工具的展示名；没有类别时界面据它取卡片标题，缺省即按 `toolName` 呈现。 */
+  readonly toolTitle?: string;
 }
 
 export interface InputChoice {

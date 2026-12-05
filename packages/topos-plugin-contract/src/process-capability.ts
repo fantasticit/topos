@@ -23,8 +23,8 @@ const SYSTEM_KEYS = [
 const BINDINGS = ['content', 'entry'] as const;
 
 /**
- * system 程序声明授权绑定方式（`binding`）引入的最低协议次版本。1.16、1.17 已被并行的未合并
- * 分支占用，这里取 1.18；与那些分支协调，后合者顺延。
+ * system 程序声明授权绑定方式（`binding`）引入的最低协议次版本。1.16、1.17 分别是会话工具访问
+ * 与工具审批访问的下限，这里取 1.18。
  */
 export const PROCESS_ENTRY_BINDING_MIN_PROTOCOL: PluginProtocolVersion = Object.freeze({
   major: 1,

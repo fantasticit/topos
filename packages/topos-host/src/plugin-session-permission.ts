@@ -35,7 +35,7 @@ export interface PermissionClaim {
   readonly asks: Set<string>;
   /** 收回认领或停止时中止：还在等的、排着队的申请一律以取消结算（停止后换新）。 */
   permissions: AbortController;
-  /** 同一会话一次只出一张卡：申请按到达顺序串行。 */
+  /** 同一会话一次只出一张卡：申请与会话工具访问里的提问按到达顺序串行。 */
   permissionTail: Promise<unknown>;
 }
 
@@ -92,7 +92,8 @@ function validatedViolation(request: PluginPermissionRequest): BoundaryViolation
     : violation;
 }
 
-function generationActive(host: ToposHost, plugin: PluginIdentity): boolean {
+/** 插件这一代此刻是否仍在运行；权限申请与会话工具访问的放行后复核共用。 */
+export function generationActive(host: ToposHost, plugin: PluginIdentity): boolean {
   const registry = host.pluginContributions;
   return registry === undefined || registry.generationState(plugin) === 'active';
 }

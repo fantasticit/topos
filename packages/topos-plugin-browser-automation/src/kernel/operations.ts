@@ -5,12 +5,13 @@
  * `viewOf` 收尾：带回标签页当前的地址与站点，并让站点闸门决定内容给不给。
  */
 import { DriverTimeoutError, type DriverLocator } from './driver.js';
-import { BrowserKernelError, detailOf } from './errors.js';
+import { BrowserKernelError, detailOf, throwIfCancelled } from './errors.js';
 import { withholdForeignFrames, type FrameFilterResult } from './frame-filter.js';
 import { httpOriginOf, requireHttpUrl } from './origin.js';
 import { resolveRef, type RefClock } from './refs.js';
 import { classifySensitiveField, isPrintableKey } from './sensitive.js';
 import { maskFieldValues, rewriteRefs, truncateText, valuedFieldRefs } from './snapshot-text.js';
+import { refuseUnconfirmedSubmit, submitRisksOf, submitRolesOf } from './submit-risk.js';
 import type { Tab } from './tab-registry.js';
 import type {
   ActOptions,
@@ -33,6 +34,12 @@ export interface OperationContext {
   readonly navigationTimeoutMs: number;
   readonly settleTimeoutMs: number;
   readonly pollMs: number;
+  /**
+   * 这一次调用的取消信号。调用方在信号中止时已经拿到取消结果（见 `serial-queue.ts`），
+   * 这里的检查点管的是还在跑的那一半：下一步是碰页面的就不再做，尽早把会话队列让出来。
+   * 已经交给浏览器的那一步撤不回来，等它自己落地或超时。
+   */
+  readonly signal?: AbortSignal | undefined;
 }
 
 const SNAPSHOT_DEFAULT_CHARS = 4_000;
@@ -95,6 +102,7 @@ export async function navigateTab(
   url: string,
 ): Promise<TabResult> {
   const target = await admitNavigation(context, tab.sessionId, tab.id, url);
+  throwIfCancelled(context.signal);
   try {
     await tab.page.goto(target, context.navigationTimeoutMs);
   } catch (error) {
@@ -134,14 +142,16 @@ async function capture(
   options: SnapshotOptions,
 ): Promise<SnapshotContent> {
   const maxChars = intOf(options.maxChars, SNAPSHOT_DEFAULT_CHARS, 1);
+  throwIfCancelled(context.signal);
   const navigations = tab.navigations;
   const own = await captureOwnSite(context, tab);
   const seq = context.clock.next();
   const rewritten = rewriteRefs(own.text, seq);
+  const submitRoles = submitRolesOf(own.text);
   // 取到一半页面跳走了：这份快照描述的已经不是当前页面，它的编号不能生效。
   tab.refs =
     tab.navigations === navigations
-      ? { seq, refs: rewritten.refs, withheld: own.withheld }
+      ? { seq, refs: rewritten.refs, withheld: own.withheld, submitRoles }
       : undefined;
   const sensitive = new Set<string>();
   for (const ref of valuedFieldRefs(rewritten.text)) {
@@ -155,7 +165,12 @@ async function capture(
       sensitive.add(ref);
     }
   }
-  return truncateText(maskFieldValues(rewritten.text, sensitive), maxChars);
+  // 编号没有生效时不必预判：用它们的动作一律报过期。
+  const submits =
+    tab.refs === undefined
+      ? {}
+      : await submitRisksOf(tab.page, seq, submitRoles, context.actionTimeoutMs);
+  return { ...truncateText(maskFieldValues(rewritten.text, sensitive), maxChars), submits };
 }
 
 export async function snapshotTab(
@@ -194,6 +209,29 @@ async function refuseSensitiveInput(
   }
 }
 
+/**
+ * 上传只认文件输入框本身。点了才弹选择器的按钮、包着输入框的标签都不算：驱动库对它们的处理
+ * 没有核实过，不替模型猜真正的输入框是哪一个。
+ */
+async function requireFileInput(
+  context: OperationContext,
+  locator: DriverLocator,
+  action: BrowserAction,
+): Promise<void> {
+  if (action.kind !== 'upload') {
+    return;
+  }
+  let facts: Awaited<ReturnType<DriverLocator['facts']>>;
+  try {
+    facts = await locator.facts(context.actionTimeoutMs);
+  } catch (error) {
+    throw actionError(error);
+  }
+  if (facts.tag !== 'input' || facts.type.toLowerCase() !== 'file') {
+    throw new BrowserKernelError('BROWSER_NOT_FILE_INPUT', `${facts.tag}[type=${facts.type}]`);
+  }
+}
+
 function actionError(error: unknown): BrowserKernelError {
   if (error instanceof BrowserKernelError) {
     return error;
@@ -218,6 +256,8 @@ function perform(locator: DriverLocator, action: BrowserAction, timeoutMs: numbe
       return locator.hover(timeoutMs);
     case 'scroll':
       return locator.scrollIntoView(timeoutMs);
+    case 'upload':
+      return locator.setFiles([action.file], timeoutMs);
   }
 }
 
@@ -237,12 +277,25 @@ export async function actOnTab(
     if (!Number.isFinite(deltaY)) {
       throw new BrowserKernelError('BROWSER_INPUT_INVALID');
     }
+    throwIfCancelled(context.signal);
     await tab.page.scrollBy(deltaY).catch((error: unknown) => {
       throw actionError(error);
     });
   } else {
-    const locator = tab.page.locator(resolveRef(tab.refs, ref));
+    const rawRef = resolveRef(tab.refs, ref);
+    const locator = tab.page.locator(rawRef);
     await refuseSensitiveInput(context, locator, action);
+    await requireFileInput(context, locator, action);
+    await refuseUnconfirmedSubmit(
+      tab.page,
+      tab.refs,
+      rawRef,
+      action,
+      options.sensitiveSubmitConfirmed === true,
+      context.actionTimeoutMs,
+    );
+    // 取消之后不再把动作发到页面上：点击与输入是有后果的。
+    throwIfCancelled(context.signal);
     await perform(locator, action, context.actionTimeoutMs).catch((error: unknown) => {
       throw actionError(error);
     });
@@ -269,6 +322,7 @@ export async function readTab(
   if (before.blocked) {
     return before;
   }
+  throwIfCancelled(context.signal);
   let full: string;
   try {
     full = await tab.page.visibleText();
@@ -316,6 +370,7 @@ export async function waitOnTab(
   }
   const deadline = Date.now() + timeoutMs;
   for (;;) {
+    throwIfCancelled(context.signal);
     // 未放行的站点上不做任何探测：条件成立与否本身就是页面内容。
     const view = await viewOf(context, tab);
     if (view.blocked) {

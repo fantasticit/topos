@@ -143,6 +143,14 @@ export interface ExternalManagerOptions {
   readonly permissionFor?: (
     task: ExternalTask,
   ) => import('./ports.js').ProviderPermissionPort | undefined;
+  /**
+   * 这条任务这一轮的工具端口（见 `ProviderTurn.tools`）；只有被认领的引擎会话才给。`turn` 是这一轮的
+   * 指令标识，与工具帧的轮次前缀相同。
+   */
+  readonly toolsFor?: (
+    task: ExternalTask,
+    turn: string,
+  ) => import('./ports.js').ProviderToolsPort | undefined;
   readonly userId: string;
   readonly docs: DocStore;
   readonly journal: TaskJournal;

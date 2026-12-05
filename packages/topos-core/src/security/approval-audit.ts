@@ -77,6 +77,7 @@ async function requested(
     targetSummary: JSON.stringify(policy.target),
     targetMatcher: policy.target,
     rawInput: context.input,
+    ...(input.action === undefined ? {} : { action: input.action }),
     ...requesterOf(options),
   });
   await options.session.append([

@@ -108,6 +108,29 @@ describe('security/security-audit', () => {
     expect(await store.exportCsv()).not.toContain('secret-value');
   });
 
+  it('CSV 摘要带操作说明一列，排在既有列之后', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-security-action-'));
+    roots.push(root);
+    const store = createSecurityAuditStore({
+      events: createLocalEventStore({ root: path.join(root, 'events') }),
+      docs: createLocalDocStore({ root: path.join(root, 'index') }),
+      now: () => Date.parse('2026-09-04T12:00:00.000Z'),
+    });
+    await store.append({
+      id: 'audit-action',
+      at: Date.parse('2026-09-04T12:00:00.000Z'),
+      type: 'approval.requested',
+      actionSummary: '调用外部工具',
+      action: 'action-sample-7',
+    });
+
+    const [header, row] = (await store.exportCsv()).split('\n');
+    const columns = header?.split(',') ?? [];
+    expect(columns.at(-1)).toBe('action');
+    expect(columns.indexOf('exitCode')).toBe(columns.length - 2);
+    expect(row?.split(',').at(-1)).toBe('action-sample-7');
+  });
+
   it('按 UTC 自然日分片保存原始入参，并用同一审计编号连接执行结果', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-security-audit-'));
     roots.push(root);

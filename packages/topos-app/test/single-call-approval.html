@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>单次放行审批卡夹具</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      [data-fixture-page] {
+        display: flex;
+        min-height: 100dvh;
+        box-sizing: border-box;
+        align-items: flex-end;
+        justify-content: center;
+        padding: 16px;
+        background: var(--surface-page);
+        color: var(--text-primary);
+      }
+      [data-fixture-composer] {
+        width: 100%;
+        max-width: 920px;
+        min-width: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./single-call-approval.fixture.tsx"></script>
+  </body>
+</html>

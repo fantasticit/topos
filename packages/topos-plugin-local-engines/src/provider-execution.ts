@@ -26,6 +26,7 @@ export async function executeProvider(
   const prompt = adapter.preparesSession ? '' : await preparePrompt({ continuity: 'unknown' });
   await options.audit(getTask(), 'local-engines.start', 'succeeded');
   const permission = options.permissionFor?.(getTask());
+  const tools = options.toolsFor?.(getTask(), instruction.id);
   return await adapter.run({
     profile: task.profile,
     cwd: task.directory.cwd,
@@ -40,5 +41,6 @@ export async function executeProvider(
     ...(persistent ? { sessionKey: task.id } : {}),
     ...(task.access === undefined ? {} : { access: task.access }),
     ...(permission === undefined ? {} : { permission }),
+    ...(tools === undefined ? {} : { tools }),
   });
 }

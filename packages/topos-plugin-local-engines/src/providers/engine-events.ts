@@ -16,9 +16,15 @@
  *    `BetaToolResultBlockParam`（`tool_use_id/content/is_error`）、`BetaThinkingDelta`
  *    （`thinking`）；录制 `claude-stream-1796133520809.jsonl` 第 27、41、45 行是同形实例。
  */
-import type { ToolKind, ToolStatus } from '@topos/core/protocol';
+import type { ToolKind, ToolStatus, ToolUiPresentation } from '@topos/core/protocol';
 import type { ProviderUsage } from '../ports.js';
 import { record } from './shared.js';
+import {
+  bridgedClaudeTool,
+  NO_BRIDGED_TOOLS,
+  TOOL_BRIDGE_SERVER,
+  type BridgedTools,
+} from './tool-bridge.js';
 
 export type ProviderToolEvent =
   | {
@@ -30,6 +36,11 @@ export type ProviderToolEvent =
       readonly input: unknown;
       /** 成功结束后要登记为「本轮写过」的文件。 */
       readonly files: readonly string[];
+      /**
+       * 工具自己声明的展示信息（桥接工具才有，取自平台端口）。写进事件本身，重放时不依赖当时
+       * 的工具表；缺席即由呈现层按名字决定。
+       */
+      readonly presentation?: ToolUiPresentation;
     }
   | {
       readonly kind: 'tool';
@@ -70,6 +81,19 @@ interface ToolDescriptor {
   readonly input: unknown;
   readonly files: string[];
   readonly output: string;
+  readonly presentation?: ToolUiPresentation;
+}
+
+/** 桥接工具的类别与展示信息取端口给的那一份；工具没声明的那一格按缺省。 */
+function bridgedFacts(
+  bridged: BridgedTools,
+  tool: string,
+): { readonly kind: ToolKind; readonly presentation?: ToolUiPresentation } {
+  const declared = bridged.get(tool);
+  return {
+    kind: declared?.kind ?? 'other',
+    ...(declared?.presentation === undefined ? {} : { presentation: declared.presentation }),
+  };
 }
 
 export function contentText(value: unknown): string {
@@ -94,7 +118,19 @@ export function claudeKind(name: string): ToolKind {
   return ['Grep', 'Glob'].includes(name) ? 'search' : 'other';
 }
 
-export function codexActivity(item: Record<string, unknown>): ToolDescriptor | undefined {
+/** 条目是不是本插件挂的工具服务上的一次调用（桥接工具）。 */
+export function codexBridgedItem(item: Record<string, unknown>): boolean {
+  return item.type === 'mcpToolCall' && item.server === TOOL_BRIDGE_SERVER;
+}
+
+/**
+ * `bridged` 是这一轮的桥接工具查找表：`mcpToolCall` 的 `server` 是本插件挂的工具服务时，类别与
+ * 展示信息取表里的那一份（名字本来就是工具名）。
+ */
+export function codexActivity(
+  item: Record<string, unknown>,
+  bridged: BridgedTools = NO_BRIDGED_TOOLS,
+): ToolDescriptor | undefined {
   if (item.type === 'commandExecution') {
     return {
       name: 'Bash',
@@ -121,9 +157,11 @@ export function codexActivity(item: Record<string, unknown>): ToolDescriptor | u
     };
   }
   if (item.type === 'mcpToolCall' || item.type === 'dynamicToolCall') {
+    const name = String(item.tool ?? '外部工具');
     return {
-      name: String(item.tool ?? '外部工具'),
+      name,
       kind: 'other',
+      ...(codexBridgedItem(item) ? bridgedFacts(bridged, name) : {}),
       input: item.arguments,
       files: [],
       output: contentText(record(item.result).content),
@@ -155,8 +193,9 @@ export function codexItemEvents(
   stage: 'started' | 'completed',
   item: Record<string, unknown>,
   started: boolean,
+  bridged: BridgedTools = NO_BRIDGED_TOOLS,
 ): ProviderToolEvent[] | undefined {
-  const descriptor = typeof item.id === 'string' ? codexActivity(item) : undefined;
+  const descriptor = typeof item.id === 'string' ? codexActivity(item, bridged) : undefined;
   if (descriptor === undefined) {
     return undefined;
   }
@@ -168,6 +207,7 @@ export function codexItemEvents(
     toolKind: descriptor.kind,
     input: descriptor.input,
     files: descriptor.files,
+    ...(descriptor.presentation === undefined ? {} : { presentation: descriptor.presentation }),
   };
   if (stage === 'started') {
     return [start];
@@ -175,12 +215,32 @@ export function codexItemEvents(
   return started ? [codexEnd(item, descriptor)] : [start, codexEnd(item, descriptor)];
 }
 
-/** 助手消息里的一个非正文块：`tool_use` 定形为工具开始，其余交回 `undefined`。 */
-export function claudeBlockEvent(block: Record<string, unknown>): ProviderToolEvent | undefined {
+/**
+ * 助手消息里的一个非正文块：`tool_use` 定形为工具开始，其余交回 `undefined`。
+ * 名字带本插件工具服务前缀的是桥接工具：名字取工具名，类别与展示信息取 `bridged` 里的那一份。
+ */
+export function claudeBlockEvent(
+  block: Record<string, unknown>,
+  bridged: BridgedTools = NO_BRIDGED_TOOLS,
+): ProviderToolEvent | undefined {
   if (block.type !== 'tool_use' || typeof block.id !== 'string') {
     return undefined;
   }
   const input = record(block.input);
+  const tool = bridgedClaudeTool(String(block.name));
+  if (tool !== undefined) {
+    const { kind, ...facts } = bridgedFacts(bridged, tool);
+    return {
+      kind: 'tool',
+      phase: 'start',
+      callId: block.id,
+      name: tool,
+      toolKind: kind,
+      input,
+      files: [],
+      ...facts,
+    };
+  }
   const name = String(block.name);
   const files =
     ['Write', 'Edit', 'MultiEdit'].includes(name) && typeof input.file_path === 'string'
@@ -197,8 +257,17 @@ export function claudeBlockEvent(block: Record<string, unknown>): ProviderToolEv
   };
 }
 
-/** `user` 消息里的工具结果逐个定形为工具结束；一个都没有就交回 `undefined`。 */
-export function claudeUserEvents(raw: Record<string, unknown>): ProviderToolEvent[] | undefined {
+/**
+ * `user` 消息里的工具结果逐个定形为工具结束；一个都没有就交回 `undefined`。
+ *
+ * `interrupted(callId)` 为真的失败结果按取消定形、不带输出：这一轮已被用户停止时，程序会给还没
+ * 结束的调用合成一份失败结果，那段文字说的不是实际发生的事；端口按取消结算的调用，程序只看得到
+ * 错误标记。调用方只对桥接工具这样判。
+ */
+export function claudeUserEvents(
+  raw: Record<string, unknown>,
+  interrupted: (callId: string) => boolean = () => false,
+): ProviderToolEvent[] | undefined {
   if (raw.type !== 'user') {
     return undefined;
   }
@@ -209,13 +278,19 @@ export function claudeUserEvents(raw: Record<string, unknown>): ProviderToolEven
   if (results.length === 0) {
     return undefined;
   }
-  return results.map((block) => ({
-    kind: 'tool',
-    phase: 'end',
-    callId: String(block.tool_use_id),
-    status: block.is_error === true ? 'error' : 'ok',
-    output: contentText(block.content),
-  }));
+  return results.map((block) => {
+    const callId = String(block.tool_use_id);
+    if (block.is_error === true && interrupted(callId)) {
+      return { kind: 'tool', phase: 'end', callId, status: 'cancelled', output: '' };
+    }
+    return {
+      kind: 'tool',
+      phase: 'end',
+      callId,
+      status: block.is_error === true ? 'error' : 'ok',
+      output: contentText(block.content),
+    };
+  });
 }
 
 /** 只有程序报出的数是非负安全整数才转交；说不准即缺席。 */

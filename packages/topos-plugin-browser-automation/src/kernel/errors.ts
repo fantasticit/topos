@@ -22,6 +22,13 @@ export const BROWSER_ERROR_CODES = [
   'BROWSER_FRAME_BLOCKED',
   /** 目标是密码、一次性验证码或银行卡字段，内核拒绝代填。 */
   'BROWSER_FIELD_SENSITIVE',
+  /**
+   * 动作会提交含密码或银行卡字段的表单，而调用方没有按敏感提交放行（快照之后页面变了，预判
+   * 没有算到它）。动作没有执行；须重新取快照再发起。
+   */
+  'BROWSER_SUBMIT_UNCONFIRMED',
+  /** 上传的目标不是文件输入框（`input[type=file]`）。文件没有设上。 */
+  'BROWSER_NOT_FILE_INPUT',
   /** 站点闸门不放行：导航未发生，或拒绝在未放行的站点上执行动作。 */
   'BROWSER_ORIGIN_BLOCKED',
   /** 导航失败（连不上、超时等）。 */
@@ -32,6 +39,8 @@ export const BROWSER_ERROR_CODES = [
   'BROWSER_ACTION_FAILED',
   /** 等待的条件在时限内没有满足。 */
   'BROWSER_WAIT_TIMEOUT',
+  /** 调用方的取消信号已中止：这次调用没有执行，或在中途放弃。 */
+  'BROWSER_CANCELLED',
 ] as const;
 
 export type BrowserErrorCode = (typeof BROWSER_ERROR_CODES)[number];
@@ -44,6 +53,13 @@ export class BrowserKernelError extends Error {
   ) {
     super(detail === undefined ? code : `${code}: ${detail}`);
     this.name = 'BrowserKernelError';
+  }
+}
+
+/** 取消信号已中止就以 `BROWSER_CANCELLED` 抛出；没有信号即不可取消。 */
+export function throwIfCancelled(signal: AbortSignal | undefined): void {
+  if (signal?.aborted === true) {
+    throw new BrowserKernelError('BROWSER_CANCELLED');
   }
 }
 

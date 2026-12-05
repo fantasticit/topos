@@ -17,6 +17,7 @@ import { createEngineUsageLimits } from '../quota/usage-limits.js';
 import { codexModelRows, type EngineModelRow } from '../engine/engine-models.js';
 import type { ExternalEngine } from '../engine/engines.js';
 import { CodexHosts } from '../providers/codex-thread.js';
+import { CodexToolBridge } from '../providers/codex-tool-bridge.js';
 import { createLocalEnginesTaskChangeFeed } from '../task-change-feed.js';
 import type { ExternalTask } from '../task-types.js';
 import { prepareCodexHome, withCodexHome } from './codex-home.js';
@@ -37,6 +38,7 @@ type ServicePorts = Pick<
   | 'notify'
   | 'audit'
   | 'permissionFor'
+  | 'toolsFor'
 >;
 
 export interface ExternalOwnedRuntimeOptions extends ServicePorts {
@@ -63,17 +65,18 @@ export type ExternalRuntimeBaseOptions = Omit<
 
 /**
  * 组合根交来的那一半：会话与工作区打开、审计、工作项帧等宿主 I/O。呈现经平台呈现端口自建；
- * 任务状态汇报与越界权限经平台会话控制端口自建（`session-input/`），都不由宿主实现。
+ * 任务状态汇报、越界权限与会话工具经平台会话控制端口自建（`session-input/`），都不由宿主实现。
  */
 export type ExternalRuntimeHostOptions = Omit<
   ExternalRuntimeBaseOptions,
-  'notify' | 'abortConversations' | 'permissionFor'
+  'notify' | 'abortConversations' | 'permissionFor' | 'toolsFor'
 >;
 
 /**
  * 适配器与引擎额度共用同一个运行时进程监督口：Claude 会话的 Query 报给额度，探测也经它起。
  * Codex 常驻宿主（P2-6）由这里建一份交给适配器，列模型经 {@link hostedEngineModels} 复用同一进程；
- * 它的账号推送与退役报给 Codex 额度，额度读取也先问它（P2-9）。
+ * 它的账号推送与退役报给 Codex 额度，额度读取也先问它（P2-9）。Codex 的本机工具桥与常驻宿主
+ * 同寿命：这里建，运行时收场时关；第一条会话登记前它不监听。
  */
 function ownedAdapters(
   supervisor: ProcessSupervisor,
@@ -87,10 +90,12 @@ function ownedAdapters(
     // 额度与宿主互相引用：读额度时宿主早已建好，经闭包延后取。
     codexHosts: { onReadyHost: (read) => codexHosts.onReadyHost(read) },
   });
+  const toolBridge = new CodexToolBridge();
   const codexHosts = new CodexHosts({
     supervisor,
     env: environment,
     account: quotas.codexAccount,
+    toolBridge,
   });
   const adapters = createExternalAdapters(supervisor, environment, {
     claudeQueries: quotas.claudeQueries,
@@ -100,6 +105,7 @@ function ownedAdapters(
   return {
     adapters,
     usageLimits,
+    toolBridge,
     /** 运行时门面上的引擎读口：来源额度（P2-10）、常驻进程上的模型目录（P2-6）与用量上限（C4-1）。 */
     engineReads: {
       readEngineQuota: (engineId: string) => quotas.read(engineId),
@@ -156,7 +162,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     openWorkspace: options.openWorkspace,
     openSession: (workspace, sessionId) => options.openSession(workspace.workspaceId, sessionId),
   });
-  const { adapters, usageLimits, engineReads } = ownedAdapters(
+  const { adapters, usageLimits, engineReads, toolBridge } = ownedAdapters(
     supervisor,
     environment,
     options.context.home,
@@ -171,6 +177,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     workspace: createNodeWorkspaceManager({ docs: options.context.docs }),
     adapters,
     ...(options.permissionFor === undefined ? {} : { permissionFor: options.permissionFor }),
+    ...(options.toolsFor === undefined ? {} : { toolsFor: options.toolsFor }),
     openSession: sessions.open,
     ...(options.observeExecution === undefined
       ? {}
@@ -213,6 +220,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
       closing ??= cleanupExternalResources([
         quiesce,
         () => disposeExternalAdapters(adapters),
+        () => toolBridge.dispose(),
         processes.close,
         () => sessions.close(),
         () => service.clearCaches(),
