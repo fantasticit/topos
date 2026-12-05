@@ -27,7 +27,7 @@ import {
   rememberUserPreview,
   type HistorySnapshotAction,
 } from './live-history-state.js';
-import { hydratedSessions, olderStatus } from './live-session-details.js';
+import { hydratedSessions, olderStatus, withRequestOutcomesKept } from './live-session-details.js';
 
 import {
   NO_PLUGIN_COMMANDS,
@@ -328,12 +328,14 @@ function withoutRepeatedPluginCleanupHint(
 }
 
 export function upsertSession(state: LiveState, session: UiSession): LiveState {
+  const prior = state.sessions.find((item) => item.sessionId === session.sessionId);
   const without = state.sessions.filter((item) => item.sessionId !== session.sessionId);
+  const kept = withRequestOutcomesKept(prior, session);
   const transcripts =
     state.transcripts[session.sessionId] === undefined
       ? { ...state.transcripts, [session.sessionId]: emptyTranscript() }
       : state.transcripts;
-  return { ...state, sessions: [...without, session], transcripts };
+  return { ...state, sessions: [...without, kept], transcripts };
 }
 
 function runOutcomeOf(

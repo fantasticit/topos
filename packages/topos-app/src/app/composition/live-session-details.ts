@@ -30,7 +30,7 @@ export function keepLiveSessionDetails(
         failedInputText,
       } = prior;
       return {
-        ...session,
+        ...withRequestOutcomesKept(prior, session),
         preview,
         phase,
         statusRevision,
@@ -43,7 +43,7 @@ export function keepLiveSessionDetails(
     const runOutcome =
       session.runOutcome ?? (session.phase === prior.phase ? prior.runOutcome : undefined);
     return {
-      ...session,
+      ...withRequestOutcomesKept(prior, session),
       preview,
       runOutcome,
       failedUserFrameId: session.phase === prior.phase ? prior.failedUserFrameId : undefined,
@@ -65,4 +65,18 @@ export function hydratedSessions(
           ...incoming.filter((session) => session.workspaceId === workspaceId),
         ];
   return keepLiveSessionDetails(previous, sessions);
+}
+
+/**
+ * 作答落点只记在界面进程里，后台列回或重新解析的会话从不带它；整份替换会让答过的
+ * 卡片退回无状态。合并时以新对象带来的为准，缺的从旧对象补。
+ */
+export function withRequestOutcomesKept(
+  prior: UiSession | undefined,
+  session: UiSession,
+): UiSession {
+  if (prior?.requestOutcomes === undefined) {
+    return session;
+  }
+  return { ...session, requestOutcomes: { ...prior.requestOutcomes, ...session.requestOutcomes } };
 }

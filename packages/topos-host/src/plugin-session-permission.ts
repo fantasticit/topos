@@ -28,6 +28,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { ToposHost } from './host.js';
 import { hostPermissionResponder } from './permission-responder.js';
+import { claimCardJournal } from './plugin-session-ask.js';
 
 /** 认领记录里与权限申请有关的那几格；由会话控制端口持有。 */
 export interface PermissionClaim {
@@ -37,6 +38,8 @@ export interface PermissionClaim {
   permissions: AbortController;
   /** 同一会话一次只出一张卡：申请与会话工具访问里的提问按到达顺序串行。 */
   permissionTail: Promise<unknown>;
+  /** 按轮认领时这一轮的运行标识；卡片帧记在这一轮上（`claimCardJournal`）。 */
+  readonly turn?: { readonly runId: string } | undefined;
 }
 
 export interface PluginPermissionScope {
@@ -146,7 +149,9 @@ async function authorize(
       permission: hostPermissionResponder(
         host,
         session.sessionId,
-        host.journalOf(session.sessionId, randomUUID()),
+        claimCardJournal(host, session.sessionId, claim, () =>
+          host.journalOf(session.sessionId, randomUUID()),
+        ),
         { parked: (id) => claim.asks.add(id) },
       ),
       policy: host.security.policyFor({
