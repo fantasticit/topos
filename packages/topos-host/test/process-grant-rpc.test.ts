@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, realpath, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -17,6 +17,7 @@ import {
 import { launchHostPluginProcess } from '@/host-process-policy-wire.js';
 import { installHostProcessPolicy } from '@/host-process-policy-wire.js';
 import { ToposHost } from '@/host.js';
+import { setHostEnvironmentSettled } from '@/host-environment-settled.js';
 import { installPluginCatalog } from '@/plugin-catalog-rpc.js';
 
 import { tempHome } from './support.js';
@@ -274,6 +275,87 @@ it('图形界面 PATH 缺少本机 CLI 时仍能发现用户目录中的程序',
     { requestId: 'check', executableId: 'worker', command: 'worker' },
   ]);
   expect(offer.offers[0]?.path).toBe(await realpath(command));
+  await host.dispose();
+});
+
+function deploymentOnlyHost(options: {
+  readonly homedir: string;
+  readonly env: Record<string, string | undefined>;
+  readonly environmentSettled?: Promise<void>;
+}): Promise<ToposHost> {
+  return tempHome().then((home) => {
+    const { environmentSettled, ...rest } = options;
+    const host = new ToposHost({ home, userId: 'local', ...rest });
+    if (environmentSettled !== undefined) {
+      setHostEnvironmentSettled(host, environmentSettled);
+    }
+    installPluginCatalog(host, [catalog()]);
+    installHostProcessPolicy(host, {
+      deployment: {
+        version: 1,
+        executables: [
+          {
+            plugin: { id: 'fixture.process', packageDigest: digest },
+            requestId: 'check',
+            executableId: 'worker',
+            source: 'system',
+            permissions,
+          },
+        ],
+      },
+      backend: {
+        launch: async () => {
+          throw new Error('不应启动进程');
+        },
+      },
+    });
+    return host;
+  });
+}
+
+it('PATH 不含版本管理器目录时按统一落点找到程序，授权仍记解开后的程序文件', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'topos-program-versioned-'));
+  const bin = path.join(directory, '.nvm', 'versions', 'node', 'v24.1.0', 'bin');
+  await mkdir(path.join(directory, 'store'), { recursive: true });
+  const target = path.join(directory, 'store', 'worker.js');
+  await writeFile(target, '#!/bin/sh\nexit 0\n');
+  await chmod(target, 0o755);
+  await mkdir(bin, { recursive: true });
+  await symlink(target, path.join(bin, 'worker'));
+  const host = await deploymentOnlyHost({
+    homedir: directory,
+    env: { HOME: directory, PATH: '/nonexistent' },
+  });
+
+  const offer = await previewProcessGrants(host, 'fixture.process', [
+    { requestId: 'check', executableId: 'worker', command: 'worker' },
+  ]);
+
+  expect(offer.offers[0]?.path).toBe(await realpath(target));
+  await host.dispose();
+});
+
+it('冷启动时先等宿主回填完用户 PATH，再按命令名查找', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'topos-program-hydrate-'));
+  const bin = path.join(directory, 'shell-only', 'bin');
+  await mkdir(bin, { recursive: true });
+  const command = path.join(bin, 'worker');
+  await writeFile(command, '#!/bin/sh\nexit 0\n');
+  await chmod(command, 0o755);
+  let settle!: () => void;
+  const environmentSettled = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  const env: Record<string, string | undefined> = { HOME: directory, PATH: '/nonexistent' };
+  const host = await deploymentOnlyHost({ homedir: directory, env, environmentSettled });
+
+  const previewing = previewProcessGrants(host, 'fixture.process', [
+    { requestId: 'check', executableId: 'worker', command: 'worker' },
+  ]);
+  env.PATH = `${bin}:/nonexistent`;
+  settle();
+
+  expect((await previewing).offers[0]?.path).toBe(await realpath(command));
   await host.dispose();
 });
 

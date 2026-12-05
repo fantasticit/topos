@@ -90,10 +90,21 @@ function profileCheckGrant(
   } satisfies ProcessExecutableGrantDraftV1);
 }
 
+/** 清单里检查请求 Codex 的授权绑定方式，部署上限照抄（与发行上限一致）。 */
+function profileCheckBinding(catalog: readonly PluginRuntimeCatalogEntry[]) {
+  const executable = ownerEntry(catalog)
+    ?.manifest.runtime.nativeCapabilities?.find(
+      (candidate) => candidate.id === 'process' && candidate.requestId === 'local-engines-check',
+    )
+    ?.executables.find((candidate) => candidate.id === 'codex');
+  return executable?.source === 'system' ? executable.binding : undefined;
+}
+
 function profileCheckProcessPolicy(
   catalog: readonly PluginRuntimeCatalogEntry[],
 ): HostProcessPolicyOptions {
   const grant = profileCheckGrant(catalog);
+  const binding = profileCheckBinding(catalog);
   return {
     deployment: {
       version: 1,
@@ -103,6 +114,7 @@ function profileCheckProcessPolicy(
           requestId: grant.requestId,
           executableId: grant.executableId,
           source: grant.executable.source,
+          ...(binding === undefined ? {} : { binding }),
           permissions: grant.permissions,
         },
       ],
@@ -179,6 +191,23 @@ describe('本机编程助手控制面装配', () => {
           }),
         ).toMatchObject({ error: { code: -32601, data: { code: 'UNKNOWN_METHOD' } } });
       }
+    });
+  });
+
+  it('上一版插件包下签发的检查授权在升级后照样放行（入口绑定），不落进需要授权', async () => {
+    await withHost(async (host) => {
+      await host.createWorkspace('workspace-a', '工作区 A');
+      host.selectWorkspace('workspace-a');
+      const current = profileCheckGrant(plugins.host.catalog);
+      await createProcessGrantLedger(host.process.docs).issue(
+        { ...current, plugin: { ...current.plugin, packageDigest: `sha256:${'0'.repeat(64)}` } },
+        0,
+      );
+
+      // 后端交回「程序不存在」：走到了启动这一步，授权本身放行了。
+      expect(await pluginCall(host, 'local-engines.check', { id: CODEX_PROFILE })).toMatchObject({
+        result: { profileId: CODEX_PROFILE, state: 'not-installed' },
+      });
     });
   });
 

@@ -1,5 +1,5 @@
 import type { DocStore } from '@topos/core';
-import { parseProcessPermissionsV1 } from '@topos/plugin-contract';
+import { parseProcessPermissionsV1, type ProcessExecutableBindingV1 } from '@topos/plugin-contract';
 import { isAbsolute } from 'node:path';
 
 import type {
@@ -129,23 +129,50 @@ function parseDocument(raw: string | null): ProcessGrantLedgerDocumentV1 {
 const sameGrant = (
   left: Pick<ProcessExecutableGrantV1, 'plugin' | 'requestId' | 'executableId'>,
   right: Pick<ProcessExecutableGrantV1, 'plugin' | 'requestId' | 'executableId'>,
+  binding: ProcessExecutableBindingV1 = 'content',
 ): boolean =>
   left.plugin.id === right.plugin.id &&
-  left.plugin.packageDigest === right.plugin.packageDigest &&
+  (binding === 'entry' || left.plugin.packageDigest === right.plugin.packageDigest) &&
   left.requestId === right.requestId &&
   left.executableId === right.executableId;
 
+/**
+ * 按绑定方式取授权：内容绑定按包摘要精确匹配；入口绑定不看包摘要，同一插件、请求、程序下取
+ * revision 最大（最新签发）的那条。账本格式不变。
+ */
+function grantOf(
+  grants: readonly ProcessExecutableGrantV1[],
+  identity: ProcessGrantIdentityV1,
+  binding: ProcessExecutableBindingV1,
+): ProcessExecutableGrantV1 | undefined {
+  let latest: ProcessExecutableGrantV1 | undefined;
+  for (const grant of grants) {
+    if (sameGrant(grant, identity, binding) && grant.revision > (latest?.revision ?? 0)) {
+      latest = grant;
+    }
+  }
+  return latest;
+}
+
+/**
+ * 进程授权账本。`binding` 缺省 `content`；传 `entry` 时查找、启动与撤销都不看插件包摘要，
+ * 撤销会删掉该插件、请求、程序下所有包摘要的授权，旧摘要的孤儿授权不会在之后复活。
+ */
 export interface ProcessGrantLedger {
   revision(): Promise<number>;
-  find(identity: ProcessGrantIdentityV1): Promise<ProcessExecutableGrantV1 | undefined>;
+  find(
+    identity: ProcessGrantIdentityV1,
+    binding?: ProcessExecutableBindingV1,
+  ): Promise<ProcessExecutableGrantV1 | undefined>;
   issue(
     grant: ProcessExecutableGrantDraftV1,
     expectedRevision: number,
   ): Promise<ProcessExecutableGrantV1>;
-  revoke(identity: ProcessGrantIdentityV1): Promise<void>;
+  revoke(identity: ProcessGrantIdentityV1, binding?: ProcessExecutableBindingV1): Promise<void>;
   withGrant<T>(
     identity: ProcessGrantIdentityV1,
     task: (grant: ProcessExecutableGrantV1) => Promise<T>,
+    binding?: ProcessExecutableBindingV1,
   ): Promise<T | undefined>;
 }
 
@@ -177,10 +204,8 @@ export function createProcessGrantLedger(
     });
   return {
     revision: async () => parseDocument(await docs.read(PROCESS_GRANT_LEDGER_KEY)).revision,
-    find: async (identity) =>
-      parseDocument(await docs.read(PROCESS_GRANT_LEDGER_KEY)).grants.find((grant) =>
-        sameGrant(grant, identity),
-      ),
+    find: async (identity, binding = 'content') =>
+      grantOf(parseDocument(await docs.read(PROCESS_GRANT_LEDGER_KEY)).grants, identity, binding),
     issue: (draft, expectedRevision) =>
       exclusive(async () => {
         const current = parseDocument(await docs.read(PROCESS_GRANT_LEDGER_KEY));
@@ -206,11 +231,14 @@ export function createProcessGrantLedger(
         );
         return issued;
       }),
-    revoke: (identity) => mutate((grants) => grants.filter((grant) => !sameGrant(grant, identity))),
-    withGrant: (identity, task) =>
+    revoke: (identity, binding = 'content') =>
+      mutate((grants) => grants.filter((grant) => !sameGrant(grant, identity, binding))),
+    withGrant: (identity, task, binding = 'content') =>
       exclusive(async () => {
-        const grant = parseDocument(await docs.read(PROCESS_GRANT_LEDGER_KEY)).grants.find(
-          (candidate) => sameGrant(candidate, identity),
+        const grant = grantOf(
+          parseDocument(await docs.read(PROCESS_GRANT_LEDGER_KEY)).grants,
+          identity,
+          binding,
         );
         return grant === undefined ? undefined : task(grant);
       }),

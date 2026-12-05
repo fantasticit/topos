@@ -6,8 +6,11 @@ import type {
   PluginProcessLaunch,
   ProcessLaunch,
 } from '../index.js';
+import type { ProcessExecutableBindingV1 } from '@topos/plugin-contract';
+
 import {
   authorizeProcessLaunch,
+  processExecutableBinding,
   type ProcessAuthorizationCatalogEntryV1,
   type ProcessAuthorizationResultV1,
   type ProcessDeploymentCeilingV1,
@@ -17,6 +20,7 @@ import {
 } from './process-policy-broker.js';
 import type { ProcessExecutableResolver } from './process-executable-resolver.js';
 import type { ProcessGrantLedger } from './process-grant-ledger.js';
+import { launcherEnvironment } from './user-command-locations.js';
 
 type AuthorizedLaunchV1 = Extract<
   ProcessAuthorizationResultV1,
@@ -169,7 +173,8 @@ class ActiveProcessRegistry {
 
 export interface NodeProcessPolicy {
   launch(request: NodeProcessLaunchRequestV1): Promise<NodeProcessLaunchResultV1>;
-  revoke(identity: ProcessGrantIdentityV1): Promise<void>;
+  /** `binding` 取清单里该程序的绑定方式；`entry` 撤掉所有包摘要下的同名授权。缺省 `content`。 */
+  revoke(identity: ProcessGrantIdentityV1, binding?: ProcessExecutableBindingV1): Promise<void>;
   closeScope(scope: PluginDataScopeIdentity): Promise<void>;
   dispose(): Promise<void>;
 }
@@ -180,7 +185,11 @@ function intentOf(launch: PluginProcessLaunch): ProcessLaunchIntentV1 {
     requestId: launch.requestId,
     executableId: launch.executableId,
     args: launch.args,
-    env: { inheritKeys: launch.inheritEnvKeys, literalKeys: [], secretSlots: [] },
+    env: {
+      inheritKeys: launch.inheritEnvKeys,
+      literalKeys: Object.keys(launch.literalEnv ?? {}),
+      secretSlots: [],
+    },
     cwdKind: launch.cwdKind,
     network: launch.network,
     gui: launch.gui,
@@ -228,6 +237,41 @@ function inheritedEnvironment(
   );
 }
 
+/** 只取已经过授权判定的那几个键。 */
+function literalEnvironment(
+  keys: readonly string[],
+  values: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+  return Object.fromEntries(
+    keys.flatMap((key) => (values?.[key] === undefined ? [] : [[key, values[key]] as const])),
+  );
+}
+
+/**
+ * 子进程环境只含已授权的键。入口绑定启动的是入口本身（脚本入口要靠同目录的解释器）：已授权
+ * 继承 PATH 时把入口目录排到最前；没授权 PATH 就不凭空加这个键。
+ */
+function launchEnvironment(
+  authorized: AuthorizedLaunchV1,
+  host: Readonly<Record<string, string | undefined>>,
+  literalEnv: Readonly<Record<string, string>> | undefined,
+  binding: ProcessExecutableBindingV1,
+): Readonly<Record<string, string>> {
+  const environment = {
+    ...inheritedEnvironment(authorized.intent.env.inheritKeys, host),
+    ...literalEnvironment(authorized.intent.env.literalKeys, literalEnv),
+  };
+  return binding === 'entry' && environment.PATH !== undefined
+    ? launcherEnvironment(authorized.executable.path, environment)
+    : environment;
+}
+
+function requestedExecutable(catalog: NodeProcessCatalogEntryV1, intent: ProcessLaunchIntentV1) {
+  return catalog.manifest.runtime.nativeCapabilities
+    ?.find((candidate) => candidate.id === 'process' && candidate.requestId === intent.requestId)
+    ?.executables.find((candidate) => candidate.id === intent.executableId);
+}
+
 function backendFailureCode(error: unknown): string {
   const code = error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined;
   const known = [
@@ -250,12 +294,7 @@ async function launchAuthorized(
   identity: ProcessGrantIdentityV1,
   grant: ProcessExecutableGrantV1,
 ): Promise<NodeProcessLaunchResultV1> {
-  const capability = catalog.manifest.runtime.nativeCapabilities?.find(
-    (candidate) => candidate.id === 'process' && candidate.requestId === intent.requestId,
-  );
-  const executable = capability?.executables.find(
-    (candidate) => candidate.id === intent.executableId,
-  );
+  const executable = requestedExecutable(catalog, intent);
   if (executable === undefined) {
     return { ok: false, code: 'manifest-request-missing' };
   }
@@ -271,6 +310,7 @@ async function launchAuthorized(
   if (!preflight.ok) {
     return preflight;
   }
+  const binding = processExecutableBinding(executable);
   const record = registry.register(request.scope, grantKey(identity));
   let observed;
   let activeScope;
@@ -312,9 +352,11 @@ async function launchAuthorized(
     await registry.abort(record);
     return cwd;
   }
-  const environment = inheritedEnvironment(
-    decision.authorized.intent.env.inheritKeys,
+  const environment = launchEnvironment(
+    decision.authorized,
     options.environment,
+    request.launch.literalEnv,
+    binding,
   );
   try {
     registry.attach(
@@ -367,15 +409,18 @@ export function createNodeProcessPolicy(options: NodeProcessPolicyDependencies):
         requestId: intent.requestId,
         executableId: intent.executableId,
       };
-      const launched = await options.ledger.withGrant(identity, (grant) =>
-        launchAuthorized(options, registry, request, catalog, scope, intent, identity, grant),
+      const binding = processExecutableBinding(requestedExecutable(catalog, intent));
+      const launched = await options.ledger.withGrant(
+        identity,
+        (grant) =>
+          launchAuthorized(options, registry, request, catalog, scope, intent, identity, grant),
+        binding,
       );
       return launched ?? { ok: false, code: 'grant-missing-or-revoked' };
     },
-    async revoke(identity) {
-      await options.ledger.revoke(identity);
-      const key = grantKey(identity);
-      await registry.revoke(key);
+    async revoke(identity, binding = 'content') {
+      await options.ledger.revoke(identity, binding);
+      await registry.revoke(grantKey(identity));
     },
     closeScope(scope) {
       return registry.closeScope(scope);

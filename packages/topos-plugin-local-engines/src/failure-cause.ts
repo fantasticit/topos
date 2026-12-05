@@ -55,12 +55,20 @@ export function processDenialOf(error: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * 授权记下的程序文件已解析不到（例如旧版本目录被清理）。它本身说不清是「卸载了」还是
+ * 「换了位置」，要由调用方按命令名重新找一遍再定。
+ */
+export const EXECUTABLE_RESOLUTION_FAILED = 'executable-resolution-failed';
+
 /** 拒绝码对应的类别：只有摘要不一致才算程序更新，缺授权单列，其余都是平台拒绝。 */
 export function denialCause(code: string): FailureCause {
   if (code === 'executable-mismatch') {
     return 'program-changed';
   }
-  return code === 'grant-missing-or-revoked' ? 'grant-missing' : 'platform-denied';
+  return code === 'grant-missing-or-revoked' || code === 'grant-missing-or-stale'
+    ? 'grant-missing'
+    : 'platform-denied';
 }
 
 const TRANSPORT =

@@ -7,6 +7,7 @@ import { createNodeProcessRunner } from '@topos/core/deploy';
 import { type PluginRuntimeCatalogEntry, type PluginRuntimeHost } from '@topos/plugin-runtime';
 import { readDesktopConfig } from './desktop-config.js';
 import { startShellPathHydration } from './user-shell-path.js';
+import { setHostEnvironmentSettled } from './host-environment-settled.js';
 import { installPluginCatalog } from './plugin-catalog-rpc.js';
 import {
   installHostProcessPolicy,
@@ -274,6 +275,8 @@ export type DesktopHostOptions = Pick<HostOptions, 'officePreview' | 'pluginCont
   readonly processPolicy?: HostProcessPolicyOptions | undefined;
   /** 后台插件激活时，等所有提供方注册后再启动后台服务。 */
   readonly deferPluginBackgroundServiceStart?: boolean;
+  /** 用户 shell 的 `PATH` 回填收场的时刻，见 `host-environment-settled.ts`。 */
+  readonly environmentSettled?: Promise<void> | undefined;
 };
 
 export function createDesktopHost(
@@ -290,6 +293,9 @@ export function createDesktopHost(
     deferPluginBackgroundServices: true,
   });
   enableModelKnowledgeUpdates(host, (url, init) => fetch(url, init));
+  if (options.environmentSettled !== undefined) {
+    setHostEnvironmentSettled(host, options.environmentSettled);
+  }
   if (options.pluginCatalog !== undefined) {
     installPluginCatalog(host, options.pluginCatalog, options.pluginActivationControl);
   }
@@ -362,6 +368,8 @@ export interface DaemonOptions {
   readonly deferPluginActivation?: boolean | undefined;
   /** 测试或嵌入宿主可覆盖；生产缺省使用 desktop local-host 只读 ceiling。 */
   readonly processPolicy?: HostProcessPolicyOptions | undefined;
+  /** 进程入口回填用户 shell `PATH` 的收场时刻；不给即视为环境表从一开始就是全的。 */
+  readonly environmentSettled?: Promise<void> | undefined;
 }
 
 export interface DaemonHandle {
@@ -470,6 +478,9 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     });
     const host = createDesktopHost(target, {
       deferPluginBackgroundServiceStart: true,
+      ...(options.environmentSettled === undefined
+        ? {}
+        : { environmentSettled: options.environmentSettled }),
       ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
       pluginContributions: plugins.registry,
       pluginCatalog: options.pluginCatalog ?? plugins.catalog,
@@ -743,26 +754,35 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
  */
 export async function startFromArgv(argv: readonly string[]): Promise<void> {
   // 在启动 Promise 完成之前安装所有退出入口，避免发现记录先于信号处理器就绪。
-  const starting = startDaemon({ argv, env: process.env, deferPluginActivation: true });
+  // 回填要等宿主就绪才起，宿主却要在那之前拿到「回填收场」这一刻：先交一个占位，回填收场时兑现。
+  let environmentReady!: () => void;
+  const environmentSettled = new Promise<void>((resolve) => {
+    environmentReady = resolve;
+  });
+  const starting = startDaemon({
+    argv,
+    env: process.env,
+    deferPluginActivation: true,
+    environmentSettled,
+  });
   /*
    * **就绪之后回填用户 shell 的 `PATH`**，理由与三条决定见 `user-shell-path.ts`。
    *
    * 写回的是 `process.env` 本身：`host.env` 就是它，之后每一轮的环境表都从这里算。
    * 挂在 `exit` 上是因为子进程在独立进程组里，这里不收走，卡在启动文件里的 shell 会留下来。
    */
-  process.once(
-    'exit',
-    startShellPathHydration({
-      ready: starting,
-      platform: process.platform,
-      env: process.env,
-      homeDir: os.homedir(),
-      runner: createNodeProcessRunner(),
-      report: (line) => {
-        process.stderr.write(line);
-      },
-    }).cancel,
-  );
+  const hydration = startShellPathHydration({
+    ready: starting,
+    platform: process.platform,
+    env: process.env,
+    homeDir: os.homedir(),
+    runner: createNodeProcessRunner(),
+    report: (line) => {
+      process.stderr.write(line);
+    },
+  });
+  void hydration.settled.then(environmentReady);
+  process.once('exit', hydration.cancel);
   const stop = stopAfterStartup(starting, {
     report: (message) => {
       process.stderr.write(message);

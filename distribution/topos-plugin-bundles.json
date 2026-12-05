@@ -382,6 +382,7 @@
                   "requestId": "local-engines-check",
                   "executableId": "codex",
                   "source": "system",
+                  "binding": "entry",
                   "permissions": {
                     "args": {
                       "fixedPrefixes": [
@@ -404,7 +405,7 @@
                         "XDG_CACHE_HOME",
                         "XDG_DATA_HOME"
                       ],
-                      "literalKeys": [],
+                      "literalKeys": ["CODEX_HOME"],
                       "secretSlots": []
                     },
                     "cwd": {
@@ -425,6 +426,7 @@
                   "requestId": "local-engines-check",
                   "executableId": "claude",
                   "source": "system",
+                  "binding": "entry",
                   "permissions": {
                     "args": {
                       "fixedPrefixes": [
