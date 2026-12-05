@@ -78,7 +78,7 @@
 - [x] 平台：工具安全声明增加「只认当场单次放行」标记，接到既有 `userOnce`（中性夹具测；变异）。即方案 `research/p3-plan.md` 的 PA1。
   - `ToolSecurityDeclaration` 加 `userOnceOf(input)` 与 `actionOf(input)`；管线（`core/loop/tool-authorization.ts`，从 `pipeline.ts` 行为不变地拆出）读取后带进审批主体：`userOnce` 接既有字段，`action`、`toolTitle`（取 `uiPresentation.title`）为新增。置位而细化后的副作用是只读或未声明、或两个方法抛错，一律按审批失败处理、不执行。操作说明换行折成空格、去首尾空白、截到 120 个字符。
   - `PermissionRequest` 加 `action`、`userOnce`、`toolTitle`，宿主出帧白名单同步；中央审计 `approval.requested` 带 `action`，CSV 摘要末尾加一列（JSONL 本就整条导出；检索条件是精确匹配的标识类字段，不加）。线上协议次版本 11 → 12（合并时与已合入的 Responses 续传撞号，顺延为 12 → 13）。
-  - 用例：core 管线 18 条（`test/loop/pipeline-user-once.test.ts`，每条「置位后仍询问 / 仍拒绝」配一条不置位的对照）、审计 CSV 1 条、宿主出帧 1 条、宿主提交入口 Wire 1 条（`test/tool-user-once-wire.test.ts`，示例插件贡献示例工具甲，断言落在宿主发出的请求帧上）。协议次版本的钉死用例随之改为 12。会话权限请求的既有用例未改、全绿。
+  - 用例：core 管线 18 条（`test/loop/pipeline-user-once.test.ts`，每条「置位后仍询问 / 仍拒绝」配一条不置位的对照）、审计 CSV 1 条、宿主出帧 1 条、宿主提交入口 Wire 1 条（`test/tool-user-once-wire.test.ts`，示例插件贡献示例工具甲，断言落在宿主发出的请求帧上）。协议次版本的钉死用例随之改为 12（合并时顺延为 13）。会话权限请求的既有用例未改、全绿。
   - 变异（改坏、跑、还原）：管线不传 `userOnce`，红 7 条（管线 6、Wire 1）；去掉只读封口，红 3 条；出帧白名单不带新字段，红 2 条；`requestOf` 不带 `userOnce`，红 2 条（管线 1、Wire 1）；CSV 不出 `action` 列，红 1 条。
   - 真实调用者在 PB1（插件的敏感提交判定）；本片之前与之后，插件都还没有声明这两个方法。
 - [x] 平台：工具结果自报取消、宿主提问应答通道认撤回信号（中性夹具测；变异）。即方案 `research/p3-plan.md` 的 PA3。

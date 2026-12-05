@@ -6,6 +6,7 @@
  */
 import { render } from 'ink-testing-library';
 import { describe, expect, it } from 'vitest';
+import { PROTOCOL_MINOR_VERSION } from '@topos/core/protocol';
 import type { PermissionRequest, RequestFrame } from '@topos/core/protocol';
 
 import { admitRequest } from '@/view/requests.js';
@@ -13,7 +14,13 @@ import { PromptPanel } from '@/render/prompt.js';
 import type { PromptView } from '@/render/types.js';
 
 const ACTION = '示例操作甲';
-const HEAD = { v: 2, vMinor: 12, runId: 'r1', seq: 1, ts: 1_700_000_000_000 } as const;
+const HEAD = {
+  v: 2,
+  vMinor: PROTOCOL_MINOR_VERSION,
+  runId: 'r1',
+  seq: 1,
+  ts: 1_700_000_000_000,
+} as const;
 
 function promptOf(overrides: Partial<PermissionRequest> = {}): PromptView {
   const frame: RequestFrame = {
