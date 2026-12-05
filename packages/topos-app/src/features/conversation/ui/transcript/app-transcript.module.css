@@ -18,6 +18,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* 虚拟测量与跟随器显式维护位置，避免浏览器再补偿一次。 */
+  overflow-anchor: none;
   padding: var(--space-page-block) var(--space-page-inline) 32px;
 }
 
@@ -195,8 +197,10 @@
 
 .meta {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 28px;
 }
 
 .statusLine {
