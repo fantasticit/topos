@@ -1,3 +1,5 @@
+import { COPIED_MS } from '@/shared/lib/clipboard.js';
+import { Check } from '@topos/ui/icons.js';
 import { describeTaskFailure } from '../../model/task-error.js';
 import { t } from '@/shared/i18n/locale.js';
 import { messageImageBlob } from './message-image.js';
@@ -24,8 +26,21 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
   const [includeQuestion, setIncludeQuestion] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [copiedOptions, setCopiedOptions] = useState<{
+    includeQuestion: boolean;
+    title: boolean;
+  }>();
   const [title, setTitle] = useState(true);
   const [busy, setBusy] = useState(false);
+  const copied =
+    copiedOptions?.includeQuestion === includeQuestion && copiedOptions?.title === title;
+  useEffect(() => {
+    if (copiedOptions === undefined) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setCopiedOptions(undefined), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copiedOptions]);
   useEffect(() => {
     let active = true;
     if (!workspaceId || !sessionId) {
@@ -74,12 +89,13 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
       return;
     }
     setBusy(true);
+    setCopiedOptions(undefined);
     setError('');
     try {
       const blob = await messageImageBlob(paper.current);
       if (copy) {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        setNotice('图片已复制。');
+        setCopiedOptions({ includeQuestion, title });
       } else {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
@@ -109,6 +125,7 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
           </Button>
           <Button
             type="primary"
+            aria-label={copied ? t('图片已复制') : t('复制图片')}
             loading={busy}
             disabled={
               !content ||
@@ -117,20 +134,32 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
             }
             onClick={() => void exportImage(true)}
           >
-            复制图片
+            <span className={styles.copyLabel} data-copied={copied}>
+              <Check size={16} aria-hidden="true" />
+              <span>{t('复制图片')}</span>
+            </span>
           </Button>
         </Space>
       }
     >
       <Radio.Group
         value={question !== undefined}
-        onChange={(event) => setIncludeQuestion(event.target.value as boolean)}
+        onChange={(event) => {
+          setCopiedOptions(undefined);
+          setIncludeQuestion(event.target.value as boolean);
+        }}
         options={[
           { value: false, label: '仅回答' },
           { value: true, label: '包含提问', disabled: content?.question === undefined },
         ]}
       />
-      <Checkbox checked={title} onChange={(e) => setTitle(e.target.checked)}>
+      <Checkbox
+        checked={title}
+        onChange={(e) => {
+          setCopiedOptions(undefined);
+          setTitle(e.target.checked);
+        }}
+      >
         包含标题
       </Checkbox>
       <p className={styles.notice}>

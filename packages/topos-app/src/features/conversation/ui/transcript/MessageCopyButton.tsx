@@ -6,10 +6,10 @@ import { Button } from '@topos/ui/controls.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
-import { copyToClipboard } from '@/shared/lib/clipboard.js';
+import { copyToClipboard, COPIED_MS } from '@/shared/lib/clipboard.js';
 
 /** 对勾停多久。够看清，又短到下一次点击时按钮已经回到"可以点"的样子。 */
-export const COPIED_MS = 1600;
+export { COPIED_MS } from '@/shared/lib/clipboard.js';
 
 /**
  * 转录里那颗复制按钮——**两侧共用一颗**。
