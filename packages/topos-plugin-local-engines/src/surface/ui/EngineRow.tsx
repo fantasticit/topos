@@ -15,8 +15,8 @@ import {
   reasonOf,
   type EngineAction,
 } from '../model/engine-view.js';
-import { grantLocalAccounts } from '../model/engine-operations.js';
 import type { Availability, LocalEnginesPort } from '../model/types.js';
+import { engineActionWork } from '../shared/engine-action.js';
 import { EXTERNAL_PROVIDER_ICONS } from '../shared/provider-brand-icons.js';
 import { ProviderIcon } from '../shared/ProviderIcon.js';
 import { useEngineLogin } from '../shared/use-engine-login.js';
@@ -82,27 +82,16 @@ export function EngineRow(
       props.onRevoke(engine);
       return;
     }
-    if (action === 'cancel-login') {
-      run(action, login.cancel);
-      return;
-    }
-    if (action === 'login') {
-      run(action, () => login.start().catch(() => props.detect([profile.id])));
-      return;
-    }
-    login.clear();
-    if (action === 'recheck') {
-      run(action, () => props.detect([profile.id]));
-      return;
-    }
-    run(action, async () => {
-      const granted = await grantLocalAccounts(port, [profile]);
-      if (granted === 'granted') {
-        await props.detect([profile.id]);
-      } else if (granted !== 'declined') {
-        props.onChecked(profile.id, granted);
-      }
-    });
+    run(
+      action,
+      engineActionWork(action, {
+        port,
+        profile,
+        login,
+        recheck: () => props.detect([profile.id]),
+        onChecked: (next) => props.onChecked(profile.id, next),
+      }),
+    );
   };
   const loginBusy = login.starting || login.progress?.phase === 'starting';
   return (

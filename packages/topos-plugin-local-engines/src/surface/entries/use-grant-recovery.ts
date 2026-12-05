@@ -18,8 +18,9 @@ import {
   type EngineAction,
   type EngineDisplay,
 } from '../model/engine-view.js';
-import { grantLocalAccounts, recheckEngine } from '../model/engine-operations.js';
+import { recheckEngine } from '../model/engine-operations.js';
 import type { Availability, ExternalProfile } from '../model/types.js';
+import { engineActionWork } from '../shared/engine-action.js';
 import { useEngineLogin } from '../shared/use-engine-login.js';
 
 export { previewFailure } from '../model/engine-operations.js';
@@ -91,27 +92,7 @@ export function useGrantRecovery(
       void client.call('composer.openModelMenu').catch(() => undefined);
       return;
     }
-    if (action === 'login') {
-      run(action, () => login.start().catch(recheck));
-      return;
-    }
-    if (action === 'cancel-login') {
-      run(action, login.cancel);
-      return;
-    }
-    login.clear();
-    if (action === 'recheck') {
-      run(action, recheck);
-      return;
-    }
-    run(action, async () => {
-      const granted = await grantLocalAccounts(port, [profile]);
-      if (granted === 'granted') {
-        await recheck();
-      } else if (granted !== 'declined') {
-        setLocal(granted);
-      }
-    });
+    run(action, engineActionWork(action, { port, profile, login, recheck, onChecked: setLocal }));
   };
   const loginBusy = login.starting || login.progress?.phase === 'starting';
   return {
