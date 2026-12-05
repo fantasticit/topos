@@ -62,3 +62,14 @@
   padding: 0;
   color: hsl(var(--muted-foreground));
 }
+
+.copyLabel {
+  display: inline-grid;
+  place-items: center;
+}
+.copyLabel > * {
+  grid-area: 1 / 1;
+}
+.copyLabel[data-copied='true'] > span {
+  visibility: hidden;
+}
