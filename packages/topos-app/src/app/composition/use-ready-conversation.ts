@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-/** 保留同一工作区的已呈现快照，避免把目标的加载空窗交给浏览器绘制。 */
+/** 保留同一工作区的已呈现页面，首次打开任务也不暴露空转录。 */
 export function useReadyConversation<
   T extends {
     readonly route: string;
@@ -13,11 +13,9 @@ export function useReadyConversation<
   const pending =
     input.conversationReady === false &&
     input.route === 'transcript' &&
-    visible.route === 'transcript' &&
     input.workspace !== undefined &&
     visible.workspace?.id === input.workspace.id &&
-    visible.sessionId !== null &&
-    visible.sessionId !== input.sessionId;
+    (visible.route !== 'transcript' || visible.sessionId !== input.sessionId);
   if (!pending && visible !== input) {
     setVisible(input);
   }

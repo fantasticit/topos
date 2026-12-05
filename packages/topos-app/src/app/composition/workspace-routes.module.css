@@ -17,3 +17,19 @@
   height: auto;
   flex: 1 0 auto;
 }
+
+/* 集合拥有自己的正文滚动区；保持确定高度，不能套用自然文档的增长规则。 */
+:global([data-catalog-page='true'])
+  .retainedRoute:not([hidden]):has(> [data-surface-layout='page'] > div[data-plugin-surface]),
+:global([data-catalog-page='true'])
+  .retainedRoute:not([hidden]):has(> [data-surface-layout='page'] > div[data-plugin-surface])
+  > [data-surface-layout='page'],
+:global([data-catalog-page='true'])
+  .retainedRoute
+  > [data-surface-layout='page']
+  > div[data-plugin-surface],
+:global([data-catalog-page='true']) .retainedRoute [data-plugin-surface-root] {
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+}

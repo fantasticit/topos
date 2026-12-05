@@ -1,7 +1,7 @@
 import { resumeContentFollow } from '@/features/conversation/ui/transcript/scroll-reading-anchor.js';
 import { Button } from '@topos/ui/controls.js';
 import { ChevronDown as CaretDown } from '@topos/ui/icons.js';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import {
   followPinned,
@@ -29,18 +29,22 @@ export function ScrollToLatest(props: {
   const [pinned, setPinned] = useState(true);
   const pinnedRef = useRef(true);
   const pane = props.pane;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (pane === null) {
       pinnedRef.current = true;
       setPinned(true);
       return undefined;
     }
-    return watchPinned(pane, (next) => {
-      pinnedRef.current = next;
-      setPinned(next);
-    });
+    return watchPinned(
+      pane,
+      (next) => {
+        pinnedRef.current = next;
+        setPinned(next);
+      },
+      () => pinnedRef.current,
+    );
   }, [pane]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (pane === null) {
       return;
     }
@@ -49,7 +53,7 @@ export function ScrollToLatest(props: {
     pinnedRef.current = next;
     setPinned(next);
   }, [props.stickKey, pane]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (pane === null || props.jumpKey === undefined) {
       return;
     }
