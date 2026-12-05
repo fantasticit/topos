@@ -24,6 +24,7 @@ import { useMessageEditing } from './HistoryEditor.js';
 import type { AgentEnvelope } from '@/platform/host/contracts/client-envelope.js';
 import { MessageImageExport } from './MessageImageExport.js';
 import styles from './history-actions.module.css';
+import actionStyles from './app-transcript.module.css';
 export function MessageHistoryActions({ role }: { role: 'user' | 'assistant' }) {
   const request = useTaskRequest();
   const { setEditing } = useMessageEditing();
@@ -150,6 +151,7 @@ export function MessageHistoryActions({ role }: { role: 'user' | 'assistant' }) 
       {role === 'user' && session.rows.filter((row) => row.role === 'user').at(-1)?.id === rowId ? (
         <Button
           type="text"
+          className={actionStyles.actionButton ?? ''}
           aria-label="编辑消息"
           icon={<PencilSimple size={14} />}
           onClick={() => void choose('edit-last')}
@@ -176,7 +178,13 @@ export function MessageHistoryActions({ role }: { role: 'user' | 'assistant' }) 
           onClick: ({ key }) => void choose(key),
         }}
       >
-        <Button type="text" aria-label={t('消息操作')} loading={busy} icon={<DotsThree />} />
+        <Button
+          type="text"
+          className={actionStyles.actionButton ?? ''}
+          aria-label={t('消息操作')}
+          loading={busy}
+          icon={<DotsThree />}
+        />
       </Dropdown>
       {error && operation === undefined ? (
         <span role="alert" className={styles.notice}>

@@ -55,14 +55,6 @@
   }
 }
 
-.actions :global(.ant-btn) {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
-  color: hsl(var(--muted-foreground));
-}
-
 .copyLabel {
   display: inline-flex;
   align-items: center;
