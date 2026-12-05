@@ -35,7 +35,7 @@ it('共享编辑器恢复正文与引用，外部替换后继续编辑，不把�
   render(<Fixture />);
   await waitFor(() => expect(editor?.serialized()).toBe('第一行\n@reference{source}\n最后一行'));
   act(() => replace('模板正文\n@reference{second}'));
-  expect(editor?.serialized()).toBe('模板正文\n@reference{second}');
+  await waitFor(() => expect(editor?.serialized()).toBe('模板正文\n@reference{second}'));
   act(() => editor?.setText('连续输入一', true));
   act(() => editor?.setText('连续输入一二三', true));
   expect(value).toBe('连续输入一二三');
