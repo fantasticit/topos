@@ -145,3 +145,44 @@ describe('process grant ledger', () => {
     expect(() => createProcessGrantLedger(withoutExclusive)).toThrow('runExclusive');
   });
 });
+
+describe('入口绑定的授权查找与撤销', () => {
+  const NEWER = `sha256:${'c'.repeat(64)}` as const;
+  const CURRENT = `sha256:${'d'.repeat(64)}` as const;
+  const current = { ...grant, plugin: { ...grant.plugin, packageDigest: CURRENT } };
+
+  async function twoPackages() {
+    const ledger = createProcessGrantLedger(memoryDocs());
+    await ledger.issue(draft, 0);
+    const newer = await ledger.issue(
+      { ...draft, plugin: { ...draft.plugin, packageDigest: NEWER } },
+      1,
+    );
+    return { ledger, newer };
+  }
+
+  it('不看插件包摘要，同一插件、请求、程序下取最新签发的那条', async () => {
+    const { ledger, newer } = await twoPackages();
+
+    expect(await ledger.find(current, 'entry')).toEqual(newer);
+    expect(await ledger.withGrant(current, async (found) => found, 'entry')).toEqual(newer);
+  });
+
+  it('内容绑定仍按包摘要精确匹配', async () => {
+    const { ledger } = await twoPackages();
+
+    expect(await ledger.find(current)).toBeUndefined();
+    expect(await ledger.withGrant(current, async (found) => found)).toBeUndefined();
+  });
+
+  it('撤销覆盖所有包摘要下的同名授权，别的程序不受影响', async () => {
+    const { ledger, newer } = await twoPackages();
+    const other = await ledger.issue({ ...draft, executableId: 'helper' }, 2);
+
+    await ledger.revoke(current, 'entry');
+
+    expect(await ledger.find(grant)).toBeUndefined();
+    expect(await ledger.find(newer)).toBeUndefined();
+    expect(await ledger.find(other)).toEqual(other);
+  });
+});

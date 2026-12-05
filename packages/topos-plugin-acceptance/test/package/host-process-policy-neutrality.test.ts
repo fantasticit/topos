@@ -13,6 +13,7 @@ const FILES = [
   'local-process-deployment.ts',
   'plugin-background-services.ts',
   'plugin-process-scope.ts',
+  'process-grant-rpc.ts',
 ] as const;
 const FORBIDDEN = ['local-engines-check', 'codex', 'claude', 'gemini', 'antigravity'] as const;
 

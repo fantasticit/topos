@@ -3,12 +3,17 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
+import type { ProcessExecutableBindingV1, ProcessPermissionsV1 } from '@topos/plugin-contract';
 import {
   createProcessGrantLedger,
+  locateUserCommand,
+  processExecutableBinding,
   type ProcessExecutableGrantDraftV1,
+  type ProcessExecutableGrantV1,
 } from '@topos/plugin-node-api/node';
 
 import { HostError } from './errors.js';
+import { hostEnvironmentSettled } from './host-environment-settled.js';
 import type { ToposHost } from './host.js';
 import { hostProcessDeployment } from './host-process-policy-wire.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
@@ -22,6 +27,8 @@ interface GrantRequest {
 interface GrantOffer extends GrantRequest {
   readonly path: string;
   readonly sha256: `sha256:${string}`;
+  /** 授权认什么：`entry` 认入口路径（弹窗据此不展示摘要），`content` 认程序文件与摘要。 */
+  readonly binding: ProcessExecutableBindingV1;
   readonly alreadyGranted: boolean;
   readonly cwdKinds: readonly string[];
   readonly network: boolean;
@@ -76,28 +83,32 @@ function requestsOf(value: unknown): readonly GrantRequest[] {
   return requests;
 }
 
+/**
+ * 按命令名找程序与插件执行共用 `locateUserCommand` 的口径（PATH 加通用用户安装落点）。
+ * 内容绑定按解开后的程序文件记录；入口绑定记命中的入口路径本身，与执行时的解析一致。
+ * 两种都记下当时的摘要（入口绑定只作审计）。冷启动时先等宿主回填完用户 shell 的 `PATH`。
+ */
 async function resolveExecutable(
+  host: ToposHost,
   command: string,
-  pathValue: string | undefined,
-  userHome: string | undefined,
+  binding: ProcessExecutableBindingV1,
 ): Promise<{
   readonly path: string;
   readonly sha256: `sha256:${string}`;
 }> {
+  await hostEnvironmentSettled(host);
   let candidates: string[] = [];
   if (path.isAbsolute(command)) {
     candidates = [command];
-  } else if (!command.includes('/') && !command.includes('\\')) {
-    const directories = (pathValue ?? '').split(path.delimiter).filter(Boolean);
-    directories.push(path.join(userHome ?? homedir(), '.local', 'bin'));
-    if (process.platform === 'darwin') {
-      directories.push('/opt/homebrew/bin', '/usr/local/bin');
-    }
-    candidates.unshift(...directories.map((part) => path.join(part, command)));
+  } else {
+    const env = { ...host.env, HOME: host.env.HOME ?? homedir() };
+    const found = await locateUserCommand(command, env);
+    candidates = found === undefined ? [] : [found];
   }
   for (const candidate of candidates) {
     try {
-      const absolute = await realpath(candidate);
+      const absolute = binding === 'entry' ? candidate : await realpath(candidate);
+      // `stat` 与 `readFile` 都跟随符号链接：入口指向的须是带执行位的普通文件。
       const metadata = await stat(absolute);
       if (!metadata.isFile() || (metadata.mode & 0o111) === 0) {
         continue;
@@ -130,13 +141,16 @@ function declarationOf(host: ToposHost, pluginId: string, request: GrantRequest)
   const executable = entry.manifest.runtime.nativeCapabilities
     ?.find((item) => item.id === 'process' && item.requestId === request.requestId)
     ?.executables.find((item) => item.id === request.executableId);
+  const binding = processExecutableBinding(executable);
+  // 与执行时的判定一致：入口绑定须部署上限同样声明。
   const ceiling = hostProcessDeployment(host)?.executables.find(
     (item) =>
       item.plugin.id === pluginId &&
       item.plugin.packageDigest === entry.digest &&
       item.requestId === request.requestId &&
       item.executableId === request.executableId &&
-      item.source === 'system',
+      item.source === 'system' &&
+      (binding === 'content' || item.binding === 'entry'),
   );
   if (executable?.source !== 'system' || ceiling === undefined) {
     return invalid('该程序尚未列入应用发行权限，请更新应用后重试。');
@@ -150,7 +164,21 @@ function declarationOf(host: ToposHost, pluginId: string, request: GrantRequest)
   if (JSON.stringify(executable.permissions) !== JSON.stringify(ceiling.permissions)) {
     return invalid('程序权限与发行版本不一致，请更新应用后重试。');
   }
-  return { entry, executable, ceiling };
+  return { entry, executable, ceiling, binding };
+}
+
+/** 已有授权是否覆盖这次预览：路径与权限一致；内容绑定还要摘要一致。 */
+function covers(
+  existing: ProcessExecutableGrantV1 | undefined,
+  resolved: { readonly path: string; readonly sha256: string },
+  permissions: ProcessPermissionsV1,
+  binding: ProcessExecutableBindingV1,
+): boolean {
+  return (
+    existing?.executable.path === resolved.path &&
+    (binding === 'entry' || existing.executable.sha256 === resolved.sha256) &&
+    JSON.stringify(existing.permissions) === JSON.stringify(permissions)
+  );
 }
 
 export async function previewProcessGrants(
@@ -162,22 +190,23 @@ export async function previewProcessGrants(
   const ledger = createProcessGrantLedger(host.process.docs);
   const offers = await Promise.all(
     requests.map(async (request) => {
-      const { entry, executable } = declarationOf(host, pluginId, request);
-      const resolved = await resolveExecutable(request.command, host.env.PATH, host.env.HOME);
-      const existing = await ledger.find({
-        plugin: { id: pluginId, packageDigest: entry.digest as `sha256:${string}` },
-        requestId: request.requestId,
-        executableId: request.executableId,
-      });
+      const { entry, executable, binding } = declarationOf(host, pluginId, request);
+      const resolved = await resolveExecutable(host, request.command, binding);
+      const existing = await ledger.find(
+        {
+          plugin: { id: pluginId, packageDigest: entry.digest as `sha256:${string}` },
+          requestId: request.requestId,
+          executableId: request.executableId,
+        },
+        binding,
+      );
       return {
         ...request,
         ...resolved,
+        binding,
         cwdKinds: executable.permissions.cwd.kinds,
         network: executable.permissions.network,
-        alreadyGranted:
-          existing?.executable.path === resolved.path &&
-          existing.executable.sha256 === resolved.sha256 &&
-          JSON.stringify(existing.permissions) === JSON.stringify(executable.permissions),
+        alreadyGranted: covers(existing, resolved, executable.permissions, binding),
       };
     }),
   );
@@ -223,18 +252,19 @@ export async function confirmProcessGrants(host: ToposHost, token: string): Prom
   const ledger = createProcessGrantLedger(host.process.docs);
   // 全部程序先复核完，再对账本写入；单个程序变化不留下半套新授权。
   const grants = await Promise.all(
-    offer.requests.map(async (request, index): Promise<ProcessExecutableGrantDraftV1> => {
-      const { entry, executable } = declarationOf(host, offer.pluginId, request);
+    offer.requests.map(async (request, index) => {
+      const { entry, executable, binding } = declarationOf(host, offer.pluginId, request);
       const expected = offer.offers[index]!;
-      const resolved = await resolveExecutable(request.command, host.env.PATH, host.env.HOME);
+      const resolved = await resolveExecutable(host, request.command, binding);
       if (
         entry.digest !== offer.packageDigest ||
+        binding !== expected.binding ||
         resolved.path !== expected.path ||
-        resolved.sha256 !== expected.sha256
+        (binding === 'content' && resolved.sha256 !== expected.sha256)
       ) {
         return invalid('程序或插件在确认期间发生变化，请重新检查并授权。');
       }
-      return {
+      const draft: ProcessExecutableGrantDraftV1 = {
         version: 1,
         plugin: { id: offer.pluginId, packageDigest: offer.packageDigest },
         capability: 'process',
@@ -243,25 +273,23 @@ export async function confirmProcessGrants(host: ToposHost, token: string): Prom
         executable: { source: 'system', ...resolved },
         permissions: executable.permissions,
       };
+      return { draft, binding };
     }),
   );
-  for (const grant of grants) {
+  for (const { draft, binding } of grants) {
     const identity = {
-      plugin: grant.plugin,
-      requestId: grant.requestId,
-      executableId: grant.executableId,
+      plugin: draft.plugin,
+      requestId: draft.requestId,
+      executableId: draft.executableId,
     };
-    const previous = await ledger.find(identity);
-    if (
-      previous?.executable.path === grant.executable.path &&
-      previous.executable.sha256 === grant.executable.sha256 &&
-      JSON.stringify(previous.permissions) === JSON.stringify(grant.permissions)
-    ) {
+    const previous = await ledger.find(identity, binding);
+    if (covers(previous, draft.executable, draft.permissions, binding)) {
       continue;
     }
+    // 入口绑定撤掉所有包摘要下的旧授权，旧摘要的孤儿授权不会在之后复活。
     if (previous !== undefined) {
-      await ledger.revoke(identity);
+      await ledger.revoke(identity, binding);
     }
-    await ledger.issue(grant, await ledger.revision());
+    await ledger.issue(draft, await ledger.revision());
   }
 }

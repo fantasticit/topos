@@ -7,6 +7,7 @@ import type {
 } from '@topos/plugin-node-api';
 import {
   createNodeProcessPlatform,
+  processExecutableBinding,
   type NodeProcessBackendPort,
   type NodeProcessLaunchRequestV1,
   type NodeProcessLaunchResultV1,
@@ -88,7 +89,14 @@ export async function revokeHostProcessGrant(
   if (policy === undefined) {
     throw new Error('process policy 未安装，不能撤销授权。');
   }
-  await policy.policy.revoke(identity);
+  // 绑定方式以当前清单为准：入口绑定的授权不随包摘要变化，撤销要覆盖所有包摘要。
+  const executable = pluginCatalogOf(host)
+    .find((entry) => entry.manifest.id === identity.plugin.id)
+    ?.manifest.runtime.nativeCapabilities?.find(
+      (request) => request.id === 'process' && request.requestId === identity.requestId,
+    )
+    ?.executables.find((candidate) => candidate.id === identity.executableId);
+  await policy.policy.revoke(identity, processExecutableBinding(executable));
 }
 
 export function createHostPluginProcessScope(

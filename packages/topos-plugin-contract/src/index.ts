@@ -35,7 +35,10 @@ export {
   type PluginReadiness,
   type PluginReadinessDeclaration,
 } from './readiness-declaration.js';
-export { parseProcessPermissionsV1 } from './process-capability.js';
+export {
+  parseProcessPermissionsV1,
+  PROCESS_ENTRY_BINDING_MIN_PROTOCOL,
+} from './process-capability.js';
 export { parsePluginMigrationDeclaration } from './migration-declaration.js';
 export {
   parseSurfacePlatformRequest,
@@ -81,6 +84,7 @@ export {
   type PluginRuntimeDeclaration,
   type ProcessCapabilityRequestV1,
   type ProcessCwdKindV1,
+  type ProcessExecutableBindingV1,
   type ProcessExecutableRequestV1,
   type ProcessHealthV1,
   type ProcessPermissionsV1,

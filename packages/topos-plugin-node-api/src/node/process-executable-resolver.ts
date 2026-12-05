@@ -73,10 +73,22 @@ function pathCandidates(pathValue: string | undefined, commandName: string): rea
     .map((part) => path.join(part, commandName));
 }
 
-async function firstExisting(paths: readonly string[]): Promise<string | undefined> {
+/** 内容绑定解开符号链接认真实文件；入口绑定认路径本身。 */
+async function locate(candidate: string, entry: boolean): Promise<string> {
+  if (entry) {
+    await stat(candidate);
+    return candidate;
+  }
+  return realpath(candidate);
+}
+
+async function firstExisting(
+  paths: readonly string[],
+  entry: boolean,
+): Promise<string | undefined> {
   for (const candidate of paths) {
     try {
-      return await realpath(candidate);
+      return await locate(candidate, entry);
     } catch {
       // 该 PATH entry 没有这个程序；继续检查下一项。
     }
@@ -90,17 +102,22 @@ async function systemExecutable(
   if (input.request.source !== 'system' || input.grant.executable.source !== 'system') {
     throw new Error('system executable 来源不匹配。');
   }
+  const entry = input.request.binding === 'entry';
   const resolved =
     input.request.userSelected === true
-      ? await realpath(input.grant.executable.path)
+      ? await locate(input.grant.executable.path, entry)
       : await firstExisting(
           input.request.commandNames.flatMap((name) => pathCandidates(input.pathValue, name)),
+          entry,
         );
   if (resolved === undefined || !path.isAbsolute(resolved)) {
     throw new Error('system executable 无法由组合根解析。');
   }
+  // `stat` 跟随符号链接：入口指向的须是带执行位的普通文件。
   await assertExecutableFile(resolved);
-  return { source: 'system', path: resolved, sha256: digestOf(await readFile(resolved)) };
+  // 入口绑定不读文件内容（动辄数百 MB），摘要沿用授权时记下的那份，只作审计。
+  const sha256 = entry ? input.grant.executable.sha256 : digestOf(await readFile(resolved));
+  return { source: 'system', path: resolved, sha256 };
 }
 
 export function createNodeProcessExecutableResolver(): ProcessExecutableResolver {
