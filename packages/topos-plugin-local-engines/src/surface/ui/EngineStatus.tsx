@@ -30,6 +30,7 @@ function Glyph(props: { readonly tone: EngineTone }) {
   );
 }
 
+// 各项都是必传键、值可以为空：调用方漏传会编译报错，而不是悄悄少显示一块。
 export function EngineStatus(props: {
   readonly display: EngineDisplay | undefined;
   readonly message: string | undefined;

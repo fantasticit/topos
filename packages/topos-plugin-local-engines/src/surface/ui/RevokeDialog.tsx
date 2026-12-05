@@ -8,6 +8,7 @@ import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import { ENGINE_ACTION_LABELS } from '../model/engine-view.js';
 
 export function RevokeDialog(props: {
+  // 必传、可为空：为空即弹窗关闭，调用方不能漏传。
   readonly name: string | undefined;
   readonly busy: boolean;
   readonly onCancel: () => void;

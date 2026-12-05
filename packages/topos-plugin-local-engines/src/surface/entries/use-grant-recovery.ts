@@ -25,6 +25,7 @@ import { useEngineLogin } from '../shared/use-engine-login.js';
 
 export { previewFailure } from '../model/engine-operations.js';
 
+/** `reason`、`busy` 是必传键、值可为空：没有原因行、没有进行中的动作时显式给 undefined。 */
 export interface GrantRecovery {
   readonly display: EngineDisplay;
   readonly message: string;

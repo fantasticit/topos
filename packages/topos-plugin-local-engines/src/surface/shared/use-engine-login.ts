@@ -14,6 +14,7 @@ export const LOGIN_POLL_MS = 1000;
 const RUNNING: readonly LoginProgress['phase'][] = ['starting', 'waiting'];
 
 export interface EngineLogin {
+  /** 没有进行中或刚结束的登录时为 undefined；必传键，读者不必区分「没给」与「没有」。 */
   readonly progress: LoginProgress | undefined;
   /** 正在申请授权或启动登录进程（按钮忙碌）。 */
   readonly starting: boolean;
