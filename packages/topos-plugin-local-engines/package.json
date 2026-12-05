@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "本机编程助手",
   "toposPlugin": {
-    "protocol": "1.16",
+    "protocol": "1.18",
     "runtime": {
       "entry": "dist/plugin.js",
       "nativeCapabilities": [
@@ -15,6 +15,7 @@
             {
               "id": "codex",
               "source": "system",
+              "binding": "entry",
               "commandNames": [
                 "codex"
               ],
@@ -53,7 +54,9 @@
                     "XDG_CACHE_HOME",
                     "XDG_DATA_HOME"
                   ],
-                  "literalKeys": [],
+                  "literalKeys": [
+                    "CODEX_HOME"
+                  ],
                   "secretSlots": []
                 },
                 "cwd": {
@@ -78,6 +81,7 @@
             {
               "id": "claude",
               "source": "system",
+              "binding": "entry",
               "commandNames": [
                 "claude"
               ],

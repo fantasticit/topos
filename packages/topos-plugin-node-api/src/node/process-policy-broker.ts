@@ -2,6 +2,7 @@ import { basename, isAbsolute } from 'node:path';
 
 import type {
   ProcessCwdKindV1,
+  ProcessExecutableBindingV1,
   ProcessHealthV1,
   ProcessPermissionsV1,
   ProcessSha256Digest,
@@ -49,8 +50,24 @@ export interface ProcessDeploymentCeilingV1 {
     readonly requestId: string;
     readonly executableId: string;
     readonly source: 'packaged' | 'system';
+    /** 发行方允许的授权绑定方式；清单声明 `entry` 时这里也必须是 `entry`。缺省 `content`。 */
+    readonly binding?: ProcessExecutableBindingV1 | undefined;
     readonly permissions: ProcessPermissionsV1;
   }[];
+}
+
+type RequestedExecutableV1 = NonNullable<
+  NonNullable<ToposPluginManifest['runtime']['nativeCapabilities']>[number]
+>['executables'][number];
+
+/**
+ * 清单里这个程序的授权绑定方式：`entry` 认授权时记下的启动入口路径，不核对文件内容、不随插件
+ * 包摘要失效（但权限须与授权时一致）；其余一律是 `content`。
+ */
+export function processExecutableBinding(
+  requested: RequestedExecutableV1 | undefined,
+): ProcessExecutableBindingV1 {
+  return requested?.source === 'system' && requested.binding === 'entry' ? 'entry' : 'content';
 }
 
 export interface ProcessLaunchIntentV1 {
@@ -133,9 +150,21 @@ function permissionsAllow(intent: ProcessLaunchIntentV1, policy: ProcessPermissi
   );
 }
 
-function identityMatches(input: ProcessAuthorizationInputV1): boolean {
+/**
+ * 授权身份。内容绑定要求授权签发时的插件包摘要等于当前包；入口绑定不看包摘要，改为要求授权
+ * 记下的权限与当前清单逐字段一致——插件升级只要没扩大权限，授权照旧有效。
+ */
+function identityMatches(
+  input: ProcessAuthorizationInputV1,
+  requested: RequestedExecutableV1,
+): boolean {
   const grant = input.grant;
+  const packageMatches =
+    processExecutableBinding(requested) === 'entry'
+      ? JSON.stringify(grant?.permissions) === JSON.stringify(requested.permissions)
+      : grant?.plugin.packageDigest === input.catalog.digest;
   return (
+    packageMatches &&
     grant !== undefined &&
     grant.version === 1 &&
     grant.capability === 'process' &&
@@ -146,7 +175,6 @@ function identityMatches(input: ProcessAuthorizationInputV1): boolean {
     input.scope.plugin.version === input.plugin.version &&
     input.scope.plugin.generation === input.plugin.generation &&
     grant.plugin.id === input.catalog.manifest.id &&
-    grant.plugin.packageDigest === input.catalog.digest &&
     grant.requestId === input.intent.requestId &&
     grant.executableId === input.intent.executableId
   );
@@ -154,9 +182,7 @@ function identityMatches(input: ProcessAuthorizationInputV1): boolean {
 
 function executableMatches(
   input: ProcessAuthorizationInputV1,
-  requested: NonNullable<
-    NonNullable<ToposPluginManifest['runtime']['nativeCapabilities']>[number]
-  >['executables'][number],
+  requested: RequestedExecutableV1,
 ): boolean {
   const granted = input.grant?.executable;
   const observed = input.observed;
@@ -167,7 +193,10 @@ function executableMatches(
   ) {
     return false;
   }
-  if (granted.path !== observed.path || granted.sha256 !== observed.sha256) {
+  // 入口绑定只认路径：入口背后的程序文件随自动更新变化，摘要只作审计。
+  const contentMatches =
+    processExecutableBinding(requested) === 'entry' || granted.sha256 === observed.sha256;
+  if (granted.path !== observed.path || !contentMatches) {
     return false;
   }
   if (requested.source === 'packaged') {
@@ -203,7 +232,7 @@ export function authorizeProcessLaunch(
   if (executable === undefined) {
     return denied('manifest-request-missing');
   }
-  if (!identityMatches(input)) {
+  if (!identityMatches(input, executable)) {
     return denied('grant-missing-or-stale');
   }
   if (!executableMatches(input, executable)) {
@@ -215,7 +244,9 @@ export function authorizeProcessLaunch(
       candidate.plugin.packageDigest === input.catalog.digest &&
       candidate.requestId === input.intent.requestId &&
       candidate.executableId === input.intent.executableId &&
-      candidate.source === executable.source,
+      candidate.source === executable.source &&
+      // 放宽到入口绑定须发行方同样点头；插件不能单方面放宽。
+      (processExecutableBinding(executable) === 'content' || candidate.binding === 'entry'),
   );
   if (input.deployment.version !== 1 || ceiling === undefined) {
     return denied('deployment-denied');

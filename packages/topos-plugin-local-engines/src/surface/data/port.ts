@@ -8,7 +8,7 @@
  * 模型下拉一行引擎都没有。引擎会话执行走用户运行时的进程监督口，宿主不按请求核对，所以清单
  * 不再声明运行请求，授权入口也只申请这一份。
  */
-import { CHATGPT_CODEX_EXECUTABLE } from '../../codex-program.js';
+import { grantCommandsOf } from '../../codex-program.js';
 import type {
   Availability,
   ExternalAgentCatalog,
@@ -69,25 +69,35 @@ async function authorizeProgram(
   platformCall: NonNullable<SurfaceControlClient['call']>,
   profile: EngineProgram,
 ): Promise<boolean> {
+  // 找不到程序时按 `grantCommandsOf` 的退路再试；都失败时交回第一次的错误。
+  const [first, ...fallbacks] = grantCommandsOf(profile.provider, profile.command);
   let result: { authorized?: boolean };
   try {
     result = (await platformCall('process-grants.authorize', {
-      requests: requestsFor(profile, profile.command),
+      requests: requestsFor(profile, first!),
     })) as { authorized?: boolean };
   } catch (error) {
-    // 系统里找不到 codex 时，退到 ChatGPT 桌面版随包分发的那一份再试一次。
-    if (profile.provider !== 'codex' || profile.command !== 'codex') {
-      throw error;
-    }
-    try {
-      result = (await platformCall('process-grants.authorize', {
-        requests: requestsFor(profile, CHATGPT_CODEX_EXECUTABLE),
-      })) as { authorized?: boolean };
-    } catch {
-      throw error;
-    }
+    result = await authorizeFallback(platformCall, profile, fallbacks, error);
   }
   return result.authorized === true;
+}
+
+async function authorizeFallback(
+  platformCall: NonNullable<SurfaceControlClient['call']>,
+  profile: EngineProgram,
+  commands: readonly string[],
+  error: unknown,
+): Promise<{ authorized?: boolean }> {
+  for (const command of commands) {
+    try {
+      return (await platformCall('process-grants.authorize', {
+        requests: requestsFor(profile, command),
+      })) as { authorized?: boolean };
+    } catch {
+      // 继续下一个退路。
+    }
+  }
+  throw error;
 }
 
 async function readCatalog(client: SurfaceControlClient): Promise<ExternalAgentCatalog> {

@@ -47,7 +47,10 @@ import { storageDeclarationsOf } from './storage-maintenance-declaration.js';
 import { modelProviderDeclarations } from './model-provider-declaration.js';
 import { surfacesOf } from './surface-declaration.js';
 import { parsePluginMigrationDeclaration } from './migration-declaration.js';
-import { parseProcessCapabilityRequests } from './process-capability.js';
+import {
+  assertProcessBindingProtocol,
+  parseProcessCapabilityRequests,
+} from './process-capability.js';
 import { parseToolDeclarations } from './tool-declaration.js';
 
 const CAPABILITY_KEYS = [
@@ -507,6 +510,7 @@ export function parseToposPluginManifest(text: string): ToposPluginManifest {
   assertSessionEnginesProtocol(protocol, declares.sessionEngines);
   const migration = parsePluginMigrationDeclaration(raw.migration);
   const nativeCapabilities = parseProcessCapabilityRequests(runtime.nativeCapabilities);
+  assertProcessBindingProtocol(protocol, nativeCapabilities);
   return Object.freeze({
     connection: parseConnectionDeclaration(raw.connection),
     id: stringOf(pkg.name, 'name'),

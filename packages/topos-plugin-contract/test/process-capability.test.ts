@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { PluginManifestError, parseToposPluginManifest } from '@/index.js';
+import {
+  PluginManifestError,
+  PROCESS_ENTRY_BINDING_MIN_PROTOCOL,
+  parseToposPluginManifest,
+} from '@/index.js';
 
 const permissions = {
   args: {
@@ -23,12 +27,12 @@ const permissions = {
   restart: { maxAttempts: 2, windowMs: 60_000 },
 } as const;
 
-function packageJson(nativeCapabilities?: readonly unknown[]): string {
+function packageJson(nativeCapabilities?: readonly unknown[], protocol = '1.0'): string {
   return JSON.stringify({
     name: '@fixture/process-owner',
     version: '1.0.0',
     toposPlugin: {
-      protocol: '1.0',
+      protocol,
       runtime: {
         entry: 'dist/plugin.js',
         ...(nativeCapabilities === undefined ? {} : { nativeCapabilities }),
@@ -209,5 +213,49 @@ describe('process capability 清单声明', () => {
     expect(parseToposPluginManifest(packageJson([valid])).runtime.nativeCapabilities).toEqual([
       valid,
     ]);
+  });
+});
+
+describe('system 程序的授权绑定方式', () => {
+  const minimum = `${String(PROCESS_ENTRY_BINDING_MIN_PROTOCOL.major)}.${String(PROCESS_ENTRY_BINDING_MIN_PROTOCOL.minor)}`;
+  const below = `${String(PROCESS_ENTRY_BINDING_MIN_PROTOCOL.major)}.${String(PROCESS_ENTRY_BINDING_MIN_PROTOCOL.minor - 1)}`;
+  const system = (extra: Readonly<Record<string, unknown>>) =>
+    processRequest({
+      executables: [
+        { id: 'worker', source: 'system', commandNames: ['node'], permissions, ...extra },
+      ],
+    });
+
+  it.each(['entry', 'content'])('协议够新时接受 binding=%s 并原样保留', (binding) => {
+    const request = system({ binding });
+
+    expect(
+      parseToposPluginManifest(packageJson([request], minimum)).runtime.nativeCapabilities,
+    ).toEqual([request]);
+  });
+
+  it.each([
+    ['协议低于引入版本', system({ binding: 'entry' }), below],
+    ['取值未知', system({ binding: 'path' }), minimum],
+    [
+      'packaged 程序声明绑定方式',
+      processRequest({
+        executables: [
+          {
+            id: 'worker',
+            source: 'packaged',
+            path: 'bin/worker',
+            sha256: `sha256:${'a'.repeat(64)}`,
+            binding: 'entry',
+            permissions,
+          },
+        ],
+      }),
+      minimum,
+    ],
+  ])('拒绝：%s', (_label, request, protocol) => {
+    expect(() => parseToposPluginManifest(packageJson([request], protocol))).toThrowError(
+      PluginManifestError,
+    );
   });
 });

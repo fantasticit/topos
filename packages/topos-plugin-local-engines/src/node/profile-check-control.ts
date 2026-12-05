@@ -9,8 +9,7 @@ import {
   type ProcessLaunch,
   type ProcessSupervisor,
 } from '@topos/plugin-node-api';
-import path from 'node:path';
-
+import { programNameOf } from '../codex-program.js';
 import { engineCheckProfiles, recordExternalCheck } from '../config.js';
 import {
   createEngineModelCatalog,
@@ -23,6 +22,8 @@ import {
   type ExternalEngine,
 } from '../engine/engines.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
+import { prepareCodexHome, withCodexHome } from './codex-home.js';
+import { codexHomeOf } from './data-dirs.js';
 
 export const EXTERNAL_PROFILE_CHECK_SERVICE = 'local-engines.profile-check';
 export const EXTERNAL_PROFILE_CHECK_METHOD = 'local-engines.check';
@@ -79,11 +80,9 @@ function environmentOf(
 }
 
 function executableIdOf(command: string): string {
-  const name = path
-    .basename(command)
-    .replace(/\.(?:cmd|exe)$/iu, '')
-    .toLowerCase();
-  const id = { codex: 'codex', claude: 'claude' }[name];
+  const id = ({ codex: 'codex', claude: 'claude' } as Record<string, string>)[
+    programNameOf(command)
+  ];
   if (id === undefined) {
     throw new Error('该外部 Agent 程序未在插件 process capability 中声明。');
   }
@@ -120,6 +119,10 @@ export function createExternalProfileProcessSupervisor(
         executableId,
         args: options.args,
         inheritEnvKeys: PROFILE_ENVIRONMENT_KEYS.filter((key) => key in options.env),
+        // 私有 CODEX_HOME 只由 `withCodexHome` 写进来；清单里只有 Codex 声明了这个字面量键。
+        ...(options.env.CODEX_HOME === undefined
+          ? {}
+          : { literalEnv: { CODEX_HOME: options.env.CODEX_HOME } }),
         cwdKind: 'user-home',
         network: false,
         gui: false,
@@ -154,6 +157,17 @@ export function createExternalProfileProcessSupervisor(
       return closing;
     },
   };
+}
+
+/** 检查与一次性列模型起的 Codex 用与用户运行时同一个私有目录；宿主没给用户时不隔离。 */
+async function checkCodexHome(context: RequiredContext): Promise<string | undefined> {
+  if (context.userId === undefined) {
+    return undefined;
+  }
+  return prepareCodexHome(
+    codexHomeOf(context.runtime.layout, context.userId),
+    context.environment ?? {},
+  );
 }
 
 function assertCurrent(
@@ -195,9 +209,12 @@ export function createExternalProfileCheckContributions(
       closed: false,
     };
     if (context.processes !== undefined) {
-      instance.supervisor = createExternalProfileProcessSupervisor(
-        context.processes,
-        () => active === instance && !instance.closed,
+      instance.supervisor = withCodexHome(
+        createExternalProfileProcessSupervisor(
+          context.processes,
+          () => active === instance && !instance.closed,
+        ),
+        () => checkCodexHome(context),
       );
     }
     active = instance;
@@ -269,6 +286,8 @@ function checkProfile(
     profiles: async () => engineCheckProfiles(),
     supervisor,
     environment: environmentOf(instance.context.environment),
+    // 与宿主授权预览同一组输入：宿主完整环境，不是检查进程继承的那几个键。
+    lookup: { environment: instance.context.environment ?? {} },
     cwd: instance.context.home,
     async record(availability, profile) {
       assertCurrent(current(), instance, profileId, sequence);

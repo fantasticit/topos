@@ -4,8 +4,10 @@ import { JsonLines } from './json-lines.js';
 import { JsonRpc } from './providers/json-rpc.js';
 import { errorText, providerEnvironment, record } from './providers/shared.js';
 import { inspectExecutionCompatibility, profileCheckTurn } from './compatibility.js';
+import { locateGrantableProgram, type GrantLookup } from './node/program.js';
 import {
   denialCause,
+  EXECUTABLE_RESOLUTION_FAILED,
   processDenialOf,
   redactDetail,
   textCause,
@@ -50,11 +52,16 @@ const GRANT_MISSING_DETAIL =
   '运行时尚未取得本机程序授权。请在 Agent 运行时设置中重新检查状态并确认授权。';
 const PLATFORM_DENIED_DETAIL = '本机程序启动失败，请查看应用日志并重试。';
 
+/**
+ * `lookup` 是授权失效后重新查找程序用的输入，与宿主授权预览同一组（宿主完整环境）；缺省时
+ * 退回执行环境。
+ */
 export async function checkExternalProfile(
   profile: AgentProfile,
   supervisor: ProcessSupervisor,
   environment: Readonly<Record<string, string>>,
   cwd: string,
+  lookup: GrantLookup = { environment },
 ): Promise<AgentAvailability> {
   const base = {
     profileId: profile.id,
@@ -89,13 +96,13 @@ export async function checkExternalProfile(
       };
     }
   } catch (error) {
-    return { ...base, ...failureOf(error, profile) };
+    return { ...base, ...(await failureOf(error, profile, lookup)) };
   }
   try {
     const checks = { codex: checkCodex, claude: checkClaude };
     return { ...base, version, ...(await checks[profile.provider](profile, supervisor, env, cwd)) };
   } catch (error) {
-    return { ...base, version, ...failureOf(error, profile) };
+    return { ...base, version, ...(await failureOf(error, profile, lookup)) };
   }
 }
 
@@ -104,7 +111,11 @@ export async function checkExternalProfile(
  * 按拒绝码分；JSON-RPC 的「未知方法」是能力缺失；其余只凭文字说得出网络或依赖，说不准即未知。
  * 兜底是「检查失败」，**不是**「版本不兼容」。
  */
-function failureOf(error: unknown, profile: AgentProfile): Finding {
+async function failureOf(
+  error: unknown,
+  profile: AgentProfile,
+  lookup: GrantLookup,
+): Promise<Finding> {
   if ((error as { code?: unknown } | null)?.code === 'ENOENT') {
     return {
       state: 'not-installed',
@@ -113,6 +124,9 @@ function failureOf(error: unknown, profile: AgentProfile): Finding {
     };
   }
   const denial = processDenialOf(error);
+  if (denial === EXECUTABLE_RESOLUTION_FAILED) {
+    return relocatedFinding(denial, profile, lookup);
+  }
   if (denial !== undefined) {
     return denialFinding(denial, profile);
   }
@@ -126,13 +140,36 @@ function failureOf(error: unknown, profile: AgentProfile): Finding {
   return textFailure(errorText(error));
 }
 
-function denialFinding(code: string, profile: AgentProfile): Finding {
+/**
+ * 授权记下的程序文件已解析不到：按「授权运行」的口径重新找。还找得到即程序换了位置，按程序
+ * 已变化要求重新授权；找不到即未安装。两种都落在界面已有的恢复动作上，且与点「授权运行」后
+ * 宿主预览的结论一致，不会出现「要求授权、预览却找不到」的死路。
+ */
+async function relocatedFinding(
+  code: string,
+  profile: AgentProfile,
+  lookup: GrantLookup,
+): Promise<Finding> {
+  try {
+    await locateGrantableProgram(profile.provider, profile.command, lookup);
+  } catch (error) {
+    return {
+      state: 'not-installed',
+      cause: 'program-missing',
+      reason: code,
+      detail: redactDetail(errorText(error)),
+    };
+  }
+  return denialFinding('executable-mismatch', profile, code);
+}
+
+function denialFinding(code: string, profile: AgentProfile, reason = code): Finding {
   const cause = denialCause(code);
   if (cause === 'program-changed') {
     return {
       state: 'permission-required',
       cause,
-      reason: code,
+      reason,
       detail: `本机 ${profile.name} 已更新，程序授权已失效；请重新授权后继续。`,
     };
   }
