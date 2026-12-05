@@ -42,7 +42,7 @@
 ## 方案与取舍
 
 - 模型组已通过 ComposerModel→TaskModelScope→ComposerDock→session.submit 接通，只补引导。
-- 绑定复用 model.auxiliary.set；启停复用 plugin.list / plugin.set-enabled 与 capabilityRowsOf；多个用途共用所属功能开关。
+- 绑定复用 model.auxiliary.set；启停复用 plugin.list / plugin.set-enabled 并在用途模型层投影必要启停字段；多个用途共用所属功能开关。
 - 检测复用 model.catalog.list / model.provider.refresh，degraded 不视为连接成功；明确检测范围，避免伪造各用途付费任务。
 - 分节间距由 PluginSettingsPane 提供，插件不感知宿主结构。
 

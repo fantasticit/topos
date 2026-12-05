@@ -5,8 +5,7 @@ import { ActionButton } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';
 import { errorMessage, objectOf, type AuxiliaryPurpose } from '../model/model-management.js';
-import { capabilityRowsOf } from '@/features/capabilities/data/index.js';
-import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
+import { auxiliaryOwnersOf, type AuxiliaryOwner } from '../model/auxiliary-owner.js';
 import { AuxiliaryPurposeCard } from './AuxiliaryPurposeCard.js';
 import styles from './model-management.module.css';
 
@@ -15,7 +14,7 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
   const { run } = port;
   const [purposes, setPurposes] = useState<readonly AuxiliaryPurpose[]>();
   const [error, setError] = useState('');
-  const [owners, setOwners] = useState<readonly CapabilityRow[]>([]);
+  const [owners, setOwners] = useState<readonly AuxiliaryOwner[]>([]);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let live = true;
@@ -34,7 +33,7 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
           }
           if (live) {
             setPurposes(value.purposes as AuxiliaryPurpose[]);
-            setOwners(capabilityRowsOf(plugins));
+            setOwners(auxiliaryOwnersOf(plugins));
           }
         })
         .catch((cause) => {
@@ -70,7 +69,7 @@ export function AuxiliaryModelsPage(props: SettingsPageContext) {
         <AuxiliaryPurposeCard
           key={purpose.key}
           purpose={purpose}
-          owner={owners.find((one) => one.packageName === purpose.ownerId)}
+          owner={owners.find((one) => one.pluginId === purpose.ownerId)}
           visible={props.visible}
           onSaved={() => setRevision((one) => one + 1)}
           onConfigure={() => props.navigate('model')}

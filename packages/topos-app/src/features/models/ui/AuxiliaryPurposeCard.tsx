@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton, SelectField, SettingsGroup, SettingsRow, Switch } from '@topos/ui/v6.js';
-import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
+import type { AuxiliaryOwner } from '../model/auxiliary-owner.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';
 import { catalogListingOf } from '../model/model-catalog.js';
 import { errorMessage, type AuxiliaryPurpose } from '../model/model-management.js';
@@ -9,7 +9,7 @@ import { isListedModelCompatible } from '../model/model-compatibility.js';
 /** 绑定属于用途，启停属于声明该用途的功能，沿用宿主依赖与锁定判据。 */
 export function AuxiliaryPurposeCard(props: {
   purpose: AuxiliaryPurpose;
-  owner: CapabilityRow | undefined;
+  owner: AuxiliaryOwner | undefined;
   visible: boolean;
   onSaved(): void;
   onConfigure(): void;
@@ -38,7 +38,7 @@ export function AuxiliaryPurposeCard(props: {
       isListedModelCompatible(model, purpose.requirements),
   );
   const selected = options.find((model) => model.id === purpose.selection?.profileId);
-  const locked = Boolean(owner?.pinned || owner?.lockedBy || owner?.requiredBy?.length);
+  const locked = owner?.locked === true;
   const perform = async (action: () => Promise<void>) => {
     const ticket = ++generation.current;
     setBusy(true);
@@ -90,7 +90,7 @@ export function AuxiliaryPurposeCard(props: {
       }
     });
   let enableDescription = '与插件设置共用开关；同一功能的其他用途也会同步启停。';
-  if (owner?.blockedBy) {
+  if (owner?.blocked) {
     enableDescription = '所需功能尚未启用，请先在插件设置中启用依赖。';
   } else if (locked) {
     enableDescription = owner?.pinned || '此功能由部署配置或必备依赖固定启用。';
