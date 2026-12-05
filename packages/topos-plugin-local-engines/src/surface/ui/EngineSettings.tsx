@@ -59,6 +59,7 @@ export function EngineSettings(props: {
   const [revoking, setRevoking] = useState<ExternalEngine>();
   const [revokeBusy, setRevokeBusy] = useState(false);
   const [allBusy, setAllBusy] = useState(false);
+  const [refocus, setRefocus] = useState<string>();
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
     let live = true;
@@ -126,13 +127,19 @@ export function EngineSettings(props: {
       .finally(() => {
         setRevokeBusy(false);
         setRevoking(undefined);
-        root.current
-          ?.querySelector<HTMLElement>(
-            `[data-local-engine="${revoking.id}"] [data-local-engine-action]`,
-          )
-          ?.focus();
+        // 此刻这一行还是撤销前的样子，要等它按新结论重渲后再聚焦（见下面的 effect）。
+        setRefocus(revoking.id);
       });
   };
+  useEffect(() => {
+    if (refocus === undefined) {
+      return;
+    }
+    root.current
+      ?.querySelector<HTMLElement>(`[data-local-engine="${refocus}"] [data-local-engine-action]`)
+      ?.focus();
+    setRefocus(undefined);
+  }, [refocus]);
   return (
     <main ref={root} className={styles.page} data-local-engines-settings="true">
       <div className={styles.lede}>

@@ -200,6 +200,26 @@ it('撤销授权先确认：取消什么也不撤；确认撤两份请求并重�
   expect(f.display('claude-cli')).toBe('ready');
 });
 
+it('撤销完成后焦点回到这一行重渲后的「使用本机账号」', async () => {
+  const f = fixture({
+    checks: { 'engine:codex': WAITING, 'engine:claude-cli': READY },
+    granted: { 'engine:codex': READY },
+  });
+  await waitFor(() => expect(f.actions('codex')).toEqual(['use-local-account']));
+  f.click('codex', 'use-local-account');
+  await waitFor(() => expect(f.actions('codex')).toContain('revoke'));
+  f.click('codex', 'revoke');
+  const confirm = () => document.querySelector<HTMLElement>('[data-local-engine-revoke="confirm"]');
+  await waitFor(() => expect(confirm()).not.toBeNull());
+  fireEvent.click(confirm()!);
+  await waitFor(() => expect(f.display('codex')).toBe('grant-missing'));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      f.row('codex')?.querySelector('[data-local-engine-action="use-local-account"]'),
+    ),
+  );
+});
+
 it('登录：等程序给出登录页才进等待态；登录成功后检测，这一行变为可用', async () => {
   const f = fixture({
     checks: { 'engine:codex': READY, 'engine:claude-cli': SIGNED_OUT },
