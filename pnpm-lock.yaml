@@ -3370,6 +3370,9 @@ importers:
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
+      '@topos/plugin-contract':
+        specifier: workspace:*
+        version: link:../topos-plugin-contract
       '@topos/rubber-hose-assets':
         specifier: file:../../vendor/rubber-hose-assets-9608c12-complete.tgz
         version: file:vendor/rubber-hose-assets-9608c12-complete.tgz

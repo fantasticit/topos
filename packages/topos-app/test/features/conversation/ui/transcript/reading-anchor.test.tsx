@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { useTranscriptVirtualizer } from '@/features/conversation/ui/transcript/use-transcript-virtualizer.js';
 import { ScrollToLatest } from '@/features/conversation/ui/transcript/ScrollToLatest.js';
@@ -12,21 +13,30 @@ afterEach(() => {
 });
 
 function setup(mode: 'virtual' | 'watcher' | 'both') {
-  const callbacks: Array<() => void> = [];
-  const measuredCallbacks: Array<(entries: ResizeObserverEntry[]) => void> = [];
+  const observers: Array<{
+    targets: Set<Element>;
+    notify: (entries: ResizeObserverEntry[]) => void;
+  }> = [];
   globalThis.ResizeObserver = class {
+    targets = new Set<Element>();
     constructor(callback: ResizeObserverCallback) {
-      callbacks.push(() => callback([], this));
-      measuredCallbacks.push((entries) => callback(entries, this));
+      observers.push({ targets: this.targets, notify: (entries) => callback(entries, this) });
     }
-    observe() {}
-    unobserve() {}
-    disconnect() {}
+    observe(target: Element) {
+      this.targets.add(target);
+    }
+    unobserve(target: Element) {
+      this.targets.delete(target);
+    }
+    disconnect() {
+      this.targets.clear();
+    }
   };
   let height = 1000;
   let top = mode === 'watcher' ? 400 : 0;
   const pane = document.createElement('div');
   const canvas = document.createElement('div');
+  canvas.dataset.virtualIndex = '0';
   const header = document.createElement('button');
   header.setAttribute('aria-expanded', 'false');
   header.setAttribute('data-process-toggle', '');
@@ -43,11 +53,17 @@ function setup(mode: 'virtual' | 'watcher' | 'both') {
     },
   });
   pane.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
-  canvas.getBoundingClientRect = () => ({ top: -top }) as DOMRect;
+  canvas.getBoundingClientRect = () => ({ top: -top, height }) as DOMRect;
   function Fixture({ revision }: { revision: number }) {
     const virtual = useTranscriptVirtualizer({ keys, estimateSize, followKey: revision });
     virtual.setPane(mode === 'watcher' ? null : pane);
     virtual.setCanvas(canvas);
+    const { measureElement } = virtual;
+    useLayoutEffect(() => {
+      if (mode !== 'watcher') {
+        measureElement(0, canvas);
+      }
+    }, [measureElement]);
     return mode === 'virtual' ? null : <ScrollToLatest pane={pane} stickKey={revision} />;
   }
   const view = render(<Fixture revision={0} />);
@@ -55,16 +71,15 @@ function setup(mode: 'virtual' | 'watcher' | 'both') {
   const grow = (nextHeight = 1400) =>
     act(() => {
       height = nextHeight;
-      if (mode !== 'watcher') {
-        measuredCallbacks[0]?.([
-          {
-            target: { dataset: { virtualIndex: '0' } },
-            borderBoxSize: [{ blockSize: height }],
-          } as unknown as ResizeObserverEntry,
-        ]);
-      }
-      if (mode !== 'virtual') {
-        callbacks.at(-1)?.();
+      for (const observer of observers) {
+        if (observer.targets.has(canvas)) {
+          observer.notify([
+            {
+              target: canvas,
+              borderBoxSize: [{ blockSize: height }],
+            } as unknown as ResizeObserverEntry,
+          ]);
+        }
       }
     });
   return {
@@ -76,8 +91,10 @@ function setup(mode: 'virtual' | 'watcher' | 'both') {
       act(() => {
         top = 100;
         fireEvent.scroll(pane);
-        if (mode !== 'watcher') {
-          callbacks[1]?.();
+        for (const observer of observers) {
+          if (observer.targets.has(pane)) {
+            observer.notify([]);
+          }
         }
       }),
     nextFrame: () => view.rerender(<Fixture revision={1} />),

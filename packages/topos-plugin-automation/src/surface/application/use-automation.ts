@@ -232,6 +232,7 @@ function editingViewOf(
   onSubmit: (task: AutomationTaskFields) => Promise<AutomationTaskFields | null>,
 ): AutomationEditing {
   return {
+    taskId: editing.taskId,
     draft: editing.draft,
     existing: editing.existing,
     saved: editing.saved,

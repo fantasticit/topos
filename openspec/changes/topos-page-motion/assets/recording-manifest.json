@@ -1,0 +1,34 @@
+{
+  "sourceCommit": "e8908170d",
+  "platform": "macOS WKWebView",
+  "recordings": [
+    {
+      "file": "final-e890-navigation.mov",
+      "sha256": "b789647dc027db52978371cd06a952b02ac96f18b448a30899f3e2cc792b8f15",
+      "frames": 2327,
+      "first": "0.0",
+      "last": "55.02"
+    },
+    {
+      "file": "final-e890-stream.mov",
+      "sha256": "936228de0fe5314dbcd1c05c782f325811497df64cbd009f196ab895f252fbc2",
+      "frames": 2221,
+      "first": "0.0",
+      "last": "54.991667"
+    },
+    {
+      "file": "final-e890-narrow.mov",
+      "sha256": "e5c31c4ef6a08e548966fe6c321d9d44538f4b2d53b163287488152dd4ec0f68",
+      "frames": 1660,
+      "first": "0.0",
+      "last": "35.0"
+    },
+    {
+      "file": "final-e890-reading.mov",
+      "sha256": "ae1363ea8860d3e54cc6de28bb2214931c57dd6fdffd4dd69015b01d7c4fb805",
+      "frames": 1404,
+      "first": "0.0",
+      "last": "34.991667"
+    }
+  ]
+}

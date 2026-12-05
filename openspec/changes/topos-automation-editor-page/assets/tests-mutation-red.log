@@ -1,0 +1,60 @@
+
+ RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/packages/topos-app
+
+ ❯ test/features/conversation/ui/composer/shared-composer.test.tsx (2 tests | 2 failed) 62ms
+   × 共享编辑器恢复正文与引用，外部替换后继续编辑，不把换行提交为任务 50ms
+     → expected '第一行\n@reference{source}\n最后一行' to be '模板正文\n@reference{second}' // Object.is equality
+   × 共享编辑器在外部正文替换后拒绝旧选区凭证 12ms
+     → expected true to be false // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/features/conversation/ui/composer/shared-composer.test.tsx > 共享编辑器恢复正文与引用，外部替换后继续编辑，不把换行提交为任务
+AssertionError: expected '第一行\n@reference{source}\n最后一行' to be '模板正文\n@reference{second}' // Object.is equality
+
+- Expected
++ Received
+
+- 模板正文
++ 第一行
+- @reference{second}
++ @reference{source}
++ 最后一行
+
+ ❯ test/features/conversation/ui/composer/shared-composer.test.tsx:38:32
+     36|   await waitFor(() => expect(editor?.serialized()).toBe('第一行\n@refe…
+     37|   act(() => replace('模板正文\n@reference{second}'));
+     38|   expect(editor?.serialized()).toBe('模板正文\n@reference{second}');
+       |                                ^
+     39|   act(() => editor?.setText('连续输入一', true));
+     40|   act(() => editor?.setText('连续输入一二三', true));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/features/conversation/ui/composer/shared-composer.test.tsx > 共享编辑器在外部正文替换后拒绝旧选区凭证
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ test/features/conversation/ui/composer/shared-composer.test.tsx:75:46
+     73|   expect(ticket).not.toBeNull();
+     74|   act(() => replace('替换后的草稿'));
+     75|   expect(editor!.applyInput(ticket, '迟到结果')).toBe(false);
+       |                                              ^
+     76|   expect(editor!.serialized()).toBe('替换后的草稿');
+     77| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  01:24:06
+   Duration  1.01s (transform 134ms, setup 146ms, collect 198ms, tests 62ms, environment 405ms, prepare 57ms)
+
+undefined
+/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/packages/topos-app:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command failed with exit code 1: vitest run test/features/conversation/ui/composer/shared-composer.test.tsx
