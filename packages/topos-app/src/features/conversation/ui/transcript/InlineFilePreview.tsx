@@ -84,7 +84,7 @@ export function InlineFilePreview(props: {
     () => previewModeOf(shown?.mediaType ?? '', props.name, shown?.bytes),
     [shown?.mediaType, shown?.bytes, props.name],
   );
-  const textual = mode === 'text' || mode === 'markdown';
+  const textual = mode === 'text' || mode === 'markdown' || mode === 'html';
   const open = phase === 'expanded' || phase === 'failed';
   /** 「差异」那一档只有在真有前一版时才存在——新增的文件没有可比的对象。 */
   const diffing = previous !== null && tab === 'diff';
@@ -101,7 +101,7 @@ export function InlineFilePreview(props: {
       data-inline-file-change={props.supersedes === undefined ? 'added' : 'modified'}
       data-inline-file-tab={previous === null ? 'after' : tab}
       {...(props.outdated === true ? { 'data-inline-file-outdated': 'true' } : {})}
-      {...(phase === 'expanded' ? { 'data-inline-file-mode': mode } : {})}
+      {...(phase === 'expanded' ? { 'data-inline-file-mode': diffing ? 'text' : mode } : {})}
       {...(props.bytes === undefined ? {} : { 'data-inline-file-bytes': String(props.bytes) })}
     >
       <Button

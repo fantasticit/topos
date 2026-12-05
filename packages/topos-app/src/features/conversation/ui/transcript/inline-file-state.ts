@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-import { type RetrievedPayload } from '@/features/file-preview/index.js';
+import { previewModeOf, type RetrievedPayload } from '@/features/file-preview/index.js';
 
 /**
  * 内嵌文件卡的状态机。**从组件里拆出来**，是因为那边已经装不下了（单函数 100 行的闸）。
@@ -9,11 +9,12 @@ import { type RetrievedPayload } from '@/features/file-preview/index.js';
  */
 export type InlineFilePhase = 'collapsed' | 'loading' | 'expanded' | 'failed';
 
-/** 三档。有前一版时默认停在「差异」——打开"另一位发言者改了什么"，第一眼要看的是改动本身。 */
+/** 文本默认显示差异，渲染型文件默认展示当前版本。 */
 export type InlineFileTab = 'diff' | 'before' | 'after';
 
 export interface InlineFileInput {
   readonly fileId: string;
+  readonly name: string;
   readonly supersedes?: string | undefined;
   readonly onRetrieve: (id: string) => Promise<RetrievedPayload | undefined>;
   /**
@@ -33,7 +34,7 @@ export function useInlineFile(input: InlineFileInput) {
   const [previous, setPrevious] = useState<RetrievedPayload | null>(null);
   const [failure, setFailure] = useState<string | undefined>(undefined);
   const [tab, setTab] = useState<InlineFileTab>('after');
-  const { fileId, supersedes, onRetrieve } = input;
+  const { fileId, name, supersedes, onRetrieve } = input;
 
   const load = useCallback(async () => {
     setPhase('loading');
@@ -53,13 +54,14 @@ export function useInlineFile(input: InlineFileInput) {
       const before = (await onRetrieve(supersedes).catch(() => undefined)) ?? null;
       setPrevious(before);
       if (before !== null) {
-        setTab('diff');
+        const mode = previewModeOf(retrieved.mediaType, name, retrieved.bytes);
+        setTab(mode === 'text' || mode === 'markdown' ? 'diff' : 'after');
       }
     } catch (error) {
       setFailure(error instanceof Error ? error.message : String(error));
       setPhase('failed');
     }
-  }, [fileId, onRetrieve, supersedes]);
+  }, [fileId, name, onRetrieve, supersedes]);
 
   const expand = () => {
     if (input.sidePreviewId === fileId) {
