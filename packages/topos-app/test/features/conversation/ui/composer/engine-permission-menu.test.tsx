@@ -22,7 +22,10 @@ import {
 } from '@/features/conversation/ui/composer/engine-permission-context.js';
 import { SANDBOX_CHOICES } from '@/shared/lib/slash.js';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 const option = (level: string) =>
   document.querySelector<HTMLButtonElement>(`[data-engine-permission-option="${level}"]`)!;
@@ -175,7 +178,7 @@ describe('选中的档成为提交档位', () => {
     ]).toEqual([undefined, false]);
   });
 
-  it('缺省越界询问；改选后提交带改选的档；换作用域回到缺省', () => {
+  it('缺省越界询问；改选后提交带改选的档；换作用域带入这款引擎上次选的受限档', () => {
     const levels = ['ask-outside', 'native-auto', 'full'] as const;
     const { result, rerender } = renderHook(
       ({ scope }) => useEngineComposerPermission(scope, { ...engine, permissionLevels: levels }),
@@ -186,7 +189,40 @@ describe('选中的档成为提交档位', () => {
     const payload = { workspaceId: 'w', sandboxMode: 'read-only' as const, text: 'x' };
     expect(withEnginePermission(payload, result.current).permission).toBe('native-auto');
     rerender({ scope: 1 });
-    expect(result.current?.value).toBe('ask-outside');
+    expect(result.current?.value).toBe('native-auto');
+  });
+
+  it('「完全放行」不被记住：新作用域回到上一次的受限档', () => {
+    const levels = ['ask-outside', 'native-auto', 'full'] as const;
+    const { result, rerender } = renderHook(
+      ({ scope }) => useEngineComposerPermission(scope, { ...engine, permissionLevels: levels }),
+      { initialProps: { scope: 0 } },
+    );
+    act(() => result.current?.onChange('native-auto'));
+    act(() => result.current?.onChange('full'));
+    expect(result.current?.value).toBe('full');
+    rerender({ scope: 1 });
+    expect(result.current?.value).toBe('native-auto');
+  });
+
+  it('按引擎各记各的；会话绑定的档优先于记住的档', () => {
+    const levels = ['read-only', 'ask-outside', 'native-auto'] as const;
+    const first = renderHook(() =>
+      useEngineComposerPermission(0, { ...engine, permissionLevels: levels }),
+    );
+    act(() => first.result.current?.onChange('read-only'));
+    const other = renderHook(() =>
+      useEngineComposerPermission(1, { ...engine, engineId: 'engine-b', permissionLevels: levels }),
+    );
+    expect(other.result.current?.value).toBe('ask-outside');
+    const bound = renderHook(() =>
+      useEngineComposerPermission(2, {
+        ...engine,
+        permission: 'native-auto',
+        permissionLevels: levels,
+      }),
+    );
+    expect(bound.result.current?.value).toBe('native-auto');
   });
 
   it('会话已绑定某档时以它为起点', () => {

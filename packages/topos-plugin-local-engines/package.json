@@ -305,6 +305,7 @@
         "local-engines.engines.claude.models",
         "local-engines.engines.codex.quota",
         "local-engines.engines.claude.quota",
+        "local-engines.usage-limit",
         "local-engines.list"
       ],
       "topics": [

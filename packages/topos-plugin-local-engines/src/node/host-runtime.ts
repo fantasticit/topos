@@ -13,6 +13,7 @@ import {
 import { createExternalService, type ExternalServiceOptions } from '../service.js';
 import { changeExternalQueue, type ExternalQueueAction } from '../task-queue.js';
 import { createExternalEngineQuotas } from '../quota/engine-quotas.js';
+import { createEngineUsageLimits } from '../quota/usage-limits.js';
 import { codexModelRows, type EngineModelRow } from '../engine/engine-models.js';
 import type { ExternalEngine } from '../engine/engines.js';
 import { CodexHosts } from '../providers/codex-thread.js';
@@ -100,12 +101,15 @@ function ownedAdapters(
     claudeQueries: quotas.claudeQueries,
     codexHosts,
   });
+  const usageLimits = createEngineUsageLimits({ quotas: quotas.usageLimitQuotas });
   return {
     adapters,
+    usageLimits,
     toolBridge,
-    /** 运行时门面上的两个引擎读口：来源额度（P2-10）与常驻进程上的模型目录（P2-6）。 */
+    /** 运行时门面上的引擎读口：来源额度（P2-10）、常驻进程上的模型目录（P2-6）与用量上限（C4-1）。 */
     engineReads: {
       readEngineQuota: (engineId: string) => quotas.read(engineId),
+      readUsageLimit: (engineId: string) => usageLimits.read(engineId),
       readHostedEngineModels: (engine: ExternalEngine) => hostedEngineModels(codexHosts, engine),
     },
   };
@@ -158,7 +162,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     openWorkspace: options.openWorkspace,
     openSession: (workspace, sessionId) => options.openSession(workspace.workspaceId, sessionId),
   });
-  const { adapters, engineReads, toolBridge } = ownedAdapters(
+  const { adapters, usageLimits, engineReads, toolBridge } = ownedAdapters(
     supervisor,
     environment,
     options.context.home,
@@ -179,6 +183,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
       ? {}
       : { observeExecution: options.observeExecution }),
     ...(options.resultReady === undefined ? {} : { resultReady: options.resultReady }),
+    usageLimits,
     emitWork: options.emitWork,
     notify: (task, event) => {
       changes.record(task);
@@ -255,6 +260,9 @@ export function createExternalHostFacade(
     /** 引擎来源额度（`sessionEngines[].quota`，P2-10）。 */
     readEngineQuota: (...args: Parameters<typeof runtime.readEngineQuota>) =>
       runtime.readEngineQuota(...args),
+    /** 上一轮撞了账号用量上限的登记（C4-1）；没有即缺席。 */
+    readUsageLimit: (...args: Parameters<typeof runtime.readUsageLimit>) =>
+      runtime.readUsageLimit(...args),
     /** 常驻进程上的模型目录（P2-6）；没有可用常驻进程即缺席。 */
     readHostedEngineModels: (...args: Parameters<typeof runtime.readHostedEngineModels>) =>
       runtime.readHostedEngineModels(...args),

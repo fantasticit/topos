@@ -164,6 +164,11 @@ export interface ExternalManagerOptions {
   readonly repairWork?: (task: ExternalTask) => Promise<WorkStore>;
   readonly notify: (task: ExternalTask, event?: ProviderEvent) => void;
   readonly resultReady?: (task: ExternalTask) => Promise<void>;
+  /** 用量上限登记（用户运行时给；命令行等组合根不给即不登记）。 */
+  readonly usageLimits?: {
+    record(engineId: string, resetsAt: number | undefined): void;
+    succeeded(engineId: string): void;
+  };
   /** 原生会话无法续接时，每轮真正执行时用当前对话重建上下文，不复用入队时的旧快照。 */
   readonly contextPacket?: (
     task: ExternalTask,

@@ -10,6 +10,10 @@
 import { createContext, createElement, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { SessionEnginePermission } from '@topos/plugin-contract';
 
+import {
+  readEnginePermission,
+  writeEnginePermission,
+} from '@/features/conversation/application/engine-permission-memory.js';
 import { effectiveEnginePermission } from '@/features/conversation/model/composer/engine-permission.js';
 import {
   ComposerAddressContext,
@@ -51,22 +55,41 @@ export function ComposerAddressScope(props: {
 }
 
 /**
- * 用户在这一作用域（工作区 × 会话）里选过的档。**换作用域即作废**：新会话从缺省档或会话绑定
- * 记下的那一档重新开始，不把上一条会话里举过的「完全放行」带过来。
+ * 用户在这一作用域（工作区 × 会话）里选过的档。**换作用域即作废**：新会话依次取会话绑定记下
+ * 的那一档、这款引擎上次主动选的受限档（本机记住，「完全放行」不记）、缺省档，
+ * 不把上一条会话里举过的「完全放行」带过来。
  */
 export function useEngineComposerPermission(
   scope: number,
   engine: ComposerEngineFact | undefined,
 ): EngineComposerPermission | undefined {
   const [picked, setPicked] = useState<{ scope: number; level: SessionEnginePermission }>();
-  const chosen = picked?.scope === scope ? picked.level : engine?.permission;
+  const owner = engine?.owner;
+  const engineId = engine?.engineId;
+  // 只在换引擎或换作用域时读一次本机存储，不每次渲染都读。
+  const remembered = useMemo(
+    () =>
+      owner === undefined || engineId === undefined
+        ? undefined
+        : readEnginePermission(owner, engineId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 换作用域即重读：上一作用域里刚写下的档要在新作用域带入。
+    [owner, engineId, scope],
+  );
+  const chosen = picked?.scope === scope ? picked.level : (engine?.permission ?? remembered);
   const levels = engine?.permissionLevels;
   const value = effectiveEnginePermission(chosen, levels);
   return useMemo(
     () =>
       engine === undefined
         ? undefined
-        : { value, levels, onChange: (level) => setPicked({ scope, level }) },
+        : {
+            value,
+            levels,
+            onChange: (level) => {
+              setPicked({ scope, level });
+              writeEnginePermission(engine.owner, engine.engineId, level);
+            },
+          },
     [engine, value, levels, scope],
   );
 }

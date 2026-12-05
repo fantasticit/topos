@@ -20,6 +20,10 @@ import {
 
 const METHODS = [
   'local-engines.check',
+  // 设置页行内登录（切片 B）。
+  'local-engines.login.start',
+  'local-engines.login.status',
+  'local-engines.login.cancel',
   'local-engines.readiness',
   // 两款整会话引擎的列模型方法（清单 `sessionEngines[].models`）。
   'local-engines.engines.codex.models',
@@ -27,6 +31,8 @@ const METHODS = [
   // Codex 与 Claude Code 额度读取（清单 `sessionEngines[].quota`）。
   'local-engines.engines.codex.quota',
   'local-engines.engines.claude.quota',
+  // 上一轮撞了账号用量上限的登记（切片 C4-1，恢复行读）。
+  'local-engines.usage-limit',
   'local-engines.list',
 ] as const;
 

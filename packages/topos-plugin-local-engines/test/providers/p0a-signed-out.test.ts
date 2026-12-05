@@ -23,7 +23,8 @@ function turn(provider: 'codex' | 'claude', events: ProviderEvent[] = []): Provi
 
 it.each([
   ['unauthorized', 'signed-out'],
-  ['usageLimitExceeded', undefined],
+  ['usageLimitExceeded', 'usage-limit'],
+  ['rateLimitExceeded', undefined],
   [{ httpConnectionFailed: { httpStatusCode: 401 } }, undefined],
 ] as const)('Codex 回合错误 %j → 类别 %s', (info, cause) => {
   const events = new CodexEvents(new EventDelivery(turn('codex')));
@@ -83,4 +84,44 @@ it.each([
   expect(result.cause).toBe(cause);
   const reported = emitted.find((event) => event.kind === 'error');
   expect(reported?.kind === 'error' ? reported.cause : 'missing').toBe(cause);
+});
+
+const RESETS_AT_SECONDS = 1796277600;
+const rejected = (info: Record<string, unknown>) => ({
+  type: 'rate_limit_event',
+  rate_limit_info: { resetsAt: RESETS_AT_SECONDS, rateLimitType: 'seven_day', ...info },
+});
+const limitReply = {
+  type: 'assistant',
+  error: 'rate_limit',
+  message: { content: [{ type: 'text', text: '示例上限原文' }] },
+};
+const failedResult = {
+  type: 'result',
+  subtype: 'error_during_execution',
+  is_error: true,
+  errors: ['示例失败'],
+};
+
+it('Claude Code 用量上限：拒绝事件加本轮失败 → 类别为用量上限、带毫秒重置时刻，上限原文不进回复正文', async () => {
+  const emitted: ProviderEvent[] = [];
+  const result = await createExternalAdapters(
+    claudeSupervisor([rejected({ status: 'rejected' }), limitReply, failedResult]),
+    {},
+  ).claude.run(turn('claude', emitted));
+  expect([result.cause, result.resetsAt]).toEqual(['usage-limit', RESETS_AT_SECONDS * 1000]);
+  expect(emitted.some((event) => event.kind === 'text')).toBe(false);
+});
+
+it.each([
+  [
+    '只有超额被拒（status 仍为 allowed）',
+    [rejected({ status: 'allowed', overageStatus: 'rejected' }), failedResult],
+  ],
+  ['只有消息顶层 rate_limit、没有拒绝事件', [limitReply, failedResult]],
+] as const)('Claude Code %s：不判为用量上限', async (_name, lines) => {
+  const result = await createExternalAdapters(claudeSupervisor(lines), {}).claude.run(
+    turn('claude'),
+  );
+  expect([result.status, result.cause, result.resetsAt]).toEqual(['failed', undefined, undefined]);
 });

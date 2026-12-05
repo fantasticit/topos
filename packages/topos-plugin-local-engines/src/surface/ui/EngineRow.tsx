@@ -55,6 +55,7 @@ function useFocusAfter(row: React.RefObject<HTMLDivElement | null>, token: unkno
 export function EngineRow(
   props: EngineRowHandlers & {
     readonly engine: ExternalEngine;
+    // 必传、可为空：还没有检测结论时显式给 undefined，调用方不能漏传。
     readonly check: Availability | undefined;
     readonly detecting: boolean;
     readonly port: LocalEnginesPort;

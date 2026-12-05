@@ -1,0 +1,479 @@
+/*
+ * 切片 C UX 初稿样式。颜色只取 packages/topos-app/src/shared/theme/tokens.css（及其 @import）的 token，零颜色字面量。
+ * 版式数值抄自真实组件：
+ *   模型菜单  packages/topos-ui/src/features/models/ui/composer-model.module.css
+ *   组头额度  packages/topos-ui/src/features/models/ui/source-quota.module.css
+ *   恢复行    packages/topos-plugin-local-engines/src/surface/composer/external-grant.module.css
+ *   转录提示  packages/topos-app/src/features/conversation/ui/transcript/app-transcript.module.css（.notice）
+ * 标注层（.caption / .anno / .note / [data-draft] / .vlabel）是设计标注，不是产品样式，统一用 --tone-violet 虚线。
+ */
+* {
+  box-sizing: border-box;
+}
+/* tokens.css 给 html/body/#root 设了 height:100% + overflow:hidden（应用外壳用）；初稿要整页截图，这里放开。 */
+html,
+body,
+#root {
+  margin: 0;
+  height: auto;
+  overflow: visible;
+}
+body {
+  background: var(--surface-page);
+  color: var(--text-primary);
+  font: 14px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── 标注层 ─────────────────────────────────────── */
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  padding: 14px 20px;
+  border-bottom: 1px dashed hsl(var(--tone-violet) / 0.5);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+.caption b {
+  color: hsl(var(--tone-violet));
+  font-weight: 600;
+  font-size: var(--fs-sm);
+}
+.anno {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px dashed hsl(var(--tone-violet) / 0.7);
+  border-radius: 4px;
+  color: hsl(var(--tone-violet));
+  font: 500 10px/16px var(--font-mono);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+[data-draft] {
+  outline: 1px dashed hsl(var(--tone-violet) / 0.6);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.note {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-left: 2px solid hsl(var(--tone-violet) / 0.7);
+  color: var(--text-secondary);
+  font-size: var(--fs-2xs);
+  background: hsl(var(--tone-violet) / 0.05);
+}
+.vlabel {
+  font: 500 var(--fs-2xs)/1.4 var(--font-mono);
+  color: hsl(var(--tone-violet));
+  margin-bottom: 6px;
+}
+.old {
+  text-decoration: line-through;
+  text-decoration-color: hsl(var(--tone-violet));
+}
+
+/* ── C3：额度状态总表 ─────────────────────────── */
+.grid {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 380px) minmax(0, 380px);
+  gap: 14px 20px;
+  padding: 24px;
+  align-items: start;
+}
+.grid .th {
+  font: 600 var(--fs-xs)/1.4 var(--font);
+  color: var(--text-secondary);
+  padding-bottom: 4px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.grid .state {
+  font-size: var(--fs-xs);
+  color: var(--text-primary);
+}
+.grid .state small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: var(--fs-2xs);
+  margin-top: 2px;
+}
+.narrow .grid {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px;
+}
+.narrow .grid .th {
+  display: none;
+}
+.narrow .grid .state {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid hsl(var(--border));
+}
+.cell-label {
+  display: none;
+}
+.narrow .cell-label {
+  display: block;
+}
+
+/* ── 模型菜单（composer-model.module.css 的取值） ─── */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(380px, 100%);
+  padding: 12px;
+  background: var(--surface-overlay);
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lg);
+}
+.panel.slim {
+  gap: 0;
+  padding: 4px;
+  box-shadow: none;
+}
+.search {
+  height: 32px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  color: var(--text-tertiary);
+  font-size: var(--fs-sm);
+}
+.seg {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--foreground) / 0.05);
+  font-size: var(--fs-xs);
+}
+.seg span {
+  flex: 1;
+  text-align: center;
+  padding: 3px 0;
+  border-radius: 6px;
+  color: var(--text-secondary);
+}
+.seg span.on {
+  background: var(--surface-card);
+  color: var(--text-primary);
+}
+.list section + section {
+  margin-top: 8px;
+}
+.list h3 {
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px 4px;
+}
+.list h3 img {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.sourceTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  line-height: 20px;
+  gap: 8px;
+}
+.row > span {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.row small {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+}
+.row.sel {
+  background: var(--surface-row-selected);
+}
+.panel footer {
+  border-top: 1px solid hsl(var(--border));
+  padding-top: 8px;
+  font-size: var(--fs-sm);
+  padding-left: 12px;
+  color: var(--text-primary);
+}
+
+/* ── 组头额度（source-quota.module.css 的取值，新增 .meterNote） ─── */
+.meter {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-left: auto;
+  flex: 0 0 auto;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-readable-secondary);
+}
+.meterText {
+  white-space: nowrap;
+}
+.bar {
+  display: block;
+  width: 100%;
+  min-width: 96px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: hsl(var(--border));
+}
+.barFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: hsl(var(--brand));
+}
+/* 非有效态：一句话替代数字与条，与数字同一个槽位、同一档字号与颜色；不加图形与色块（状态由文字本身说明）。 */
+.meterNote {
+  margin-left: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--text-readable-secondary);
+}
+
+/* ── 会话页（转录 + 输入框） ─────────────────────── */
+.convo {
+  display: flex;
+  min-height: 860px;
+}
+.side {
+  width: 220px;
+  flex: none;
+  background: var(--surface-page);
+  border-right: 1px solid hsl(var(--border));
+  padding: 16px 12px;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+.side .it {
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+}
+.side .it.on {
+  background: var(--surface-row-selected);
+  color: var(--text-primary);
+}
+.narrow .side {
+  display: none;
+}
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-card);
+}
+.title {
+  text-align: center;
+  padding: 14px 0;
+  font-size: var(--fs-sm);
+  color: var(--text-primary);
+}
+.tx {
+  flex: 1;
+  width: min(760px, 100% - 32px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 10px 0 24px;
+}
+.umsg {
+  align-self: flex-end;
+  max-width: 80%;
+  background: hsl(var(--foreground) / 0.06);
+  border-radius: 14px;
+  padding: 8px 12px;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.who img {
+  width: 22px;
+  height: 22px;
+}
+.proc {
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+}
+.answer {
+  line-height: 1.7;
+}
+.answer.raw {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+/* 转录里那块失败提示（antd Alert type=error 经主题映射的外观；平台 notice-fields.ts 的 run.finished 那一档） */
+.alert {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid hsl(var(--danger) / 0.35);
+  background: hsl(var(--danger) / 0.07);
+  font-size: var(--fs-sm);
+}
+.alert .ic {
+  color: hsl(var(--danger));
+  flex: none;
+  margin-top: 2px;
+}
+.alert .ic svg,
+.mark svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+/* ── 输入框与恢复行（external-grant.module.css） ─── */
+.dock {
+  width: min(760px, 100% - 32px);
+  margin: 0 auto 20px;
+}
+.restore {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  padding: 2px 6px;
+  margin: 10px 0 0 10px;
+}
+.composer {
+  border: 1px solid var(--composer-border);
+  border-radius: 18px;
+  background: var(--composer-surface, var(--surface-card));
+  box-shadow: var(--composer-shadow);
+  overflow: hidden;
+}
+.composer .input {
+  padding: 6px var(--conversation-body-inset) 6px;
+  color: var(--text-tertiary);
+  min-height: 44px;
+}
+.composer .tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px var(--conversation-body-inset) 10px;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--surface-border);
+  white-space: nowrap;
+}
+.chip img {
+  width: 14px;
+  height: 14px;
+}
+.send {
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: hsl(var(--foreground) / 0.12);
+}
+.grant {
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--tone-amber) / 0.08);
+}
+.grant .head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+}
+.mark {
+  color: hsl(var(--tone-amber));
+  margin-top: 2px;
+  flex: none;
+}
+.grant .summary {
+  flex: 1;
+  min-width: 0;
+  color: hsl(var(--foreground) / 0.75);
+  font-size: var(--fs-2xs);
+  overflow-wrap: anywhere;
+}
+.grant .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 10px 8px 31px;
+}
+.btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid hsl(var(--border));
+  background: var(--surface-control);
+  color: var(--text-primary);
+  font-size: var(--fs-xs);
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+/* 并排的三个阶段（现状 / 新·有时间 / 新·无时间） */
+.stages {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding: 20px 0 30px;
+}
+.stage {
+  border-top: 1px dashed hsl(var(--tone-violet) / 0.4);
+  padding-top: 14px;
+}
+.stage > .vlabel {
+  width: min(760px, 100% - 32px);
+  margin: 0 auto 10px;
+}
+
+/* ?clean=1：去掉编号小标签，用于核对产品实际宽度（标签本身会把组头撑宽，造成假的省略）。 */
+.clean .anno {
+  display: none;
+}

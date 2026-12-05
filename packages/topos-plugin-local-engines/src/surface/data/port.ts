@@ -15,6 +15,7 @@ import type {
   ExternalProfile,
   LocalEnginesPort,
   LoginProgress,
+  UsageLimit,
 } from '../model/types.js';
 
 export type { EngineProgram } from '../model/types.js';
@@ -56,6 +57,8 @@ export function createLocalEnginesPort(
     async login(id, action) {
       return (await invoke(`local-engines.login.${action}`, { id })) as LoginProgress;
     },
+    usageLimit: async (engineId) =>
+      usageLimitOf(await invoke('local-engines.usage-limit', { engineId }).catch(() => null)),
     ...(platformCall === undefined
       ? {}
       : {
@@ -140,6 +143,19 @@ async function authorizeFallback(
     }
   }
   throw error;
+}
+
+/** 形状不认识即当作没有（读不到不冒充上限）。 */
+function usageLimitOf(result: unknown): UsageLimit | undefined {
+  const limit = (result as { limit?: unknown } | null)?.limit;
+  if (typeof limit !== 'object' || limit === null) {
+    return undefined;
+  }
+  const { recordedAt, resetsAt } = limit as Record<string, unknown>;
+  if (typeof recordedAt !== 'number') {
+    return undefined;
+  }
+  return { recordedAt, ...(typeof resetsAt === 'number' ? { resetsAt } : {}) };
 }
 
 async function readCatalog(client: SurfaceControlClient): Promise<ExternalAgentCatalog> {

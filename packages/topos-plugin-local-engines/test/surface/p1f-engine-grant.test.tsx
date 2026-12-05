@@ -3,8 +3,8 @@
  * 取检查结论；恢复态时请平台禁用发送（草稿保留），离开恢复态即放开。收件人不再触发这一行。
  * 断言只看类别值、动作标识与平台调用（data 属性与调用参数），不看文案。
  */
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { GrantBand } from '@/surface/entries/grant.js';
 
@@ -20,6 +20,8 @@ function fixture(options: {
   recipient?: { id: string; label: string };
   authorize?: (requests: unknown) => Promise<unknown>;
   checkResult?: Record<string, unknown>;
+  /** `local-engines.usage-limit` 的答复（用量上限登记）。 */
+  limit?: Record<string, unknown> | null;
 }) {
   const checkId = options.checkId ?? 'engine:codex';
   let checks =
@@ -27,6 +29,9 @@ function fixture(options: {
   const callControl = vi.fn(async (method: string, params?: unknown): Promise<unknown> => {
     if (method === 'local-engines.list') {
       return { profiles: [], checks };
+    }
+    if (method === 'local-engines.usage-limit') {
+      return { limit: options.limit ?? null };
     }
     if (method === 'local-engines.check') {
       const next = options.checkResult ?? { state: 'ready' };
@@ -278,4 +283,59 @@ it('读取结论失败时不冒充恢复态，也不禁用发送', async () => {
   fireEvent.focus(window);
   await waitFor(() => expect(f.row()).toBeNull());
   await waitFor(() => expect(f.holds().at(-1)).toBe(false));
+});
+
+describe('用量上限（C4-1）', () => {
+  const NOW = Date.UTC(2026, 11, 5, 4, 0);
+  afterEach(() => vi.useRealTimers());
+
+  it('就绪的引擎上一轮撞了上限：出现恢复行，只摆「选择其他模型」，不标尚未发送、不禁用发送', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    const f = fixture({
+      check: { state: 'ready' },
+      limit: { recordedAt: NOW, resetsAt: NOW + 3_600_000 },
+    });
+    await waitFor(() =>
+      expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe('usage-limit'),
+    );
+    expect(f.actions()).toEqual(['choose-model']);
+    expect(f.view.container.querySelector('[data-external-grant-pending]')).toBeNull();
+    expect(f.holds()).not.toContain(true);
+  });
+
+  it('阻断态优先：未授权时仍是授权恢复行，不说上限', async () => {
+    const f = fixture({
+      check: { state: 'permission-required', cause: 'grant-missing' },
+      limit: { recordedAt: 1 },
+    });
+    await waitFor(() =>
+      expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe('grant-missing'),
+    );
+    expect(f.view.container.querySelector('[data-external-grant-pending]')).not.toBeNull();
+  });
+
+  it('到达重置时刻自动收起，不等再读', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: NOW });
+    const f = fixture({
+      check: { state: 'ready' },
+      limit: { recordedAt: NOW, resetsAt: NOW + 60_000 },
+    });
+    await vi.waitFor(() =>
+      expect(f.row()?.getAttribute('data-external-grant-recovery')).toBe('usage-limit'),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(f.row()).toBeNull();
+  });
+
+  it('已过重置时刻的登记不出现', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    const f = fixture({
+      check: { state: 'ready' },
+      limit: { recordedAt: NOW - 10, resetsAt: NOW - 1 },
+    });
+    await settled(f);
+    expect(f.row()).toBeNull();
+  });
 });

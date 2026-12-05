@@ -53,7 +53,8 @@ export function GrantBand(props: {
   useFirstCheck(client, state);
   const [navigationFailed, setNavigationFailed] = useState(false);
   const recovery = useGrantRecovery(client, state, draft.modelMenu);
-  const visible = draft.engine !== null && recovery !== undefined;
+  // 只在恢复行要求暂停时扣住发送：用量上限不暂停（可以换模型，也可以等恢复后再发）。
+  const visible = draft.engine !== null && recovery !== undefined && recovery.pending;
   useEffect(() => holdSend(client, visible), [client, visible]);
   useEffect(() => () => holdSend(client, false), [client]);
   useEffect(() => reportHeight(client, props.root), [client, props.root]);

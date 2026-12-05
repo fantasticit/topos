@@ -13,6 +13,17 @@ export function signedOutCause(value: unknown): FailureCause | undefined {
     : undefined;
 }
 
+/**
+ * Codex 报出的错误类别：登录失效之外，只认账号用量上限 `usageLimitExceeded`（协议 `CodexErrorInfo`）；
+ * 瞬时限流 `rateLimitExceeded` 不算。Claude 的用量上限另由拒绝事件判（`claude-events.ts`）。
+ */
+export function codexErrorCause(value: unknown): FailureCause | undefined {
+  return (
+    signedOutCause(value) ??
+    (record(value).codexErrorInfo === 'usageLimitExceeded' ? 'usage-limit' : undefined)
+  );
+}
+
 /** 失败时保留诊断尾部，避免 EPIPE 等伴随错误盖过程序给出的真正原因。 */
 export function failureDetail(
   error: string | undefined,

@@ -112,11 +112,12 @@ function Composer() {
     <GrantRecoveryRow
       recovery={{
         display,
-        message: composer.message(subject, sample.check),
+        message: composer.message(subject, { check: sample.check, now: Date.now() }),
         reason: reasonOf(display, subject, sample.check, sample.login),
         actions: composer.actions,
         busy: undefined,
         onAction: record,
+        pending: composer.pending !== false,
       }}
       onConfigure={() => record('open-settings')}
     />

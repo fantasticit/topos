@@ -16,6 +16,7 @@ import {
   createExternalEngineQuotaControl,
   EXTERNAL_ENGINE_QUOTA_METHODS,
 } from './quota/engine-quota-control.js';
+import { createUsageLimitControl, USAGE_LIMIT_METHOD } from './quota/usage-limit-control.js';
 import { LOCAL_ENGINES_CATALOG_METHOD, localEnginesCatalogControl } from './catalog-control.js';
 import { createTaskTopic, LOCAL_ENGINES_TASKS_TOPIC } from './task-topic.js';
 import { SURFACE_IDS } from './surface/ids.js';
@@ -76,6 +77,12 @@ const plugin: ToposPluginModule = Object.freeze({
     for (const method of EXTERNAL_ENGINE_QUOTA_METHODS) {
       registrar.register('control', method, engineQuota);
     }
+    // 上一轮撞了账号用量上限的登记（恢复行读），同样在用户运行时里。
+    registrar.register(
+      'control',
+      USAGE_LIMIT_METHOD,
+      createUsageLimitControl(lifecycle.controlRuntimeFor),
+    );
     // 「插件」页卡片的就绪自报（只读落盘的检查结论，不起子进程）。
     registrar.register('control', EXTERNAL_READINESS_METHOD, externalReadinessControl);
     // 设置页与恢复行读的目录，以及任务变化主题。

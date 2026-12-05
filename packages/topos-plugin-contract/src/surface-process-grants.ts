@@ -61,7 +61,7 @@ export function parseProcessGrantRequest(
     return null;
   }
   const requests = input.requests;
-  if (!Array.isArray(requests) || requests.length === 0 || requests.length > 8) {
+  if (!Array.isArray(requests) || requests.length === 0 || requests.length > MAX_GRANT_REQUESTS) {
     return null;
   }
   const parsed: { requestId: string; executableId: string; command: string }[] = [];

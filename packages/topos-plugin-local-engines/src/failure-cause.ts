@@ -16,6 +16,8 @@ export type FailureCause =
   | 'capability-missing'
   /** 程序报告未登录或登录已失效。 */
   | 'signed-out'
+  /** 账号用量上限：程序以结构化字段报出，本轮因此失败（不是瞬时限流）。 */
+  | 'usage-limit'
   /** 平台拒绝启动（插件未激活、部署策略、作用域等），原始拒绝码另存 `reason`。 */
   | 'platform-denied'
   /** 网络或连接失败。 */
@@ -30,6 +32,7 @@ export const FAILURE_CAUSES: readonly FailureCause[] = [
   'grant-missing',
   'capability-missing',
   'signed-out',
+  'usage-limit',
   'platform-denied',
   'transport',
   'dependency',

@@ -47,7 +47,11 @@ export function GrantRecoveryRow(props: {
               {props.notice}
             </span>
           )}
-          <span className={styles.term}>尚未发送任务</span>
+          {recovery.pending ? (
+            <span className={styles.term} data-external-grant-pending="true">
+              尚未发送任务
+            </span>
+          ) : null}
         </span>
       </div>
       <div className={styles.actions}>

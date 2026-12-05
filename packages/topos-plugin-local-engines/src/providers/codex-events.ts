@@ -3,7 +3,7 @@ import type { ProviderEvent, ProviderUsage } from '../ports.js';
 import type { ProviderResult } from '../ports.js';
 import { EventDelivery, record } from './shared.js';
 import { codexBridgedItem, codexItemEvents, codexUsageEvent } from './engine-events.js';
-import { providerErrorText, signedOutCause } from './provider-error.js';
+import { codexErrorCause, providerErrorText } from './provider-error.js';
 import type { FailureCause } from '../failure-cause.js';
 import { NO_BRIDGED_TOOLS, type BridgedTools } from './tool-bridge.js';
 
@@ -80,13 +80,13 @@ export class CodexEvents {
       this.turnId = typeof turn.id === 'string' ? turn.id : this.turnId;
       if (turn.error !== undefined && turn.error !== null) {
         this.error = providerErrorText(turn.error);
-        this.errorCause ??= signedOutCause(turn.error);
+        this.errorCause ??= codexErrorCause(turn.error);
       }
       this.finish(terminalStatus(turn.status, this.error));
     } else if (method === 'error') {
       if (params.willRetry !== true) {
         this.error = providerErrorText(params.error ?? params);
-        this.errorCause ??= signedOutCause(params.error);
+        this.errorCause ??= codexErrorCause(params.error);
         this.finish('failed');
       }
       this.delivery.emit({ kind: 'observation', data: { method, params } });

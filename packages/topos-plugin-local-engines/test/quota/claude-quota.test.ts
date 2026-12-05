@@ -225,14 +225,17 @@ describe('有效性（P2-8 规则）', () => {
     expect(after.remainingPercent).toBeUndefined();
   });
 
-  it('重置时刻已过但限频内（未重读）也不再报有效', async () => {
+  it('重置时刻已过但限频内（未重读）：照实交出带重置时刻的快照，「已过期」由平台判', async () => {
     const probe = vi.fn(async () => recordedUsage);
     const time = clock(RESETS_AT - 1_000);
     const { quota } = quotaWith(probe, time);
     await quota.snapshot();
     time.advance(1_000);
 
-    await expect(quota.snapshot()).resolves.toMatchObject({ state: 'stale' });
+    await expect(quota.snapshot()).resolves.toMatchObject({
+      state: 'available',
+      resetsAt: RESETS_AT,
+    });
     expect(probe).toHaveBeenCalledTimes(1);
   });
 

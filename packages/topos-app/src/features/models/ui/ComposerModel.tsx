@@ -68,7 +68,10 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
       renderEngineSourceQuota={
         quota === null
           ? undefined
-          : (row) => <SourceQuotaMeter quota={quota.quotaFor(row, Date.now())} />
+          : (row) => {
+              const now = Date.now();
+              return <SourceQuotaMeter quota={quota.quotaFor(row, now)} now={now} />;
+            }
       }
       engineModels={props.engineModels ?? engines.models}
       hiddenProfileIds={state.settings?.hiddenProfileIds ?? props.hiddenProfileIds}

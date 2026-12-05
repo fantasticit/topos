@@ -165,8 +165,8 @@ export class ClaudeQuota implements ClaudeQueryObserver {
     if (last === undefined || (this.failed && last.state !== 'available')) {
       return { sourceId, state: 'unavailable' };
     }
-    const expired = last.resetsAt !== undefined && this.options.now() >= last.resetsAt;
-    if (last.state === 'available' && (this.failed || expired)) {
+    // 「重置时刻已过」只由平台判（effectiveQuota），这里只报平台不知道的失效：读取失败仍留旧值。
+    if (last.state === 'available' && this.failed) {
       return {
         sourceId,
         state: 'stale',

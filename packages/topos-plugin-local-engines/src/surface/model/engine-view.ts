@@ -5,7 +5,14 @@
  * 输入框恢复行都读这一张表，各取各的那一列（说明句与动作），不各判一次。图形只有三种且永远与
  * 状态词同时出现；可用是缺省态，不摆图形与状态词。展示态只进 `data-*`，不上屏。
  */
-import { AVAILABILITY_LABELS, type Availability, type LoginProgress } from './types.js';
+import { usageLimitActive } from '../../usage-limit.js';
+import { resetMomentOf, resetTimeText } from './reset-time.js';
+import {
+  AVAILABILITY_LABELS,
+  type Availability,
+  type LoginProgress,
+  type UsageLimit,
+} from './types.js';
 
 export type EngineDisplay =
   | 'detecting'
@@ -19,7 +26,9 @@ export type EngineDisplay =
   | 'program-changed'
   | 'check-failed'
   | 'incompatible'
-  | 'auth-unknown';
+  | 'auth-unknown'
+  /** 上一轮撞了账号用量上限（C4-1）：只在输入框恢复行出现，设置页到不了这一态。 */
+  | 'usage-limit';
 
 export type EngineAction =
   | 'use-local-account'
@@ -74,9 +83,31 @@ interface DisplayRow {
   readonly actions: readonly EngineAction[];
   /** 输入框恢复行：说明句与动作；缺席即这一态不占输入框。 */
   readonly composer?: {
-    readonly message: (engine: EngineSubject, check: Availability) => string;
+    readonly message: (engine: EngineSubject, facts: ComposerFacts) => string;
     readonly actions: readonly EngineAction[];
+    /** 这一态是否暂停发送并标「尚未发送任务」；缺省为是。用量上限不暂停（可换模型或等恢复）。 */
+    readonly pending?: false;
   };
+}
+
+/** 恢复行说明句可用的事实。 */
+export interface ComposerFacts {
+  readonly check: Availability | undefined;
+  readonly limit?: UsageLimit | undefined;
+  readonly now: number;
+  /** 用例固定时区用；缺省即系统本地时区。 */
+  readonly timeZone?: string | undefined;
+}
+
+/** L1 / L2（切片 C4-1，用户已批）。 */
+function usageLimitMessage(engine: EngineSubject, facts: ComposerFacts): string {
+  const moment =
+    facts.limit?.resetsAt === undefined
+      ? undefined
+      : resetMomentOf(facts.limit.resetsAt, facts.now, facts.timeZone);
+  return moment === undefined
+    ? `${engine.name} 账号已达到用量上限。请等待额度恢复，或选择其他模型。`
+    : `${engine.name} 账号已达到用量上限，预计${resetTimeText(moment)} 恢复。恢复前可选择其他模型。`;
 }
 
 const labels = AVAILABILITY_LABELS;
@@ -181,6 +212,10 @@ export const ENGINE_VIEWS: Readonly<Record<EngineDisplay, DisplayRow>> = {
     reason: true,
     actions: ['recheck', 'login'],
   },
+  'usage-limit': {
+    actions: [],
+    composer: { message: usageLimitMessage, actions: ['choose-model'], pending: false },
+  },
 };
 
 /** 落盘结论在没有登录过程时的展示态。 */
@@ -228,6 +263,22 @@ export function engineDisplayOf(
     default:
       return display;
   }
+}
+
+/**
+ * 输入框恢复行的判据：在设置页那份判据之上叠用量上限。上限还没到重置时刻、且这款引擎本身可用（或
+ * 还没有结论）时才是「用量上限」；未安装、未授权、未登录等阻断态优先——那些不解决，换不换时间都
+ * 发不出去。设置页仍只读 {@link engineDisplayOf}。
+ */
+export function composerDisplayOf(
+  check: Availability | undefined,
+  login: LoginProgress | undefined,
+  limit: UsageLimit | undefined,
+  now: number,
+): EngineDisplay | undefined {
+  const base = engineDisplayOf(check, login, false);
+  const limited = limit !== undefined && usageLimitActive(limit, now);
+  return limited && (base === undefined || base === 'ready') ? 'usage-limit' : base;
 }
 
 /** 原因行：程序原文标「{name} 返回：」，本插件自己的话标「原因：」。没有可说的交回 `undefined`。 */
