@@ -122,7 +122,7 @@ export function AuxiliaryPurposeCard(props: {
         }
       >
         <SelectField
-          label={`${purpose.title}模型`}
+          label={purpose.title}
           value={purpose.selection?.profileId ?? ''}
           disabled={busy || !purpose.canConfigure || !port.run}
           onChange={(event) =>

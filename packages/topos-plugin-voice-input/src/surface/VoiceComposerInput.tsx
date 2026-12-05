@@ -68,12 +68,17 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
             aria-label="语音输入"
             icon={<Mic size={18} />}
             onClick={() => {
-              if (consent && voice.ready && voice.canRecord) {
-                setNotice(false);
-                void voice.start();
-              } else {
-                setNotice(true);
-              }
+              void voice.refresh().then((current) => {
+                if (current === undefined) {
+                  return;
+                }
+                if (consent && current?.ready && voice.canRecord) {
+                  setNotice(false);
+                  void voice.start();
+                } else {
+                  setNotice(true);
+                }
+              });
             }}
           />
         </Tooltip>
