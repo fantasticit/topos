@@ -25,9 +25,14 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
   const [includeQuestion, setIncludeQuestion] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [copiedOptions, setCopiedOptions] = useState<{
+    includeQuestion: boolean;
+    title: boolean;
+  }>();
   const [title, setTitle] = useState(true);
   const [busy, setBusy] = useState(false);
+  const copied =
+    copiedOptions?.includeQuestion === includeQuestion && copiedOptions?.title === title;
   useEffect(() => {
     let active = true;
     if (!workspaceId || !sessionId) {
@@ -76,13 +81,13 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
       return;
     }
     setBusy(true);
-    setCopied(false);
+    setCopiedOptions(undefined);
     setError('');
     try {
       const blob = await messageImageBlob(paper.current);
       if (copy) {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        setCopied(true);
+        setCopiedOptions({ includeQuestion, title });
       } else {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
@@ -132,7 +137,7 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
       <Radio.Group
         value={question !== undefined}
         onChange={(event) => {
-          setCopied(false);
+          setCopiedOptions(undefined);
           setIncludeQuestion(event.target.value as boolean);
         }}
         options={[
@@ -143,7 +148,7 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
       <Checkbox
         checked={title}
         onChange={(e) => {
-          setCopied(false);
+          setCopiedOptions(undefined);
           setTitle(e.target.checked);
         }}
       >
