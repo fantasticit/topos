@@ -139,6 +139,8 @@ export interface ProviderResult {
   readonly error?: string;
   /** 失败的结构化类别；与 `error` 那句话并存，界面按它选恢复动作。 */
   readonly cause?: import('./failure-cause.js').FailureCause;
+  /** 用量上限的重置时刻（毫秒）；只在 `cause === 'usage-limit'` 且程序报了时刻时出现。 */
+  readonly resetsAt?: number;
 }
 
 export interface ProviderAdapter {

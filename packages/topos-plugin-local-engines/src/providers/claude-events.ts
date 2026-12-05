@@ -17,6 +17,14 @@ export class ClaudeEvents {
   public error: string | undefined;
   /** 消息顶层 `error` 报出的类别（SDK `SDKAssistantMessageError`）；只认登录失效。 */
   public errorCause: FailureCause | undefined;
+  /**
+   * 本轮收到过账号用量上限的拒绝（`rate_limit_event` 的 `rate_limit_info.status === 'rejected'`）。
+   * 只看 `status`、不看 `overageStatus`：后者被拒而本轮照常完成的录制是真实存在的。
+   * 只有本轮最终失败时才据此判为用量上限（见 `settleClaude`）。
+   */
+  public limitRejected = false;
+  /** 拒绝里报的重置时刻（程序给秒，这里存毫秒）。 */
+  public limitResetsAt: number | undefined;
   private reportedUsage: ProviderUsage | undefined;
   private readonly usageLedger = new ClaudeUsageLedger();
   public get usage(): ProviderUsage | undefined {
@@ -45,8 +53,8 @@ export class ClaudeEvents {
       this.delivery.emit({ kind: 'session', sessionId: value.session_id });
     }
     this.usageLedger.observe(value);
-    if (value.type === 'assistant') {
-      this.errorCause ??= signedOutCause(value);
+    if (this.interceptErrors(value, raw)) {
+      return;
     }
     if (this.captureEstimate(value)) {
       return;
@@ -72,6 +80,34 @@ export class ClaudeEvents {
         this.delivery.emit(event);
       }
     }
+  }
+
+  /**
+   * 结构化错误：登录失效记成类别；用量上限记下拒绝与重置时刻（事件本身照常往下走、落盘）；
+   * 拒绝之后程序把上限原文当一条回复发出时，那条不进回复正文，只作原始事件落盘。
+   * 交回 true 表示这一行已处理完。
+   */
+  private interceptErrors(value: Record<string, unknown>, raw: unknown): boolean {
+    if (value.type === 'assistant') {
+      this.errorCause ??= signedOutCause(value);
+    }
+    if (value.type === 'rate_limit_event') {
+      const info = record(value.rate_limit_info);
+      if (info.status === 'rejected') {
+        this.limitRejected = true;
+        const seconds = info.resetsAt;
+        this.limitResetsAt =
+          typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0
+            ? seconds * 1000
+            : undefined;
+      }
+      return false;
+    }
+    if (value.type === 'assistant' && this.limitRejected && value.error === 'rate_limit') {
+      this.delivery.emit({ kind: 'observation', data: raw });
+      return true;
+    }
+    return false;
   }
 
   private captureEstimate(value: Record<string, unknown>): boolean {
@@ -172,7 +208,11 @@ export async function settleClaude(
   status: ProviderResult['status'],
   error: string | undefined,
 ): Promise<ProviderResult> {
-  const cause = status === 'failed' ? events.errorCause : undefined;
+  const cause =
+    status === 'failed'
+      ? (events.errorCause ?? (events.limitRejected ? 'usage-limit' : undefined))
+      : undefined;
+  const resetsAt = cause === 'usage-limit' ? events.limitResetsAt : undefined;
   if (error !== undefined) {
     delivery.emit({ kind: 'error', message: error, ...(cause === undefined ? {} : { cause }) });
   }
@@ -184,6 +224,7 @@ export async function settleClaude(
     ...(events.sessionId === undefined ? {} : { sessionId: events.sessionId }),
     ...(error === undefined ? {} : { error }),
     ...(cause === undefined ? {} : { cause }),
+    ...(resetsAt === undefined ? {} : { resetsAt }),
   };
 }
 
