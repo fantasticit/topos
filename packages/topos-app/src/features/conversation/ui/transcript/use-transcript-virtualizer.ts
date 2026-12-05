@@ -6,6 +6,7 @@ import {
   useState,
   type MutableRefObject,
 } from 'react';
+import { flushSync } from 'react-dom';
 
 import {
   isReadingExpansion,
@@ -263,16 +264,38 @@ function useTurnMeasurements(keys: readonly string[], refs: VirtualRefs) {
   );
 
   useLayoutEffect(() => {
+    // Markdown 内部也会独立提交；在 DOM 变更后的微任务同步测量，避免等到下一帧。
+    const mutations = new MutationObserver(() => {
+      flushSync(() => {
+        for (const [index, node] of nodesRef.current) {
+          updateSize(index, node.getBoundingClientRect().height);
+        }
+      });
+    });
+    const canvas = refs.canvas.current;
+    if (canvas !== null) {
+      mutations.observe(canvas, { childList: true, characterData: true, subtree: true });
+    }
+    return () => mutations.disconnect();
+  }, [refs.canvas, updateSize]);
+
+  useLayoutEffect(() => {
     const Observer = globalThis.ResizeObserver;
     if (typeof Observer !== 'function') {
       return undefined;
     }
     const observer = new Observer((entries) => {
-      for (const entry of entries) {
-        const node = entry.target as HTMLElement;
-        const index = Number(node.dataset.virtualIndex);
-        updateSize(index, entry.borderBoxSize[0]?.blockSize ?? node.getBoundingClientRect().height);
-      }
+      // 图片解码等浏览器更新不经过 React 提交；整批测量也必须在本次绘制前落地。
+      flushSync(() => {
+        for (const entry of entries) {
+          const node = entry.target as HTMLElement;
+          const index = Number(node.dataset.virtualIndex);
+          updateSize(
+            index,
+            entry.borderBoxSize[0]?.blockSize ?? node.getBoundingClientRect().height,
+          );
+        }
+      });
     });
     observerRef.current = observer;
     for (const node of nodesRef.current.values()) {
