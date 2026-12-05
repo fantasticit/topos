@@ -25,7 +25,7 @@ function previewContent(content: string): string {
   );
   const style =
     '<style data-topos-preview="true">' +
-    'html,body{min-height:100%;overflow:visible;}' +
+    'html,body{overflow:visible;}' +
     'canvas{display:block;max-width:100%;}' +
     'html,body,*{scrollbar-width:none!important;scrollbar-gutter:auto!important;}' +
     ':is(#topos-preview-scrollbar-guard,*)::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;}' +
@@ -33,23 +33,28 @@ function previewContent(content: string): string {
   const runtime = `<script data-topos-preview="true">
 (() => {
   const measured = (node) => typeof node?.offsetLeft === 'number';
-  const leftOf = (element) => {
+  const positionOf = (element) => {
     let left = 0;
+    let top = 0;
     let current = element;
     while (measured(current)) {
       left += current.offsetLeft;
+      top += current.offsetTop;
       current = current.offsetParent;
     }
-    return left;
+    return { left, top };
   };
-  const widthOf = () => {
+  const sizeOf = () => {
     let width = Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0);
+    let height = Math.max(document.documentElement.clientHeight, document.body?.scrollHeight ?? 0);
     for (const element of document.body?.querySelectorAll('*') ?? []) {
       if (measured(element)) {
-        width = Math.max(width, leftOf(element) + element.offsetWidth, element.scrollWidth);
+        const position = positionOf(element);
+        width = Math.max(width, position.left + element.offsetWidth, element.scrollWidth);
+        height = Math.max(height, position.top + element.offsetHeight, element.scrollHeight);
       }
     }
-    return Math.ceil(width);
+    return { width: Math.ceil(width), height: Math.ceil(height) };
   };
   let pending = 0;
   const report = () => {
@@ -59,12 +64,14 @@ function previewContent(content: string): string {
         element.style.setProperty('scrollbar-width', 'none', 'important');
         element.style.setProperty('scrollbar-gutter', 'auto', 'important');
       }
-      parent.postMessage({ type: 'topos.html-preview.layout.v1', width: widthOf() }, '*');
+      parent.postMessage({ type: 'topos.html-preview.layout.v1', ...sizeOf() }, '*');
     });
   };
   const ready = () => {
     report();
-    new ResizeObserver(report).observe(document.documentElement);
+    const observer = new ResizeObserver(report);
+    observer.observe(document.documentElement);
+    if (document.body) observer.observe(document.body);
     if (document.body) {
       new MutationObserver(report).observe(document.body, { childList: true, subtree: true });
     }
@@ -72,7 +79,7 @@ function previewContent(content: string): string {
   document.readyState === 'loading'
     ? document.addEventListener('DOMContentLoaded', ready, { once: true })
     : ready();
-  addEventListener('load', report, { once: true });
+  addEventListener('load', report, true);
   addEventListener('resize', report);
 })();
 </script>`;
@@ -124,15 +131,23 @@ export function intrinsicDocumentWidth(document: Document): number {
 }
 
 const MAX_DOCUMENT_WIDTH = 32_768;
+const MAX_DOCUMENT_HEIGHT = 1_048_576;
 
-export function htmlPreviewWidthOf(
+function previewHeightOf(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    return 0;
+  }
+  return Math.min(MAX_DOCUMENT_HEIGHT, Math.ceil(value));
+}
+
+export function htmlPreviewSizeOf(
   event: Pick<MessageEvent, 'data' | 'source'>,
   source: Window | null,
-): number | undefined {
+): { width: number; height: number } | undefined {
   if (event.source !== source || typeof event.data !== 'object' || event.data === null) {
     return undefined;
   }
-  const message = event.data as { type?: unknown; width?: unknown };
+  const message = event.data as { type?: unknown; width?: unknown; height?: unknown };
   if (
     message.type !== 'topos.html-preview.layout.v1' ||
     typeof message.width !== 'number' ||
@@ -141,16 +156,19 @@ export function htmlPreviewWidthOf(
   ) {
     return undefined;
   }
-  return Math.min(MAX_DOCUMENT_WIDTH, Math.ceil(message.width));
+  return {
+    width: Math.min(MAX_DOCUMENT_WIDTH, Math.ceil(message.width)),
+    height: previewHeightOf(message.height),
+  };
 }
 
-/** 文档脚本在不透明来源沙箱内运行；父页面只接收有限的布局宽度。 */
+/** 文档脚本在不透明来源沙箱内运行；父页面只接收有限的布局尺寸。 */
 export function HtmlPreview({ content, src }: { content: string; src?: string | undefined }) {
   const viewport = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [fit, setFit] = useState(true);
   const [size, setSize] = useState({ width: 1, height: 1 });
-  const [documentWidth, setDocumentWidth] = useState(0);
+  const [documentSize, setDocumentSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
     const element = viewport.current;
     if (!element) {
@@ -167,23 +185,27 @@ export function HtmlPreview({ content, src }: { content: string; src?: string | 
   }, []);
   useEffect(() => {
     const receive = (event: MessageEvent): void => {
-      const next = htmlPreviewWidthOf(event, frame.current?.contentWindow ?? null);
+      const next = htmlPreviewSizeOf(event, frame.current?.contentWindow ?? null);
       if (next !== undefined) {
-        // 动态页面可能在响应式断点两侧反复上报宽度。缩小 iframe 又会触发页面重排，
-        // 形成「内容收窄 → 视口收窄 → 内容重新变宽」的反馈回路。同一份预览只扩展
-        // 固有宽度基准；打开另一份内容时由下方 effect 清零，重新建立自己的基准。
-        setDocumentWidth((current) => Math.max(current, next));
+        // 只扩大内容基准；视口本身变高的读数不能被记成新的固有高度。
+        const contentHeight = next.height > (frame.current?.clientHeight ?? 0) ? next.height : 0;
+        setDocumentSize((current) => {
+          const width = Math.max(current.width, next.width);
+          const height = Math.max(current.height, contentHeight);
+          return current.width === width && current.height === height ? current : { width, height };
+        });
       }
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
   }, []);
   useEffect(() => {
-    setDocumentWidth(0);
+    setDocumentSize({ width: 0, height: 0 });
     setFit(true);
   }, [content, src]);
-  const width = Math.max(size.width, documentWidth);
+  const width = Math.max(size.width, documentSize.width);
   const scale = fit ? Math.min(1, size.width / width) : 1;
+  const height = Math.max(size.height / scale, documentSize.height);
   return (
     <div className={styles.preview} data-html-preview>
       <div className={styles.toolbar}>
@@ -205,14 +227,14 @@ export function HtmlPreview({ content, src }: { content: string; src?: string | 
         data-fit={fit}
         style={{ overflowX: fit ? 'hidden' : 'auto' }}
       >
-        <div className={styles.canvas} style={{ width: width * scale, height: size.height }}>
+        <div className={styles.canvas} style={{ width: width * scale, height: height * scale }}>
           <iframe
             ref={frame}
             title="HTML 预览"
             sandbox="allow-scripts"
             allow="fullscreen"
             {...(src === undefined ? { srcDoc: previewContent(content) } : { src })}
-            style={{ width, height: size.height / scale, transform: `scale(${scale})` }}
+            style={{ width, height, transform: `scale(${scale})` }}
           />
         </div>
       </div>
