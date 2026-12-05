@@ -1,3 +1,4 @@
+import { usePromptRecommendation } from './use-prompt-recommendation.js';
 import { useComposerInputPort } from './use-composer-input-port.js';
 import { ModelRequiredNotice } from './ModelRequiredNotice.js';
 import {
@@ -581,6 +582,15 @@ export function AppComposer(props: {
    * "点了『开发插件』，输入框里什么都没有"。
    */
   const [editorReady, setEditorReady] = useState(false);
+  const recommendation = usePromptRecommendation({
+    editor: editorRef,
+    ready: editorReady,
+    draft: draftWithAttachments,
+    locked,
+    replacing,
+    busy: props.busy,
+    placeholder: props.placeholder,
+  });
   /*
    * 接住召唤开场白、提交失败原文或队列撤回项。与上面同理：等编辑器真的
    * 挂上（`immediatelyRender: false`）、推到微任务里再填（`setContent` 内部走
@@ -972,6 +982,7 @@ export function AppComposer(props: {
                     {...composerAriaLabelProps(props.ariaLabel)}
                     placeholder={
                       props.placeholder ??
+                      recommendation.text ??
                       identityPlaceholder(identity, props.history) ??
                       composerPlaceholder(mentionHintOf(props.mentions?.sections ?? []))
                     }
@@ -988,6 +999,7 @@ export function AppComposer(props: {
                     sendShortcut={composerSendShortcut}
                     onKey={(event) =>
                       handleFileKey(event) ||
+                      recommendation.onKey(event) ||
                       handleSlashKey(event, listing, picks, slashActive, setSlashActive, pickSlash)
                     }
                     onSubmit={() => {

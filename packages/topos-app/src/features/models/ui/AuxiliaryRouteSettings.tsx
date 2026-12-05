@@ -1,3 +1,4 @@
+import { MAIN_MODEL_REQUIREMENTS, isListedModelCompatible } from '../model/model-compatibility.js';
 import { t } from '@/shared/i18n/locale.js';
 import { Button, Select, Switch } from 'antd';
 import { useEffect, useState } from 'react';
@@ -108,6 +109,8 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
   const options = port.models
     .filter(
       (model) =>
+        isListedModelCompatible(model, MAIN_MODEL_REQUIREMENTS) &&
+        !model.interactiveOnly &&
         !port.channels.some(
           (channel) => channel.id === model.channelId && channel.protocol === 'local-client',
         ),
@@ -137,8 +140,8 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
       title={title}
       description={
         props.purpose === 'title-generation'
-          ? '仅在首轮完成后生成自动标题，不覆盖手动名称。'
-          : '默认关闭；建议只填入草稿，不自动发送。'
+          ? '首轮对话完成后自动生成任务标题，保留您手动设置的名称。'
+          : '根据当前会话历史，在空输入框中显示下一步建议；按 Tab 填入草稿，不自动发送。'
       }
     >
       <SettingsRow title={t('启用')} description={enableDescription}>
@@ -151,18 +154,16 @@ function RouteRow(props: { purpose: string; visible: boolean }) {
       </SettingsRow>
       <SettingsRow
         title={t('用途模型')}
-        description="按选择顺序保存，当前只调用首选模型；首选模型不可用时不会自动改用其他模型。"
+        description="选择后自动保存；启用后用于此项功能，不改变对话模型。"
       >
         <Select
-          mode="multiple"
           placeholder="选择模型"
-          maxCount={3}
           aria-label={`${title}模型`}
           style={{ width: 280, maxWidth: '100%' }}
-          value={route?.value.profileIds ?? []}
+          value={route?.value.profileIds[0] ?? null}
           options={options}
           disabled={unavailable}
-          onChange={(profileIds) => void save({ ...route!.value, profileIds })}
+          onChange={(profileId: string) => void save({ ...route!.value, profileIds: [profileId] })}
         />
       </SettingsRow>
       <SettingsRow title="连接状态" description={checkDescription}>

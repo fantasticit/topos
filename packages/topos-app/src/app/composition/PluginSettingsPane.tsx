@@ -1,3 +1,4 @@
+import { PluginPurposeSettings } from '@/features/models/index.js';
 import { Button } from '@topos/ui/controls.js';
 import { useState } from 'react';
 
@@ -56,6 +57,11 @@ export function PluginSettingsPane(props: {
   }
   return (
     <div className={styles.surface} data-plugin-settings-pane={props.surface.id}>
+      <PluginPurposeSettings
+        pluginId={props.surface.pluginId}
+        visible={props.visible !== false}
+        onSaved={() => setAttempt((value) => value + 1)}
+      />
       <SettingsSurface
         key={attempt}
         active

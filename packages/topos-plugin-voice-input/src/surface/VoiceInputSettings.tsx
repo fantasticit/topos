@@ -12,7 +12,6 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [library, setLibrary] = useState(false);
-  const [transcriptionReady, setTranscriptionReady] = useState(false);
   const refresh = useCallback(async () => {
     setError('');
     try {
@@ -22,7 +21,6 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
       ]);
       setSettings((value as { value: VoiceSettings }).value);
       setReason((readiness as { needsConfig?: string }).needsConfig ?? '');
-      setTranscriptionReady((readiness as { transcriptionReady: boolean }).transcriptionReady);
     } catch {
       setError('语音输入设置暂时无法读取。请检查连接后重试。');
     }
@@ -69,14 +67,6 @@ export function VoiceInputSettings(props: { client: PluginSurfaceClient }) {
           {reason}
         </p>
       ) : null}
-      <SettingsGroup title="服务来源" id="source">
-        <SettingsRow
-          title="转写模型"
-          description="在插件配置中指派语音转写模型，音频仅在逐次确认后发送。"
-        >
-          <span>{transcriptionReady ? '已连接' : '未连接'}</span>
-        </SettingsRow>
-      </SettingsGroup>
       <SettingsGroup title="基础" id="input">
         <SettingsRow title="识别语言" description="用于录音与音频文件的转写。">
           <SelectField

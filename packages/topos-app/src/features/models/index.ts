@@ -4,3 +4,5 @@ export { MODEL_SETTINGS_PAGES } from './ui/model-settings-pages.js';
 export { ModelSettingsProvider } from './application/model-settings-context.js';
 
 export { ProviderSourceLogo } from './ui/ProviderSourceLogo.js';
+
+export { PluginPurposeSettings } from './ui/PluginPurposeSettings.js';
