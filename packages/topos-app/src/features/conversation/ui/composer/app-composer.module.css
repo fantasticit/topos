@@ -398,8 +398,10 @@
 .footer [data-permission-pick='true']:hover {
   background: var(--surface-row-hover);
 }
-.form [data-composer-model='true'] {
+.form .toolbarRight [data-composer-model='true'] {
+  width: auto;
   max-width: 210px;
+  padding-inline: 8px;
 }
 
 .contextRow {
