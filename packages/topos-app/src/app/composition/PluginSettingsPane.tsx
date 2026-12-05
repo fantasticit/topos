@@ -32,29 +32,6 @@ export function PluginSettingsPane(props: {
 }) {
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
-  if (failed) {
-    return (
-      <section className={styles.failed} role="alert" data-plugin-settings-failed="true">
-        <span className={styles.glyph} aria-hidden="true">
-          !
-        </span>
-        <strong>{props.surface.title}设置未能加载</strong>
-        <p>
-          插件页面没有完成加载，已保存的数据不受影响。请重试；仍然失败时，在「设置 ›
-          诊断」导出诊断信息。
-        </p>
-        <Button
-          data-plugin-settings-retry="true"
-          onClick={() => {
-            setFailed(false);
-            setAttempt((value) => value + 1);
-          }}
-        >
-          重试
-        </Button>
-      </section>
-    );
-  }
   return (
     <div className={styles.surface} data-plugin-settings-pane={props.surface.id}>
       <PluginPurposeSettings
@@ -62,31 +39,59 @@ export function PluginSettingsPane(props: {
         visible={props.visible !== false}
         onSaved={() => setAttempt((value) => value + 1)}
       />
-      <SettingsSurface
-        key={attempt}
-        active
-        /* 设置弹窗带遮罩盖住工作栏：断连说明由界面自己这一处给出。 */
-        coversWorkbar
-        visible={props.visible !== false}
-        surface={props.surface}
-        appearance={props.platform.appearance}
-        bridge={props.platform.bridge}
-        navigation={props.platform.navigation}
-        workspace={props.platform.workspace}
-        workspaces={props.platform.workspaces}
-        onWorkspace={props.platform.onWorkspace}
-        onDismiss={
-          props.onDismiss === undefined
-            ? undefined
-            : () => {
-                props.onDismiss?.();
-                return true;
-              }
-        }
-        onFailure={() => {
-          setFailed(true);
-        }}
-      />
+      {failed ? (
+        <SettingsFailure
+          title={props.surface.title}
+          onRetry={() => {
+            setFailed(false);
+            setAttempt((value) => value + 1);
+          }}
+        />
+      ) : (
+        <SettingsSurface
+          key={attempt}
+          active
+          /* 设置弹窗带遮罩盖住工作栏：断连说明由界面自己这一处给出。 */
+          coversWorkbar
+          visible={props.visible !== false}
+          surface={props.surface}
+          appearance={props.platform.appearance}
+          bridge={props.platform.bridge}
+          navigation={props.platform.navigation}
+          workspace={props.platform.workspace}
+          workspaces={props.platform.workspaces}
+          onWorkspace={props.platform.onWorkspace}
+          onDismiss={
+            props.onDismiss === undefined
+              ? undefined
+              : () => {
+                  props.onDismiss?.();
+                  return true;
+                }
+          }
+          onFailure={() => {
+            setFailed(true);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function SettingsFailure(props: { title: string; onRetry: () => void }) {
+  return (
+    <section className={styles.failed} role="alert" data-plugin-settings-failed="true">
+      <span className={styles.glyph} aria-hidden="true">
+        !
+      </span>
+      <strong>{props.title}设置未能加载</strong>
+      <p>
+        插件页面没有完成加载，已保存的数据不受影响。请重试；仍然失败时，在「设置 ›
+        诊断」导出诊断信息。
+      </p>
+      <Button data-plugin-settings-retry="true" onClick={props.onRetry}>
+        重试
+      </Button>
+    </section>
   );
 }
