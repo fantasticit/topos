@@ -1,0 +1,305 @@
+[
+  {
+    "scheme": "light",
+    "width": 1260,
+    "height": 800,
+    "defaults": [
+      {
+        "label": "复制这条消息",
+        "color": "rgba(20, 20, 20, 0.45)"
+      },
+      {
+        "label": "评论",
+        "color": "rgba(20, 20, 20, 0.45)"
+      },
+      {
+        "label": "编辑消息",
+        "color": "rgba(20, 20, 20, 0.45)"
+      },
+      {
+        "label": "消息操作",
+        "color": "rgba(20, 20, 20, 0.45)"
+      },
+      {
+        "label": "复制这条回复",
+        "color": "rgba(20, 20, 20, 0.45)"
+      },
+      {
+        "label": "评论",
+        "color": "rgba(20, 20, 20, 0.45)"
+      },
+      {
+        "label": "朗读",
+        "color": "rgba(20, 20, 20, 0.45)"
+      },
+      {
+        "label": "消息操作",
+        "color": "rgba(20, 20, 20, 0.45)"
+      }
+    ],
+    "copyHover": {
+      "color": "rgb(20, 20, 20)",
+      "background": "rgba(0, 0, 0, 0.04)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color 0.16s, background-color 0.16s, border-color 0.16s, opacity 0.16s",
+      "outline": "rgb(20, 20, 20) none 3px",
+      "focused": false,
+      "focusVisible": false
+    },
+    "moreHover": {
+      "color": "rgb(20, 20, 20)",
+      "background": "rgba(0, 0, 0, 0.04)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color 0.16s, background-color 0.16s, border-color 0.16s, opacity 0.16s",
+      "outline": "rgb(20, 20, 20) none 3px",
+      "focused": false,
+      "focusVisible": false
+    },
+    "copyActive": {
+      "color": "rgba(20, 20, 20, 0.45)",
+      "background": "rgba(0, 0, 0, 0)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color 0.16s, background-color 0.16s, border-color 0.16s, opacity 0.16s",
+      "outline": "rgba(20, 20, 20, 0.45) none 3px",
+      "focused": false,
+      "focusVisible": false
+    },
+    "moreActive": {
+      "color": "rgba(20, 20, 20, 0.45)",
+      "background": "rgba(0, 0, 0, 0)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color 0.16s, background-color 0.16s, border-color 0.16s, opacity 0.16s",
+      "outline": "rgba(20, 20, 20, 0.45) none 3px",
+      "focused": false,
+      "focusVisible": false
+    },
+    "commentFocus": {
+      "color": "rgba(20, 20, 20, 0.75)",
+      "background": "rgba(0, 0, 0, 0.04)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color, background-color, border-color, opacity",
+      "outline": "rgba(20, 20, 20, 0.75) none 0px",
+      "focused": true,
+      "focusVisible": true
+    },
+    "moreFocus": {
+      "color": "rgba(20, 20, 20, 0.75)",
+      "background": "rgba(0, 0, 0, 0.04)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color, background-color, border-color, opacity",
+      "outline": "rgba(20, 20, 20, 0.75) none 0px",
+      "focused": true,
+      "focusVisible": true
+    },
+    "menu": ["复制为图片", "从这里分叉", "删除这轮回答"],
+    "returnedFocus": "消息操作"
+  },
+  {
+    "scheme": "dark",
+    "width": 1260,
+    "height": 800,
+    "defaults": [
+      {
+        "label": "复制这条消息",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "评论",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "编辑消息",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "消息操作",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "复制这条回复",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "评论",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "朗读",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "消息操作",
+        "color": "rgba(245, 245, 245, 0.45)"
+      }
+    ],
+    "copyHover": {
+      "color": "rgb(245, 245, 245)",
+      "background": "rgba(255, 255, 255, 0.06)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color 0.16s, background-color 0.16s, border-color 0.16s, opacity 0.16s",
+      "outline": "rgb(245, 245, 245) none 3px",
+      "focused": false,
+      "focusVisible": false
+    },
+    "moreHover": {
+      "color": "rgb(245, 245, 245)",
+      "background": "rgba(255, 255, 255, 0.06)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color 0.16s, background-color 0.16s, border-color 0.16s, opacity 0.16s",
+      "outline": "rgb(245, 245, 245) none 3px",
+      "focused": false,
+      "focusVisible": false
+    },
+    "copyActive": {
+      "color": "rgba(245, 245, 245, 0.45)",
+      "background": "rgba(0, 0, 0, 0)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color 0.16s, background-color 0.16s, border-color 0.16s, opacity 0.16s",
+      "outline": "rgba(245, 245, 245, 0.45) none 3px",
+      "focused": false,
+      "focusVisible": false
+    },
+    "moreActive": {
+      "color": "rgba(245, 245, 245, 0.45)",
+      "background": "rgba(0, 0, 0, 0)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color 0.16s, background-color 0.16s, border-color 0.16s, opacity 0.16s",
+      "outline": "rgba(245, 245, 245, 0.45) none 3px",
+      "focused": false,
+      "focusVisible": false
+    },
+    "commentFocus": {
+      "color": "rgba(245, 245, 245, 0.75)",
+      "background": "rgba(255, 255, 255, 0.06)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color, background-color, border-color, opacity",
+      "outline": "rgba(245, 245, 245, 0.75) none 0px",
+      "focused": true,
+      "focusVisible": true
+    },
+    "moreFocus": {
+      "color": "rgba(245, 245, 245, 0.75)",
+      "background": "rgba(255, 255, 255, 0.06)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color, background-color, border-color, opacity",
+      "outline": "rgba(245, 245, 245, 0.75) none 0px",
+      "focused": true,
+      "focusVisible": true
+    },
+    "menu": ["复制为图片", "从这里分叉", "删除这轮回答"],
+    "returnedFocus": "消息操作"
+  },
+  {
+    "scheme": "dark",
+    "width": 480,
+    "height": 740,
+    "defaults": [
+      {
+        "label": "复制这条消息",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "评论",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "编辑消息",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "消息操作",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "复制这条回复",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "评论",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "朗读",
+        "color": "rgba(245, 245, 245, 0.45)"
+      },
+      {
+        "label": "消息操作",
+        "color": "rgba(245, 245, 245, 0.45)"
+      }
+    ],
+    "copyHover": {
+      "color": "rgb(245, 245, 245)",
+      "background": "rgba(255, 255, 255, 0.06)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color 0.16s, background-color 0.16s, border-color 0.16s, opacity 0.16s",
+      "outline": "rgb(245, 245, 245) none 3px",
+      "focused": false,
+      "focusVisible": false
+    },
+    "moreHover": {
+      "color": "rgb(245, 245, 245)",
+      "background": "rgba(255, 255, 255, 0.06)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color 0.16s, background-color 0.16s, border-color 0.16s, opacity 0.16s",
+      "outline": "rgb(245, 245, 245) none 3px",
+      "focused": false,
+      "focusVisible": false
+    },
+    "copyActive": {
+      "color": "rgba(245, 245, 245, 0.45)",
+      "background": "rgba(0, 0, 0, 0)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color 0.16s, background-color 0.16s, border-color 0.16s, opacity 0.16s",
+      "outline": "rgba(245, 245, 245, 0.45) none 3px",
+      "focused": false,
+      "focusVisible": false
+    },
+    "moreActive": {
+      "color": "rgba(245, 245, 245, 0.45)",
+      "background": "rgba(0, 0, 0, 0)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color 0.16s, background-color 0.16s, border-color 0.16s, opacity 0.16s",
+      "outline": "rgba(245, 245, 245, 0.45) none 3px",
+      "focused": false,
+      "focusVisible": false
+    },
+    "commentFocus": {
+      "color": "rgba(245, 245, 245, 0.75)",
+      "background": "rgba(255, 255, 255, 0.06)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color, background-color, border-color, opacity",
+      "outline": "rgba(245, 245, 245, 0.75) none 0px",
+      "focused": true,
+      "focusVisible": true
+    },
+    "moreFocus": {
+      "color": "rgba(245, 245, 245, 0.75)",
+      "background": "rgba(255, 255, 255, 0.06)",
+      "width": "32px",
+      "height": "32px",
+      "transition": "color, background-color, border-color, opacity",
+      "outline": "rgba(245, 245, 245, 0.75) none 0px",
+      "focused": true,
+      "focusVisible": true
+    },
+    "menu": ["复制为图片", "从这里分叉", "删除这轮回答"],
+    "returnedFocus": "消息操作"
+  }
+]
