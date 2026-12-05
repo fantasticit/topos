@@ -1,3 +1,4 @@
+import { COPIED_MS } from '@/shared/lib/clipboard.js';
 import { Check } from '@topos/ui/icons.js';
 import { describeTaskFailure } from '../../model/task-error.js';
 import { t } from '@/shared/i18n/locale.js';
@@ -33,6 +34,13 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
   const [busy, setBusy] = useState(false);
   const copied =
     copiedOptions?.includeQuestion === includeQuestion && copiedOptions?.title === title;
+  useEffect(() => {
+    if (copiedOptions === undefined) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setCopiedOptions(undefined), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copiedOptions]);
   useEffect(() => {
     let active = true;
     if (!workspaceId || !sessionId) {
@@ -127,8 +135,8 @@ export function MessageImageExport(props: { anchor: MessageAnchor; onClose(): vo
             onClick={() => void exportImage(true)}
           >
             <span className={styles.copyLabel} data-copied={copied}>
-              <span aria-hidden={copied}>{t('复制图片')}</span>
-              {copied ? <Check size={16} aria-hidden="true" /> : null}
+              <Check size={16} aria-hidden="true" />
+              <span>{t('复制图片')}</span>
             </span>
           </Button>
         </Space>

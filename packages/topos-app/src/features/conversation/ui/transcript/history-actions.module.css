@@ -64,12 +64,13 @@
 }
 
 .copyLabel {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
-.copyLabel > * {
-  grid-area: 1 / 1;
-}
-.copyLabel[data-copied='true'] > span {
+.copyLabel > svg {
   visibility: hidden;
+}
+.copyLabel[data-copied='true'] > svg {
+  visibility: visible;
 }
