@@ -39,7 +39,7 @@ export function AuxiliaryPurposeCard(props: {
   );
   const selected = options.find((model) => model.id === purpose.selection?.profileId);
   const locked = owner?.locked === true;
-  const perform = async (action: () => Promise<void>) => {
+  const perform = async (action: () => Promise<void>, failureStatus = '') => {
     const ticket = ++generation.current;
     setBusy(true);
     setError('');
@@ -49,6 +49,7 @@ export function AuxiliaryPurposeCard(props: {
     } catch (cause) {
       if (ticket === generation.current) {
         setError(errorMessage(cause));
+        setStatus(failureStatus);
       }
     } finally {
       if (ticket === generation.current) {
@@ -88,7 +89,7 @@ export function AuxiliaryPurposeCard(props: {
       if (ticket === generation.current) {
         setStatus(message);
       }
-    });
+    }, '检查失败');
   let enableDescription = '与插件设置共用开关；同一功能的其他用途也会同步启停。';
   if (owner?.blocked) {
     enableDescription = '所需功能尚未启用，请先在插件设置中启用依赖。';
