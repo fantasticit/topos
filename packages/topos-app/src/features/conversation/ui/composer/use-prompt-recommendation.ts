@@ -49,7 +49,7 @@ export function usePromptRecommendation(input: {
     [runtime.bridge, workspaceId, sessionId],
   );
   const route = useRecommendationRoute(call, sessionId, revision);
-  const enabled = route?.value.enabled === true && route.value.profileIds.length > 0;
+  const enabled = route?.value?.enabled === true && route.value.profileIds.length > 0;
   const scope = JSON.stringify([workspaceId, sessionId, history, route?.revision, revision]);
   useEffect(() => {
     setSuggestion(undefined);

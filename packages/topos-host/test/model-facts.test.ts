@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ModelProfile } from '@topos/core';
 import type { CatalogSnapshot } from '@topos/model-catalog';
 
-import { applySuggestion, suggestionOf, withManualSources } from '@/model-facts.js';
+import { applySuggestion, purposeOfKind, suggestionOf, withManualSources } from '@/model-facts.js';
 
 const SNAPSHOT: CatalogSnapshot = {
   schema: 1,
@@ -123,5 +123,34 @@ describe('withManualSources', () => {
     const previous = profile({ knowledge: { toolCalls: true, sources: {} } });
     const next = withManualSources(previous, profile({ contextWindow: 2000 }));
     expect(next.knowledge).toMatchObject({ toolCalls: true, sources: { contextWindow: 'manual' } });
+  });
+});
+
+it('音频输入文字输出的候选按声明槽归组，不误用同为文字输出的其他用途', () => {
+  expect(
+    purposeOfKind('transcription', [
+      {
+        key: 'text-helper',
+        label: '文本处理',
+        requirements: {
+          anyOf: [
+            { purpose: 'text-helper', inputModalities: ['text'], outputModalities: ['text'] },
+          ],
+        },
+      },
+      {
+        key: 'audio-text',
+        label: '音频转文字',
+        requirements: {
+          anyOf: [
+            { purpose: 'audio-text', inputModalities: ['audio'], outputModalities: ['text'] },
+          ],
+        },
+      },
+    ]),
+  ).toEqual({ purpose: 'audio-text', hasConsumer: true });
+  expect(purposeOfKind('transcription', [])).toEqual({
+    purpose: 'transcription',
+    hasConsumer: false,
   });
 });

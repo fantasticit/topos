@@ -30,7 +30,10 @@ const KIND_OUTPUT: Partial<Record<ModelKind, ModelModality>> = {
   image: 'image',
   video: 'video',
   speech: 'audio',
+  transcription: 'text',
 };
+
+const KIND_INPUT: Partial<Record<ModelKind, ModelModality>> = { transcription: 'audio' };
 
 export interface PurposeResolution {
   readonly purpose?: string;
@@ -40,6 +43,7 @@ export interface PurposeResolution {
 function slotPurposeOf(
   modality: ModelModality | undefined,
   slots: readonly ModelBindingSlot[],
+  inputModality?: ModelModality,
 ): string | undefined {
   if (modality === undefined) {
     return undefined;
@@ -48,7 +52,9 @@ function slotPurposeOf(
     .flatMap((slot) => slot.requirements.anyOf)
     .find(
       (requirement) =>
-        requirement.purpose !== 'chat' && requirement.outputModalities?.includes(modality),
+        requirement.purpose !== 'chat' &&
+        requirement.outputModalities?.includes(modality) &&
+        (inputModality === undefined || requirement.inputModalities?.includes(inputModality)),
     )?.purpose;
 }
 
@@ -62,7 +68,7 @@ export function purposeOfKind(
   if (CORE_KINDS.includes(kind)) {
     return { purpose: kind, hasConsumer: true };
   }
-  const purpose = slotPurposeOf(KIND_OUTPUT[kind], slots);
+  const purpose = slotPurposeOf(KIND_OUTPUT[kind], slots, KIND_INPUT[kind]);
   return purpose === undefined
     ? { purpose: kind, hasConsumer: false }
     : { purpose, hasConsumer: true };
