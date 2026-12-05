@@ -183,6 +183,8 @@ export interface AutomationSnapshot {
  * 说不出该往哪个标识上写。
  */
 export interface AutomationEditing {
+  /** 草稿拥有者分配的真实身份，保存返回时用于定位同一条记录。 */
+  readonly taskId: string;
   /** 正在编辑的那一份。**整格不给即没在编辑**，那时这一屏是列表。 */
   readonly draft: AutomationDraft;
   /** 这一条是不是盘上已经有的。新建与编辑在屏幕上要分得开。 */

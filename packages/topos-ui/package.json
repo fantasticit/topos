@@ -34,7 +34,8 @@
     "react-dom": "19.2.8",
     "thinking-orbs": "^0.3.2",
     "three": "^0.184.0",
-    "xgplayer": "^3.0.26"
+    "xgplayer": "^3.0.26",
+    "@topos/plugin-contract": "workspace:*"
   },
   "devDependencies": {
     "@cloud/slide-preview-sdk": "file:../../vendor/nslide/slide-preview-sdk-0.1.0-nslide-23eee3b3.tgz",

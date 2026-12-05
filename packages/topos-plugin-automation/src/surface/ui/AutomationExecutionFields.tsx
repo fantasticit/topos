@@ -92,25 +92,32 @@ export function AutomationExecutionFields({
 export function AutomationExecutionMethod({
   value,
   patch,
+  inline = false,
 }: {
   value: AutomationDraft;
   patch(next: Partial<AutomationDraft>): void;
+  inline?: boolean;
 }) {
-  return (
+  const choice = (
+    <ChoiceStrip
+      label="执行方式"
+      value={value.execution === undefined ? 'prompt' : 'script'}
+      items={[
+        { id: 'prompt', label: '模型任务' },
+        { id: 'script', label: '本机脚本' },
+      ]}
+      onChange={(kind) =>
+        patch({
+          execution: kind === 'script' ? { kind: 'script', script: blankScript() } : undefined,
+        })
+      }
+    />
+  );
+  return inline ? (
+    choice
+  ) : (
     <SettingsRow title="执行方式" density="compact">
-      <ChoiceStrip
-        label="执行方式"
-        value={value.execution === undefined ? 'prompt' : 'script'}
-        items={[
-          { id: 'prompt', label: '模型任务' },
-          { id: 'script', label: '本机脚本' },
-        ]}
-        onChange={(kind) =>
-          patch({
-            execution: kind === 'script' ? { kind: 'script', script: blankScript() } : undefined,
-          })
-        }
-      />
+      {choice}
     </SettingsRow>
   );
 }

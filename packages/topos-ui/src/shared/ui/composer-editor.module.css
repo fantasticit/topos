@@ -10,7 +10,7 @@
   outline: none;
   /* 与气泡同源：同一句话在输入框与转录里必须一样高。 */
   line-height: var(--leading-message);
-  padding: 8px var(--conversation-editor-inset);
+  padding: 8px var(--conversation-editor-inset, 6px);
 }
 
 .editor p {
