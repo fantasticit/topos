@@ -248,12 +248,18 @@
   transition: none;
 }
 
-/* 有改前／改后页签时，播放器占正文剩余高度，控件不能落到裁切区外。 */
-.card:is([data-inline-file-mode='audio'], [data-inline-file-mode='video']) .bodyContent {
+/* 有改前／改后页签时，文档或播放器占正文剩余高度，控件不能落到裁切区外。 */
+.card:is(
+    [data-inline-file-mode='html'],
+    [data-inline-file-mode='audio'],
+    [data-inline-file-mode='video']
+  )
+  .bodyContent {
   display: flex;
   flex-direction: column;
 }
 
+.card[data-inline-file-mode='html'] .bodyContent :global([data-html-preview]),
 .card:is([data-inline-file-mode='audio'], [data-inline-file-mode='video'])
   .bodyContent
   :global([data-preview-media]) {
