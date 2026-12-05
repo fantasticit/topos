@@ -734,7 +734,10 @@
       ]
     },
     {
-      "sources": ["packages/topos-app/src/features/conversation/model/composer/input-lease.ts"],
+      "sources": [
+        "packages/topos-app/src/features/conversation/model/composer/input-lease.ts",
+        "packages/topos-ui/src/shared/lib/input-lease.ts"
+      ],
       "workspace": "@topos/app",
       "tests": ["test/features/conversation/model/composer/input-lease.test.ts"],
       "windowsTests": ["test/features/conversation/model/composer/input-lease.test.ts"]

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { timeZoneLabel } from '@/surface/ui/time-zone-label.js';
-import { AutomationEditorDialog } from '@/surface/ui/AutomationEditorDialog.js';
+import { AutomationEditorPage } from '@/surface/ui/AutomationEditorPage.js';
 import {
   emptyAutomationDraft,
   type AutomationTaskFields,
@@ -22,8 +22,9 @@ it('调度选项改变真实草稿，保存失败保留正文和引用后可重�
       prompt: '核对资料来源 @reference{source}',
     });
     return (
-      <AutomationEditorDialog
+      <AutomationEditorPage
         editing={{
+          taskId: 'editing-fixture',
           draft,
           onChange,
           existing: false,
@@ -31,6 +32,7 @@ it('调度选项改变真实草稿，保存失败保留正文和引用后可重�
           onClose: close,
           onSubmit: submit,
         }}
+        onClosed={vi.fn()}
         error=""
         context={{
           models: [
@@ -77,8 +79,9 @@ it('缺少模型时保留编辑器并调用配置入口，不提交任务', () =
   const configure = vi.fn();
   const submit = vi.fn();
   render(
-    <AutomationEditorDialog
+    <AutomationEditorPage
       editing={{
+        taskId: 'editing-fixture',
         draft: { ...emptyAutomationDraft('UTC'), name: '任务', prompt: '整理资料' },
         existing: false,
         saved: false,
@@ -86,6 +89,7 @@ it('缺少模型时保留编辑器并调用配置入口，不提交任务', () =
         onClose: vi.fn(),
         onSubmit: submit,
       }}
+      onClosed={vi.fn()}
       error=""
       context={{
         models: [],
@@ -114,8 +118,9 @@ it('无模型时从执行方式切换本机脚本，保存真实脚本字段而�
       workspaceId: 'w',
     });
     return (
-      <AutomationEditorDialog
+      <AutomationEditorPage
         editing={{
+          taskId: 'editing-fixture',
           draft,
           onChange,
           existing: false,
@@ -123,6 +128,7 @@ it('无模型时从执行方式切换本机脚本，保存真实脚本字段而�
           onClose: close,
           onSubmit: submit,
         }}
+        onClosed={vi.fn()}
         error=""
         context={{
           models: [],

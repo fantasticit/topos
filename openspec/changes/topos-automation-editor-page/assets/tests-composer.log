@@ -1,0 +1,84 @@
+
+ RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/packages/topos-app
+
+ ✓ test/features/conversation/ui/composer/shared-composer.test.tsx (2 tests) 122ms
+ ✓ test/features/conversation/ui/composer/session-draft.test.tsx (2 tests) 61ms
+ ✓ test/features/conversation/model/composer/input-lease.test.ts (1 test) 2ms
+ ✓ test/features/conversation/ui/composer/summon-keyboard.test.tsx (1 test) 161ms
+stderr | test/features/conversation/ui/composer/plugin-input-submit.test.tsx > 凭证快捷发送走真实表单并保留原草稿；空草稿忙态也不能误触任务停止
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file:///Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file:///Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file:///Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file:///Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file:///Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installing the canvas npm package)
+    at module.exports (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at HTMLCanvasElementImpl.getContext (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/nodes/HTMLCanvasElement-impl.js:42:5)
+    at HTMLCanvasElement.getContext (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/jsdom@26.1.0/node_modules/jsdom/lib/jsdom/living/generated/HTMLCanvasElement.js:131:58)
+    at file:///Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/thinking-orbs@0.3.2_react@19.2.8/node_modules/thinking-orbs/dist/index.es.js:681:24
+    at Object.react_stack_bottom_frame (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:25989:20)
+    at runWithFiberInDEV (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+    at commitHookEffectListMount (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13249:29)
+    at commitHookPassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:13336:11)
+    at commitPassiveMountOnFiber (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15484:13)
+    at recursivelyTraversePassiveMountEffects (/Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/node_modules/.pnpm/react-dom@19.2.8_react@19.2.8/node_modules/react-dom/cjs/react-dom-client.development.js:15439:11) undefined
+
+ ✓ test/features/conversation/ui/composer/plugin-input-submit.test.tsx (4 tests) 729ms
+   ✓ 凭证快捷发送走真实表单并保留原草稿；空草稿忙态也不能误触任务停止 372ms
+ ✓ test/features/conversation/ui/composer/toolbar-retention.test.tsx (3 tests) 283ms
+
+ Test Files  6 passed (6)
+      Tests  13 passed (13)
+   Start at  01:37:20
+   Duration  6.51s (transform 2.79s, setup 967ms, collect 12.33s, tests 1.36s, environment 3.04s, prepare 363ms)
+

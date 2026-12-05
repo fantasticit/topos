@@ -1,0 +1,17 @@
+
+ RUN  v2.1.9 /Users/custw/Documents/code/topos-worktrees/codex-automation-editor-page/packages/topos-plugin-acceptance
+
+ ✓ test/package/plugin-display-vocabulary.test.ts (2 tests) 230ms
+ ✓ test/package/plugin-cross-package-boundary.test.ts (20 tests) 2596ms
+   ✓ 插件之间的引用必须声明 > src / test 里 import 的其他插件包都写进了 package.json 依赖 377ms
+   ✓ 插件之间的引用必须声明 > src 里出现的其他插件包名（import 或 peers.call 目标）都写进了 manifest 依赖 343ms
+   ✓ 插件不按路径伸进平台包与其他插件 > 不出现 topos-(core|app|host|cli|desktop|ui|doctor) 的内部路径（开发期别名由既有门禁登记） 413ms
+   ✓ 插件不按路径伸进平台包与其他插件 > 不按路径读其他插件包；配置里仅允许把已声明依赖别名到它的 src 334ms
+   ✓ 插件不按路径伸进平台包与其他插件 > 不按路径伸进 tools / openspec / rules 等仓库级目录（构建链脚本除外） 322ms
+   ✓ 插件不深引用界面包内部目录 > 不出现 @topos/ui/(features|platform|app)/…（登记在案的存量除外） 400ms
+
+ Test Files  2 passed (2)
+      Tests  22 passed (22)
+   Start at  01:23:04
+   Duration  3.33s (transform 285ms, setup 358ms, collect 622ms, tests 2.83s, environment 0ms, prepare 149ms)
+

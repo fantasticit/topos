@@ -1,3 +1,4 @@
+import { ComposerSurface, ComposerToolbar } from '@topos/ui/composer.js';
 import { useComposerInputPort } from './use-composer-input-port.js';
 import { ModelRequiredNotice } from './ModelRequiredNotice.js';
 import {
@@ -883,7 +884,7 @@ export function AppComposer(props: {
           <ComposerReplacementSlot />
           <div data-glass-layer="content" hidden={replacing} inert={replacing}>
             <ComposerBeam busy={props.busy === true} disabled={locked}>
-              <div className={styles.body} data-composer-body="true">
+              <ComposerSurface>
                 <DocumentOverlay anchor={formRef} open={atListing}>
                   <FilePicker
                     mentions={mentionSections}
@@ -996,124 +997,132 @@ export function AppComposer(props: {
                   />
                 </div>
                 <AttachmentUploadStatus uploads={uploads} />
-                <div ref={toolbarRef} className={styles.toolbar}>
-                  <div className={styles.toolbarLeft} data-composer-tools="left">
-                    <ComposerPlus
-                      {...contentActions}
-                      extensions={props.mentions?.slashSections}
-                      readImage={props.mentions?.readImage}
-                      cachedImage={props.mentions?.cachedImage}
-                      invalidateImage={props.mentions?.invalidateImage}
-                      onOpenSources={props.mentions?.refresh}
-                      onPickExtension={placeMention}
-                      renderAttachment={(close) => (
-                        <>
-                          {props.onUpload === undefined ? null : (
-                            <ComposerAttach
-                              menu
-                              upload={props.onUpload}
-                              uploadPath={props.onUploadPath}
-                              uploading={uploads.length > 0}
-                              onRefused={setAttachRefusal}
-                              onUploadStatus={trackUpload}
-                              onAttached={(mention) => {
-                                addAttachment(mention);
-                                close();
-                              }}
-                            />
-                          )}
-                        </>
-                      )}
-                      {...(props.summon === undefined ? {} : { summon: props.summon })}
-                      onOpenChange={setPlusOpen}
-                    />
-                    <ComposerWorkspace
-                      workspaceId={props.workspaceId}
-                      workspaces={workspaces}
-                      onSelect={(workspaceId) => {
-                        props.dispatch({ type: 'workspace', workspaceId });
-                        props.onSelectWorkspace?.(workspaceId);
-                      }}
-                      onCreate={props.onCreateWorkspace}
-                      onReveal={props.onRevealWorkspace}
-                    />
-
-                    <ComposerFooter
-                      external={collapsed}
-                      workspaceId={props.workspaceId}
-                      workspaces={workspaces}
-                      sandboxMode={props.sandboxMode}
-                      dispatch={props.dispatch}
-                      onSelectWorkspace={props.onSelectWorkspace}
-                      onCreateWorkspace={props.onCreateWorkspace}
-                      onRevealWorkspace={props.onRevealWorkspace}
-                    />
-                    {/*
-                     * **紧挨着「+」**：那个按钮是"去召唤"，这枚芯片是"现在带着谁"，
-                     * 一件事的两半。此前它自成一行夹在工具条与页脚之间，用户要在两处
-                     * 各看一眼才知道这次运行是怎么配的。
-                     *
-                     * 召唤芯片不进 `[data-composer-footer]`：那一组只装常驻的工作区与权限，
-                     * 而召唤只有一态才出现。二者如今都在工具条左侧，但仍各守自己的语义组。
-                     *
-                     * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
-                     */}
-                    <TaskContextOnly>
-                      <OptionalSummonChip summon={props.summon} />
-                    </TaskContextOnly>
-                  </div>
-                  <div className={styles.toolbarRight} data-composer-tools="right">
-                    <NativeControls external={modelGate.external}>
-                      <ComposerModel
-                        bindOpen={address.bindModelMenu}
-                        onChange={chooseModel}
-                        configuration={props.thinkingControl}
-                        thinkingValue={props.thinkingValue}
-                        models={props.models ?? []}
-                        currentModelId={props.currentModelId ?? null}
-                        onSelect={(profileId) => {
-                          props.onSelectModel?.(profileId);
+                <ComposerToolbar
+                  ref={toolbarRef}
+                  className={styles.toolbar!}
+                  leftClassName={styles.toolbarLeft!}
+                  rightClassName={styles.toolbarRight!}
+                  left={
+                    <>
+                      <ComposerPlus
+                        {...contentActions}
+                        extensions={props.mentions?.slashSections}
+                        readImage={props.mentions?.readImage}
+                        cachedImage={props.mentions?.cachedImage}
+                        invalidateImage={props.mentions?.invalidateImage}
+                        onOpenSources={props.mentions?.refresh}
+                        onPickExtension={placeMention}
+                        renderAttachment={(close) => (
+                          <>
+                            {props.onUpload === undefined ? null : (
+                              <ComposerAttach
+                                menu
+                                upload={props.onUpload}
+                                uploadPath={props.onUploadPath}
+                                uploading={uploads.length > 0}
+                                onRefused={setAttachRefusal}
+                                onUploadStatus={trackUpload}
+                                onAttached={(mention) => {
+                                  addAttachment(mention);
+                                  close();
+                                }}
+                              />
+                            )}
+                          </>
+                        )}
+                        {...(props.summon === undefined ? {} : { summon: props.summon })}
+                        onOpenChange={setPlusOpen}
+                      />
+                      <ComposerWorkspace
+                        workspaceId={props.workspaceId}
+                        workspaces={workspaces}
+                        onSelect={(workspaceId) => {
+                          props.dispatch({ type: 'workspace', workspaceId });
+                          props.onSelectWorkspace?.(workspaceId);
                         }}
-                        onConfigure={() => {
-                          props.dispatch({ type: 'open-settings', pane: 'model' });
+                        onCreate={props.onCreateWorkspace}
+                        onReveal={props.onRevealWorkspace}
+                      />
+
+                      <ComposerFooter
+                        external={collapsed}
+                        workspaceId={props.workspaceId}
+                        workspaces={workspaces}
+                        sandboxMode={props.sandboxMode}
+                        dispatch={props.dispatch}
+                        onSelectWorkspace={props.onSelectWorkspace}
+                        onCreateWorkspace={props.onCreateWorkspace}
+                        onRevealWorkspace={props.onRevealWorkspace}
+                      />
+                      {/*
+                       * **紧挨着「+」**：那个按钮是"去召唤"，这枚芯片是"现在带着谁"，
+                       * 一件事的两半。此前它自成一行夹在工具条与页脚之间，用户要在两处
+                       * 各看一眼才知道这次运行是怎么配的。
+                       *
+                       * 召唤芯片不进 `[data-composer-footer]`：那一组只装常驻的工作区与权限，
+                       * 而召唤只有一态才出现。二者如今都在工具条左侧，但仍各守自己的语义组。
+                       *
+                       * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
+                       */}
+                      <TaskContextOnly>
+                        <OptionalSummonChip summon={props.summon} />
+                      </TaskContextOnly>
+                    </>
+                  }
+                  right={
+                    <>
+                      <NativeControls external={modelGate.external}>
+                        <ComposerModel
+                          bindOpen={address.bindModelMenu}
+                          onChange={chooseModel}
+                          configuration={props.thinkingControl}
+                          thinkingValue={props.thinkingValue}
+                          models={props.models ?? []}
+                          currentModelId={props.currentModelId ?? null}
+                          onSelect={(profileId) => {
+                            props.onSelectModel?.(profileId);
+                          }}
+                          onConfigure={() => {
+                            props.dispatch({ type: 'open-settings', pane: 'model' });
+                          }}
+                        />
+                      </NativeControls>
+                      <ComposerToolbarSlot />
+                      <ComposerActionSlot />
+                      <SendButton
+                        /*
+                         * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
+                         * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
+                         */
+                        busy={stopsInsteadOfSends}
+                        activity={props.activity}
+                        // 模型缺失交由提交校验反馈，按钮仍能触发提示并保留草稿。
+                        disabled={sendDisabled(
+                          stopsInsteadOfSends,
+                          blocked,
+                          uploads.length > 0,
+                          locked,
+                        )}
+                        unavailable={composerSendUnavailable(
+                          stopsInsteadOfSends,
+                          attachments.length,
+                          draft,
+                          modelGate.reason,
+                        )}
+                        sendShortcut={composerSendShortcut}
+                        onStop={() => {
+                          props.onStop?.();
+                        }}
+                        onSend={() => {
+                          setAttemptedSend(true);
+                          formRef.current?.requestSubmit();
                         }}
                       />
-                    </NativeControls>
-                    <ComposerToolbarSlot />
-                    <ComposerActionSlot />
-                    <SendButton
-                      /*
-                       * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
-                       * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
-                       */
-                      busy={stopsInsteadOfSends}
-                      activity={props.activity}
-                      // 模型缺失交由提交校验反馈，按钮仍能触发提示并保留草稿。
-                      disabled={sendDisabled(
-                        stopsInsteadOfSends,
-                        blocked,
-                        uploads.length > 0,
-                        locked,
-                      )}
-                      unavailable={composerSendUnavailable(
-                        stopsInsteadOfSends,
-                        attachments.length,
-                        draft,
-                        modelGate.reason,
-                      )}
-                      sendShortcut={composerSendShortcut}
-                      onStop={() => {
-                        props.onStop?.();
-                      }}
-                      onSend={() => {
-                        setAttemptedSend(true);
-                        formRef.current?.requestSubmit();
-                      }}
-                    />
-                  </div>
-                </div>
+                    </>
+                  }
+                />
                 {props.addonsBottom}
-              </div>
+              </ComposerSurface>
             </ComposerBeam>
           </div>
         </form>
@@ -1177,7 +1186,7 @@ function AnsweringComposer(props: {
       >
         <div data-glass-layer="content">
           <ComposerBeam busy={props.busy}>
-            <div className={styles.body}>
+            <ComposerSurface>
               <div className={styles.field}>
                 {interaction?.pending?.id === props.pending.id ? (
                   <ComposerRequest />
@@ -1191,50 +1200,58 @@ function AnsweringComposer(props: {
                   />
                 )}
               </div>
-              <div ref={toolbarRef} className={styles.toolbar}>
-                <div className={styles.toolbarLeft} data-composer-tools="left">
-                  <ComposerFooter
-                    workspaceId={props.workspaceId}
-                    workspaces={props.workspaces}
-                    sandboxMode={props.sandboxMode}
-                    dispatch={props.dispatch}
-                    onSelectWorkspace={props.onSelectWorkspace}
-                    onCreateWorkspace={props.onCreateWorkspace}
-                    onRevealWorkspace={props.onRevealWorkspace}
-                  />
-                </div>
-                <div className={styles.toolbarRight} data-composer-tools="right">
-                  <ComposerModel
-                    bindOpen={address.bindModelMenu}
-                    onChange={props.onModelChange}
-                    configuration={props.thinkingControl}
-                    thinkingValue={props.thinkingValue}
-                    models={props.models}
-                    currentModelId={props.currentModelId}
-                    onSelect={(profileId) => {
-                      props.onSelectModel?.(profileId);
-                    }}
-                    onConfigure={() => {
-                      props.dispatch({ type: 'open-settings', pane: 'model' });
-                    }}
-                  />
-                  {/*
-                   * **不在跑就不摆**：这一摆没有编辑器，圆钮既没得停也没得发，
-                   * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——
-                   * 那次运行真的还挂着，只有中断收得了场。
-                   */}
-                  <ComposerToolbarSlot />
-                  {props.busy ? (
-                    <SendButton
-                      busy
-                      activity={props.activity}
-                      onStop={props.onStop}
-                      onSend={() => undefined}
+              <ComposerToolbar
+                ref={toolbarRef}
+                className={styles.toolbar!}
+                leftClassName={styles.toolbarLeft!}
+                rightClassName={styles.toolbarRight!}
+                left={
+                  <>
+                    <ComposerFooter
+                      workspaceId={props.workspaceId}
+                      workspaces={props.workspaces}
+                      sandboxMode={props.sandboxMode}
+                      dispatch={props.dispatch}
+                      onSelectWorkspace={props.onSelectWorkspace}
+                      onCreateWorkspace={props.onCreateWorkspace}
+                      onRevealWorkspace={props.onRevealWorkspace}
                     />
-                  ) : null}
-                </div>
-              </div>
-            </div>
+                  </>
+                }
+                right={
+                  <>
+                    <ComposerModel
+                      bindOpen={address.bindModelMenu}
+                      onChange={props.onModelChange}
+                      configuration={props.thinkingControl}
+                      thinkingValue={props.thinkingValue}
+                      models={props.models}
+                      currentModelId={props.currentModelId}
+                      onSelect={(profileId) => {
+                        props.onSelectModel?.(profileId);
+                      }}
+                      onConfigure={() => {
+                        props.dispatch({ type: 'open-settings', pane: 'model' });
+                      }}
+                    />
+                    {/*
+                     * **不在跑就不摆**：这一摆没有编辑器，圆钮既没得停也没得发，
+                     * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——
+                     * 那次运行真的还挂着，只有中断收得了场。
+                     */}
+                    <ComposerToolbarSlot />
+                    {props.busy ? (
+                      <SendButton
+                        busy
+                        activity={props.activity}
+                        onStop={props.onStop}
+                        onSend={() => undefined}
+                      />
+                    ) : null}
+                  </>
+                }
+              />
+            </ComposerSurface>
           </ComposerBeam>
         </div>
       </form>

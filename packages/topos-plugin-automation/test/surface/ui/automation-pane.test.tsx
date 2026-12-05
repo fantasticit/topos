@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import { emptyAutomationDraft } from '@/surface/model/automation-draft.js';
 import { AUTOMATION_TEMPLATES } from '@/surface/model/automation-templates.js';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -147,8 +148,7 @@ it('创建端口缺席时仍可打开说明对话框，重新检查调用读取�
   const button = container.querySelector<HTMLButtonElement>('[data-automation-new]')!;
   expect(button.disabled).toBe(false);
   fireEvent.click(button);
-  await screen.findByRole('dialog');
-  fireEvent.click(screen.getByRole('button', { name: '重新检查' }));
+  fireEvent.click(await screen.findByRole('button', { name: '返回列表' }));
   expect(refresh).toHaveBeenCalledOnce();
 });
 
@@ -230,6 +230,7 @@ it('已有新建草稿返回模板页后仍保留，选择模板清除脚本执�
         runs: [],
         error: '',
         editing: {
+          taskId: 'editing-fixture',
           draft,
           existing: false,
           saved: false,
@@ -295,4 +296,75 @@ it('删除入口在详情顶部操作行，确认后才调用删除端口，取�
     within(await screen.findByRole('dialog')).getByRole('button', { name: /删\s*除/ }),
   );
   await waitFor(() => expect(remove).toHaveBeenCalledWith('one'));
+});
+
+it('带筛选创建成功后定位真实新记录，取消路径不改变列表状态', async () => {
+  const seed = {
+    ...emptyAutomationDraft('UTC'),
+    name: '新增校验',
+    prompt: '校验文件',
+    workspaceId: 'w',
+    execution: {
+      kind: 'script' as const,
+      script: { runtime: 'sh' as const, path: 'verify.sh', args: [], timeoutMs: 1000 },
+    },
+  };
+  function Fixture() {
+    const [tasks, setTasks] = useState<AutomationPort['tasks']>([task]);
+    const [open, setOpen] = useState(false);
+    const [draft, setDraft] = useState<ReturnType<typeof emptyAutomationDraft>>(seed);
+    const port: AutomationPort = {
+      service: { state: 'running', detail: '' },
+      tasks,
+      runs: [],
+      error: '',
+      onNew: () => setOpen(true),
+      ...(open
+        ? {
+            editing: {
+              taskId: 'created',
+              draft,
+              existing: false,
+              saved: false,
+              onChange: setDraft,
+              onClose: () => setOpen(false),
+              onSubmit: async (fields) => {
+                setTasks((current) => [
+                  ...current,
+                  { ...task, taskId: 'created', name: fields.name, prompt: fields.prompt },
+                ]);
+                return fields;
+              },
+            },
+          }
+        : {}),
+    };
+    return (
+      <AutomationPane
+        automation={port}
+        editor={{
+          models: [],
+          skills: [],
+          summons: [],
+          workspaces: [],
+          onConfigureModel: vi.fn(),
+          onManageSkills: vi.fn(),
+        }}
+      />
+    );
+  }
+  const { container } = render(<Fixture />);
+  fireEvent.click(screen.getByRole('button', { name: '搜索自动化' }));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: task.name } });
+  fireEvent.click(container.querySelector('[data-automation-new]')!);
+  fireEvent.click(screen.getByRole('button', { name: /取\s*消/ }));
+  expect(screen.getByRole('searchbox')).toHaveProperty('value', task.name);
+  fireEvent.click(container.querySelector('[data-automation-new]')!);
+  fireEvent.click(screen.getByRole('button', { name: '创建自动化' }));
+  await waitFor(() =>
+    expect(container.querySelector('[data-automation-task="created"]')).not.toBeNull(),
+  );
+  const created = container.querySelector('[data-automation-task="created"]');
+  expect(created?.getAttribute('aria-pressed')).toBe('true');
+  await waitFor(() => expect(document.activeElement).toBe(created));
 });

@@ -363,22 +363,6 @@
   gap: 8px;
   font-size: var(--fs-sm);
 }
-.editorDialog :global([role='textbox'][contenteditable]) {
-  background: var(--surface-overlay);
-}
-.editorDialog :global(.ant-input),
-.editorDialog :global([role='textbox'][contenteditable]) {
-  border-radius: var(--radius-control);
-}
-:root .editorDialog :global(.ant-picker-focused),
-:root .editorDialog :global(.ant-input):focus,
-:root .editorDialog :global(.ant-input):focus-visible,
-:root .editorDialog :global([role='textbox'][contenteditable]):focus-visible {
-  outline: 1px solid var(--focus-ring);
-  outline-offset: 1px;
-  box-shadow: none;
-}
-
 /* 正文滚动由公共对话框负责，末行不使用遮罩隐藏。 */
 .editorMain > [data-density='compact'] {
   padding-inline: 0;
@@ -390,9 +374,6 @@
 .editorMain > div > label {
   margin: 0;
   font-weight: 400;
-}
-.editorDialog :global(.ant-modal-body) {
-  padding-top: 24px;
 }
 
 .editorMain > [data-settings-section] {
@@ -438,9 +419,11 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.editorDialog :global([data-settings-section]) {
-  padding-block-start: 0;
+
+.editorPageHost {
+  height: 100%;
+  min-height: 0;
 }
-.editorDialog :global([role='textbox'][contenteditable]) {
-  min-height: 80px;
+.unavailable {
+  padding: 24px var(--space-page-inline, 32px);
 }

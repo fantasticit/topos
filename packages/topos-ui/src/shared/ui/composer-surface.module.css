@@ -1,0 +1,88 @@
+.surface {
+  --composer-radius: 24px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.surface {
+  position: relative;
+  z-index: 0;
+  padding: 14px var(--conversation-body-inset, 12px) 6px;
+  /* 边界由这一圈画，折射带里不再含描边——否则与外投影之间夹出第二条边。 */
+  border: 1px solid var(--surface-border, hsl(var(--border)));
+  border-radius: var(--composer-radius);
+  background: transparent;
+  box-shadow: var(--composer-shadow);
+  transition:
+    box-shadow var(--motion),
+    background var(--motion);
+}
+
+/* 输入表面与菜单分层绘制，不采样或模糊正文。 */
+.surface::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--composer-background, var(--surface-card));
+  pointer-events: none;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :global(html[data-bg-image='on']) .surface::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* 输入区沿用主题的中性聚焦表达，不把整块玻璃染成强调色。 */
+.surface:focus-within {
+  border-color: var(--composer-border-focus);
+  box-shadow: var(--composer-shadow-focus);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding-bottom: 8px;
+}
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.left {
+  flex: 1 1 auto;
+}
+.right {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+@media (max-width: 700px) {
+  .toolbar {
+    flex-wrap: wrap;
+  }
+  .right {
+    margin-left: auto;
+  }
+}
+
+.surface::before {
+  -webkit-backdrop-filter: var(--composer-filter, none);
+  backdrop-filter: var(--composer-filter, none);
+}
+:global(html[data-reduced-transparency]) .surface::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .surface::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

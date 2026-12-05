@@ -34,9 +34,10 @@ export function AutomationSettings(props: {
   issueOf: IssueOf;
   patch: Patch;
   timing?: 'only' | 'omit';
+  permission?: 'omit';
 }) {
   const { value, issueOf, patch } = props;
-  const timing = <AutomationTimingFields {...props} />;
+  const timing = <AutomationTimingFields {...props} compact={props.timing === 'only'} />;
   if (props.timing === 'only') {
     return timing;
   }
@@ -44,20 +45,12 @@ export function AutomationSettings(props: {
     <div className={cx(styles.rail)}>
       {props.timing === 'omit' ? null : timing}
 
-      <RailBlock title={AUTOMATION_APPROVED_MODE_FIELD}>
-        <ApprovedModeField value={value} issue={issueOf('approvedMode')} patch={patch} />
-        <SwitchRow
-          label={NETWORK_READ_LABEL}
-          hint="允许读取公开网页，不登录或提交表单。"
-          help={NETWORK_READ_HINTS.join('\n\n')}
-          field="networkRead"
-          hook="data-automation-network-read-switch"
-          checked={value.networkRead}
-          onChange={(networkRead) => {
-            patch({ networkRead });
-          }}
-        />
-      </RailBlock>
+      {props.permission === 'omit' ? null : (
+        <RailBlock title={AUTOMATION_APPROVED_MODE_FIELD}>
+          <ApprovedModeField value={value} issue={issueOf('approvedMode')} patch={patch} />
+          <AutomationNetworkRead value={value} patch={patch} />
+        </RailBlock>
+      )}
 
       <RailBlock title="运行">
         <SwitchRow
@@ -96,22 +89,42 @@ export function AutomationSettings(props: {
   );
 }
 
+export function AutomationNetworkRead({ value, patch }: { value: AutomationDraft; patch: Patch }) {
+  return (
+    <SwitchRow
+      label={NETWORK_READ_LABEL}
+      hint="允许读取公开网页，不登录或提交表单。"
+      help={NETWORK_READ_HINTS.join('\n\n')}
+      field="networkRead"
+      hook="data-automation-network-read-switch"
+      checked={value.networkRead}
+      onChange={(networkRead) => patch({ networkRead })}
+    />
+  );
+}
+
 function AutomationTimingFields(props: {
+  compact: boolean;
   value: AutomationDraft;
   timeZones?: readonly string[] | undefined;
   issueOf: IssueOf;
   patch: Patch;
 }) {
+  const zone = (
+    <TimeZoneField
+      value={props.value}
+      zones={props.timeZones}
+      issue={props.issueOf('timeZone')}
+      patch={props.patch}
+    />
+  );
+  const schedule = (
+    <AutomationSchedule value={props.value} issueOf={props.issueOf} onPatch={props.patch} />
+  );
   return (
-    <RailBlock title="执行时间">
-      <TimeZoneField
-        value={props.value}
-        zones={props.timeZones}
-        issue={props.issueOf('timeZone')}
-        patch={props.patch}
-      />
-      <AutomationSchedule value={props.value} issueOf={props.issueOf} onPatch={props.patch} />
-
+    <RailBlock title={props.compact ? '执行计划' : '执行时间'}>
+      {props.compact ? schedule : zone}
+      {props.compact ? zone : schedule}
       <EffectiveRangeField value={props.value} issueOf={props.issueOf} patch={props.patch} />
     </RailBlock>
   );
