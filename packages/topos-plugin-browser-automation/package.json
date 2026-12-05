@@ -63,7 +63,7 @@
     ]
   },
   "toposPlugin": {
-    "protocol": "1.10",
+    "protocol": "1.16",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -94,6 +94,7 @@
       "tools": [
         {
           "id": "browser_automation",
+          "sessionAccess": true,
           "title": "操作浏览器",
           "icon": {
             "kind": "symbol",

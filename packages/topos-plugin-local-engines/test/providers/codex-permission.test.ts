@@ -18,6 +18,7 @@ import {
   codexServerRequests,
 } from '@/providers/codex-permission.js';
 import { APPROVED_PERMISSION_TITLES } from '@/providers/permission-titles.js';
+import { TOOL_BRIDGE_SERVER } from '@/providers/tool-bridge.js';
 import { fakeAppServer, type FakeAppServer } from '@test/fixtures/engine/fake-codex-app-server.js';
 import {
   fakePermissionPort,
@@ -155,6 +156,19 @@ describe('答复：只回单次范围', () => {
   ])('%s：直接按协议拒绝，不调用申请端口', async (_name, method, params, expected) => {
     const port = fakePermissionPort();
     expect(await handler(request(method, params, { permission: port }))).toEqual(expected);
+    expect(port.asks).toEqual([]);
+  });
+
+  it('本插件自己的工具服务来的征询也回拒绝：免征询配置没生效时，工具不会绕过平台闸门执行', async () => {
+    const port = fakePermissionPort();
+    const answer = await handler(
+      request(
+        'mcpServer/elicitation/request',
+        { serverName: TOOL_BRIDGE_SERVER, _meta: { codex_approval_kind: 'mcp_tool_call' } },
+        { permission: port },
+      ),
+    );
+    expect(answer).toEqual({ result: { action: 'decline' } });
     expect(port.asks).toEqual([]);
   });
 

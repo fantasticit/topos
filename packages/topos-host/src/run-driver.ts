@@ -17,13 +17,7 @@ import {
   type SandboxMode,
   type UsageField,
 } from '@topos/core';
-import {
-  activatePluginRunContributions,
-  createPluginExtensionSlotAccess,
-  createPluginPeerAccess,
-  type ActivePluginRunContributions,
-  type PluginContributionGenerationSnapshot,
-} from '@topos/plugin-runtime';
+import { type ActivePluginRunContributions } from '@topos/plugin-runtime';
 import { type WritableRootsByMode } from '@topos/core/deploy';
 
 import { createDesktopBoundary } from './boundary.js';
@@ -41,12 +35,10 @@ import {
   DEFAULT_TURN_BUDGET,
   runWiringOf,
 } from './run-wiring.js';
-import { openHostPluginRunScope } from './plugin-data-scopes.js';
-import { invokePeerControl } from './plugin-call-rpc.js';
+import { activateScopedPluginRun, toolEnvironmentOf } from './run-assembly.js';
 import { chatModelDefaultsOf } from './model-defaults.js';
 
 import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
-import { HOST_REQUIRED_ENFORCEMENT } from './types.js';
 import { assertInputImageRoute, hasInputImages } from './input-images.js';
 import { userTurnFrame } from './session-frames.js';
 
@@ -292,7 +284,8 @@ function emitRemedy(
 export function runtimeAccessOf(
   host: ToposHost,
   workspaceRoot: string,
-  submit: Omit<RunSubmit, 'budgetLease'>,
+  // 只读沙箱档与预先批准两格；其余字段照旧可以一并传进来。
+  submit: Pick<RunSubmit, 'sandboxMode' | 'preapproval'> & Partial<Omit<RunSubmit, 'budgetLease'>>,
   writableRootsByMode: WritableRootsByMode,
 ): Pick<
   AgentConfig,
@@ -470,65 +463,6 @@ function emitRunNotices(
   }
 }
 
-async function activateScopedPluginRun(
-  host: ToposHost,
-  workspaceId: string,
-  sessionId: string,
-  runId: string,
-  context: Parameters<typeof activatePluginRunContributions>[1],
-  enabledPluginIds: ReadonlySet<string>,
-  pluginGeneration: PluginContributionGenerationSnapshot,
-): Promise<ActivePluginRunContributions> {
-  const dataRun = await openHostPluginRunScope(
-    host,
-    workspaceId,
-    sessionId,
-    runId,
-    context.run,
-    enabledPluginIds,
-    pluginGeneration.registry,
-  );
-  let attached: ActivePluginRunContributions | undefined;
-  try {
-    attached = await activatePluginRunContributions(
-      pluginGeneration.registry,
-      {
-        ...context,
-        extensionSlots:
-          dataRun?.extensionSlots ?? createPluginExtensionSlotAccess(pluginGeneration.registry),
-      },
-      enabledPluginIds,
-      // 与控制面、后台服务同一种签发：按运行贡献所属插件这一代，授权与在途账本都在平台一侧。
-      (plugin) =>
-        pluginGeneration.registry === undefined
-          ? undefined
-          : createPluginPeerAccess({
-              registry: pluginGeneration.registry,
-              caller: plugin,
-              invoke: (target, method, params, signal, caller) =>
-                invokePeerControl(host, target, method, params, signal, caller),
-            }),
-    );
-    pluginGeneration.assertCurrent();
-    const completed = attached;
-    return {
-      config: completed.config,
-      ready: (agent, config) => completed.ready(agent, config),
-      async close() {
-        await settleCleanup([() => attached?.close(), () => dataRun?.close()], {
-          message: 'Host 插件运行层未能完整释放。',
-        });
-      },
-    };
-  } catch (error) {
-    await settleCleanup([() => attached?.close(), () => dataRun?.close()], {
-      primary: error,
-      message: 'Host 插件运行附件装配失败，且数据作用域未能完整释放。',
-    });
-    throw error;
-  }
-}
-
 /**
  * 装起这一轮并把它交给 agent。**预算那一格由调用方（{@link defaultDriver}）管**：
  * 这里从头到尾可能在任何一个 `await` 上抛（工作区没了、装配失败、沙箱起不来），
@@ -636,19 +570,8 @@ const startRun: RunDriver = async (host, submit) => {
       ...chatModelDefaultsOf(parts.profile),
       ...thinking,
       transport,
-      deploymentMode: submit.sandboxMode as SandboxMode,
-      shell: exec.shell,
-      shellDialect: exec.shellDialect,
-      bashTool: exec.bashTool,
-      env: exec.env,
-      /*
-       * **长驻进程按会话取，不按运行造**（与上面 `members` 同一条理由，也是同一个 bug 的
-       * 两种形态）。这一行就是「起个开发服务器」能活过本轮的全部落地：这里写成
-       * `createBackgroundProcesses()` 的话，每轮一份新的空表，模型下一轮既读不到输出
-       * 也杀不掉它，而进程还在机器上跑着。
-       */
-      background: host.background.of(submit.sessionId),
-      requiredEnforcement: HOST_REQUIRED_ENFORCEMENT,
+      // 沙箱档、壳、环境表、按会话取的长驻进程表与强制级别：与会话工具访问共用一份。
+      ...toolEnvironmentOf(host, submit.sessionId, submit.sandboxMode as SandboxMode, exec),
       // 批准的模式与预先批准都从这里来，**且只从这里来**（见 `runtimeAccessOf`）。
       ...runtimeAccess,
       approvalPolicy: runApprovalPolicy(host, workspace, sessionCtx, submit),

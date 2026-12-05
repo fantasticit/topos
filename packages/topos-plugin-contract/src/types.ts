@@ -239,6 +239,11 @@ export interface PluginExpertDeclaration {
 
 export interface PluginToolDeclaration {
   readonly id: string;
+  /**
+   * 对会话工具访问开放（协议 1.16 起）：这件工具可供认领了会话的插件代会话执行方列出并调用
+   * （见 `sessionToolAccess`）。默认不开放；取值只有 `true` 或缺省。
+   */
+  readonly sessionAccess?: true | undefined;
   readonly title?: string | undefined;
   readonly icon?: { readonly kind: 'symbol'; readonly name: string } | undefined;
   readonly presentation?:
@@ -435,6 +440,12 @@ export interface PluginContributionDeclarations {
    * 平台限时限量收齐，只交给被点名的执行方。
    */
   readonly sessionContexts?: readonly unknown[] | undefined;
+  /**
+   * 会话工具访问（协议 1.16 起）：本插件认领一条会话后，要代这条会话的执行方列出并调用
+   * 会话里其他已启用插件贡献的工具。调用经平台中转，走平台自己的分发与审批；没有这条声明，
+   * 平台不签发该端口。取值只有 `true` 或缺省。
+   */
+  readonly sessionToolAccess?: true | undefined;
   /**
    * 整会话执行引擎（协议 1.13 起）：本插件能接手整条会话的执行方，模型行由 `models` control 列出。
    * 平台只校验结构与清单内引用，不认识任何具体引擎。

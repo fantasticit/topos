@@ -42,11 +42,11 @@ function scope(): PluginDataScopeHandle {
 const context = { userScope: scope(), workspaceId: 'workspace-a' } as PluginControlContext;
 
 describe('清单声明', () => {
-  it('协议 1.18；两个引擎都声明额度 control，且已登记在 controls 里', async () => {
+  // 清单此刻的协议版本只在 `test/package-manifest.test.ts` 钉一处；平台解析通过即不低于 1.14。
+  it('两个引擎都声明额度 control，且已登记在 controls 里', async () => {
     const text = await readFile(path.resolve(process.cwd(), 'package.json'), 'utf8');
     const parsed = parseToposPluginManifest(text);
 
-    expect(JSON.parse(text).toposPlugin.protocol).toBe('1.18');
     const quotas = parsed.declares.sessionEngines?.map((engine) => [engine.id, engine.quota]);
     expect(quotas).toEqual([
       ['codex', 'local-engines.engines.codex.quota'],
@@ -95,6 +95,8 @@ describe('额度 control', () => {
 
 describe('用户运行时', () => {
   it('门面读两个引擎的额度：各经组合根注入的启动口在主目录起一次探测，答复剩余；其他引擎没有额度', async () => {
+    // 录制里的重置时刻是固定的；钟停在它之前，这份录制才算「窗口还没重置」。只换 Date，不动定时器。
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-02T00:00:00Z') });
     const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-quota-'));
     const processContext = createProcessContext({ home, homedir: home });
     const claude = fakeClaudeCli({
@@ -124,10 +126,6 @@ describe('用户运行时', () => {
     };
     const open = (workspaceId: string) =>
       openWorkspaceContext(processContext, { userId: 'local', workspaceId, createIfMissing: true });
-    // 录制里的重置时刻是录制后一两天；运行时在构造时取走时钟，所以先把墙钟钉在录制时刻，
-    // 否则过了那天额度会被判为已过期。
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(1796132881724);
     const runtime = createExternalOwnedRuntime({
       context: processContext,
       userId: 'local',
@@ -159,10 +157,10 @@ describe('用户运行时', () => {
       expect(codex.processes[0]!.stops).toBe(1);
       await expect(facade.readEngineQuota('unknown')).resolves.toEqual([]);
     } finally {
-      vi.useRealTimers();
       await runtime.close();
       processContext.dispose();
       await rm(home, { recursive: true, force: true });
+      vi.useRealTimers();
     }
   });
 });

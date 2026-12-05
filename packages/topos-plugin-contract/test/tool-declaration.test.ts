@@ -49,3 +49,28 @@ describe('工具展示 descriptor 的摘要规格', () => {
     expect(() => parseToolDeclarations([withSummary(summary)])).toThrowError(PluginManifestError);
   });
 });
+
+describe('工具对会话工具访问的开放标记', () => {
+  it('声明了的工具带上标记，没声明的没有这一格；有无展示信息都一样', () => {
+    const [bare, described, closed] = parseToolDeclarations([
+      { id: 'fixture_bare', sessionAccess: true },
+      {
+        ...BASE,
+        sessionAccess: true,
+        presentation: { kind: 'descriptor', version: 1, tone: 'blue' },
+      },
+      { id: 'fixture_closed' },
+    ]);
+
+    expect(bare).toEqual({ id: 'fixture_bare', sessionAccess: true });
+    expect(described?.sessionAccess).toBe(true);
+    expect(described?.title).toBe(BASE.title);
+    expect(closed).not.toHaveProperty('sessionAccess');
+  });
+
+  it.each([[false], ['yes'], [1], [null], [[]]])('取值 %j 整份清单拒收', (value) => {
+    expect(() =>
+      parseToolDeclarations([{ id: 'fixture_bare', sessionAccess: value }]),
+    ).toThrowError(PluginManifestError);
+  });
+});

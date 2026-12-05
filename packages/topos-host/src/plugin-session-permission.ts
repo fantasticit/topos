@@ -92,7 +92,8 @@ function validatedViolation(request: PluginPermissionRequest): BoundaryViolation
     : violation;
 }
 
-function generationActive(host: ToposHost, plugin: PluginIdentity): boolean {
+/** 插件这一代此刻是否仍在运行；权限申请与会话工具访问的放行后复核共用。 */
+export function generationActive(host: ToposHost, plugin: PluginIdentity): boolean {
   const registry = host.pluginContributions;
   return registry === undefined || registry.generationState(plugin) === 'active';
 }

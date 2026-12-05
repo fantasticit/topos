@@ -26,6 +26,8 @@ interface SyntheticPluginOptions {
   readonly protocol?: string;
   readonly tools?: readonly { readonly id: string }[];
   readonly deferred?: readonly Readonly<Record<string, unknown>>[];
+  /** 其余声明键原样并进 `declares`（上面没有单列的那些）。 */
+  readonly declares?: Readonly<Record<string, unknown>>;
 }
 
 /** 构造不携带任何官方插件语义的平台测试清单。 */
@@ -72,6 +74,7 @@ export function syntheticPluginManifest(options: SyntheticPluginOptions): ToposP
           providedSlots: [],
           consumedSlots: [],
           lifecycles: options.lifecycles ?? [],
+          ...options.declares,
         },
       },
     }),

@@ -16,6 +16,14 @@ interface Activity {
   done: boolean;
 }
 
+/**
+ * 一次工具调用在界面上那一行的标识：轮次（指令标识）加本机程序的原生调用标识。工具帧与经平台
+ * 调用工具时交出的关联键（`node/session-input/engine-tools.ts`）都只从这里拼，审批卡才对得上行。
+ */
+export function toolRowId(turn: string, nativeCallId: string): string {
+  return `${turn}:${nativeCallId}`;
+}
+
 /** 命令没跑通、外部 Agent 继续往下走时补在输出末尾的说明（既有文字，未改）。 */
 const COMMAND_FAILED_NOTE = '\n命令未通过，外部 Agent 继续执行后续步骤。\n';
 
@@ -34,6 +42,8 @@ export function createToolState(
     kind: ToolKind,
     input: unknown,
     files: readonly string[],
+    /** 开始事件自带的展示信息（工具自己的声明）；有就用它，不再按名字推断。 */
+    declared?: ToolUiPresentation,
   ): AgentEvent[] {
     if (tools.has(id)) {
       return [];
@@ -41,15 +51,15 @@ export function createToolState(
     tools.set(id, { name, kind, files, output: '', done: false });
     const started: AgentEvent = {
       type: 'tool.started',
-      callId: `${turn}:${id}`,
+      callId: toolRowId(turn, id),
       name,
       kind,
       input,
     };
-    const uiPresentation = presentationOf(name);
+    const uiPresentation = declared ?? presentationOf(name);
     return uiPresentation === undefined
       ? [started]
-      : [started, toolPresentationReceiptEvent({ callId: `${turn}:${id}`, uiPresentation })];
+      : [started, toolPresentationReceiptEvent({ callId: toolRowId(turn, id), uiPresentation })];
   }
   function progress(id: string, text: string): AgentEvent[] {
     const tool = tools.get(id);
@@ -57,7 +67,7 @@ export function createToolState(
       return [];
     }
     tool.output += text;
-    return [{ type: 'tool.progress', callId: `${turn}:${id}`, text }];
+    return [{ type: 'tool.progress', callId: toolRowId(turn, id), text }];
   }
   /** 完成时拿到整段输出：只追加还没显示过的那一截，不再整段重复（design §5）。 */
   function complete(id: string, final: string): AgentEvent[] {
@@ -73,7 +83,7 @@ export function createToolState(
     return [
       {
         type: 'tool.finished',
-        callId: `${turn}:${id}`,
+        callId: toolRowId(turn, id),
         name: tool.name,
         kind: tool.kind,
         status,
@@ -98,7 +108,14 @@ export function applyToolEvent(
 ): { events: AgentEvent[]; files: string[] } {
   if (event.phase === 'start') {
     return {
-      events: state.start(event.callId, event.name, event.toolKind, event.input, event.files),
+      events: state.start(
+        event.callId,
+        event.name,
+        event.toolKind,
+        event.input,
+        event.files,
+        event.presentation,
+      ),
       files: [],
     };
   }

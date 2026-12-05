@@ -277,6 +277,40 @@ describe('统一插件清单', () => {
     expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
   });
 
+  it('会话工具访问只认 true，需要协议 1.16；低于它或写成别的值即整份拒收', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { protocol: string; declares: Record<string, unknown> };
+    };
+    source.toposPlugin.declares.sessionToolAccess = true;
+    source.toposPlugin.protocol = '1.15';
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+    source.toposPlugin.protocol = '1.16';
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.sessionToolAccess).toBe(true);
+    expect(parseToposPluginManifest(manifest()).declares.sessionToolAccess).toBeUndefined();
+    for (const value of [false, 'yes', 1, []]) {
+      source.toposPlugin.declares.sessionToolAccess = value;
+      expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+    }
+  });
+
+  it('工具的会话访问标记与会话工具访问同一条协议下限：1.15 拒收，1.16 通过，不带标记不受限', () => {
+    const source = JSON.parse(manifest()) as {
+      toposPlugin: { protocol: string; declares: Record<string, unknown> };
+    };
+    source.toposPlugin.declares.tools = [{ id: 'fixture_open', sessionAccess: true }];
+    source.toposPlugin.protocol = '1.15';
+    expect(() => parseToposPluginManifest(JSON.stringify(source))).toThrow(PluginManifestError);
+    source.toposPlugin.protocol = '1.16';
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.tools).toEqual([
+      { id: 'fixture_open', sessionAccess: true },
+    ]);
+    source.toposPlugin.declares.tools = [{ id: 'fixture_open' }];
+    source.toposPlugin.protocol = '1.0';
+    expect(parseToposPluginManifest(JSON.stringify(source)).declares.tools).toEqual([
+      { id: 'fixture_open' },
+    ]);
+  });
+
   it('召唤目录只声明稳定标识；不是数组即整份拒收', () => {
     const source = JSON.parse(manifest()) as {
       toposPlugin: { declares: Record<string, unknown> };

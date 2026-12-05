@@ -62,6 +62,7 @@ export * from './extension-slot-access.js';
 export * from './data-scope.js';
 export * from './session-presenter.js';
 export * from './session-input.js';
+export * from './session-tools.js';
 export * from './session-context.js';
 export * from './summon-provider.js';
 export * from './run-contribution.js';

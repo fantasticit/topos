@@ -38,6 +38,7 @@ const SESSION_CONTROL_METHODS = [
   'setPhase',
   'ask',
   'askPermission',
+  'tools',
   'onStop',
   'publishQueue',
   'settled',

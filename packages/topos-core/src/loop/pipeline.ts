@@ -130,7 +130,8 @@ export function planLanes(
   return [...lanes.values()];
 }
 
-const CANCELLED: ToolResult = {
+/** 已中止的调用回给模型的结果；不经分发就得出取消结局的调用方取同一份，不另写一句。 */
+export const CANCELLED: ToolResult = {
   ok: false,
   code: 'invalid-input',
   output: '运行已被中止，该工具调用未执行。',

@@ -19,6 +19,7 @@ import type {
 import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
 
 import type { PluginSessionContextFragment } from './session-context.js';
+import type { PluginSessionToolAccess, PluginSessionToolAccessOptions } from './session-tools.js';
 
 /** 平台会话表里的相位；插件只读它来判断这一句是否该先排队。 */
 export type PluginSessionPhase = 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
@@ -272,6 +273,15 @@ export interface PluginSessionControl {
     request: PluginPermissionRequest,
     options?: PluginPermissionOptions,
   ): Promise<PluginPermissionAnswer>;
+  /**
+   * 取本插件认领的这条会话的工具访问（协议 1.16 起，见 {@link PluginSessionToolAccess}）。
+   * 不在认领中即抛 PLUGIN_SESSION_NOT_OWNED；清单没有声明 `declares.sessionToolAccess` 即抛
+   * PLUGIN_SESSION_TOOL_ACCESS_UNDECLARED。认领收回后，已取得的端口上的调用一律以取消结算。
+   */
+  tools(
+    session: PluginSessionRef,
+    options: PluginSessionToolAccessOptions,
+  ): PluginSessionToolAccess;
   /** 用户停止这条会话时回调；触发前平台已撤掉本会话停着的提问。返回取消订阅。 */
   onStop(session: PluginSessionRef, listener: (reason: string) => void): () => void;
   /**

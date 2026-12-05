@@ -12,7 +12,7 @@ import type { ExternalAccess, ProviderPermissionPort } from '../../ports.js';
 import type { ExternalTask } from '../../task-types.js';
 import type { ExternalSessionInputContext } from './context.js';
 
-function sandboxModeOf(
+export function sandboxModeOf(
   access: ExternalAccess | undefined,
 ): 'read-only' | 'workspace-write' | 'danger-full-access' {
   if (access === undefined || access.level === 'full') {

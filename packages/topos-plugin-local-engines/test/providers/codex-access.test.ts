@@ -30,7 +30,7 @@ it.each([true, undefined])('工作树内执行时按任务授权配置网络：%
   expect(result.status).toBe('completed');
   const params = requests.find((request) => request.method === 'thread/start')?.params;
   expect(params?.sandbox).toBe('workspace-write');
-  expect(params?.config).toEqual(
-    allowNetwork ? { sandbox_workspace_write: { network_access: true } } : undefined,
+  expect((params?.config as Record<string, unknown>).sandbox_workspace_write).toEqual(
+    allowNetwork ? { network_access: true } : undefined,
   );
 });
