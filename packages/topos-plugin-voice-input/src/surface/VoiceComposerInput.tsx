@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input, Popover, Tooltip, Upload } from 'antd';
+import { Button, Input, Popover, Tooltip } from 'antd';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import { ArrowUp, LoaderCircle, Mic, Square, X } from '@topos/ui/icons.js';
 import { useVoiceComposer } from './use-voice-composer.js';
@@ -25,23 +25,6 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
     }
     previous.current = voice.active;
   }, [voice.active, voice.state.phase]);
-  const chooseFile = (
-    <Upload
-      accept="audio/wav,audio/mpeg,audio/mp4,audio/webm,audio/ogg"
-      showUploadList={false}
-      disabled={voice.ready !== true}
-      beforeUpload={(file) => {
-        setConsent(true);
-        setNotice(false);
-        void voice.start(file);
-        return false;
-      }}
-    >
-      <Button size="small" disabled={voice.ready !== true}>
-        {consent ? '选择音频文件' : '允许并选择音频文件'}
-      </Button>
-    </Upload>
-  );
   if (!voice.active) {
     return (
       <Popover
@@ -57,9 +40,12 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
             <p>
               {voice.ready === false
                 ? '请在设置中的语音输入配置转写模型。'
-                : '音频将发送至当前配置的转写服务。'}
+                : '音频将发送至当前配置的转写服务。开始录音后，请直接讲话。'}
             </p>
             {voice.error ? <p role="alert">{voice.error}</p> : null}
+            {!voice.canRecord ? (
+              <p role="status">当前环境无法使用麦克风，请检查系统权限与录音设备。</p>
+            ) : null}
             <Button
               size="small"
               disabled={voice.ready !== true || !voice.canRecord}
@@ -71,7 +57,6 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
             >
               {consent ? '开始录音' : '允许并开始录音'}
             </Button>
-            {chooseFile}
           </div>
         }
       >
@@ -186,7 +171,6 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
             </Button>
           ) : null}
           <Button onClick={voice.cancel}>返回原草稿</Button>
-          {chooseFile}
         </div>
       ) : null}
     </section>

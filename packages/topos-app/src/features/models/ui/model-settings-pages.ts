@@ -16,7 +16,7 @@ export const MODEL_SETTINGS_PAGES = defineSettingsPages([
   {
     id: 'model-groups',
     title: '模型组',
-    description: '组合候选模型，管理选择方式与最近采用。',
+    description: '组合多个候选模型，在任务输入框中按组选择。',
     group: 'model',
     order: 20,
     keywords: ['轮转', '权重'],
