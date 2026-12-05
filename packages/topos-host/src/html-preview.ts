@@ -82,7 +82,7 @@ export function grantHtmlPreview(host: object, html: string): string {
 
 const PREVIEW_STYLE =
   '<style data-topos-preview="true">' +
-  'html,body{min-height:100%;overflow:visible;}' +
+  'html,body{overflow:visible;}' +
   'canvas{display:block;max-width:100%;}' +
   'html,body,*{scrollbar-width:none!important;scrollbar-gutter:auto!important;}' +
   ':is(#topos-preview-scrollbar-guard,*)::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;}' +
@@ -91,23 +91,28 @@ const PREVIEW_STYLE =
 const PREVIEW_RUNTIME = `<script data-topos-preview="true">
 (() => {
   const measured = (node) => typeof node?.offsetLeft === 'number';
-  const leftOf = (element) => {
+  const positionOf = (element) => {
     let left = 0;
+    let top = 0;
     let current = element;
     while (measured(current)) {
       left += current.offsetLeft;
+      top += current.offsetTop;
       current = current.offsetParent;
     }
-    return left;
+    return { left, top };
   };
-  const widthOf = () => {
+  const sizeOf = () => {
     let width = Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0);
+    let height = Math.max(document.documentElement.clientHeight, document.body?.scrollHeight ?? 0);
     for (const element of document.body?.querySelectorAll('*') ?? []) {
       if (measured(element)) {
-        width = Math.max(width, leftOf(element) + element.offsetWidth, element.scrollWidth);
+        const position = positionOf(element);
+        width = Math.max(width, position.left + element.offsetWidth, element.scrollWidth);
+        height = Math.max(height, position.top + element.offsetHeight, element.scrollHeight);
       }
     }
-    return Math.ceil(width);
+    return { width: Math.ceil(width), height: Math.ceil(height) };
   };
   let pending = 0;
   const report = () => {
@@ -117,12 +122,14 @@ const PREVIEW_RUNTIME = `<script data-topos-preview="true">
         element.style.setProperty('scrollbar-width', 'none', 'important');
         element.style.setProperty('scrollbar-gutter', 'auto', 'important');
       }
-      parent.postMessage({ type: 'topos.html-preview.layout.v1', width: widthOf() }, '*');
+      parent.postMessage({ type: 'topos.html-preview.layout.v1', ...sizeOf() }, '*');
     });
   };
   const ready = () => {
     report();
-    new ResizeObserver(report).observe(document.documentElement);
+    const observer = new ResizeObserver(report);
+    observer.observe(document.documentElement);
+    if (document.body) observer.observe(document.body);
     if (document.body) {
       new MutationObserver(report).observe(document.body, { childList: true, subtree: true });
     }
@@ -130,7 +137,7 @@ const PREVIEW_RUNTIME = `<script data-topos-preview="true">
   document.readyState === 'loading'
     ? document.addEventListener('DOMContentLoaded', ready, { once: true })
     : ready();
-  addEventListener('load', report, { once: true });
+  addEventListener('load', report, true);
   addEventListener('resize', report);
 })();
 </script>`;
