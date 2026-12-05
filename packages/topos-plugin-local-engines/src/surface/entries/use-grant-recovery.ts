@@ -1,23 +1,38 @@
 /**
- * 授权行的恢复动作（P0-A）：读收件人已落盘的检查结论给出恢复提示，并把动作接到既有流程上。
+ * 输入框恢复行的那份恢复（B-S5）：按收件引擎已落盘的结论与登录进度，从判据表（`engine-view.ts`）
+ * 取恢复行那一列的说明与动作，并把动作接到与设置页共用的引擎动作上。
  *
- * - 重新检测、重新授权本机程序、授权运行：都先走检查请求的授权（`process-grants.authorize`，列模型与
- *   检查用的正是它），再调本插件的 `local-engines.check`；授权预览按命令名找不到程序
- *   （`PROCESS_EXECUTABLE_NOT_FOUND`）即判未安装，不再去检查。
- * - 选择其他模型：只请平台打开输入框自带的模型菜单，由用户自己挑。
- *
- * 只作用于本插件自己的档案与控件；不安装、不升级、不替用户登录。
+ * - 重新检测：按现有授权再查一次，不弹授权（与设置页同名同义）。
+ * - 使用本机账号、重新授权本机程序：一次申请检查与登录两份请求，确认后再查。
+ * - 登录：行内代跑登录，等待、取消、超时与失败同设置页（B-S3）。
+ * - 选择其他模型：只请平台打开输入框自带的模型菜单。打开本机编程助手设置：由调用方深链。
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
 import { createLocalEnginesPort } from '../data/port.js';
-import { recoveryOf, type Recovery, type RecoveryAction } from '../model/recovery.js';
+import {
+  ENGINE_VIEWS,
+  engineDisplayOf,
+  reasonOf,
+  type EngineAction,
+  type EngineDisplay,
+} from '../model/engine-view.js';
+import { recheckEngine } from '../model/engine-operations.js';
 import type { Availability, ExternalProfile } from '../model/types.js';
+import { engineActionWork } from '../shared/engine-action.js';
+import { useEngineLogin } from '../shared/use-engine-login.js';
 
-export interface GrantRecovery extends Recovery {
-  readonly busy: RecoveryAction | undefined;
-  readonly onAction: (action: RecoveryAction) => void;
+export { previewFailure } from '../model/engine-operations.js';
+
+/** `reason`、`busy` 是必传键、值可为空：没有原因行、没有进行中的动作时显式给 undefined。 */
+export interface GrantRecovery {
+  readonly display: EngineDisplay;
+  readonly message: string;
+  readonly reason: { readonly source: string; readonly text: string } | undefined;
+  readonly actions: readonly EngineAction[];
+  readonly busy: EngineAction | undefined;
+  readonly onAction: (action: EngineAction) => void;
 }
 
 /** 本地结论比已落盘的新才作数；落盘的那份更新了（别处又查过）就让位。 */
@@ -26,14 +41,6 @@ function newer(local: Availability | undefined, stored: Availability | undefined
     return stored;
   }
   return (stored?.checkedAt ?? -1) > (local.checkedAt ?? -1) ? stored : local;
-}
-
-/** 授权预览失败时能说出的结论：找不到程序是未安装，其余只能说检查失败。 */
-export function previewFailure(error: unknown): Availability {
-  const code = (error as { code?: unknown } | null)?.code;
-  return code === 'PROCESS_EXECUTABLE_NOT_FOUND'
-    ? { state: 'not-installed', cause: 'program-missing', checkedAt: Date.now() }
-    : { state: 'check-failed', cause: 'unknown', checkedAt: Date.now() };
 }
 
 export function useGrantRecovery(
@@ -49,44 +56,52 @@ export function useGrantRecovery(
 ): GrantRecovery | undefined {
   const port = useMemo(() => createLocalEnginesPort(client), [client]);
   const [local, setLocal] = useState<Availability>();
-  const [busy, setBusy] = useState<RecoveryAction>();
-  const profileId = state.profile?.id;
+  const [busy, setBusy] = useState<EngineAction>();
+  const { profile, retry } = state;
+  const profileId = profile?.id;
   useEffect(() => {
     setLocal(undefined);
   }, [profileId]);
-  const { profile, retry } = state;
+  const recheck = async () => {
+    if (profile !== undefined) {
+      setLocal(await recheckEngine(port, profile.id));
+      retry();
+    }
+  };
+  const login = useEngineLogin(port, profile, () => void recheck());
   if (state.status !== 'ready' || state.problem !== undefined || profile === undefined) {
     return undefined;
   }
-  const recovery = recoveryOf(newer(local, state.check), profile.name, modelMenu);
-  if (recovery === undefined) {
+  const check = newer(local, state.check);
+  const display = engineDisplayOf(check, login.progress, false);
+  const composer = display === undefined ? undefined : ENGINE_VIEWS[display].composer;
+  if (display === undefined || composer === undefined) {
     return undefined;
   }
-  const recheck = async () => {
-    try {
-      if (port.authorize !== undefined && !(await port.authorize(profile))) {
-        return;
-      }
-    } catch (error) {
-      setLocal(previewFailure(error));
-      return;
-    }
-    const result = await port.check(profile.id);
-    setLocal({ ...result, checkedAt: result.checkedAt ?? Date.now() });
-    retry();
-  };
-  const onAction = (action: RecoveryAction) => {
-    if (action === 'choose-model') {
-      void client.call('composer.openModelMenu').catch(() => undefined);
-      return;
-    }
+  const run = (action: EngineAction, work: () => Promise<void>) => {
     if (busy !== undefined) {
       return;
     }
     setBusy(action);
-    void recheck()
+    void work()
       .catch(() => setLocal({ state: 'check-failed', cause: 'unknown', checkedAt: Date.now() }))
       .finally(() => setBusy(undefined));
   };
-  return { ...recovery, busy, onAction };
+  const subject = { name: profile.name, provider: profile.provider };
+  const onAction = (action: EngineAction) => {
+    if (action === 'choose-model') {
+      void client.call('composer.openModelMenu').catch(() => undefined);
+      return;
+    }
+    run(action, engineActionWork(action, { port, profile, login, recheck, onChecked: setLocal }));
+  };
+  const loginBusy = login.starting || login.progress?.phase === 'starting';
+  return {
+    display,
+    message: composer.message(subject, check!),
+    reason: reasonOf(display, subject, check, login.progress),
+    actions: composer.actions.filter((action) => modelMenu || action !== 'choose-model'),
+    busy: busy ?? (loginBusy ? 'login' : undefined),
+    onAction,
+  };
 }

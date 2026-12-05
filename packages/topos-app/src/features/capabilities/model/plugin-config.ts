@@ -90,6 +90,22 @@ export function pluginConfigHandle(pluginId: string): string {
   return `${PLUGIN_CONFIG_HANDLE_PREFIX}${pluginId}`;
 }
 
+/**
+ * 配置句柄落到设置壳哪一格：插件的设置界面声明了 `settingsPlacement: 'pane'` 时就是那一格
+ * （`plugin:<插件 id>:<界面 id>`，模型组的格以带返回的单页形态出现）；否则交回 `null`，仍进插件
+ * 配置页。只看清单的放置字段，不认识任何插件。
+ */
+export function pluginConfigPaneOf(
+  handle: string,
+  entries: readonly PluginConfigEntry[],
+): `plugin:${string}` | null {
+  const pluginId = pluginConfigIdOf(handle);
+  const settings = entries.find((entry) => entry.pluginId === pluginId)?.settings;
+  return pluginId !== null && settings?.settingsPlacement === 'pane'
+    ? `plugin:${pluginId}:${settings.id}`
+    : null;
+}
+
 export function pluginConfigIdOf(handle: string): string | null {
   return handle.startsWith(PLUGIN_CONFIG_HANDLE_PREFIX) &&
     handle.length > PLUGIN_CONFIG_HANDLE_PREFIX.length

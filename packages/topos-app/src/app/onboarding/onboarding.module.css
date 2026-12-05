@@ -111,6 +111,23 @@
   color: var(--text-readable-secondary);
 }
 
+/* 「配置模型」一步：插件提供了其他模型来源时的一行提及与出口（颜色取主题令牌）。 */
+.also {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 4px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-readable-secondary);
+}
+
+.alsoAction {
+  height: auto;
+  padding: 0;
+  font-size: inherit;
+}
+
 /* ── 正文 ─────────────────────────────────────────────── */
 
 .body {

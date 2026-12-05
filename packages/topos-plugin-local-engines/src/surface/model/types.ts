@@ -22,7 +22,10 @@ export interface Availability {
   readonly cause?: import('../../failure-cause.js').FailureCause;
   readonly version?: string;
   readonly detail?: string;
-  readonly guide?: string;
+  /** `program`：`detail` 是外部程序的原文（界面标出处）；缺省是本插件自己的话。 */
+  readonly detailSource?: 'program';
+  /** 安装说明地址（后台落盘的那一格）。 */
+  readonly guideUrl?: string;
   /** 这条结论是什么时候得出的；老的后台不回这一格时界面只摆状态。 */
   readonly checkedAt?: number;
 }
@@ -44,10 +47,28 @@ export interface LocalEnginesPort {
   connected?(): boolean;
   list(): Promise<ExternalAgentCatalog>;
   check(id: string): Promise<Availability>;
-  /** 授权列模型与检查用的那份进程请求；平台没交进程授权口时缺席。 */
-  authorize?(profile: Pick<ExternalProfile, 'id' | 'provider' | 'command'>): Promise<boolean>;
+  /**
+   * 一次授权检查与登录两份进程请求（「使用本机账号」，裁决 D-B3）；给几款就一次申请几款（「全部
+   * 使用本机账号」，D-B4）。平台没交进程授权口时缺席。
+   */
+  authorize?(profiles: readonly EngineProgram[]): Promise<boolean>;
+  /** 撤销这一款的检查与登录两份授权；平台没交撤销口时缺席。 */
+  revoke?(profile: EngineProgram): Promise<void>;
+  /** 应用代跑登录：开始、读进度、取消。 */
+  login(id: string, action: 'start' | 'status' | 'cancel'): Promise<LoginProgress>;
+  /** 用系统浏览器打开安装说明。 */
+  openGuide?(url: string): Promise<void>;
   /** 本插件的任务一变就回调（订本插件的任务变化主题）。 */
   watch?(changed: () => void): () => void;
+}
+
+export type EngineProgram = Pick<ExternalProfile, 'id' | 'provider' | 'command'>;
+
+/** 登录进程的进度（后台 `local-engines.login.*` 交回）。 */
+export interface LoginProgress {
+  readonly phase:
+    'idle' | 'starting' | 'waiting' | 'succeeded' | 'failed' | 'timed-out' | 'cancelled';
+  readonly detail?: string;
 }
 export const AVAILABILITY_LABELS: Readonly<Record<Availability['state'], string>> = {
   'not-installed': '未找到程序',

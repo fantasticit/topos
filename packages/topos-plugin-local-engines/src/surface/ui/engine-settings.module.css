@@ -1,16 +1,23 @@
-/* 本机编程助手设置页（初稿 v1）：一张卡片，两款引擎各一行；颜色一律取主题令牌。 */
+/* 本机编程助手设置一节（切片 B 初稿 v1）：首句一行，一张卡片两行；颜色一律取主题令牌。 */
 .page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 12px;
   min-width: 0;
 }
 
-.title {
+.lede {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.lede p {
   margin: 0;
-  font-size: var(--fs-lg, 20px);
-  font-weight: 600;
-  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+  color: var(--text-readable-secondary);
 }
 
 .card {
@@ -22,7 +29,7 @@
 
 .row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   padding: 16px 0;
   border-top: 1px solid var(--surface-border);
@@ -49,51 +56,115 @@
 
 .name {
   font-weight: 500;
+  line-height: 32px;
   color: hsl(var(--foreground));
 }
 
-.meta {
+/* 状态区：内容一换就淡入（120 ms，延迟 40 ms）；锚点（图标与名称）不动。 */
+.status {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
+  animation: engine-status-in 120ms ease-out 40ms both;
+}
+
+@keyframes engine-status-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.meta {
   font-size: var(--fs-xs);
-  color: hsl(var(--foreground) / 0.6);
+  color: var(--text-readable-secondary);
 }
 
 .state {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-weight: 500;
+  color: hsl(var(--foreground));
 }
 
-/* 状态不只靠颜色：可用是实心点，其余是空心圈，旁边总有状态词。 */
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+/* 图形与状态词同在；颜色只作补充：需要您操作琥珀、出错取危险色、进行中次要文字色。 */
+.glyph {
+  display: inline-flex;
 }
 
-.ok .dot {
-  background: hsl(var(--tone-green));
+.state[data-tone='attention'] .glyph {
+  color: hsl(var(--tone-amber));
 }
 
-.warn .dot {
-  border: 1.5px solid hsl(var(--tone-amber));
-  background: transparent;
+.state[data-tone='error'] .glyph {
+  color: hsl(var(--danger));
+}
+
+.state[data-tone='progress'] .glyph {
+  color: var(--text-readable-secondary);
+}
+
+.spin {
+  animation: engine-spin 900ms linear infinite;
+}
+
+.still {
+  display: none;
+}
+
+@keyframes engine-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.message {
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-readable-secondary);
+  overflow-wrap: anywhere;
+}
+
+.reason {
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--text-readable-secondary);
+  overflow-wrap: anywhere;
+}
+
+.source {
+  margin-right: 4px;
+}
+
+/* 程序原文不翻译、不改写：等宽排出，与本插件自己的话区分开。 */
+.original {
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.guide {
+  align-self: flex-start;
+  height: auto;
+  padding: 0;
+  font-size: var(--fs-xs);
 }
 
 .actions {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
-.actions :global(.ant-btn):focus-visible {
+.actions :global(.ant-btn):focus-visible,
+.lede :global(.ant-btn):focus-visible {
   outline: 2px solid hsl(var(--foreground) / 0.6);
   outline-offset: 2px;
 }
 
-/* 窄窗：按钮换行到名称下方，左边与名称对齐。 */
+/* 窄窗（与设置壳同一断点）：按钮换到名称下方，左缘与名称对齐。 */
 @media (max-width: 760px) {
   .row {
     flex-wrap: wrap;
@@ -105,9 +176,33 @@
   }
 }
 
-/* 减少动态效果：按钮不做过渡。 */
+/* 减少动态效果（系统偏好或外观页「始终减少」）：不做淡入，进行中不旋转、换成静态沙漏。 */
 @media (prefers-reduced-motion: reduce) {
+  .status {
+    animation: none;
+  }
+
+  .spin {
+    display: none;
+  }
+
+  .still {
+    display: inline-block;
+  }
+
   .actions :global(.ant-btn) {
     transition: none;
   }
+}
+
+:global(html[data-motion='reduce']) .status {
+  animation: none;
+}
+
+:global(html[data-motion='reduce']) .spin {
+  display: none;
+}
+
+:global(html[data-motion='reduce']) .still {
+  display: inline-block;
 }

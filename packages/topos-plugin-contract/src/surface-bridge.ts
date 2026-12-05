@@ -1,6 +1,6 @@
 import { parsePageNavigationRequest, type PageNavigationRequest } from './surface-navigation.js';
 import { recordOf, exactKeys, nonEmptyText, smallJsonObjectOf } from './surface-parse-utils.js';
-import { parseProcessGrantRequest } from './surface-process-grants.js';
+import { parseProcessGrantRequest, parseProcessGrantRevoke } from './surface-process-grants.js';
 import { parseNotificationRequest } from './surface-notifications.js';
 import type { ComposerInputTicket } from './composer-input.js';
 import { parseComposerRequest } from './surface-composer-requests.js';
@@ -57,6 +57,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'surface.openPanel',
   'surface.panel',
   'process-grants.authorize',
+  'process-grants.revoke',
 ] as const;
 
 /**
@@ -295,6 +296,16 @@ export type SurfacePlatformRequest =
           readonly requestId: string;
           readonly executableId: string;
           readonly command: string;
+        }[];
+      };
+    }
+  /** 撤销调用方插件自己声明的进程授权（收窄权限，平台不弹确认）。 */
+  | {
+      readonly capability: 'process-grants.revoke';
+      readonly input: {
+        readonly requests: readonly {
+          readonly requestId: string;
+          readonly executableId: string;
         }[];
       };
     };
@@ -567,6 +578,7 @@ export function parseSurfacePlatformRequest(
     parseAppearanceRequest(capability, input) ??
     parseTopicRequest(capability, input) ??
     parseProcessGrantRequest(capability, input) ??
+    parseProcessGrantRevoke(capability, input) ??
     parseReportRequest(capability, input)
   );
 }

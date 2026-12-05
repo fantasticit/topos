@@ -50,6 +50,48 @@ async function check(code: string, root: string, hostEnvironment: Record<string,
   });
 }
 
+/** `--version` 立刻以 `code` 退出、往标准错误写 `stderr` 的程序。 */
+function failingVersion(stderr: string, code: number): ProcessSupervisor {
+  return {
+    async launch(options) {
+      if (stderr !== '') {
+        options.stderr(new TextEncoder().encode(stderr));
+      }
+      return {
+        exited: Promise.resolve({ code }),
+        async write() {},
+        end() {},
+        async stop() {},
+      };
+    },
+    async dispose() {},
+  };
+}
+
+describe('失败原因的出处', () => {
+  it('程序自己说了话：原文作原因，标为程序原文', async () => {
+    const root = await homeWith('claude');
+    const result = await checkExternalProfile(
+      profile,
+      failingVersion('fatal: config parse error', 2),
+      { HOME: root },
+      root,
+    );
+
+    expect(result).toMatchObject({ state: 'check-failed', detailSource: 'program' });
+    expect(result.detail).toContain('config parse error');
+  });
+
+  it('程序一声不吭：原因是本插件自己的话，不标程序原文', async () => {
+    const root = await homeWith('claude');
+    const result = await checkExternalProfile(profile, failingVersion('', 2), { HOME: root }, root);
+
+    expect(result.state).toBe('check-failed');
+    expect(result.detailSource).toBeUndefined();
+    expect(result.detail).toBeTruthy();
+  });
+});
+
 describe('平台拒绝码到结论', () => {
   it('授权路径已失效、按统一口径还找得到程序：需要重新授权（程序已变化）', async () => {
     const result = await check('executable-resolution-failed', await homeWith('claude'));
@@ -83,6 +125,12 @@ describe('平台拒绝码到结论', () => {
       expect(result).toMatchObject({ state: 'permission-required', cause: 'grant-missing' });
     },
   );
+
+  it('没有授权、也找不到程序：未安装（「已找到」只在真找到时说）', async () => {
+    const result = await check('grant-missing-or-revoked', await homeWith());
+
+    expect(result).toMatchObject({ state: 'not-installed', cause: 'program-missing' });
+  });
 
   it('其他平台拒绝仍是检查失败，原始拒绝码另存', async () => {
     const result = await check('deployment-denied', await homeWith('claude'));

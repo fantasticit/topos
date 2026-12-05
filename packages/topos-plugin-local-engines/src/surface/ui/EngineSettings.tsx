@@ -1,110 +1,52 @@
 /**
- * 「本机编程助手」设置页（初稿 v1，2026-12-02 批准）：一张卡片两行（Codex、Claude Code），每行
- * 品牌图标、名称、状态词＋版本；按钮只有「重新检测」，需要程序授权时多一个「授权运行」。
- * 不加任何说明句；还没有检查结论的引擎不摆状态（缺省态不摆标记）。
+ * 「本机编程助手」设置一节（切片 B，design.md「切片 B 设计」）：平台把它作为一节放在「设置 →
+ * 模型供应商」页正文之后（节标题由平台画，这里不再自绘标题），深链或搜索直达时是带返回的单页。
  *
- * - 重新检测：直接按已有授权检查一次，不弹授权。
- * - 授权运行：经平台确认列模型与检查所用的那份进程授权，确认后再检查一次。
+ * - 首句 T1；两款引擎都待授权时首行右侧多一个「全部使用本机账号」（D-B4，一次弹窗授权两款）。
+ * - 每款一行，展示态只由判据表给出（`engine-view.ts`）。
+ * - 本节第一次进入视野时自动检测一次（D-B7）：已授权的跑检查；未授权的平台在启动前就拒绝，
+ *   后台只按命令名查找、不执行程序。
+ * - 撤销授权先确认（B-S2），完成后重新检测，焦点回到该行第一个动作。
  */
-import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@topos/ui/controls.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { EXTERNAL_ENGINES, engineCheckProfile, type ExternalEngine } from '../../engine/engines.js';
-import { previewFailure } from '../entries/use-grant-recovery.js';
-import { RECOVERY_ACTION_LABELS } from '../model/recovery.js';
-import {
-  AVAILABILITY_LABELS,
-  type Availability,
-  type ExternalAgentCatalog,
-  type LocalEnginesPort,
-} from '../model/types.js';
-import { EXTERNAL_PROVIDER_ICONS } from '../shared/provider-brand-icons.js';
-import { ProviderIcon } from '../shared/ProviderIcon.js';
+import { engineDisplayOf, SECTION_LEDE, USE_ALL_LOCAL_ACCOUNTS } from '../model/engine-view.js';
+import { grantLocalAccounts, recheckEngine, revokeEngine } from '../model/engine-operations.js';
+import type { Availability, ExternalAgentCatalog, LocalEnginesPort } from '../model/types.js';
+import { EngineRow } from './EngineRow.js';
+import { RevokeDialog } from './RevokeDialog.js';
 import styles from './engine-settings.module.css';
 
-type Operation = 'recheck' | 'authorize-run';
+const PROFILES = EXTERNAL_ENGINES.map(engineCheckProfile);
 
-function EngineRow(props: {
-  readonly engine: ExternalEngine;
-  readonly check: Availability | undefined;
-  readonly port: LocalEnginesPort;
-  readonly onChecked: (id: string, check: Availability) => void;
-}) {
-  const { engine, check, port, onChecked } = props;
-  const profile = engineCheckProfile(engine);
-  const [busy, setBusy] = useState<Operation>();
-  const perform = (operation: Operation) => {
-    if (busy !== undefined) {
+/** 本节第一次进入视野时调一次 `onVisible`（没有 IntersectionObserver 的环境立即调）。 */
+function useFirstVisible(target: React.RefObject<HTMLElement | null>, onVisible: () => void) {
+  const fired = useRef(false);
+  const callback = useRef(onVisible);
+  callback.current = onVisible;
+  useEffect(() => {
+    const element = target.current;
+    const fire = () => {
+      if (!fired.current) {
+        fired.current = true;
+        callback.current();
+      }
+    };
+    if (element === null || typeof IntersectionObserver === 'undefined') {
+      fire();
       return;
     }
-    setBusy(operation);
-    void (async () => {
-      if (operation === 'authorize-run' && port.authorize !== undefined) {
-        try {
-          if (!(await port.authorize(profile))) {
-            return;
-          }
-        } catch (error) {
-          onChecked(profile.id, previewFailure(error));
-          return;
-        }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        fire();
       }
-      onChecked(profile.id, await port.check(profile.id));
-    })()
-      .catch(() =>
-        onChecked(profile.id, { state: 'check-failed', cause: 'unknown', checkedAt: Date.now() }),
-      )
-      .finally(() => setBusy(undefined));
-  };
-  const needsGrant = check?.state === 'permission-required' && port.authorize !== undefined;
-  return (
-    <div
-      className={styles.row}
-      data-local-engine={engine.id}
-      data-local-engine-state={check?.state}
-    >
-      <span className={styles.icon} aria-hidden="true">
-        <ProviderIcon icon={EXTERNAL_PROVIDER_ICONS[engine.provider]} size={20} />
-      </span>
-      <div className={styles.main}>
-        <div className={styles.name}>{engine.title}</div>
-        {check === undefined ? null : (
-          <div className={styles.meta}>
-            <span
-              className={`${styles.state} ${check.state === 'ready' ? styles.ok : styles.warn}`}
-            >
-              <span className={styles.dot} aria-hidden="true" />
-              {AVAILABILITY_LABELS[check.state]}
-            </span>
-            {check.version === undefined ? null : <span>{check.version}</span>}
-          </div>
-        )}
-      </div>
-      <div className={styles.actions}>
-        <Button
-          data-local-engine-action="recheck"
-          loading={busy === 'recheck'}
-          aria-busy={busy === 'recheck'}
-          disabled={busy !== undefined && busy !== 'recheck'}
-          onClick={() => perform('recheck')}
-        >
-          {RECOVERY_ACTION_LABELS.recheck}
-        </Button>
-        {needsGrant ? (
-          <Button
-            type="primary"
-            data-local-engine-action="authorize-run"
-            loading={busy === 'authorize-run'}
-            aria-busy={busy === 'authorize-run'}
-            disabled={busy !== undefined && busy !== 'authorize-run'}
-            onClick={() => perform('authorize-run')}
-          >
-            {RECOVERY_ACTION_LABELS['authorize-run']}
-          </Button>
-        ) : null}
-      </div>
-    </div>
-  );
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [target]);
 }
 
 export function EngineSettings(props: {
@@ -113,12 +55,24 @@ export function EngineSettings(props: {
 }) {
   const { port, initialCatalog } = props;
   const [checks, setChecks] = useState<ReadonlyMap<string, Availability>>(new Map());
+  const [detecting, setDetecting] = useState<ReadonlySet<string>>(new Set());
+  const [revoking, setRevoking] = useState<ExternalEngine>();
+  const [revokeBusy, setRevokeBusy] = useState(false);
+  const [allBusy, setAllBusy] = useState(false);
+  const [refocus, setRefocus] = useState<string>();
+  const root = useRef<HTMLElement>(null);
   useEffect(() => {
     let live = true;
     void (initialCatalog ?? port.list())
       .then((catalog) => {
         if (live) {
-          setChecks(new Map(catalog.checks.map((check) => [check.profileId, check])));
+          setChecks(
+            (previous) =>
+              new Map([
+                ...catalog.checks.map((check) => [check.profileId, check] as const),
+                ...previous,
+              ]),
+          );
         }
       })
       .catch(() => undefined);
@@ -129,20 +83,102 @@ export function EngineSettings(props: {
   const onChecked = useCallback((id: string, check: Availability) => {
     setChecks((previous) => new Map(previous).set(id, check));
   }, []);
+  const detect = useCallback(
+    async (ids: readonly string[]) => {
+      setDetecting((previous) => new Set([...previous, ...ids]));
+      await Promise.all(
+        ids.map(async (id) => {
+          const result = await recheckEngine(port, id);
+          setChecks((previous) => new Map(previous).set(id, result));
+          setDetecting((previous) => new Set([...previous].filter((one) => one !== id)));
+        }),
+      );
+    },
+    [port],
+  );
+  useFirstVisible(root, () => void detect(PROFILES.map((profile) => profile.id)));
+  const allWaiting =
+    port.authorize !== undefined &&
+    PROFILES.every(
+      (profile) =>
+        engineDisplayOf(checks.get(profile.id), undefined, detecting.has(profile.id)) ===
+        'grant-missing',
+    );
+  const useAll = () => {
+    setAllBusy(true);
+    void grantLocalAccounts(port, PROFILES)
+      .then(async (granted) => {
+        // 授权后两款各自检测；一次申请失败（例如有一款找不到了）也各自重新检测，结论落到各自那一行。
+        if (granted !== 'declined') {
+          await detect(PROFILES.map((profile) => profile.id));
+        }
+      })
+      .finally(() => setAllBusy(false));
+  };
+  const confirmRevoke = () => {
+    if (revoking === undefined) {
+      return;
+    }
+    const profile = engineCheckProfile(revoking);
+    setRevokeBusy(true);
+    void revokeEngine(port, profile)
+      .then((result) => onChecked(profile.id, result))
+      .catch(() => detect([profile.id]))
+      .finally(() => {
+        setRevokeBusy(false);
+        setRevoking(undefined);
+        // 此刻这一行还是撤销前的样子，要等它按新结论重渲后再聚焦（见下面的 effect）。
+        setRefocus(revoking.id);
+      });
+  };
+  useEffect(() => {
+    if (refocus === undefined) {
+      return;
+    }
+    root.current
+      ?.querySelector<HTMLElement>(`[data-local-engine="${refocus}"] [data-local-engine-action]`)
+      ?.focus();
+    setRefocus(undefined);
+  }, [refocus]);
   return (
-    <main className={styles.page} data-local-engines-settings="true">
-      <h1 className={styles.title}>本机编程助手</h1>
-      <div className={styles.card}>
-        {EXTERNAL_ENGINES.map((engine) => (
-          <EngineRow
-            key={engine.id}
-            engine={engine}
-            check={checks.get(engineCheckProfile(engine).id)}
-            port={port}
-            onChecked={onChecked}
-          />
-        ))}
+    <main ref={root} className={styles.page} data-local-engines-settings="true">
+      <div className={styles.lede}>
+        <p>{SECTION_LEDE}</p>
+        {allWaiting ? (
+          <Button
+            type="primary"
+            data-local-engines-action="use-all"
+            loading={allBusy}
+            aria-busy={allBusy}
+            onClick={useAll}
+          >
+            {USE_ALL_LOCAL_ACCOUNTS}
+          </Button>
+        ) : null}
       </div>
+      <div className={styles.card}>
+        {EXTERNAL_ENGINES.map((engine) => {
+          const id = engineCheckProfile(engine).id;
+          return (
+            <EngineRow
+              key={engine.id}
+              engine={engine}
+              check={checks.get(id)}
+              detecting={detecting.has(id)}
+              port={port}
+              onChecked={onChecked}
+              detect={detect}
+              onRevoke={setRevoking}
+            />
+          );
+        })}
+      </div>
+      <RevokeDialog
+        name={revoking?.title}
+        busy={revokeBusy}
+        onCancel={() => setRevoking(undefined)}
+        onConfirm={confirmRevoke}
+      />
     </main>
   );
 }

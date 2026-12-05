@@ -42,15 +42,29 @@ export interface AgentAvailability {
    */
   readonly minimumVersion?: string;
   readonly detail?: string;
+  /**
+   * `detail` 是谁说的：`program` 是外部程序自己的输出（已脱敏、原样），界面标出处；缺省是本插件
+   * 自己的话。
+   */
+  readonly detailSource?: 'program';
   readonly checkedAt: number;
   readonly guideUrl: string;
 }
 
-type Finding = Pick<AgentAvailability, 'state' | 'detail' | 'cause' | 'reason'>;
+type Finding = Pick<AgentAvailability, 'state' | 'detail' | 'detailSource' | 'cause' | 'reason'>;
 
-const GRANT_MISSING_DETAIL =
-  '运行时尚未取得本机程序授权。请在 Agent 运行时设置中重新检查状态并确认授权。';
-const PLATFORM_DENIED_DETAIL = '本机程序启动失败，请查看应用日志并重试。';
+const PLATFORM_DENIED_DETAIL = '本机程序启动失败。';
+const NO_VERSION_DETAIL = '程序未返回有效版本。';
+
+function grantMissingDetail(profile: AgentProfile): string {
+  return `尚未授权梅莉运行本机 ${profile.name}。授权后即可使用本机账号执行任务。`;
+}
+
+/** 外部程序自己的输出：脱敏后原样保留并标出处；为空时退回本插件自己的那句话。 */
+function programDetail(text: string, fallback: string): Pick<Finding, 'detail' | 'detailSource'> {
+  const detail = redactDetail(text);
+  return detail === '' ? { detail: fallback } : { detail, detailSource: 'program' };
+}
 
 /**
  * `lookup` 是授权失效后重新查找程序用的输入，与宿主授权预览同一组（宿主完整环境）；缺省时
@@ -81,10 +95,7 @@ export async function checkExternalProfile(
     version = result.stdout.toString('utf8').trim();
     const stderr = result.stderr.toString('utf8').trim();
     if (result.code !== 0) {
-      return {
-        ...base,
-        ...textFailure(stderr || '程序未返回有效版本，请检查程序路径和运行环境。', result.code),
-      };
+      return { ...base, ...programFailure(stderr, NO_VERSION_DETAIL, result.code) };
     }
     if (version === '') {
       // 跑起来了却不报版本：程序本身不提供所需接口，这是已证实的能力缺失。
@@ -92,7 +103,7 @@ export async function checkExternalProfile(
         ...base,
         state: 'incompatible',
         cause: 'capability-missing',
-        detail: redactDetail(stderr) || '程序未返回有效版本，请检查程序路径和运行环境。',
+        ...programDetail(stderr, NO_VERSION_DETAIL),
       };
     }
   } catch (error) {
@@ -125,7 +136,11 @@ async function failureOf(
   }
   const denial = processDenialOf(error);
   if (denial === EXECUTABLE_RESOLUTION_FAILED) {
-    return relocatedFinding(denial, profile, lookup);
+    return relocatedFinding(denial, profile, lookup, 'executable-mismatch');
+  }
+  if (denial !== undefined && denialCause(denial) === 'grant-missing') {
+    // 未授权时平台在启动前就拒绝，程序没有运行；「已找到」要先按授权预览的口径找一次才说得出。
+    return relocatedFinding(denial, profile, lookup, denial);
   }
   if (denial !== undefined) {
     return denialFinding(denial, profile);
@@ -134,21 +149,22 @@ async function failureOf(
     return {
       state: 'incompatible',
       cause: 'capability-missing',
-      detail: redactDetail(errorText(error)),
+      ...programDetail(errorText(error), PLATFORM_DENIED_DETAIL),
     };
   }
   return textFailure(errorText(error));
 }
 
 /**
- * 授权记下的程序文件已解析不到：按「授权运行」的口径重新找。还找得到即程序换了位置，按程序
- * 已变化要求重新授权；找不到即未安装。两种都落在界面已有的恢复动作上，且与点「授权运行」后
- * 宿主预览的结论一致，不会出现「要求授权、预览却找不到」的死路。
+ * 平台拒绝启动后，按「使用本机账号」的口径重新找程序：找不到即未安装；找得到按 `found` 这个
+ * 拒绝码给结论（授权记下的程序已解析不到时是程序换了位置，未授权时是已找到待授权）。两种都与
+ * 点按钮后宿主预览的结论一致，不会出现「要求授权、预览却找不到」的死路。
  */
 async function relocatedFinding(
   code: string,
   profile: AgentProfile,
   lookup: GrantLookup,
+  found: string,
 ): Promise<Finding> {
   try {
     await locateGrantableProgram(profile.provider, profile.command, lookup);
@@ -160,7 +176,7 @@ async function relocatedFinding(
       detail: redactDetail(errorText(error)),
     };
   }
-  return denialFinding('executable-mismatch', profile, code);
+  return denialFinding(found, profile, code);
 }
 
 function denialFinding(code: string, profile: AgentProfile, reason = code): Finding {
@@ -174,7 +190,7 @@ function denialFinding(code: string, profile: AgentProfile, reason = code): Find
     };
   }
   if (cause === 'grant-missing') {
-    return { state: 'permission-required', cause, reason: code, detail: GRANT_MISSING_DETAIL };
+    return { state: 'permission-required', cause, reason, detail: grantMissingDetail(profile) };
   }
   return { state: 'check-failed', cause, reason: code, detail: PLATFORM_DENIED_DETAIL };
 }
@@ -185,6 +201,14 @@ function textFailure(text: string, exitCode?: number | null): Finding {
     return { state: 'not-installed', cause: 'program-missing', detail: redactDetail(text) };
   }
   return { state: 'check-failed', cause: textCause(text, exitCode), detail: redactDetail(text) };
+}
+
+/** 外部程序输出的失败：原文标出处；没有输出时用本插件那句 `fallback`。 */
+function programFailure(output: string, fallback: string, exitCode?: number | null): Finding {
+  if (output === '') {
+    return textFailure(fallback, exitCode);
+  }
+  return { ...textFailure(output, exitCode), ...programDetail(output, fallback) };
 }
 
 /** 实测：程序不认识某个方法时回 `-32600` 且文案含 `unknown variant`（不是 -32601）。 */
@@ -231,10 +255,10 @@ async function checkClaude(
   const output = auth.stdout.toString('utf8').trim();
   const detail = auth.stderr.toString('utf8').trim();
   if (auth.code !== 0 && !output.startsWith('{')) {
-    return textFailure(detail || '认证检查命令执行失败，请更新 Claude Code 后重试。', auth.code);
+    return programFailure(detail, '认证检查命令执行失败，请更新 Claude Code 后重试。', auth.code);
   }
   if (output === '') {
-    return { state: 'auth-unknown', detail: '认证检查未返回结果，请在本机 CLI 完成登录后重试。' };
+    return { state: 'auth-unknown', detail: '认证检查未返回结果。' };
   }
   let state;
   try {
@@ -252,8 +276,8 @@ async function checkClaude(
     return { state: 'not-authenticated', cause: 'signed-out' };
   }
   return auth.code !== 0
-    ? textFailure(detail || '认证检查命令执行失败，请更新程序后重试。', auth.code)
-    : { state: 'auth-unknown', detail: '程序未报告登录状态，请在本机 CLI 中确认。' };
+    ? programFailure(detail, '认证检查命令执行失败，请更新程序后重试。', auth.code)
+    : { state: 'auth-unknown', detail: '程序未报告登录状态。' };
 }
 
 async function checkCodex(
@@ -272,12 +296,15 @@ async function checkCodex(
     return textFailure(help.error, help.code);
   }
   if (help.code !== 0) {
-    const detail = help.stderr.toString('utf8').trim() || '无法启动 Codex 服务，请更新程序后重试。';
-    const cause = textCause(detail, help.code);
+    const said = programDetail(
+      help.stderr.toString('utf8').trim(),
+      '无法启动 Codex 服务，请更新程序后重试。',
+    );
+    const cause = textCause(said.detail ?? '', help.code);
     // 子命令跑不起来且看不出网络或依赖问题：程序不提供这个子命令，按能力缺失处理。
     return cause === 'unknown'
-      ? { state: 'incompatible', cause: 'capability-missing', detail: redactDetail(detail) }
-      : { state: 'check-failed', cause, detail: redactDetail(detail) };
+      ? { state: 'incompatible', cause: 'capability-missing', ...said }
+      : { state: 'check-failed', cause, ...said };
   }
   const rpc = new JsonRpc(() => undefined);
   const parser = new JsonLines((event) => rpc.receive(event));
@@ -331,10 +358,10 @@ async function checkCodexAccount(rpc: JsonRpc): Promise<Finding> {
       return {
         state: 'incompatible',
         cause: 'capability-missing',
-        detail: redactDetail(errorText(error)),
+        ...programDetail(errorText(error), PLATFORM_DENIED_DETAIL),
       };
     }
-    return { state: 'auth-unknown', detail: redactDetail(errorText(error)) };
+    return { state: 'auth-unknown', ...programDetail(errorText(error), '认证检查未返回结果。') };
   }
 }
 

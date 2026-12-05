@@ -11,8 +11,10 @@
  *    两边共用同一把锁，同时刷新令牌时不会互相作废。
  *  - `config.toml`：只在不存在时写一行，强制用文件保存登录，私有目录才接得上链接。
  *
- * 全局目录里没有登录文件（用钥匙串保存登录的用户）时不隔离，交回缺席，调用方沿用全局目录；
- * 否则这类用户一换目录就成了「未登录」。Windows 建符号链接要额外权限，同样不隔离。
+ * 全局目录里没有登录文件（用钥匙串保存登录的用户）时照样隔离、只是不建登录链接，结论是「尚未
+ * 登录」；设置页与输入框的「登录」代跑 `codex login` 并强制文件保存，登录文件写进全局目录后
+ * 链接随下一次启动补上（裁决 D3：登录按钮上线后去掉不隔离的回退）。Windows 建符号链接要额外
+ * 权限，不隔离。
  */
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readlink, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
@@ -82,15 +84,15 @@ export async function prepareCodexHome(
     return undefined;
   }
   const global = globalCodexHome(env);
-  if (
-    global === undefined ||
-    path.resolve(global) === path.resolve(privateHome) ||
-    !(await exists(path.join(global, 'auth.json')))
-  ) {
+  if (global === undefined || path.resolve(global) === path.resolve(privateHome)) {
     return undefined;
   }
   await mkdir(privateHome, { recursive: true, mode: 0o700 });
-  await linkTo(path.join(privateHome, 'auth.json'), path.join(global, 'auth.json'));
+  // 全局目录还没有登录文件（从未登录或用钥匙串保存）时不建链接：此时判「尚未登录」，用户点
+  // 「登录」后登录文件写进全局目录，下一次启动前这里补上链接。
+  if (await exists(path.join(global, 'auth.json'))) {
+    await linkTo(path.join(privateHome, 'auth.json'), path.join(global, 'auth.json'));
+  }
   await linkTo(path.join(privateHome, 'auth.lock'), path.join(global, 'auth.lock'));
   await writeMinimalConfig(path.join(privateHome, 'config.toml'));
   return privateHome;

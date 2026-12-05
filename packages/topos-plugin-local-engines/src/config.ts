@@ -100,6 +100,9 @@ function checkOf(raw: unknown): AgentAvailability | undefined {
       : {}),
     ...(typeof value.version === 'string' ? { version: value.version } : {}),
     ...(typeof value.detail === 'string' ? { detail: value.detail } : {}),
+    ...(typeof value.detail === 'string' && value.detailSource === 'program'
+      ? { detailSource: 'program' as const }
+      : {}),
     ...causeFields(value),
   };
 }

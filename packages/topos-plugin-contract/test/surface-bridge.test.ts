@@ -82,7 +82,23 @@ describe('插件界面平台能力契约', () => {
       'surface.openPanel',
       'surface.panel',
       'process-grants.authorize',
+      'process-grants.revoke',
     ]);
+    expect(
+      parseSurfacePlatformRequest('process-grants.revoke', {
+        requests: [{ requestId: 'check', executableId: 'worker' }],
+      }),
+    ).toEqual({
+      capability: 'process-grants.revoke',
+      input: { requests: [{ requestId: 'check', executableId: 'worker' }] },
+    });
+    // 插件身份只由平台给：撤销请求里自带插件标识的一律拒收。
+    expect(
+      parseSurfacePlatformRequest('process-grants.revoke', {
+        requests: [{ requestId: 'check', executableId: 'worker', pluginId: 'other' }],
+      }),
+    ).toBeNull();
+    expect(parseSurfacePlatformRequest('process-grants.revoke', { requests: [] })).toBeNull();
     expect(parseSurfacePlatformRequest('workspace.current', {})).toEqual({
       capability: 'workspace.current',
       input: {},

@@ -16,6 +16,7 @@ interface Surface {
   readonly lifecycle?: string;
   readonly execution?: string;
   readonly settingsPlacement?: string;
+  readonly settingsGroup?: string;
   readonly navPlacement?: string;
   readonly order?: number;
 }
@@ -33,7 +34,6 @@ const CONFIG_OWNERS = [
   ['topos-plugin-assistant-channels', 'assistants'],
   ['topos-plugin-mcp', 'mcp'],
   ['topos-plugin-wiki', 'wiki'],
-  ['topos-plugin-local-engines', 'local-engines-settings'],
 ] as const;
 
 describe('配置界面迁入插件页二级页', () => {
@@ -55,6 +55,22 @@ describe('配置界面迁入插件页二级页', () => {
           (one.settingsPlacement === undefined || one.settingsPlacement === 'plugin'),
       ),
     ).toHaveLength(1);
+  });
+
+  // 本机编程助手设置页按用户裁决（topos-local-engines-ease 切片 B，D-B1）挪进模型分组：
+  // 仍逐字段钉住，只是放置从插件页改为设置窗格的模型组。
+  it('topos-plugin-local-engines 的 local-engines-settings 是模型分组里的 pane 设置页，且不再有 route', () => {
+    const surfaces = surfacesOf('topos-plugin-local-engines');
+    expect(surfaces.find((one) => one.id === 'local-engines-settings')).toMatchObject({
+      slot: 'settings',
+      settingsPlacement: 'pane',
+      settingsGroup: 'model',
+      layout: 'page',
+      lifecycle: 'runtime',
+      execution: 'embedded',
+    });
+    expect(surfaces.filter((one) => one.slot === 'route')).toEqual([]);
+    expect(surfaces.filter((one) => one.slot === 'settings')).toHaveLength(1);
   });
 });
 

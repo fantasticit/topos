@@ -15,7 +15,7 @@ import {
 import { HostError } from './errors.js';
 import { hostEnvironmentSettled } from './host-environment-settled.js';
 import type { ToposHost } from './host.js';
-import { hostProcessDeployment } from './host-process-policy-wire.js';
+import { hostProcessDeployment, revokeHostProcessGrant } from './host-process-policy-wire.js';
 import { pluginCatalogOf } from './plugin-catalog-rpc.js';
 
 interface GrantRequest {
@@ -236,6 +236,49 @@ export async function previewProcessGrants(
   });
   pending.set(host, table);
   return { token, offers };
+}
+
+/**
+ * 撤销**调用方插件自己**声明的进程授权：插件身份由平台给（界面所属插件），请求只说哪份请求、
+ * 哪个程序。只收清单里声明过的组合；没有授权时什么也不做（幂等）。撤销收窄权限，不弹确认。
+ */
+export async function revokeProcessGrants(
+  host: ToposHost,
+  pluginId: string,
+  rawRequests: unknown,
+): Promise<void> {
+  if (
+    !Array.isArray(rawRequests) ||
+    rawRequests.length === 0 ||
+    rawRequests.length > MAX_REQUESTS
+  ) {
+    return invalid('程序授权请求数量无效。');
+  }
+  const entry = pluginCatalogOf(host).find((item) => item.manifest.id === pluginId);
+  if (entry === undefined || !/^sha256:[a-f0-9]{64}$/u.test(entry.digest)) {
+    return invalid('程序授权请求内容无效。');
+  }
+  const identities = rawRequests.map((item: unknown) => {
+    const row = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    const declared =
+      Object.keys(row).length === 2 &&
+      typeof row.requestId === 'string' &&
+      typeof row.executableId === 'string' &&
+      entry.manifest.runtime.nativeCapabilities
+        ?.find((request) => request.id === 'process' && request.requestId === row.requestId)
+        ?.executables.some((executable) => executable.id === row.executableId) === true;
+    if (!declared) {
+      return invalid('程序授权请求内容无效。');
+    }
+    return {
+      plugin: { id: pluginId, packageDigest: entry.digest as `sha256:${string}` },
+      requestId: row.requestId as string,
+      executableId: row.executableId as string,
+    };
+  });
+  for (const identity of identities) {
+    await revokeHostProcessGrant(host, identity);
+  }
 }
 
 export function cancelProcessGrants(host: ToposHost, token: string): void {

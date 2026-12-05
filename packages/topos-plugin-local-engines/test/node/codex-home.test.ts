@@ -1,6 +1,6 @@
 /**
  * Codex 私有配置目录：只借用用户的登录（符号链接到 `~/.codex/auth.json` 与写锁），全局配置、
- * 指令与技能都不带进来。没有登录文件（钥匙串保存登录）时不隔离，交回缺席。
+ * 指令与技能都不带进来。没有登录文件（钥匙串保存登录）时照样隔离，等登录后补链接。
  */
 import {
   lstat,
@@ -79,10 +79,16 @@ describe.skipIf(process.platform === 'win32')('Codex 私有配置目录', () => 
     expect((await lstat(path.join(privateHome, 'auth.json'))).isFile()).toBe(true);
   });
 
-  it('全局目录没有登录文件：不隔离，交回缺席', async () => {
-    const { privateHome, env } = await fixture(false);
+  it('全局目录没有登录文件：照样隔离、不建登录链接；登录文件出现后下一次准备补上链接', async () => {
+    const { privateHome, global, env } = await fixture(false);
 
-    await expect(prepareCodexHome(privateHome, env)).resolves.toBeUndefined();
-    await expect(lstat(privateHome)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(prepareCodexHome(privateHome, env)).resolves.toBe(privateHome);
+    await expect(lstat(path.join(privateHome, 'auth.json'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+
+    await writeFile(path.join(global, 'auth.json'), '{}');
+    await prepareCodexHome(privateHome, env);
+    expect((await lstat(path.join(privateHome, 'auth.json'))).isSymbolicLink()).toBe(true);
   });
 });

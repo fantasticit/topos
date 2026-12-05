@@ -158,7 +158,13 @@ export function TaskWorkspaceServices(props: {
         modelReady,
       }}
     >
-      <AppOnboarding {...onboarding} onOpenChange={setOnboardingOpen} />
+      <AppOnboarding
+        {...onboarding}
+        onOpenChange={setOnboardingOpen}
+        onOpenModelSettings={(section) =>
+          dispatch({ type: 'open-settings', pane: 'model', section })
+        }
+      />
       <TaskSessionProvider
         ref={{ workspaceId, sessionId: props.sessionId ?? '' }}
         rows={props.live.transcripts[props.sessionId ?? '']?.rows ?? []}
