@@ -50,7 +50,7 @@ import type {
 
 import { execConfigOf } from './host-command-config.js';
 import { hostPermissionResponder } from './permission-responder.js';
-import { claimInputResponder } from './plugin-session-ask.js';
+import { claimCardJournal, claimInputResponder } from './plugin-session-ask.js';
 import {
   generationActive,
   type PermissionClaim,
@@ -215,9 +215,12 @@ async function openRuntime(
       ...(boundary === undefined ? {} : { boundaryForTools: () => boundary }),
       permission: queued(
         claim,
-        hostPermissionResponder(host, sessionId, journal, {
-          parked: (id) => claim.asks.add(id),
-        }),
+        hostPermissionResponder(
+          host,
+          sessionId,
+          claimCardJournal(host, sessionId, claim, () => journal),
+          { parked: (id) => claim.asks.add(id) },
+        ),
       ),
       ask,
     };
