@@ -81,4 +81,3 @@ Error: Not implemented: HTMLCanvasElement.prototype.getContext (without installi
       Tests  13 passed (13)
    Start at  01:37:20
    Duration  6.51s (transform 2.79s, setup 967ms, collect 12.33s, tests 1.36s, environment 3.04s, prepare 363ms)
-
