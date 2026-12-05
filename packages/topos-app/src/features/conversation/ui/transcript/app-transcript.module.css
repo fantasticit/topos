@@ -197,8 +197,10 @@
 
 .meta {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 28px;
 }
 
 .statusLine {
