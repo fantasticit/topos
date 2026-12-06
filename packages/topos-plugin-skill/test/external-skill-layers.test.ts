@@ -58,7 +58,7 @@ async function setup() {
     user: runtime.layout.user('u1').dataDir('skills'),
     claude: path.join(homedir, '.claude', 'skills'),
   };
-  const plant = async (layer: keyof typeof roots, name: string, body = layer) => {
+  const plant = async (layer: keyof typeof roots, name: string, body: string = layer) => {
     await mkdir(path.join(roots[layer], name), { recursive: true });
     await writeFile(path.join(roots[layer], name, 'SKILL.md'), `---\nname: ${name}\n---\n${body}`);
     return path.join(roots[layer], name);
