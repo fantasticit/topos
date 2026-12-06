@@ -119,6 +119,11 @@ function haltReasonOf(state: RunState): string {
   return typeof reason === 'string' && reason.trim() !== '' ? `被中止（${reason}）` : '被中止。';
 }
 
+/** 取走此刻已交上来的插话（`SteerSource`）；没接插话源即空。 */
+async function steered(state: RunState): Promise<readonly ClaimedEvent[]> {
+  return (await state.options.steer?.()) ?? [];
+}
+
 export async function runTurn(
   state: RunState,
   turnIndex: number,
@@ -145,8 +150,8 @@ export async function runTurn(
       break;
     }
     if (step.owesTools) {
-      // 欠着工具结果：同一轮次内继续下一步，且这一步不认领任何新输入。
-      cursor.claimed = [];
+      // 欠着工具结果：同一轮次内继续下一步，不认领新输入；只把已交上来的插话接在工具结果之后。
+      cursor.claimed = await steered(state);
       cursor.owesTools = true;
       continue;
     }
@@ -154,7 +159,8 @@ export async function runTurn(
     if (state.finalizedForBudget) {
       break;
     }
-    cursor.claimed = await state.claim();
+    // 模型这一步已收尾：此刻还有没并入的插话，就在同一轮里再走一步，而不是让它等下一轮。
+    cursor.claimed = [...(await state.claim()), ...(await steered(state))];
     if (cursor.claimed.length === 0) {
       break;
     }

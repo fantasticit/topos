@@ -73,6 +73,7 @@ function projectRecord(
           code: REPLAY_NOTICE_CODES.user,
           message: event.text,
           ...(event.at === undefined ? {} : { at: event.at }),
+          ...(event.delivery === 'steer' ? { delivery: 'steer' as const } : {}),
         },
       ];
     case 'assistant.message':

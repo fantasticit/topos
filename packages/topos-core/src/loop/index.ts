@@ -71,6 +71,7 @@ export type {
   AgentEventSink,
   ClaimedEvent,
   ClaimSource,
+  SteerSource,
   LoopRunOptions,
   LoopRunResult,
   LoopToolDeferral,

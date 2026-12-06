@@ -251,3 +251,22 @@ describe('认不出的会话事件', () => {
     ).toBe(true);
   });
 });
+
+describe('插话的重放', () => {
+  it('插话那一句投影出的用户提示带投递方式，普通的一句不带', () => {
+    const events = replayEvents(
+      recorded([
+        { type: 'user.message', text: '开始' },
+        { type: 'user.message', text: '换个方向', delivery: 'steer' },
+      ]),
+    );
+    const users = events.filter(
+      (event) => event.type === 'notice' && event.code === 'topos.replay.user',
+    );
+
+    expect(users.map((event) => (event as { delivery?: string }).delivery)).toEqual([
+      undefined,
+      'steer',
+    ]);
+  });
+});

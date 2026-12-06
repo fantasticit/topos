@@ -67,6 +67,17 @@ export interface StepClaim {
 /** 认领源。返回空数组表示"当前没有新输入"。 */
 export type ClaimSource = () => readonly ClaimedEvent[] | Promise<readonly ClaimedEvent[]>;
 
+/**
+ * 插话源：运行进行中交上来、要并进**当前这一轮**的输入。
+ *
+ * 与 {@link ClaimSource} 的区别在时机：认领源只在一步不再欠工具结果时才问，插话源在**每一次
+ * 模型调用之前**都问——包括刚交回工具结果、紧接着还要再调一次模型的那一步。工具调用进行中
+ * 不问：插话等当前工具结束、结果落盘之后才进历史，模型看到的顺序是「工具结果 → 插话」。
+ * 返回空数组即此刻没有插话。
+ */
+export type SteerSource = () =>
+  readonly ModelVisibleEvent[] | Promise<readonly ModelVisibleEvent[]>;
+
 export const TURN_OUTCOMES = [
   /** 正常跑完了若干步。 */
   'completed',
@@ -244,6 +255,8 @@ export interface LoopRunOptions {
   /** 本次运行的起始输入。与 `claim` 二选一或并用（`input` 只在第一次认领时给出）。 */
   readonly input?: readonly ModelVisibleEvent[] | undefined;
   readonly claim?: ClaimSource | undefined;
+  /** 插话源（{@link SteerSource}）。不给即这一轮不收插话。 */
+  readonly steer?: SteerSource | undefined;
   readonly events?: AgentEventSink | undefined;
   /** 拦截点的事件总线。不给即四个拦截点全部走默认处理。 */
   readonly bus?: EventBus | undefined;

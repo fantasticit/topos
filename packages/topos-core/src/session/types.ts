@@ -98,7 +98,16 @@ export interface UserMessageEvent extends SessionEventBase {
    * 因此这不是一处该被“清死代码”顺手删掉的残留。真要收回，路径是抬**主**版本。
    */
   readonly collaborationMessageId?: string;
+  /**
+   * 投递方式（协议次版本 15 起）。`steer` 即**插话**：这句话是在一轮运行进行中交上来的，
+   * 由执行方在当前步骤结束后并进这一轮（而不是等这一轮结束再开新的一轮）。缺省即普通的
+   * 一句。只影响展示与留痕，不影响模型投影——模型看到的仍是一条普通用户消息。
+   */
+  readonly delivery?: UserMessageDelivery;
 }
+
+/** 用户消息的投递方式。目前只有插话一种需要标出来，缺省即普通投递。 */
+export type UserMessageDelivery = 'steer';
 
 export interface ToolCallRecord {
   readonly callId: string;
