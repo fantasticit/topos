@@ -23,6 +23,7 @@ import {
   LOCAL_ENGINES_CATALOG_METHOD,
   localEnginesCatalogControl,
 } from './catalog-control.js';
+import { createExtraDirsControl, EXTRA_DIRS_METHODS } from './node/extra-dirs-control.js';
 import { createTaskTopic, LOCAL_ENGINES_TASKS_TOPIC } from './task-topic.js';
 import { SURFACE_IDS } from './surface/ids.js';
 import { localEnginesInputTransform } from './input-transform.js';
@@ -38,8 +39,10 @@ export const LOCAL_ENGINES_LIFECYCLE = 'local-engines-runtime';
  * 隔离页面（`vite.surface.config.ts` 的入口名）。
  */
 const SURFACE_ENTRIES = [
-  [SURFACE_IDS.settings, 'dist/surface-app/embedded.js'],
-  [SURFACE_IDS.grantRow, 'dist/surface-app/grant.html'],
+  [SURFACE_IDS.settings, 'dist/surface-app/embedded.js', 'mountPluginSurface'],
+  [SURFACE_IDS.grantRow, 'dist/surface-app/grant.html', undefined],
+  // 输入框工具条「附加目录」（E8）：与平台同文档的嵌入式入口，弹层由插件自己画。
+  [SURFACE_IDS.extraDirs, 'dist/surface-app/embedded.js', 'mountExtraDirs'],
 ] as const;
 
 const plugin: ToposPluginModule = Object.freeze({
@@ -94,18 +97,25 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('control', LOCAL_ENGINES_CATALOG_METHOD, localEnginesCatalogControl);
     // 设置页「新任务的默认权限」（E9）的写入口。
     registrar.register('control', DEFAULT_PERMISSION_METHOD, defaultPermissionControl);
+    // 输入框「附加目录」（E8）的读写：与会话绑定同一份用户层存储。
+    const extraDirs = createExtraDirsControl(
+      (userId) => lifecycle.sessionInputsFor(userId)?.extraDirsAccess,
+    );
+    for (const method of EXTRA_DIRS_METHODS) {
+      registrar.register('control', method, extraDirs);
+    }
     registrar.register(
       'topic',
       LOCAL_ENGINES_TASKS_TOPIC,
       createTaskTopic(lifecycle.controlRuntimeFor),
     );
-    for (const [id, entry] of SURFACE_ENTRIES) {
+    for (const [id, entry, exported] of SURFACE_ENTRIES) {
       registrar.register(
         'surface',
         id,
-        id === SURFACE_IDS.settings
-          ? Object.freeze({ entry, export: 'mountPluginSurface' })
-          : Object.freeze({ entry }),
+        exported === undefined
+          ? Object.freeze({ entry })
+          : Object.freeze({ entry, export: exported }),
       );
     }
   },

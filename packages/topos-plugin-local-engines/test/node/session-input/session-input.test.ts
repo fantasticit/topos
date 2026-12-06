@@ -11,6 +11,7 @@ import type {
   PluginSessionRef,
 } from '@topos/plugin-node-api';
 
+import { addExtraDir, readExtraDirs } from '@/extra-dirs.js';
 import { bindExternalSession } from '@/session-binding.js';
 import type { ExternalTask } from '@/task-types.js';
 import type { ExternalHostFacade } from '@/node/host-runtime.js';
@@ -164,6 +165,22 @@ describe('认领路由', () => {
     await expect(inputs.claim(contextOf('@file{a.md|a.md} 总结'))).resolves.toEqual({
       kind: 'unclaimed',
     });
+  });
+
+  it('新任务第一句点了引擎行：绑定的同时把输入框草稿里的附加目录收进这条会话（E8）', async () => {
+    const submit = vi.fn(async (...args: unknown[]) => {
+      await (args[2] as () => Promise<unknown>)();
+      return taskOf();
+    });
+    const { inputs, docs } = await setup({ submit } as never);
+    const draft = { userId: 'local', workspaceId: 'workspace' };
+    await addExtraDir(docs, draft, '/opt/extra');
+    const claimed = await inputs.claim(engineContextOf('第一句'));
+    expect(claimed.kind).toBe('claimed');
+    expect([
+      await readExtraDirs(docs, { ...draft, sessionId: 'parent' }),
+      await readExtraDirs(docs, draft),
+    ]).toEqual([['/opt/extra'], []]);
   });
 });
 

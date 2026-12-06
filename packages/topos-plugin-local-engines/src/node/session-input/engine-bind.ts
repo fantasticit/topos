@@ -16,6 +16,7 @@ import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
 import type { PluginSessionRef } from '@topos/plugin-node-api';
 
 import { engineProfile, externalEngineOf, modelOfRef } from '../../engine/engines.js';
+import { adoptExtraDirsDraft } from '../../extra-dirs.js';
 import {
   activateEngine,
   bindExternalSession,
@@ -140,5 +141,11 @@ export async function bindEngineModelSession(
     engineModel,
   };
   await bindExternalSession(host.docs, binding);
+  // 新任务在输入框里先加的附加目录（E8）记在工作区草稿里：第一次绑定时收进这条会话。
+  await adoptExtraDirsDraft(host.docs, {
+    userId: host.userId,
+    workspaceId: session.workspaceId,
+    sessionId: session.sessionId,
+  });
   return binding;
 }

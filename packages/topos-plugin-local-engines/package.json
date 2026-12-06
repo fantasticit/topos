@@ -307,7 +307,10 @@
         "local-engines.engines.claude.quota",
         "local-engines.usage-limit",
         "local-engines.list",
-        "local-engines.default-permission.set"
+        "local-engines.default-permission.set",
+        "local-engines.extra-dirs.list",
+        "local-engines.extra-dirs.add",
+        "local-engines.extra-dirs.remove"
       ],
       "topics": [
         "local-engines.tasks.changed"
@@ -338,6 +341,18 @@
           "lifecycle": "runtime",
           "entry": "dist/surface-app/grant.html",
           "composerPlacement": "bottom",
+          "composerVisibility": "addressed"
+        },
+        {
+          "id": "extra-dirs",
+          "title": "附加目录",
+          "icon": "folder",
+          "slot": "composer-addon",
+          "layout": "inline",
+          "lifecycle": "runtime",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "composerPlacement": "action",
           "composerVisibility": "addressed"
         }
       ],
