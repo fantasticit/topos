@@ -5,7 +5,7 @@ it('用户置顶由宿主持久化：可置顶、可取消，进任务事实快�
   try {
     const current = await f.rpc('task.organize.get', f.ref);
     expect(current.pinned).toBe(false);
-    expect((await f.rpc('task.attention.snapshot')).items[0].pinned).toBeUndefined();
+    expect((await f.rpc('task.attention.snapshot')).items[0]?.pinned).toBeUndefined();
     const pinned = await f.rpc('task.organize.patch', {
       ...f.ref,
       expectedRevision: current.revision,
@@ -13,7 +13,7 @@ it('用户置顶由宿主持久化：可置顶、可取消，进任务事实快�
     });
     expect(pinned.pinned).toBe(true);
     expect((await f.rpc('task.organize.get', f.ref)).pinned).toBe(true);
-    expect((await f.rpc('task.attention.snapshot')).items[0].pinned).toBe(true);
+    expect((await f.rpc('task.attention.snapshot')).items[0]?.pinned).toBe(true);
     await expect(
       f.rpc('task.organize.patch', {
         ...f.ref,
@@ -27,7 +27,7 @@ it('用户置顶由宿主持久化：可置顶、可取消，进任务事实快�
       patch: { pinned: false },
     });
     expect(unpinned.pinned).toBe(false);
-    expect((await f.rpc('task.attention.snapshot')).items[0].pinned).toBeUndefined();
+    expect((await f.rpc('task.attention.snapshot')).items[0]?.pinned).toBeUndefined();
   } finally {
     await f.dispose();
   }

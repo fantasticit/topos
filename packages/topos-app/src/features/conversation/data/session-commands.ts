@@ -29,7 +29,16 @@ export async function submitTurn(
   /** 交给整会话执行引擎时的权限档；没有引擎选择即不带，请求里没有这一格。 */
   permission?: EnginePermissionChoice,
   imageAttachmentPaths?: readonly string[],
+  /** 运行中选了插话（U08）：先交 `session.steer`，宿主答不收再照常提交（排队）。 */
+  delivery?: 'steer',
 ): Promise<void> {
+  if (
+    delivery === 'steer' &&
+    (imageAttachmentPaths?.length ?? 0) === 0 &&
+    (await steered(bridge, sessionId, text, inputId))
+  ) {
+    return;
+  }
   /*
    * **模型跟着这一次提交走，不改全局默认。**
    *
@@ -53,6 +62,28 @@ export async function submitTurn(
       ? legacySelection(modelProfileId, thinkingValue)
       : { modelSelection }),
   });
+}
+
+/**
+ * 插话交给这一轮。附图的不走这条（插话只带文字），由调用方改走排队。宿主答不收（这一轮已收场、
+ * 执行方接不住）或旧宿主不认这个方法，一律当没收下——那一句照常排队，一个字都不丢。
+ */
+async function steered(
+  bridge: HostBridge,
+  sessionId: string,
+  text: string,
+  inputId: string | undefined,
+): Promise<boolean> {
+  try {
+    const reply = (await bridge.call('session.steer', {
+      sessionId,
+      text,
+      ...(inputId === undefined ? {} : { inputId }),
+    })) as { readonly accepted?: unknown } | undefined;
+    return reply?.accepted === true;
+  } catch {
+    return false;
+  }
 }
 
 function legacySelection(modelProfileId?: string, thinkingValue?: string) {

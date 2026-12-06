@@ -27,6 +27,7 @@ import { rateLimiterFor } from './rate-limit-registry.js';
 import { createRunRemedy } from './run-remedy.js';
 import { runFailureReason, runWasStopped } from './run-outcome.js';
 import { drainAfterRun } from './run-queue.js';
+import { openSteering, takeSteers } from './run-steer.js';
 import { hostPermissionResponder } from './permission-responder.js';
 import { runApprovalPolicy } from './run-approval-policy.js';
 
@@ -417,6 +418,8 @@ async function startPreparedAgent(
             : {}),
         },
       ],
+      // 插话：每次模型调用之前取走排着的那几句（`run-steer.ts`）。
+      steer: () => takeSteers(host, submit.sessionId),
     })
     .then((result) => {
       failure = runFailureReason(result);
@@ -508,7 +511,12 @@ const startRun: RunDriver = async (host, submit) => {
   const session = host.sessions.require(submit.sessionId);
   const workspace = await host.workspaceOf(session.workspaceId);
   const runId = randomUUID();
-  host.journalOf(submit.sessionId, runId);
+  // 自带 agent 每一轮都收插话：插话经平台队列交给 core 的插话源（`run-steer.ts`）。
+  openSteering(host, submit.sessionId, {
+    kind: 'loop',
+    base: submit,
+    journal: host.journalOf(submit.sessionId, runId),
+  });
   host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
   host.emitStatus(submit.sessionId, 'running');
   const sessionCtx = openSessionContext(workspace, { sessionId: submit.sessionId });

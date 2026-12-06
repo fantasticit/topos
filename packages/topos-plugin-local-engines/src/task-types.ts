@@ -151,6 +151,8 @@ export interface ExternalManagerOptions {
     task: ExternalTask,
     turn: string,
   ) => import('./ports.js').ProviderToolsPort | undefined;
+  /** 这条任务这一轮的插话入口（见 `ProviderTurn.steer`）；只有被认领的引擎会话才给。 */
+  readonly steerFor?: (task: ExternalTask) => import('./ports.js').ProviderSteerPort | undefined;
   readonly userId: string;
   readonly docs: DocStore;
   readonly journal: TaskJournal;

@@ -153,6 +153,11 @@ export interface ComposerPayload {
    */
   readonly modelProfileId?: string | undefined;
   readonly thinkingValue?: string | undefined;
+  /**
+   * 运行中交上来的这一句并入当前这一轮（插话，U08）。**缺省即排队**；不在运行中时不带。
+   * 宿主答不收（执行方接不住）时由提交那一侧改走排队。
+   */
+  readonly delivery?: 'steer' | undefined;
 }
 
 /**

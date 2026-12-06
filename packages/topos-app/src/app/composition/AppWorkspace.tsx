@@ -36,7 +36,7 @@ import { useWorkspaceFileColumn } from '@/app/composition/use-workspace-file-col
 import { useAppearanceSurfacePort } from '@/app/composition/use-appearance-surface-port.js';
 import { TaskWorkspaceServices } from './TaskWorkspaceServices.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
-import { SubmitError } from '@/features/conversation/index.js';
+import { pendingSteersOf, SubmitError } from '@/features/conversation/index.js';
 import { modelPurposeOptionsOf } from '@/features/models/model/index.js';
 import { useMemo, useReducer } from 'react';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
@@ -461,6 +461,7 @@ export function AppWorkspace(props: AppProps) {
                 routeLayout={pluginRoute.layout}
                 catalogPage={pluginRoute.catalogPage}
                 queuedItems={queue?.items ?? []}
+                transcriptFooter={pendingSteersOf(queue)}
                 onAnswer={handleAnswer}
                 sendShortcut={state.composerSendShortcut}
                 composerPlacement={composerPlacement}

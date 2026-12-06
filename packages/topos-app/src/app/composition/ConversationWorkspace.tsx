@@ -62,6 +62,7 @@ import type { WorkbarOverlayAction } from '@/app/shell/AppWorkbar.js';
 import { useLiveInstancePortOf } from './use-live-instance-port.js';
 import { useInspectorOverlayFocus } from './use-inspector-overlay-focus.js';
 import { useConversationLayout } from './use-conversation-layout.js';
+import { conversationOfProps, summonCardsOf } from './conversation-plugin-context.js';
 
 const NO_OWNERS: ReadonlySet<string> = new Set();
 
@@ -174,6 +175,8 @@ export interface ConversationWorkspaceProps {
    * 队列本身画在输入框那一条，不归这一层管。
    */
   readonly queuedItems?: readonly QueuedItem[] | undefined;
+  /** 接在转录末尾的一块（等着并入本轮的插话，U08）。 */
+  readonly transcriptFooter?: ReactNode;
   readonly view: Pick<
     ReturnType<typeof useWorkspaceNavigation>,
     | 'visiblePreview'
@@ -266,26 +269,6 @@ function inspectorIsVisible(route: MainRoute, visible: boolean): boolean {
 }
 
 /** 检视分区要的三样：目录分区、宿主桥与当前会话；不给目录即不挂任何插件分区。 */
-/** 召唤目录（会话内插件界面经 `catalog.read` 的 `summons` 读这一份）。 */
-function summonCardsOf(summon: SummonPort | undefined): readonly unknown[] {
-  return summon === undefined ? [] : [...summon.experts, ...summon.groups];
-}
-
-/** 会话内插件界面看到的当前会话：标识、标题、脉冲与这段对话带着谁。 */
-function conversationOfProps(
-  props: Pick<ConversationWorkspaceProps, 'sessionId' | 'current' | 'transcript' | 'summon'>,
-) {
-  const summoned = props.summon?.summoned;
-  return {
-    sessionId: props.sessionId ?? '',
-    title: props.current?.preview ?? '',
-    pulse: props.transcript.lastSeq,
-    ...(summoned === null || summoned === undefined
-      ? {}
-      : { summon: { provider: summoned.provider, id: summoned.id } }),
-  };
-}
-
 function inspectorSectionsOf(
   props: Pick<
     ConversationWorkspaceProps,
@@ -533,6 +516,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
                                     ? {}
                                     : { sidePreviewId: visiblePreview.id })}
                                   onCloseSidePreview={closeTranscriptPreview}
+                                  footer={props.transcriptFooter}
                                   {...(props.onRetrieve === undefined
                                     ? {}
                                     : { onRetrieve: props.onRetrieve })}

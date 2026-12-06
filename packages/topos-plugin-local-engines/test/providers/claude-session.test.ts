@@ -244,6 +244,52 @@ describe('Claude Code 引擎会话：每会话一个持久 Query', () => {
   });
 });
 
+/** 测试用插话入口：记下适配器绑上的投递函数。 */
+function steerPort() {
+  let deliver: ((text: string) => Promise<boolean>) | undefined;
+  return {
+    port: {
+      bind(next: (text: string) => Promise<boolean>) {
+        deliver = next;
+        return () => {
+          if (deliver === next) {
+            deliver = undefined;
+          }
+        };
+      },
+    },
+    deliver: (text: string) => deliver?.(text) ?? Promise.resolve(false),
+  };
+}
+
+describe('Claude Code 引擎会话：插话（U08）', () => {
+  it('这一轮在跑时插的话推进同一份输入；后面还排着用户的话时，中间的终态不结算本轮', async () => {
+    const cli = fakeClaudeCli({
+      onUser: (process) => {
+        if (process.userMessages.length === 2) {
+          // 插话来不及并入：程序先收第一句（说后面还排着一句），再跑插话那一句。
+          process.send({ ...resultMessage(SESSION, 'success'), queued_turn_count: 1 });
+          replyTurn(process, SESSION, '按插话改了');
+        }
+      },
+    });
+    const adapter = createClaudeAdapter(cli, {});
+    const steer = steerPort();
+    const turn = engineTurn({ steer: steer.port });
+    const running = adapter.run(turn);
+    await vi.waitFor(() => expect(cli.processes[0]?.userMessages).toHaveLength(1));
+    await expect(steer.deliver('只改 docs 目录')).resolves.toBe(true);
+    const result = await running;
+    await adapter.dispose?.();
+
+    expect(result.status).toBe('completed');
+    expect(JSON.stringify(cli.processes[0]!.userMessages[1])).toContain('只改 docs 目录');
+    expect(JSON.stringify(turn.events)).toContain('按插话改了');
+    // 这一轮收场即解绑：之后的插话不收，由平台退回排队。
+    await expect(steer.deliver('晚了')).resolves.toBe(false);
+  });
+});
+
 describe('SDK 拼出的启动参数带上模型与「会弹窗一律拒绝」', () => {
   const accesses: ExternalAccess[] = [
     { level: 'workspace-write' },

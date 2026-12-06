@@ -27,6 +27,10 @@ export {
 export { SidebarSessionRow } from '@/features/conversation/ui/SidebarSessionRow.js';
 export { SubmitError, type SubmitErrorProps } from '@/features/conversation/ui/SubmitError.js';
 export { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
+export {
+  PendingSteers,
+  pendingSteersOf,
+} from '@/features/conversation/ui/transcript/PendingSteers.js';
 export { ConversationSearch } from '@/features/conversation/ui/transcript/ConversationSearch.js';
 export { DerivedSessionLogProvider } from '@/features/conversation/ui/transcript/DerivedSessionLogView.js';
 export {

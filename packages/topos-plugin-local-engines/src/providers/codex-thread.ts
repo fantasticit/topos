@@ -105,6 +105,34 @@ function drainOf(turnId: string): Drain {
   return { turnId, done, resolve };
 }
 
+/**
+ * 插话（U08）：这一轮在跑期间把用户插的那一句经 `turn/steer` 交给同一轮（`v2/TurnSteerParams.json`
+ * 必填 `threadId`、`expectedTurnId`、`input`；codex-cli 0.171.0 生成的协议里有这个方法）。轮次标识
+ * 对不上或程序不认这个方法即应答报错，由调用方按不收处理、退回排队。返回解绑函数。
+ */
+function bindCodexSteer(
+  host: CodexHost,
+  generation: CodexGeneration,
+  threadId: string,
+  turn: ProviderTurn,
+  events: CodexEvents,
+): () => void {
+  return (
+    turn.steer?.bind(async (text) => {
+      const expectedTurnId = events.turnId;
+      if (expectedTurnId === undefined || events.finished || turn.signal.aborted) {
+        return false;
+      }
+      await host.request(generation, 'turn/steer', {
+        threadId,
+        expectedTurnId,
+        input: [{ type: 'text', text }],
+      });
+      return true;
+    }) ?? (() => undefined)
+  );
+}
+
 /** 一个会话的 thread 在某一代上的加载状态，同时是宿主路由表里的那条路由。 */
 class HostedThread implements CodexThreadRoute {
   public events: CodexEvents | undefined;
@@ -455,7 +483,12 @@ export class CodexHosts {
       if (turn.signal.aborted) {
         cancel();
       }
-      return await events.completed;
+      const unbind = bindCodexSteer(host, generation, thread.threadId, turn, events);
+      try {
+        return await events.completed;
+      } finally {
+        unbind();
+      }
     } finally {
       turn.signal.removeEventListener('abort', cancel);
     }

@@ -264,6 +264,7 @@ export async function sendLive(
       payload.inputId,
       payload.permission,
       payload.imageAttachmentPaths,
+      payload.delivery,
     );
   } catch (error) {
     if (

@@ -90,6 +90,8 @@ interface ActiveTurn {
   messages: number;
   resultSeen: boolean;
   parseError?: string;
+  /** 这一轮里插进去的句数（U08）；有插话时中间那几个 `result` 不结算本轮。 */
+  steered: number;
 }
 
 interface LiveSession {
@@ -340,6 +342,7 @@ export class ClaudeSessions {
       permission: turn.permission,
       messages: 0,
       resultSeen: false,
+      steered: 0,
     };
     const prompt = turn.preparePrompt
       ? await turn.preparePrompt({ continuity: resume === undefined ? 'fresh' : 'unknown' })
@@ -357,9 +360,11 @@ export class ClaudeSessions {
     live.input.push(userMessage(prompt));
     const interrupt = (): void => this.interrupt(live, active);
     turn.signal.addEventListener('abort', interrupt, { once: true });
+    const unbind = this.bindSteer(live, active, turn);
     try {
       await active.finished.promise;
     } finally {
+      unbind();
       turn.signal.removeEventListener('abort', interrupt);
       active.output.stop();
       if (live.turn === active) {
@@ -369,9 +374,32 @@ export class ClaudeSessions {
     return active;
   }
 
+  /**
+   * 插话（U08）：这一轮在跑期间把用户插的那一句推进同一份流式输入。Claude Code 在工具轮次之间把排着
+   * 的用户消息并进正在跑的这一轮；来不及并入的（模型已经收尾）会接着跑成后一轮，由 {@link dispatch}
+   * 按 `queued_turn_count` 把它们算进本轮。返回解绑函数。
+   */
+  private bindSteer(live: LiveSession, active: ActiveTurn, turn: ProviderTurn): () => void {
+    return (
+      turn.steer?.bind((text) => {
+        const current = live.turn === active && !active.finished.settled && !live.dead;
+        if (!current || turn.signal.aborted) {
+          return Promise.resolve(false);
+        }
+        active.steered += 1;
+        live.input.push(userMessage(text));
+        return Promise.resolve(true);
+      }) ?? (() => undefined)
+    );
+  }
+
   /** 只打本轮：不停进程；程序迟迟不交回终态就本地结算，迟到消息交给 `stale` 吞掉。 */
   private interrupt(live: LiveSession, active: ActiveTurn): void {
     active.output.stop();
+    // 插过话的一轮被停：排着没跑的插话在原生进程里仍会接着跑（中断不撤排队），只能换进程，下一句续接。
+    if (active.steered > 0) {
+      void active.finished.promise.then(() => this.retire(live));
+    }
     void live.query.interrupt().catch(() => undefined);
     const timer = this.timers.setTimeout(() => {
       if (!active.resultSeen && !live.dead) {
@@ -442,6 +470,10 @@ export class ClaudeSessions {
     }
     active.messages += 1;
     active.output.observe(value);
+    // 插过话、而程序说后面还排着用户的话：那是来不及并入、接着跑的插话，这一个终态不结算本轮。
+    if (value.type === 'result' && active.steered > 0 && Number(value.queued_turn_count) > 0) {
+      return;
+    }
     try {
       active.events.receive(raw);
     } catch (error) {

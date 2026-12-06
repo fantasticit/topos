@@ -32,6 +32,7 @@ import { defaultToolKind, oneShotClaim, runAgentLoop, runToolDefinitionOf } from
 import type {
   AgentEventSink,
   ClaimSource,
+  SteerSource,
   LoopRunResult,
   LoopToolDeferral,
   ToolKindResolver,
@@ -236,6 +237,8 @@ export interface AgentRunOptions {
   /** 本次运行的起始输入。与 `claim` 二选一或并用。 */
   readonly input?: readonly ModelVisibleEvent[] | undefined;
   readonly claim?: ClaimSource | undefined;
+  /** 插话源：每次模型调用之前取一次（见 `SteerSource`）。不给即这次运行不收插话。 */
+  readonly steer?: SteerSource | undefined;
 }
 
 export interface Agent {
@@ -666,6 +669,7 @@ function runLoop(
     settle,
     ...(options.input === undefined ? {} : { input: options.input }),
     ...(options.claim === undefined ? {} : { claim: options.claim }),
+    ...(options.steer === undefined ? {} : { steer: options.steer }),
     ...(config.events === undefined ? {} : { events: config.events }),
     ...(config.metadata === undefined ? {} : { metadata: config.metadata }),
     ...(config.maxTurns === undefined ? {} : { maxTurns: config.maxTurns }),

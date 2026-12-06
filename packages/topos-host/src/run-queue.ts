@@ -31,6 +31,7 @@ export function publicQueueItems(
     readonly at: number;
     readonly annotations?: QueuedItem['annotations'] | undefined;
     readonly imageAttachmentPaths?: readonly string[];
+    readonly delivery?: 'steer' | undefined;
   }[],
 ): QueuedItem[] {
   return inputs.map((input) => ({
@@ -39,6 +40,7 @@ export function publicQueueItems(
     at: input.at,
     ...(input.annotations === undefined ? {} : { annotations: input.annotations }),
     ...(hasInputImages(input) ? { hasImageAttachments: true } : {}),
+    ...(input.delivery === 'steer' ? { delivery: 'steer' as const } : {}),
   }));
 }
 

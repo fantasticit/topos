@@ -37,6 +37,7 @@ type ServicePorts = Pick<
   | 'audit'
   | 'permissionFor'
   | 'toolsFor'
+  | 'steerFor'
 >;
 
 export interface ExternalOwnedRuntimeOptions extends ServicePorts {
@@ -67,7 +68,7 @@ export type ExternalRuntimeBaseOptions = Omit<
  */
 export type ExternalRuntimeHostOptions = Omit<
   ExternalRuntimeBaseOptions,
-  'notify' | 'abortConversations' | 'permissionFor' | 'toolsFor'
+  'notify' | 'abortConversations' | 'permissionFor' | 'toolsFor' | 'steerFor'
 >;
 
 /**
@@ -176,6 +177,7 @@ export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions)
     adapters,
     ...(options.permissionFor === undefined ? {} : { permissionFor: options.permissionFor }),
     ...(options.toolsFor === undefined ? {} : { toolsFor: options.toolsFor }),
+    ...(options.steerFor === undefined ? {} : { steerFor: options.steerFor }),
     openSession: sessions.open,
     ...(options.observeExecution === undefined
       ? {}

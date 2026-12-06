@@ -31,6 +31,7 @@ import type { AuthorizeTask, ExternalTask } from '../../task-types.js';
 import { presentationRunOf, rememberTurnRun } from '../../turn-runs.js';
 import type { ExternalSessionInputContext } from './context.js';
 import { retargetEnginePermission, routedEngineBinding } from './engine-bind.js';
+import { steerEngineSession, type EngineSteering } from './engine-steer.js';
 import { prepareExternalInputReferences } from './input-references.js';
 
 export const CANCELLED_SUBMISSION = '提交已取消，请重新发送指令。';
@@ -63,6 +64,8 @@ interface BoundSessions {
   readonly stops: Map<string, Promise<void>>;
   readonly unsubscribes: Map<string, () => void>;
   readonly presentations: Map<string, ProviderPresentation>;
+  /** 插话（`engine-steer.ts`）：这一轮进行中用户插的那一句交给正在跑的原生会话。 */
+  readonly steering: EngineSteering;
 }
 
 /**
@@ -243,6 +246,8 @@ async function claimBound(
     kind: 'claimed',
     // 按轮认领：只接这一句，不持有会话；这一轮收场时 `settleTurn` 交还平台。
     abandon: (reason) => submission.reject(reason),
+    // 这一轮进行中的插话交给正在跑的原生会话；接不住即答不收，平台退回排队。
+    steer: (input) => steerEngineSession(host, scope.steering, session, input),
     start() {
       rememberTurnRun(
         session.sessionId,
@@ -435,13 +440,17 @@ const ACTIVE: ReadonlySet<ExternalTask['status']> = new Set([
   'awaiting-authorization',
 ]);
 
-export function createBoundSessionInputs(host: ExternalSessionInputContext) {
+export function createBoundSessionInputs(
+  host: ExternalSessionInputContext,
+  steering: EngineSteering,
+) {
   const scope: BoundSessions = {
     host,
     controllers: new Map(),
     stops: new Map(),
     unsubscribes: new Map(),
     presentations: new Map(),
+    steering,
   };
   return {
     claim: (context: PluginSessionInputContext, binding: ExternalSessionBinding) =>

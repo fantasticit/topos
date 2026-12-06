@@ -302,6 +302,11 @@ export interface NoticeEvent {
   readonly code?: string;
   /** 被这条提示投影的事实发生时刻（epoch 毫秒）。 */
   readonly at?: number;
+  /**
+   * 只在 `REPLAY_NOTICE_CODES.user` 那条上有意义（协议次版本 15 起）：用户那一句是**插话**
+   * ——运行进行中交上来、并进了当前这一轮。老端忽略即按普通的一句呈现。
+   */
+  readonly delivery?: 'steer';
 }
 
 export interface ErrorEvent {

@@ -10,6 +10,8 @@ export interface UiSession {
   readonly workspaceId: string;
   readonly phase: SessionPhase;
   readonly statusRevision?: number | undefined;
+  /** 这一轮在跑且收插话（U08），随每一条相位更新；缺席即不收。 */
+  readonly steerable?: true | undefined;
   readonly failedUserFrameId?: string | undefined;
   readonly failedInputText?: string | undefined;
   readonly runOutcome?: 'failed' | 'stopped' | undefined;
