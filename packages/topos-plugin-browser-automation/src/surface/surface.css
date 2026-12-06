@@ -89,6 +89,37 @@
   min-width: 200px;
 }
 
+/* 「导入登录状态」一行的右栏：下拉与按钮一排，提示与结果在下方、靠右。 */
+.ba-import {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+.ba-import-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.ba-import .ba-import-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: hsl(var(--subtle));
+  overflow-wrap: anywhere;
+}
+.ba-import .ba-import-failed {
+  color: hsl(var(--danger));
+}
+.ba-import-glyph {
+  flex: none;
+  margin-top: 2px;
+}
+
 /* 「浏览数据」一行的右栏：按钮在上，完成提示在它下方、靠右。 */
 .ba-clear {
   display: flex;

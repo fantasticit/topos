@@ -1,7 +1,9 @@
 /**
  * 内核对外的类型。接口说明见本 change 的 `research/kernel-interface.md`。
  */
-import type { LaunchBrowser } from './driver.js';
+import type { BrowserCookie, LaunchBrowser } from './driver.js';
+
+export type { BrowserCookie } from './driver.js';
 import type { KernelTimers } from './idle-recycle.js';
 
 /** 标签页的对外视图。`title` 属于页面内容，站点未放行时不给。 */
@@ -211,6 +213,11 @@ export interface BrowserKernel {
   screenshot(sessionId: string, tabId: string, signal?: AbortSignal): Promise<ScreenshotResult>;
   /** 关掉这个会话的全部标签页。 */
   endSession(sessionId: string): Promise<void>;
+  /**
+   * 导入登录状态（U29）：没启动就静默启动，把这批 Cookie 并进资料，不覆盖已有的同一条（见
+   * `cookie-merge.ts`），答写进去了的那些。不属于任何会话，不过站点闸门。
+   */
+  importCookies(cookies: readonly BrowserCookie[]): Promise<readonly BrowserCookie[]>;
   /**
    * 清除浏览数据：正常关闭浏览器并等进程退出，然后清空资料目录，使之回到全新状态。不是终态：
    * 各会话原来的标签页此后按 `BROWSER_TAB_NOT_FOUND` 处理，下一次 `open` 或 `show` 重新启动

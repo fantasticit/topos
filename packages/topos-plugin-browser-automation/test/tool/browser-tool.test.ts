@@ -411,6 +411,7 @@ describe('内核错误码到工具结果', () => {
       screenshot: fail,
       endSession: async () => undefined,
       clearData: fail,
+      importCookies: fail,
       close: async () => undefined,
     };
     return browserToolExtension({

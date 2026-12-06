@@ -126,3 +126,23 @@ export const SITE_POLICY_OPTIONS: Readonly<
     hint: '首次访问每个网站时都会请您确认，包括只打开或读取网页。',
   },
 };
+
+/** 从日常浏览器导入登录状态·设置项（T161）。 */
+export const IMPORT_TITLE = '从日常浏览器导入登录状态';
+/** 设置项说明（T162）。 */
+export const IMPORT_HINT =
+  '将所选浏览器中已登录网站的登录状态复制到此浏览器。导入后两者互不影响，可随时清除浏览数据。';
+/** 主按钮（T163）。 */
+export const IMPORT_ACTION = '导入登录状态';
+/** 按钮下提示（T164）。 */
+export function importCloseHintOf(browser: string): string {
+  return `导入前请关闭 ${browser} 的所有窗口。`;
+}
+/** 导入成功（T165）。 */
+export function importedOf(sites: number): string {
+  return `已导入 ${String(sites)} 个网站的登录状态。`;
+}
+/** 导入失败（T166）。 */
+export function importFailedOf(browser: string): string {
+  return `导入未完成：无法读取 ${browser} 的资料。请关闭该浏览器的所有窗口后重试。`;
+}

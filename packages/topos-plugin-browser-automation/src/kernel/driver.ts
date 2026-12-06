@@ -28,6 +28,30 @@ export interface SubmitFacts {
   readonly loose: readonly FieldFacts[];
 }
 
+/**
+ * 一条要写入的 Cookie（导入登录状态用）。`domain` 以点开头的是域 Cookie，否则只属于这一个
+ * 主机；`expires` 是 Unix 秒，会话 Cookie 为 -1。
+ */
+export interface BrowserCookie {
+  readonly name: string;
+  readonly value: string;
+  readonly domain: string;
+  readonly path: string;
+  readonly expires: number;
+  readonly secure: boolean;
+  readonly httpOnly: boolean;
+  readonly sameSite: 'Strict' | 'Lax' | 'None';
+}
+
+/** 同名、同域、同路径即同一条 Cookie。 */
+export function cookieKeyOf(cookie: {
+  readonly name: string;
+  readonly domain: string;
+  readonly path: string;
+}): string {
+  return JSON.stringify([cookie.name, cookie.domain, cookie.path]);
+}
+
 export interface DriverLocator {
   click(timeoutMs: number): Promise<void>;
   /** 整体替换输入框内容。 */
@@ -99,6 +123,10 @@ export interface DriverBrowser {
   onClosed(listener: () => void): void;
   /** 形如 `Chrome/131.0.6778.86` 的产品串。 */
   product(): Promise<string>;
+  /** 这份资料里已有的 Cookie 的键（见 `cookieKeyOf`）。 */
+  cookieKeys(): Promise<ReadonlySet<string>>;
+  /** 写入一批 Cookie；其中任何一条不被接受时整批拒绝。 */
+  setCookies(cookies: readonly BrowserCookie[]): Promise<void>;
   /** 正常关闭并等进程真正退出。 */
   close(): Promise<void>;
 }

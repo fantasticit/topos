@@ -3,7 +3,9 @@
  * 页面自己跳转、弹出新标签页、浏览器意外退出。
  */
 import {
+  cookieKeyOf,
   DriverTimeoutError,
+  type BrowserCookie,
   type DriverBrowser,
   type DriverLocator,
   type DriverPage,
@@ -213,6 +215,21 @@ export class FakeBrowser implements DriverBrowser {
       throw this.showFailure;
     }
     this.showCalls += 1;
+  }
+  /** 这份资料里的 Cookie。 */
+  readonly cookies: BrowserCookie[] = [];
+  /** 浏览器不接受的 Cookie 名：整批里有它就整批拒绝。 */
+  readonly rejectedCookieNames = new Set<string>();
+  setCookieCalls = 0;
+  async cookieKeys() {
+    return new Set(this.cookies.map(cookieKeyOf));
+  }
+  async setCookies(cookies: readonly BrowserCookie[]) {
+    this.setCookieCalls += 1;
+    if (cookies.some((cookie) => this.rejectedCookieNames.has(cookie.name))) {
+      throw new Error('Invalid cookie fields');
+    }
+    this.cookies.push(...cookies);
   }
   /** 设了之后关闭会停在这里，直到测试放行（模拟进程还没退完）。 */
   closeGate: Promise<void> | undefined;

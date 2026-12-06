@@ -10,6 +10,8 @@ import { sessionSites } from './authority/session-sites.js';
 import { HANDOFF_TITLE, PLUGIN_DESCRIPTION, SETTINGS_TITLE } from './copy.js';
 import { createHandoffControl } from './handoff-control.js';
 import { HANDOFF_METHODS, HANDOFF_SURFACE_ID } from './handoff-methods.js';
+import { createImportControl } from './import-control.js';
+import { IMPORT_METHODS } from './import-methods.js';
 import { browserKernels } from './kernel-registry.js';
 import { createReadinessControl, READINESS_METHOD } from './readiness.js';
 import { browserToolExtension } from './runtime.js';
@@ -108,6 +110,10 @@ const plugin: ToposPluginModule = {
     const approvals = createApprovalsControl();
     for (const method of SITES_METHODS) {
       registrar.register('control', method, approvals);
+    }
+    const importing = createImportControl();
+    for (const method of IMPORT_METHODS) {
+      registrar.register('control', method, importing);
     }
     registrar.register('surface', SETTINGS_SURFACE.id, {
       definition: SETTINGS_SURFACE,
