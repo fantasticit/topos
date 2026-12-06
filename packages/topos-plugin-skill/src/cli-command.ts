@@ -162,7 +162,12 @@ async function removeCommand(context: PluginCliCommandContext, name: string): Pr
     await rm(destination, { recursive: true, force: true });
     if (
       !(await skillSurvivesRemoval(
-        { home: context.runtime.home, layout: context.runtime.layout, userId: context.userId },
+        {
+          home: context.runtime.home,
+          layout: context.runtime.layout,
+          userId: context.userId,
+          homedir: context.runtime.homedir,
+        },
         context.workspace,
         name,
       ))

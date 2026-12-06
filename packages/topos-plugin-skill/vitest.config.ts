@@ -34,6 +34,8 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     include: ['test/**/*.test.{ts,tsx}'],
+    // 用户主目录隔离：技能列表会读 `~/.claude/skills`，不隔离就把开发者本机的技能带进用例。
+    setupFiles: ['./test/support/hermetic-home.ts'],
     // 真浏览器那一组走 `vitest.browser.config.ts`（`pnpm test:browser`）。
     exclude: ['test/**/*.browser.test.ts'],
     testTimeout: 30_000,
