@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { createTranscriptionFlow } from './transcription-flow.js';
 import type { createAudioRecorder } from './audio-recorder.js';
@@ -23,28 +23,40 @@ export function useVoiceCompletion(
 export function useVoiceReadiness(client: PluginSurfaceClient) {
   const [ready, setReady] = useState<boolean | null>(null);
   const [language, setLanguage] = useState('auto');
-  useEffect(() => {
-    let current = true;
-    void Promise.all([
-      client.callControl('voice-input.readiness'),
-      client.callControl('voice-input.settings.read'),
-    ])
-      .then(([status, settings]) => {
-        if (current) {
-          setReady((status as { transcriptionReady: boolean }).transcriptionReady);
-          setLanguage((settings as { value: { language: string } }).value.language);
-        }
-      })
-      .catch(() => {
-        if (current) {
-          setReady(false);
-        }
-      });
-    return () => {
-      current = false;
-    };
+  const generation = useRef(0);
+  const refresh = useCallback(async () => {
+    const ticket = ++generation.current;
+    setReady(null);
+    try {
+      const [status, settings] = await Promise.all([
+        client.callControl('voice-input.readiness'),
+        client.callControl('voice-input.settings.read'),
+      ]);
+      if (ticket !== generation.current) {
+        return undefined;
+      }
+      const next = {
+        ready: (status as { transcriptionReady: boolean }).transcriptionReady,
+        language: (settings as { value: { language: string } }).value.language,
+      };
+      setReady(next.ready);
+      setLanguage(next.language);
+      return next;
+    } catch {
+      if (ticket === generation.current) {
+        setReady(false);
+        return { ready: false, language: 'auto' };
+      }
+      return undefined;
+    }
   }, [client]);
-  return { ready, language };
+  useEffect(() => {
+    void refresh();
+    return () => {
+      generation.current += 1;
+    };
+  }, [refresh]);
+  return { ready, language, refresh };
 }
 
 export function useRecordingClock(started: number | null) {

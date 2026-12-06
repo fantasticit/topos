@@ -72,7 +72,7 @@ export function ModelGroupsPage(props: SettingsPageContext) {
       >
         <div className={styles.groupHeading}>
           <div>
-            <p>将多个可用模型组合，按顺序、轮流或权重选择。</p>
+            <p>创建模型组并添加候选模型后，在任务输入框的模型菜单中选择该组。</p>
           </div>
           <ActionButton
             aria-label="新建模型组"
@@ -110,7 +110,9 @@ export function ModelGroupsPage(props: SettingsPageContext) {
         {state.error === '' && !(state.loading && state.settings === undefined) ? (
           <div className={styles.groupCard}>
             {groups.length === 0 ? (
-              <p role="status">尚无模型组。新建模型组后，可添加已配置的模型。</p>
+              <p role="status">
+                尚无模型组。选择“新建模型组”，填写名称并勾选候选模型，即可保存使用。
+              </p>
             ) : null}
             {groups.length > 0 && shown.length === 0 ? (
               <p role="status">没有匹配的模型组。</p>
@@ -164,6 +166,28 @@ export function ModelGroupsPage(props: SettingsPageContext) {
           </div>
         ) : null}
       </section>
+      {editing === undefined ? (
+        <SettingsGroup title="如何选择模型">
+          <SettingsRow
+            title="按顺序"
+            description="从列表顶部选择首个配置可用的模型；请求失败后不会自动切换。"
+          >
+            {null}
+          </SettingsRow>
+          <SettingsRow
+            title="轮流与权重"
+            description="轮流按候选顺序选择；加权轮流按权重比例分配选择次数。每次只调用一个模型。"
+          >
+            {null}
+          </SettingsRow>
+          <SettingsRow
+            title="选择时机"
+            description="“任务期间固定”会沿用首次选中的模型；“每次新输入重选”会在您发送新输入时重新选择。"
+          >
+            {null}
+          </SettingsRow>
+        </SettingsGroup>
+      ) : null}
       {editing === undefined ? null : (
         <ModelGroupEditor
           key={editing?.id ?? 'new'}

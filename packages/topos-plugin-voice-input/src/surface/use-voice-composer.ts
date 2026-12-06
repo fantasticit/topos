@@ -16,7 +16,7 @@ export function useVoiceComposer(client: PluginSurfaceClient) {
   const recorder = useMemo(() => createAudioRecorder(), []);
   const state = useSyncExternalStore(flow.subscribe, flow.read);
   const capture = useSyncExternalStore(recorder.subscribe, recorder.read);
-  const { ready, language } = useVoiceReadiness(client);
+  const { ready, language, refresh } = useVoiceReadiness(client);
   const [active, setActive] = useState(false);
   const [error, setError] = useState('');
   const seconds = useRecordingClock(capture.startedAt);
@@ -43,10 +43,14 @@ export function useVoiceComposer(client: PluginSurfaceClient) {
   useVoiceLifecycle({ client, flow, recorder, generation, audio, cancel: cancelRef });
   useVoiceCompletion(state.phase, audio, finish, close);
   const start = async (blob?: Blob) => {
-    if ((active && state.phase === 'transcribing') || ready !== true) {
+    if (active && state.phase === 'transcribing') {
       return;
     }
     const own = ++generation.current;
+    const current = await refresh();
+    if (own !== generation.current || current?.ready !== true) {
+      return;
+    }
     setError('');
     finish.current = 'apply';
     try {
@@ -65,7 +69,7 @@ export function useVoiceComposer(client: PluginSurfaceClient) {
         async () => {
           const input = blob ?? (await recorder.record());
           audio.current = input;
-          return { ...(await audioInput(input)), language };
+          return { ...(await audioInput(input)), language: current.language };
         },
         { finish: () => finish.current },
       );
@@ -76,16 +80,6 @@ export function useVoiceComposer(client: PluginSurfaceClient) {
       }
     }
   };
-  const retry = async () => {
-    if (!audio.current) {
-      return;
-    }
-    finish.current = 'apply';
-    const input = audio.current;
-    await flow.start(async () => ({ ...(await audioInput(input)), language }), {
-      finish: () => 'apply',
-    });
-  };
   const stop = (submit: boolean) => {
     if (recorder.read().phase === 'recording') {
       finish.current = submit ? 'submit' : 'apply';
@@ -95,6 +89,11 @@ export function useVoiceComposer(client: PluginSurfaceClient) {
   return {
     active,
     ready,
+    refresh: async () => {
+      const own = generation.current;
+      const current = await refresh();
+      return own === generation.current ? current : undefined;
+    },
     state,
     capture,
     seconds,
@@ -108,6 +107,22 @@ export function useVoiceComposer(client: PluginSurfaceClient) {
     start,
     stop,
     cancel,
-    retry,
+    retry: () => retryTranscription(flow, audio, finish, language),
   };
+}
+
+async function retryTranscription(
+  flow: ReturnType<typeof createTranscriptionFlow>,
+  audio: { current: Blob | undefined },
+  finish: { current: 'apply' | 'submit' },
+  language: string,
+) {
+  const input = audio.current;
+  if (!input) {
+    return;
+  }
+  finish.current = 'apply';
+  await flow.start(async () => ({ ...(await audioInput(input)), language }), {
+    finish: () => 'apply',
+  });
 }
