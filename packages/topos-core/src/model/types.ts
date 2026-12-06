@@ -421,6 +421,8 @@ export interface AuxiliaryPromptRequest {
   readonly model: string;
   readonly prompt: string;
   readonly temperature?: number | undefined;
+  /** 输出上限。连接探测用它发一次最小生成；缺省按各线上形状原来的行为。 */
+  readonly maxOutputTokens?: number | undefined;
 }
 
 /** 向量化请求；端点与凭据仍由具体 `ModelTransport` 持有。 */

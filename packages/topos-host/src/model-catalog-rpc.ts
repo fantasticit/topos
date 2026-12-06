@@ -13,6 +13,7 @@ import {
 import { providerModelIds, type CatalogSnapshot } from '@topos/model-catalog';
 
 import { localClientOf, localTransportOf } from './local-model-provider.js';
+import { channelConnections } from './model-connection.js';
 import { HostError } from './errors.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
 import { listModelsFor, mutateModelDoc, readModelDoc } from './model-doc.js';
@@ -247,10 +248,12 @@ export async function listModelsWithKnowledge(host: ToposHost) {
   const available = await providerAvailability(host);
   const doc = await readModelDoc(host.process.docs);
   const snapshot = await modelKnowledgeOf(host).snapshot();
+  const connections = await channelConnections(host, doc);
   return {
     ...listed,
     channels: listed.channels.map((channel) => ({
       ...channel,
+      ...(connections.has(channel.id) ? { connection: connections.get(channel.id) } : {}),
       providerAvailable:
         channel.provider === undefined ||
         available.has(`${channel.provider.ownerId}:${channel.provider.kind}`),

@@ -100,7 +100,7 @@ describe('按端点地址选线上形状', () => {
     });
     const complete = await transport.complete?.(requestOf({ stream: false }), { attempt: 1 });
     const prompt = await transport.completePrompt?.(
-      { model: 'm-1', prompt: '起个标题' },
+      { model: 'm-1', prompt: '起个标题', maxOutputTokens: 1 },
       {
         attempt: 1,
       },
@@ -115,6 +115,7 @@ describe('按端点地址选线上形状', () => {
     expect(complete?.text).toBe('标题');
     expect(prompt).toBe('标题');
     expect(fetchImpl.bodies[2]?.input).toBe('起个标题');
+    expect(fetchImpl.bodies[2]?.max_output_tokens).toBe(16);
     expect(fetchImpl.bodies[2]?.store).toBe(false);
   });
 

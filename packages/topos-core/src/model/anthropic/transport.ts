@@ -231,7 +231,7 @@ export function createAnthropicTransport(options: AnthropicTransportOptions): Mo
           method: 'POST',
           body: {
             model: request.model,
-            max_tokens: 4096,
+            max_tokens: request.maxOutputTokens ?? 4096,
             messages: [{ role: 'user', content: request.prompt }],
             ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
           },

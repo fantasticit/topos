@@ -42,6 +42,45 @@ describe('模型来源身份', () => {
     await waitFor(() => expect(run).toHaveBeenCalled());
     expect(run.mock.calls.some(([method]) => method === 'model.managed.status')).toBe(false);
   });
+  it('API 来源的连接状态取自宿主持久化的探测结论', async () => {
+    const base = {
+      protocol: 'openai-compatible' as const,
+      baseUrl: 'http://127.0.0.1:9',
+      auth: 'bearer' as const,
+      apiKeySet: true,
+    };
+    render(
+      <ModelSettingsProvider
+        value={{
+          run: vi.fn(modelResponse),
+          models: [],
+          currentModelId: null,
+          channels: [
+            { ...base, id: 'a', displayName: '探测通过', connection: { status: 'connected' } },
+            { ...base, id: 'b', displayName: '探测失败', connection: { status: 'failed' } },
+            { ...base, id: 'c', displayName: '从未探测' },
+          ],
+        }}
+      >
+        <ModelsSettingsPage
+          tab="model"
+          section={undefined}
+          visible
+          navigate={() => undefined}
+          setDirty={() => undefined}
+        />
+      </ModelSettingsProvider>,
+    );
+    const statusOf = (name: string) =>
+      screen
+        .getAllByRole('button')
+        .find((one) => one.getAttribute('aria-pressed') !== null && one.textContent?.includes(name))
+        ?.querySelector('[role="img"]')
+        ?.getAttribute('aria-label');
+    const statuses = ['探测通过', '探测失败', '从未探测'].map(statusOf);
+    expect(statuses.every((one) => typeof one === 'string')).toBe(true);
+    expect(new Set(statuses).size).toBe(3);
+  });
   it('左栏入口经真实能力读取本地配置，不提交导入或修改来源', async () => {
     const run = vi.fn(modelResponse);
     render(

@@ -196,10 +196,11 @@ describe('非流式：降级路径同样可用', () => {
     ).resolves.toEqual([[0.1]]);
     await expect(
       transport.completePrompt?.(
-        { model: 'organizer-model', prompt: '整理', temperature: 0 },
+        { model: 'organizer-model', prompt: '整理', temperature: 0, maxOutputTokens: 1 },
         { attempt: 1 },
       ),
     ).resolves.toBe('[]');
+    expect(fetchImpl.bodies[1]).toMatchObject({ max_tokens: 1 });
     expect(fetchImpl.urls).toEqual([
       'http://127.0.0.1:1/v1/embeddings',
       'http://127.0.0.1:1/v1/chat/completions',

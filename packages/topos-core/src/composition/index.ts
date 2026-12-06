@@ -125,6 +125,8 @@ export {
   ENDPOINT_PROTOCOLS,
   createEndpointTransport,
   isEndpointProtocol,
+  probeEndpointGeneration,
+  type EndpointProbeResult,
   type EndpointProtocol,
   type EndpointTransportOptions,
 } from './endpoint-transport.js';

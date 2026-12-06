@@ -151,7 +151,7 @@ describe('Anthropic Messages 传输层：成功路径', () => {
       { attempt: 1 },
     );
     const prompt = await transport.completePrompt?.(
-      { model: 'claude-x', prompt: '起标题' },
+      { model: 'claude-x', prompt: '起标题', maxOutputTokens: 1 },
       { attempt: 1 },
     );
     const models = await transport.listModels?.({ attempt: 1 });
@@ -160,7 +160,7 @@ describe('Anthropic Messages 传输层：成功路径', () => {
     expect(prompt).toBe('标题');
     expect(models).toEqual([{ id: 'claude-x', displayName: 'Claude X', contextWindow: 200000 }]);
     expect(fetchImpl.urls.slice(2)).toEqual(['https://anthropic.test.local/v1/models']);
-    expect(fetchImpl.bodies[1]).toMatchObject({ max_tokens: expect.any(Number) });
+    expect(fetchImpl.bodies[1]).toMatchObject({ max_tokens: 1 });
   });
 });
 

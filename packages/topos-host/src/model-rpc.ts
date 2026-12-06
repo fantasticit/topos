@@ -20,6 +20,7 @@ import {
 } from '@topos/core';
 
 import { localClientOf, localModelProviders } from './local-model-provider.js';
+import { verifyChannel } from './model-connection.js';
 import { HostError } from './errors.js';
 import { pluginModelSlots } from './plugin-model-slots.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
@@ -51,6 +52,7 @@ export const MODEL_METHODS = [
   'model.select',
   'model.channel.upsert',
   'model.channel.remove',
+  'model.channel.verify',
   'model.catalog.list',
   'model.catalog.probe',
   'model.catalog.local-providers',
@@ -393,6 +395,9 @@ export async function handleModel(
   }
   if (method === 'model.channel.remove') {
     return removeChannel(host, requiredString(params, 'channelId'));
+  }
+  if (method === 'model.channel.verify') {
+    return verifyChannel(host, params);
   }
   if (method === 'model.catalog.list') {
     return catalogFor(host, requiredString(params, 'channelId'));

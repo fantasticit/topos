@@ -397,6 +397,8 @@ function modelDialogHandles(method: string, error: unknown): boolean {
   return (
     method === 'model.catalog.list' ||
     method === 'model.catalog.local-providers' ||
+    // 连接探测只更新来源状态，它自己失败时保存已完成，不该升级成全局错误。
+    method === 'model.channel.verify' ||
     (method === 'model.profile.update' && codeOf(error) === 'MODEL_REFERENCES_INCOMPATIBLE')
   );
 }

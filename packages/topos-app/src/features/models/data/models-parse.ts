@@ -199,9 +199,20 @@ function asModelChannels(value: unknown): ListedModelChannel[] {
         baseUrl: channel.baseUrl,
         auth: channel.auth === 'none' ? 'none' : 'bearer',
         apiKeySet: channel.apiKeySet === true,
+        ...connectionOf(channel.connection),
       },
     ];
   });
+}
+
+function connectionOf(raw: unknown): Pick<ListedModelChannel, 'connection'> {
+  if (typeof raw !== 'object' || raw === null) {
+    return {};
+  }
+  const { status, category } = raw as Record<string, unknown>;
+  return status === 'connected' || status === 'failed'
+    ? { connection: { status, ...(typeof category === 'string' ? { category } : {}) } }
+    : {};
 }
 
 function providerMetadata(raw: unknown): ListedModelChannel['provider'] {

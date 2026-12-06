@@ -121,6 +121,9 @@ export interface ListedModelChannel {
   readonly baseUrl: string;
   readonly auth: 'bearer' | 'none';
   readonly apiKeySet: boolean;
+  /** 宿主最近一次对该来源做最小生成探测的结论；来源改过或从未探测时缺席。 */
+  readonly connection?:
+    { readonly status: 'connected' | 'failed'; readonly category?: string | undefined } | undefined;
 }
 
 export interface ModelRequirement {

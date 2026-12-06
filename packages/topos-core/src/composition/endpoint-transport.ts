@@ -8,7 +8,8 @@
  */
 import { createAnthropicTransport } from '../model/anthropic/transport.js';
 import { createOpenAITransport } from '../model/openai/transport.js';
-import type { ModelTransport } from '../model/types.js';
+import { classifyFailure } from '../model/retry.js';
+import type { FailureCategory, ModelTransport } from '../model/types.js';
 import type { UsageField } from '../model/usage.js';
 
 /** 端点类渠道的线上协议。本机客户端不走端点，不在其列。 */
@@ -36,4 +37,46 @@ export function createEndpointTransport(options: EndpointTransportOptions): Mode
   return protocol === 'anthropic-messages'
     ? createAnthropicTransport(rest)
     : createOpenAITransport(rest);
+}
+
+/** 一次最小生成探测的结论。`reached` 表示请求过了认证、端点确实在为这个模型生成。 */
+export interface EndpointProbeResult {
+  readonly reached: boolean;
+  /** 只在探测失败时出现。 */
+  readonly category?: FailureCategory;
+  readonly code?: string;
+}
+
+/**
+ * 这些失败仍说明请求过了认证、端点在生成：限流与过载只是此刻忙，
+ * 返回体不合格是端点在 1 个词元的上限下没给出正文。
+ */
+const REACHED_CATEGORIES: ReadonlySet<FailureCategory> = new Set(['rate-limit', 'overloaded']);
+const REACHED_CODES: ReadonlySet<string> = new Set(['MODEL_RESPONSE_INVALID']);
+
+/**
+ * 对端点发一次输出上限为 1 的真实生成，失败按传输层的失败类别归类。
+ *
+ * 读 `/models` 证明不了凭据能用：不少端点的目录是公开的，错的密钥照样读得到列表。
+ * 只试一次，不走重试——探测要的是此刻的结论，不是把请求做成功。
+ */
+export async function probeEndpointGeneration(
+  options: EndpointTransportOptions,
+  model: string,
+): Promise<EndpointProbeResult> {
+  try {
+    const transport = createEndpointTransport(options);
+    if (transport.completePrompt === undefined) {
+      return { reached: false };
+    }
+    await transport.completePrompt({ model, prompt: 'ping', maxOutputTokens: 1 }, { attempt: 1 });
+    return { reached: true };
+  } catch (error: unknown) {
+    const { category, error: classified } = classifyFailure(error);
+    return {
+      reached: REACHED_CATEGORIES.has(category) || REACHED_CODES.has(classified.code),
+      category,
+      code: classified.code,
+    };
+  }
 }

@@ -10,6 +10,7 @@ import {
 } from '@topos/ui/icons.js';
 import { ActionButton } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
+import type { ListedModelChannel } from '@/platform/host/contracts/model-listings.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';
 import { useModelSettings } from '../application/use-model-settings.js';
 import { errorMessage, orderedChannels } from '../model/model-management.js';
@@ -31,6 +32,9 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
     (id: string, status: string) => setConnections((current) => ({ ...current, [id]: status })),
     [],
   );
+  // 插件来源由详情页实时上报；API 来源读宿主持久化的探测结论。
+  const connectionOf = (channel: ListedModelChannel): string | undefined =>
+    connections[channel.id] ?? channel.connection?.status;
   const [sourceChoice, setSource] = useState<string>();
   const [sorting, setSorting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -179,8 +183,8 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
                     channel.provider?.catalog?.length ??
                     port.models.filter((one) => one.channelId === channel.id).length
                   }
-                  status={sourceStatus(channel, connections[channel.id])}
-                  connected={connections[channel.id] === 'connected'}
+                  status={sourceStatus(channel, connectionOf(channel))}
+                  connected={connectionOf(channel) === 'connected'}
                   warning={
                     channel.providerAvailable === false ||
                     (channel.auth === 'bearer' && !channel.apiKeySet)
