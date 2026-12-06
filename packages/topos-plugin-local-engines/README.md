@@ -23,7 +23,7 @@
   - `grant-row`「授权范围」，slot `composer-addon`，`layout: inline`，`composerPlacement: bottom`，`composerVisibility: addressed`；输入框下方的恢复行，按引擎状态提供登录、重新授权、打开设置等恢复动作。
 - **会话输入（`sessionInputs`）**：`local-engines-session-input`。选中引擎的会话在主模型之前由本插件认领输入，并经平台签发的会话控制端口汇报阶段、提问、停止与队列。
 - **会话投影（`sessionProjections`）**：`local-engines-session`，使用清单中的品牌图标展示引擎会话。
-- **会话工具访问（`sessionToolAccess: true`）**：只对本插件认领的会话，向本机程序桥接平台工具，审批走平台的同一套审批卡。
+- **会话工具访问（`sessionToolAccess: true`）**：只对本插件认领的会话，向本机程序桥接平台工具，审批走平台的同一套审批卡。取访问时声明收图（`imageInput`），工具交给模型看的图（如截图）以 MCP 图像内容随结果交给本机程序；超过平台单张上限（5 MiB）的图不交，只留工具自己的正文。
 - **输入变换（`inputTransforms`）**：`local-engines-mention`，在交给本机程序前把 `@expert{…}` / `@agent{…}` 成员引用记号替换为 `@<标签>`。
 - **生命周期（`lifecycles`）**：`local-engines-runtime`，按用户作用域创建与关闭本插件的运行时（任务管理、会话输入、额度与用量上限登记都挂在它上面）。
 - **后台服务（`backgroundServices`）**：`local-engines.profile-check`，持有引擎检查、列模型与登录所用的受监管进程。

@@ -33,6 +33,7 @@ import {
   settleCleanup,
   toolRuntimeRefusal,
   type AgentConfig,
+  type BlobStore,
   type InputResponder,
   type PermissionResponder,
   type Tool,
@@ -53,6 +54,7 @@ import type {
 import { execConfigOf } from './host-command-config.js';
 import { hostPermissionResponder } from './permission-responder.js';
 import { claimCardJournal, claimInputResponder } from './plugin-session-ask.js';
+import { sessionToolImagesOf } from './plugin-session-tool-images.js';
 import {
   generationActive,
   type PermissionClaim,
@@ -70,6 +72,8 @@ interface RuntimeEntry {
 
 interface OpenedRuntime {
   readonly runtime: ToolRuntime;
+  /** 这份装配的工具写图像附件的那个对象库；收图时按定位符取图交给认领者。 */
+  readonly blobs: BlobStore;
   close(): Promise<void>;
 }
 
@@ -84,6 +88,8 @@ export type PluginToolAccessScope = Omit<PluginPermissionScope, 'claim'> & {
 };
 
 const SANDBOX_MODES = ['read-only', 'workspace-write', 'danger-full-access'] as const;
+
+const IMAGE_INPUT = Object.freeze(['text', 'image'] as const);
 
 /**
  * 给运行附件的提问通道不接：本期没有需要它的附件，回不可用。主运行里三处是同一个通道；
@@ -105,6 +111,9 @@ function validated(options: PluginSessionToolAccessOptions): void {
   const name = options.requester?.name;
   if (typeof name !== 'string' || name.trim() === '') {
     invalid('requester');
+  }
+  if (options.imageInput !== undefined && typeof options.imageInput !== 'boolean') {
+    invalid('imageInput');
   }
 }
 
@@ -224,6 +233,8 @@ async function openRuntime(
       ...wiring,
       ...toolEnvironmentOf(host, sessionId, options.sandboxMode, exec),
       ...access,
+      // 执行方的模型收图：工具按主模型收图装配（`ToolContext.imageInput`），图随结局交出。
+      ...(options.imageInput === true ? { modelInputModalities: IMAGE_INPUT } : {}),
       approvalPolicy: host.security.policyFor({
         workspaceId: session.workspaceId,
         session: sessionCtx.log,
@@ -271,7 +282,7 @@ async function openRuntime(
     const runtime = createToolRuntime(run, config);
     await pluginRun.ready({ tools: runtime.tools }, config);
     pluginGeneration.assertCurrent();
-    return { runtime, close };
+    return { runtime, blobs: workspace.process.blobs, close };
   } catch (error) {
     await settleCleanup([close], {
       primary: error,
@@ -324,11 +335,12 @@ export function pluginSessionTools(
   }
   const { name, product } = options.requester;
   const requester = { name, ...(product === undefined ? {} : { product }), owner: plugin.id };
-  const key = JSON.stringify([options.sandboxMode, name, product ?? null]);
+  const imageInput = options.imageInput === true;
+  const key = JSON.stringify([options.sandboxMode, name, product ?? null, imageInput]);
   const usable = (): boolean => scope.stillOwned() && generationActive(host, plugin);
 
   /** 这份认领此刻可用的运行时；认领已收回、换绑或插件这一代不在运行即 `undefined`。 */
-  const runtimeNow = async (): Promise<ToolRuntime | undefined> => {
+  const runtimeNow = async (): Promise<OpenedRuntime | undefined> => {
     if (!usable()) {
       return undefined;
     }
@@ -338,8 +350,8 @@ export function pluginSessionTools(
       claim.toolRuntimes.set(key, entry);
     }
     try {
-      const { runtime } = await entry.opened;
-      return usable() ? runtime : undefined;
+      const opened = await entry.opened;
+      return usable() ? opened : undefined;
     } catch (error) {
       // 装配失败不留在表里：下一次调用重新装。
       if (claim.toolRuntimes.get(key) === entry) {
@@ -351,27 +363,32 @@ export function pluginSessionTools(
 
   return Object.freeze({
     async list(): Promise<readonly PluginSessionToolDescriptor[]> {
-      const runtime = await runtimeNow();
-      return runtime === undefined ? [] : runtime.tools.map(descriptorOf);
+      const opened = await runtimeNow();
+      return opened === undefined ? [] : opened.runtime.tools.map(descriptorOf);
     },
     async call(toolName, input, callOptions): Promise<PluginSessionToolOutcome> {
       if (typeof callOptions?.callId !== 'string' || callOptions.callId.trim() === '') {
         invalid('callId');
       }
-      const runtime = await runtimeNow();
-      if (runtime === undefined) {
+      const opened = await runtimeNow();
+      if (opened === undefined) {
         return toolRuntimeRefusal('cancelled');
       }
       // 停止与收回认领中止的是认领上的那个信号；与调用方自己的撤回合并。
       const signal = AbortSignal.any([callOptions.signal, claim.permissions.signal]);
-      const outcome = await runtime.call(
+      const outcome = await opened.runtime.call(
         { callId: callOptions.callId, name: toolName, input },
         { signal, requester, revalidate: () => !signal.aborted && usable() },
       );
       if (outcome.approval !== undefined) {
         claim.asks.delete(outcome.approval.approvalId);
       }
-      return { status: outcome.status, result: outcome.result };
+      const images = imageInput ? await sessionToolImagesOf(outcome.result, opened.blobs) : [];
+      return {
+        status: outcome.status,
+        result: outcome.result,
+        ...(images.length === 0 ? {} : { images }),
+      };
     },
   } satisfies PluginSessionToolAccess);
 }

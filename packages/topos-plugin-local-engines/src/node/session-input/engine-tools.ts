@@ -34,6 +34,8 @@ export function engineToolsPort(
     sandboxMode: sandboxModeOf(task.access),
     requester: { name: engine.title, product: engine.brandIcon },
     unattended: host.unattended(session.sessionId),
+    // 两款本机程序都把 MCP 工具结果里的图像内容交给自己的模型：截图一类结果按图交出。
+    imageInput: true,
   });
   if (access === undefined) {
     return undefined;
