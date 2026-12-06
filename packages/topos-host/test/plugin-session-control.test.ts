@@ -130,6 +130,32 @@ describe('收回认领', () => {
   });
 });
 
+describe('认领者撤回提问', () => {
+  it('signal 中止：以取消结算，卡片收掉，迟到的作答回 false；已中止的不出卡', async () => {
+    await withHost(async (host) => {
+      const mine = await prepared(host);
+      mine.adopt(SESSION);
+      const controller = new AbortController();
+
+      const answer = mine.ask(SESSION, QUESTION, { signal: controller.signal });
+      await vi.waitFor(() => expect(host.requests.list('s1')).toHaveLength(1));
+      const [slot] = host.requests.list('s1');
+      controller.abort();
+
+      await expect(answer).resolves.toMatchObject({ outcome: 'cancelled' });
+      expect(host.requests.list('s1')).toEqual([]);
+      expect(host.answerRequest('s1', slot!.id, { type: 'input', outcome: 'answered' })).toBe(
+        false,
+      );
+
+      await expect(
+        mine.ask(SESSION, QUESTION, { signal: controller.signal }),
+      ).resolves.toMatchObject({ outcome: 'cancelled' });
+      expect(host.requests.list('s1')).toEqual([]);
+    });
+  });
+});
+
 describe('停止信号', () => {
   it('先撤提问再通知认领者；退订之后不再通知', async () => {
     await withHost(async (host) => {

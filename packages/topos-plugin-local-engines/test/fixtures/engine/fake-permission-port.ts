@@ -1,8 +1,9 @@
 /**
- * **假的执行方权限申请端口**（`ProviderPermissionPort`）：记下每次申请，由用例逐条结算；撤回信号
- * 中止时按平台契约以 `cancelled` 结算（`@topos/plugin-node-api` `askPermission` 的说明）。
+ * **假的执行方权限申请端口**（`ProviderPermissionPort`）：记下每次申请与提问，由用例逐条结算；撤回
+ * 信号中止时按平台契约以 `cancelled` 结算（`@topos/plugin-node-api` `askPermission` / `ask` 的说明）。
  */
-import type { PluginPermissionAnswer } from '@topos/plugin-node-api';
+import type { InputRequest } from '@topos/core';
+import type { PluginPermissionAnswer, PluginSessionAnswer } from '@topos/plugin-node-api';
 
 import type { ProviderPermissionPort, ProviderPermissionRequest } from '@/ports.js';
 
@@ -16,8 +17,15 @@ export interface FakeAsk {
   ): void;
 }
 
+export interface FakeQuestion {
+  readonly request: InputRequest;
+  readonly signal: AbortSignal;
+  settle(answer: PluginSessionAnswer): void;
+}
+
 export interface FakePermissionPort extends ProviderPermissionPort {
   readonly asks: FakeAsk[];
+  readonly questions: FakeQuestion[];
   /** `recordExecution` 收到的回报，按到达顺序。 */
   readonly executions: Parameters<PluginPermissionAnswer['recordExecution']>[0][];
   owner: boolean;
@@ -25,9 +33,20 @@ export interface FakePermissionPort extends ProviderPermissionPort {
   failure: Error | undefined;
 }
 
+function settleOnce<T>(resolve: (value: T) => void): (value: T) => void {
+  let settled = false;
+  return (value) => {
+    if (!settled) {
+      settled = true;
+      resolve(value);
+    }
+  };
+}
+
 export function fakePermissionPort(): FakePermissionPort {
   const port: FakePermissionPort = {
     asks: [],
+    questions: [],
     executions: [],
     owner: true,
     failure: undefined,
@@ -37,16 +56,12 @@ export function fakePermissionPort(): FakePermissionPort {
         return Promise.reject(port.failure);
       }
       return new Promise((resolve) => {
-        let settled = false;
+        const once = settleOnce(resolve);
         const settle = (
           decision: PluginPermissionAnswer['decision'],
           scope?: PluginPermissionAnswer['scope'],
-        ): void => {
-          if (settled) {
-            return;
-          }
-          settled = true;
-          resolve({
+        ): void =>
+          once({
             decision,
             ...(scope === undefined ? {} : { scope }),
             cause: decision === 'cancelled' ? 'aborted' : 'answered',
@@ -57,9 +72,18 @@ export function fakePermissionPort(): FakePermissionPort {
               return 'recorded';
             },
           });
-        };
         signal.addEventListener('abort', () => settle('cancelled'), { once: true });
         port.asks.push({ request, signal, settle });
+      });
+    },
+    question(request, signal) {
+      if (port.failure !== undefined) {
+        return Promise.reject(port.failure);
+      }
+      return new Promise((resolve) => {
+        const settle = settleOnce(resolve);
+        signal.addEventListener('abort', () => settle({ outcome: 'cancelled' }), { once: true });
+        port.questions.push({ request, signal, settle });
       });
     },
   };

@@ -19,7 +19,8 @@
  *
  * 类别按已批标题映射（`copy-drafts-p1-p3.md` B 节）：Bash/PowerShell → 执行命令，Write/Edit/
  * NotebookEdit → 写入文件，WebFetch/WebSearch → 访问网络，`mcp__*` 与其余 → 调用工具。提问与流程类
- * 工具（AskUserQuestion、ExitPlanMode、EnterPlanMode）不是权限请求，P3 先拒绝、不出卡。
+ * 工具不是权限请求：AskUserQuestion 经平台提问卡作答（E5，`claude-questions.ts`）；ExitPlanMode、
+ * EnterPlanMode 需要新文字（B 期），仍拒绝、不出卡。
  *
  * 已知且已接受的缺口（P3 取舍）：本机 Claude Code 的用户、项目配置里的预授权规则会让工具**不经**
  * `canUseTool` 直接执行（录制 `claude-preallowed-1796131894132.jsonl:188`），宿主卡因此不是总闸。
@@ -31,6 +32,7 @@ import type { CanUseTool, PermissionResult } from '@anthropic-ai/claude-agent-sd
 import type { PluginPermissionAnswer } from '@topos/plugin-node-api';
 
 import type { ProviderPermissionPort, ProviderPermissionRequest, ProviderTurn } from '../ports.js';
+import { CLAUDE_QUESTION_TOOL, askClaudeQuestions } from './claude-questions.js';
 import { APPROVED_PERMISSION_TITLES as APPROVED_TITLES } from './permission-titles.js';
 
 type Category = ProviderPermissionRequest['category'];
@@ -246,14 +248,18 @@ export class ClaudeExecutions {
 }
 
 /**
- * 一次原生询问的全程：提问类直接拒绝；没有端口或会话已不归本插件也拒绝、不出卡；其余交宿主，
- * 宿主抛错（端口失效、归属已失、形状不合法）同样拒绝。SDK 撤回（`options.signal`）原样交给宿主。
+ * 一次原生询问的全程：AskUserQuestion 经平台提问卡作答（`claude-questions.ts`）；流程类直接拒绝；
+ * 没有端口或会话已不归本插件也拒绝、不出卡；其余交宿主，宿主抛错（端口失效、归属已失、形状不合法）
+ * 同样拒绝。SDK 撤回（`options.signal`）原样交给宿主。
  */
 export async function askClaudePermission(
   port: ProviderPermissionPort | undefined,
   call: ClaudePermissionCall,
   executions?: ClaudeExecutions,
 ): Promise<PermissionResult> {
+  if (call.toolName === CLAUDE_QUESTION_TOOL) {
+    return askClaudeQuestions(port, call.input, call.options.signal);
+  }
   const request = claudePermissionRequest(call);
   if (request === undefined) {
     return deny(REFUSED_QUESTION);

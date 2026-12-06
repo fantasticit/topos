@@ -65,6 +65,7 @@ function port(
   return {
     owned: () => owned,
     ask: vi.fn(async (_request, signal: AbortSignal) => reply(signal)),
+    question: vi.fn(async () => ({ outcome: 'unavailable' as const })),
   };
 }
 
@@ -197,11 +198,19 @@ describe('askClaudePermission：任何路径都给出答复，不返回 null', (
     expect(host.ask.mock.calls[0]![1]).toBe(native.options.signal);
   });
 
-  it('提问类工具直接拒绝，不出卡', async () => {
+  it.each(['ExitPlanMode', 'EnterPlanMode'])('流程类工具 %s 直接拒绝，不出卡', async (tool) => {
+    const host = port(async () => answer('allowed-once', {}));
+    const result = await askClaudePermission(host, call(tool, {}));
+    expect(result.behavior).toBe('deny');
+    expect(host.ask).not.toHaveBeenCalled();
+    expect(host.question).not.toHaveBeenCalled();
+  });
+
+  it('提问工具形状不对：deny，不出卡', async () => {
     const host = port(async () => answer('allowed-once', {}));
     const result = await askClaudePermission(host, call('AskUserQuestion', {}));
     expect(result.behavior).toBe('deny');
-    expect(host.ask).not.toHaveBeenCalled();
+    expect(host.question).not.toHaveBeenCalled();
   });
 
   it('会话归属不符或没有申请端口：拒绝，不出卡', async () => {

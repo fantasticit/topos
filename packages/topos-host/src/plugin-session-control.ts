@@ -423,10 +423,13 @@ export function createPluginSessionControl(
         failedUserFrameId === undefined ? undefined : options.failedInputText,
       );
     },
-    async ask(session, request) {
+    async ask(session, request, options) {
       const claim = requireOwned(host, pluginId, session);
+      if (options?.signal?.aborted === true) {
+        return { outcome: 'cancelled' };
+      }
       const journal = host.journalOf(session.sessionId, randomUUID());
-      return parkClaimInput(host, session.sessionId, claim, journal, request);
+      return parkClaimInput(host, session.sessionId, claim, journal, request, options?.signal);
     },
     async askPermission(session, request, options) {
       return askPluginPermission(ownedScope(host, plugin, session), request, options);

@@ -23,12 +23,14 @@
  *
  * 已批取舍（`specs/engine/boundary.md`「P3 取舍」）：取消审批 = 拒绝本步、模型继续本轮，所以取消、
  * 超时、拒绝、不可用一律回 `decline`；只能申请更大范围（扩权、带 `grantRoot` 的文件变更、
- * `humanCommand`）以及扩展服务征询、向用户提问直接拒绝、不出卡。
+ * `humanCommand`）直接拒绝、不出卡。扩展服务征询与向用户提问经平台提问卡作答（E5，
+ * `codex-questions.ts`），不在本文件的审批映射里。
  */
 import type { PluginPermissionAnswer } from '@topos/plugin-node-api';
 
 import type { ProviderPermissionRequest } from '../ports.js';
 import type { CodexServerRequest, CodexServerRequestHandler } from './codex-host.js';
+import { codexQuestionAnswer } from './codex-questions.js';
 import { protocolAnswer, type ServerAnswer } from './json-rpc.js';
 import { APPROVED_PERMISSION_TITLES } from './permission-titles.js';
 import { record } from './shared.js';
@@ -185,12 +187,17 @@ export class CodexExecutions {
 }
 
 /**
- * 常驻宿主的缺省原生请求处理器。没有申请端口（只读、自动、完全放行档，召唤与成员任务）或会话已不归
+ * 常驻宿主的缺省原生请求处理器。提问类先交 `codex-questions.ts`；没有申请端口（只读、自动、完全放行档，召唤与成员任务）或会话已不归
  * 本插件时按协议拒绝、不出卡；端口抛错（端口失效、归属已失、形状不合法）同样拒绝；撤回后交回
  * `undefined`，不回复。
  */
 export function codexServerRequests(executions?: CodexExecutions): CodexServerRequestHandler {
   return async (request) => {
+    const question = codexQuestionAnswer(request);
+    if (question !== undefined) {
+      const answer = await question;
+      return request.signal.aborted ? undefined : answer;
+    }
     const asked = codexPermissionRequest(request);
     const port = request.permission;
     if (asked === undefined || port === undefined || !port.owned()) {

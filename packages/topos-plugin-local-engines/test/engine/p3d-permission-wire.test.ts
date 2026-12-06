@@ -51,7 +51,7 @@ async function rig(permissionFor?: (task: ExternalTask) => ProviderPermissionPor
 
 describe('执行方的权限申请端口进入轮次', () => {
   it('组合根按任务给出端口：本轮带上它', async () => {
-    const port: ProviderPermissionPort = { owned: () => true, ask: vi.fn() };
+    const port: ProviderPermissionPort = { owned: () => true, ask: vi.fn(), question: vi.fn() };
     const permissionFor = vi.fn(() => port);
     const { manager, turns, say } = await rig(permissionFor);
     try {

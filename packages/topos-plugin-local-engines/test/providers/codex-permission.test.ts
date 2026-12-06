@@ -180,13 +180,33 @@ describe('答复：按平台给的范围回单次或本会话', () => {
     expect(port.asks).toEqual([]);
   });
 
-  it('向用户提问：回不支持的方法，不调用申请端口', async () => {
+  it('向用户提问不是审批：不调用申请端口；没有题时回空答复、不出卡', async () => {
     const port = fakePermissionPort();
     const answer = await handler(
       request('item/tool/requestUserInput', { isBlocking: true }, { permission: port }),
     );
-    expect(answer).toMatchObject({ error: { code: -32601 } });
+    expect(answer).toEqual({ result: { answers: {} } });
     expect(port.asks).toEqual([]);
+    expect(port.questions).toEqual([]);
+  });
+
+  it('带审批类别的表单征询（工具调用审批换壳）：decline，不出提问卡', async () => {
+    const port = fakePermissionPort();
+    const answer = await handler(
+      request(
+        'mcpServer/elicitation/request',
+        {
+          serverName: 's',
+          mode: 'form',
+          message: '允许吗',
+          requestedSchema: { type: 'object', properties: { note: { type: 'string' } } },
+          _meta: { codex_approval_kind: 'mcp_tool_call' },
+        },
+        { permission: port },
+      ),
+    );
+    expect(answer).toEqual({ result: { action: 'decline' } });
+    expect(port.questions).toEqual([]);
   });
 
   it('没有申请端口、会话已不归本插件、端口抛错：一律 decline，不出卡', async () => {

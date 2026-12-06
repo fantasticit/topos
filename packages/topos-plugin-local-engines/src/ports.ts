@@ -158,6 +158,14 @@ export interface ProviderPermissionPort {
     request: ProviderPermissionRequest,
     signal: AbortSignal,
   ): Promise<import('@topos/plugin-node-api').PluginPermissionAnswer>;
+  /**
+   * 执行方在本轮里向用户提问（E5），出平台现成的提问卡。`signal` 中止即收卡、以 cancelled 结算；
+   * 插件收场后同样以 cancelled 结算。端口失效或归属已失时抛错，调用方按「没有提问通道」处理。
+   */
+  question(
+    request: import('@topos/core').InputRequest,
+    signal: AbortSignal,
+  ): Promise<import('@topos/plugin-node-api').PluginSessionAnswer>;
 }
 
 export interface ProviderUsage {
