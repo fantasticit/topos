@@ -363,6 +363,8 @@ export function AppComposer(props: {
    * （理由全文在 `use-workspace-files.ts`）。
    */
   onOpenFiles?: () => void;
+  /** `@` 的针变了（含刚打开时的空针）：去整个工作区检索，结果经 `files` 回来。 */
+  onSearchFiles?: (query: string) => void;
   dispatch: (action: ComposerAction) => void;
   onSend?: (payload: ReturnType<typeof buildPayload>) => void;
   onStop?: () => void;
@@ -568,6 +570,13 @@ export function AppComposer(props: {
   useEffect(() => {
     askForWorkspaceFiles(atListing, onOpenFiles);
   }, [atListing, onOpenFiles]);
+  /* 针每变一次就交给工作区检索（合并连续按键与丢弃过期应答在检索那一侧）。 */
+  const onSearchFiles = props.onSearchFiles;
+  useEffect(() => {
+    if (atNeedle !== undefined) {
+      onSearchFiles?.(atNeedle);
+    }
+  }, [atNeedle, onSearchFiles]);
   /*
    * 清单要露面之前先把召唤目录取回来：模型可以在会话中途装上一个新的专家包，而一份开场
    * 缓存里没有它——用户刚让它装完，`/` 里却找不到。用 ref 拿它是因为它每次渲染都是新函数，

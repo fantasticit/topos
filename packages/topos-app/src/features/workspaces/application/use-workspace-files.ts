@@ -25,6 +25,7 @@ import type { WorkspaceService } from '@/features/workspaces/model/workspaces-se
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { WorkspaceFileRow } from '../model/workspace-files.js';
+import { mergeWorkspaceRows, useWorkspaceFileSearch } from './use-workspace-file-search.js';
 
 /**
  * 这一组候选此刻处在哪一档。
@@ -40,6 +41,8 @@ export interface WorkspaceFilesPort {
   readonly status: WorkspaceFilesStatus;
   /** 选择器被打开了。**每一次都重新问一遍宿主**，理由见文件头。 */
   readonly onOpen: () => void;
+  /** `@` 的针变了：在整个工作区里检索，结果并进 `files`（`use-workspace-file-search.ts`）。 */
+  readonly onSearch: (query: string) => void;
 }
 
 /**
@@ -130,12 +133,19 @@ export function useWorkspaceFiles(
       },
     );
   }, [service, workspaceId]);
+  const { found, onSearch } = useWorkspaceFileSearch(service, workspaceId);
   return useMemo(() => {
     if (service === undefined || workspaceId === '') {
       return undefined;
     }
     // **别人家的那一份不算数**：还没为这个工作区问过，就是"还没读到"，不是"空的"。
     const mine = sameScope(state, service, workspaceId) ? state : NOTHING_YET;
-    return { files: mine.files, truncated: mine.truncated, status: mine.status, onOpen };
-  }, [service, workspaceId, state, onOpen]);
+    return {
+      files: mergeWorkspaceRows(mine.files, found),
+      truncated: mine.truncated,
+      status: mine.status,
+      onOpen,
+      onSearch,
+    };
+  }, [service, workspaceId, state, onOpen, found, onSearch]);
 }

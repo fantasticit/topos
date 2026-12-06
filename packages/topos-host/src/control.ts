@@ -62,6 +62,7 @@ import {
 import { copyUploadFor, saveUploadFor } from './uploads.js';
 import { uploadStreamMethods } from './upload-stream.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
+import { searchWorkspaceFilesFor } from './workspace-file-search.js';
 import { workspaceBrowserMethods } from './workspace-browser-rpc.js';
 import { browseDirectoriesFor } from './directory-browse.js';
 import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-config.js';
@@ -214,6 +215,13 @@ const METHODS: Record<string, MethodHandler> = {
     listWorkspaceFilesFor(
       host,
       optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
+    ),
+  /* `@` 引用在整个工作区里按查询检索文件（遵守 .gitignore、有上限与时限）。 */
+  'workspace.files.search': (host, params) =>
+    searchWorkspaceFilesFor(
+      host,
+      optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
+      params.query === undefined ? '' : requiredText(params, 'query'),
     ),
   ...workspaceBrowserMethods,
   /*
