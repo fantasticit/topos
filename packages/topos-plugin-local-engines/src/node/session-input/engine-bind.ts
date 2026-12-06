@@ -15,12 +15,14 @@ import { realpath, stat } from 'node:fs/promises';
 import type { PluginSessionEngineSelection } from '@topos/plugin-contract';
 import type { PluginSessionRef } from '@topos/plugin-node-api';
 
+import { EFFORT_NAME } from '../../engine/engine-models.js';
 import { engineProfile, externalEngineOf, modelOfRef } from '../../engine/engines.js';
 import {
   activateEngine,
   bindExternalSession,
   BINDING_NOT_REPLACEABLE,
   readExternalBinding,
+  type ExternalEngineModel,
   type ExternalSessionBinding,
 } from '../../session-binding.js';
 import type { ExternalSessionInputContext } from './context.js';
@@ -49,14 +51,26 @@ export function engineModelOf(selection: PluginSessionEngineSelection) {
   ) {
     return invalidSelection();
   }
+  return { engine, engineModel: withEffort(engine.id, selection, model, selection.thinking) };
+}
+
+/**
+ * 绑定里的那一格。推理强度是引擎行自报的档名、原样交回；不合文法的当没选（程序默认），
+ * 不拒这一句。
+ */
+function withEffort(
+  engineId: string,
+  selection: Pick<PluginSessionEngineSelection, 'ref' | 'permission'>,
+  model: string,
+  thinking: string | undefined,
+): ExternalEngineModel {
+  const effort = thinking !== undefined && EFFORT_NAME.test(thinking) ? thinking : undefined;
   return {
-    engine,
-    engineModel: {
-      engineId: engine.id,
-      ref: selection.ref,
-      model,
-      permission: selection.permission,
-    },
+    engineId,
+    ref: selection.ref,
+    model,
+    permission: selection.permission,
+    ...(effort === undefined ? {} : { effort }),
   };
 }
 
@@ -87,9 +101,15 @@ export async function routedEngineBinding(
     return binding;
   }
   // 换引擎或换模型：档位仍按这一句确认送出后再写回（`retargetEnginePermission`），这里沿用绑定上的。
+  const previous = binding.engineModel;
   return activateEngine(host.docs, binding, {
     agent: engineProfile(engine, engineModel.model).id,
-    engineModel: { ...engineModel, permission: binding.engineModel.permission },
+    engineModel: withEffort(
+      engine.id,
+      { ref: engineModel.ref, permission: previous.permission },
+      engineModel.model,
+      previous.effort,
+    ),
   });
 }
 
@@ -113,10 +133,12 @@ export async function retargetEnginePermission(
   if (current === undefined || engineModel === undefined) {
     return;
   }
-  if (engineModel.permission !== selection.permission) {
+  // 档位与推理强度都是每句可变的，这一句的两格一起写回。
+  const picked = engineModelOf(selection).engineModel;
+  if (engineModel.permission !== picked.permission || engineModel.effort !== picked.effort) {
     await bindExternalSession(host.docs, {
       ...current,
-      engineModel: { ...engineModel, permission: engineModelOf(selection).engineModel.permission },
+      engineModel: withEffort(engineModel.engineId, picked, engineModel.model, picked.effort),
     });
   }
 }

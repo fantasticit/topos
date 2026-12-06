@@ -263,6 +263,47 @@ describe('输入区接线', () => {
     );
   });
 
+  it('引擎行自报思考档名：工具条摆同一个思考档位控件，选中的档名随引擎选择发出', async () => {
+    const { bridge } = bridgeWith({
+      models: [{ ...row, capabilities: { thinking: true, thinkingLevels: ['low', 'xhigh'] } }],
+    });
+    const { props } = dock(bridge);
+    const { user, option } = await openMenu();
+    await user.click(option);
+    const pick = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-thinking-pick]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    await user.click(pick);
+    await user.click(
+      await waitFor(() => document.querySelector<HTMLElement>('[data-thinking-option="xhigh"]')!),
+    );
+    await user.type(document.querySelector<HTMLElement>('[data-composer-input]')!, '想深一点');
+    await user.click(document.querySelector('[data-composer-send="send"]')!);
+    expect(props.onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ modelSelection: { ...engineSelection, thinking: 'xhigh' } }),
+    );
+  });
+
+  it('引擎行没报思考档名：不摆思考档位控件，发送不带档位', async () => {
+    const { bridge } = bridgeWith();
+    const { props } = dock(bridge);
+    const { user, option } = await openMenu();
+    await user.click(option);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-composer-model]')?.getAttribute('data-engine-selected'),
+      ).toBe('engine-a'),
+    );
+    expect(document.querySelector('[data-thinking-pick]')).toBeNull();
+    await user.type(document.querySelector<HTMLElement>('[data-composer-input]')!, '照常');
+    await user.click(document.querySelector('[data-composer-send="send"]')!);
+    expect(props.onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ modelSelection: engineSelection }),
+    );
+  });
+
   it('已有对话、无归属的会话里选引擎行：按轮执行留在原会话，草稿不动，发送带 engine 选择', async () => {
     const { bridge } = bridgeWith();
     const onStartWithModel = vi.fn(async () => true);

@@ -75,6 +75,7 @@ export function composerEngineOf(
     ref: selection.ref,
     ...(levels === undefined ? {} : { permissionLevels: levels }),
     ...(permission === undefined ? {} : { permission }),
+    ...(row?.thinkingLevels === undefined ? {} : { thinkingLevels: row.thinkingLevels }),
   };
 }
 

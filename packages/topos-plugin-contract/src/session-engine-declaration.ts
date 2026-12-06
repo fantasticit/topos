@@ -47,6 +47,8 @@ const NAME = 'toposPlugin.declares.sessionEngines';
 const KEYS = ['id', 'title', 'brandIcon', 'models', 'quota', 'permissionLevels'] as const;
 const TITLE_LIMIT = 160;
 const REF_LIMIT = 1024;
+/** 思考档名（引擎行上报、选择里交回）的长度上限。 */
+export const SESSION_ENGINE_THINKING_LIMIT = 64;
 
 function isPermission(value: unknown): value is SessionEnginePermission {
   return (SESSION_ENGINE_PERMISSIONS as readonly unknown[]).includes(value);
@@ -153,7 +155,13 @@ export function sessionEngineSelectionOf(value: unknown): PluginSessionEngineSel
   ) {
     return undefined;
   }
-  return { engineId: row.engineId, ref: row.ref, permission: row.permission };
+  return {
+    engineId: row.engineId,
+    ref: row.ref,
+    permission: row.permission,
+    // 思考档位可选；不是短串即当没给（引擎默认），不拒整条选择。
+    ...(tokenOf(row.thinking, SESSION_ENGINE_THINKING_LIMIT) ? { thinking: row.thinking } : {}),
+  };
 }
 
 /** 会话展示的引擎绑定：五格齐全才收，多余字段丢弃。 */

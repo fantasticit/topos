@@ -45,6 +45,7 @@ import { buildPayload } from '@/shared/lib/slash.js';
 import styles from '@/shared/ui/layout.module.css';
 import type { ComposerActivity } from './ComposerSendButton.js';
 import { ComposerThinking } from './ComposerThinking.js';
+import { submittedSelection, useEngineThinking } from './engine-thinking.js';
 import { HolderNotice, type HolderNoticeActions } from './HolderNotice.js';
 import {
   annotationsFor,
@@ -273,6 +274,8 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
     : undefined;
   // 选中引擎行时底栏换成四档、提交带 `permission`；没选即 `undefined`，两处都照旧。
   const enginePermission = useEngineComposerPermission(composerKey, address.engine);
+  // 引擎行自报思考档名时，工具条上同一个思考档位控件改用它们（U12）。
+  const engineThinking = useEngineThinking(composerKey, address.engine);
   if (placement === 'hidden') {
     return null;
   }
@@ -366,16 +369,11 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                   return;
                 }
                 const annotations = annotationsFor(address, notes.current);
-                const selected = choice.selection;
-                const modelSelection =
-                  selected?.kind === 'profile'
-                    ? {
-                        ...selected,
-                        ...(payload.thinkingValue === undefined
-                          ? {}
-                          : { thinkingValue: payload.thinkingValue }),
-                      }
-                    : selected;
+                const modelSelection = submittedSelection(
+                  choice.selection,
+                  payload.thinkingValue,
+                  engineThinking,
+                );
                 props.onSend({
                   ...withEnginePermission(payload, enginePermission),
                   ...(annotations === undefined ? {} : { annotations }),
@@ -411,7 +409,14 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                     {...thinking}
                     onConfigure={() => props.dispatch({ type: 'open-settings', pane: 'model' })}
                   />
-                ) : null
+                ) : (
+                  engineThinking && (
+                    <ComposerThinking
+                      {...engineThinking}
+                      onConfigure={() => props.dispatch({ type: 'open-settings', pane: 'model' })}
+                    />
+                  )
+                )
               }
               onSelectModel={props.onSelectModel}
               {

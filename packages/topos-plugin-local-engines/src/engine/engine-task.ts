@@ -61,7 +61,7 @@ export function engineDispatchFields(
     return undefined;
   }
   return {
-    profile: engineProfile(engine, engineModel.model),
+    profile: engineProfile(engine, engineModel.model, engineModel.effort),
     access: accessOfPermission(engineModel.permission),
     inPlace: true,
   };
@@ -96,7 +96,9 @@ export async function retargetEngineAccess(
     binding.sessionId,
     binding.workspaceId,
     async (latest) => {
-      const sameProfile = latest.profile.id === fields.profile.id;
+      // 推理强度每句可变，换了也要把档案对齐（续作这一句即按新强度传参）。
+      const sameProfile =
+        latest.profile.id === fields.profile.id && latest.profile.effort === fields.profile.effort;
       if (sameAccess(latest.access, access) && sameProfile) {
         return latest;
       }

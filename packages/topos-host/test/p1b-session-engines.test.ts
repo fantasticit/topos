@@ -304,6 +304,33 @@ describe('session.engines.list', () => {
     }
   });
 
+  it('行上报的思考档名原样带出；档名重复或不是短串的那一家整家判不合规', async () => {
+    const row = { ref: 'a-1', displayName: '示例模型甲', sourceId: 's', sourceTitle: '来源' };
+    const f = fixture();
+    f.install(A, unclaimed);
+    f.install(B, unclaimed);
+    f.listed.set(A.id, [
+      { ...row, ready: true, capabilities: { thinking: true, thinkingLevels: ['low', 'xhigh'] } },
+    ]);
+    f.listed.set(B.id, [{ ...row, ready: true, capabilities: { thinkingLevels: ['low', 'low'] } }]);
+    await withHost(
+      async (host) => {
+        await prepared(host);
+        const result = await rpc(host, 'session.engines.list', { workspaceId: 'w1' });
+        const rows = result.models as readonly Record<string, unknown>[];
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+          owner: A.id,
+          capabilities: { thinking: true, thinkingLevels: ['low', 'xhigh'] },
+        });
+        expect(result.failures).toEqual([
+          { owner: B.id, engineId: 'engine-b', code: expect.any(String) },
+        ]);
+      },
+      { pluginContributions: f.registry, pluginCatalog: CATALOG },
+    );
+  });
+
   it('没有任何插件声明引擎：列表为空，不调用任何 control', async () => {
     const f = fixture();
     await withHost(
@@ -341,6 +368,28 @@ describe('session.submit 带引擎选择', () => {
         expect(await holdersIn(host, 's1')).toEqual([A.id]);
       },
       { driver: model.driver, pluginContributions: f.registry, pluginCatalog: CATALOG },
+    );
+  });
+
+  it('选择里带思考档位：原样交给拥有者，宿主不解释档名', async () => {
+    const f = fixture();
+    f.install(A, claimed());
+    await withHost(
+      async (host) => {
+        await prepared(host);
+        const submit = engineSubmit('s1', A);
+        await rpc(host, 'session.submit', {
+          ...submit,
+          modelSelection: { ...(submit.modelSelection as object), thinking: 'xhigh' },
+        });
+        expect(f.seen.get(A.id)?.[0]?.input.engine).toEqual({
+          engineId: 'engine-a',
+          ref: 'row-1',
+          permission: 'ask-outside',
+          thinking: 'xhigh',
+        });
+      },
+      { pluginContributions: f.registry, pluginCatalog: CATALOG },
     );
   });
 
