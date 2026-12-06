@@ -10,8 +10,10 @@
  *  - **可见的只有带归属、且所有者声明了开放的工具**。归属是 `Tool.owner`，由注册面按受信清单
  *    盖章；没有归属的是平台内置工具，它们的边界是平台沙箱加工作区守卫，而执行方有自己的沙箱与
  *    越界申请，两套并存，模型会挑松的那一套。开放是所有者清单里这件工具声明的 `sessionAccess`：
- *    默认不开放，交不交给会话执行方由贡献这件工具的插件逐件决定。两道判据都不读任何插件标识，
- *    也不按工具名分支；不可见的工具按名字调用同样按「工具不存在」结算。
+ *    默认不开放，交不交给会话执行方由贡献这件工具的插件逐件决定。运行附件在运行期装配的工具
+ *    （名字随运行而定，清单无法逐件列出）归属由插件运行层按对象记账，开放看所有者清单的
+ *    `runToolSessionAccess`。判据都不读任何插件标识，也不按工具名分支；不可见的工具按名字调用
+ *    同样按「工具不存在」结算。
  *  - **请求方由端口身份盖章**，进审批卡与两本审计账。
  *  - **同一会话一次只出一张卡**：与越界申请共用认领上的那条队尾。
  *  - **执行中的工具向用户提问走真实的提问通道**（`plugin-session-ask.ts`）：同一条队尾、认发起方
@@ -121,35 +123,51 @@ function descriptorOf(tool: Tool): PluginSessionToolDescriptor {
   });
 }
 
-/**
- * 这一份装配里，每个所有者在自己的受信清单上声明了对会话工具访问开放的工具名。读的是与工具面
- * 同一份代次快照里的清单；清单不可得的所有者没有条目。
- */
-function offeredToolsOf(
-  generation: PluginContributionGenerationSnapshot,
-): ReadonlyMap<string, ReadonlySet<string>> {
-  const offered = new Map<string, ReadonlySet<string>>();
+/** 这一份装配里，各所有者在自己的受信清单上声明的开放。 */
+interface OfferedTools {
+  /** 逐件声明了 `sessionAccess` 的工具名，按所有者。 */
+  readonly named: ReadonlyMap<string, ReadonlySet<string>>;
+  /** 声明了 `runToolSessionAccess` 的所有者：它的运行附件在运行期装配的工具整体开放。 */
+  readonly runOwners: ReadonlySet<string>;
+}
+
+/** 读的是与工具面同一份代次快照里的清单；清单不可得的所有者没有条目。 */
+function offeredToolsOf(generation: PluginContributionGenerationSnapshot): OfferedTools {
+  const named = new Map<string, ReadonlySet<string>>();
+  const runOwners = new Set<string>();
   for (const plugin of generation.plugins) {
-    const declared = generation.registry?.manifestOf(plugin)?.declares.tools ?? [];
-    offered.set(
+    const declares = generation.registry?.manifestOf(plugin)?.declares;
+    const tools = declares?.tools ?? [];
+    named.set(
       plugin.id,
-      new Set(declared.filter((tool) => tool.sessionAccess === true).map((tool) => tool.id)),
+      new Set(tools.filter((tool) => tool.sessionAccess === true).map((tool) => tool.id)),
     );
+    if (declares?.runToolSessionAccess === true) {
+      runOwners.add(plugin.id);
+    }
   }
-  return offered;
+  return { named, runOwners };
 }
 
 /**
- * 两道判据都成立才对认领者可见：注册面盖过归属章，且所有者的清单为这件工具声明了开放。
- * 不读工具对象自报的任何字段。
+ * 对认领者可见的判据，都不读工具对象自报的任何字段：
+ *
+ *  - 由某个插件的运行附件在运行期装配的工具（归属由插件运行层按对象记账）：该插件的清单声明了
+ *    运行期工具开放才可见。这类工具一律走这一条，自报的归属不作数；
+ *  - 其余工具：注册面盖过归属章，且所有者的清单为这件工具声明了开放。
  */
 function offeredOnly(
-  offered: ReadonlyMap<string, ReadonlySet<string>>,
+  offered: OfferedTools,
+  runToolOwnerOf: (tool: Tool) => string | undefined,
 ): (tools: readonly Tool[]) => readonly Tool[] {
   return (tools) =>
-    tools.filter(
-      (tool) => tool.owner !== undefined && offered.get(tool.owner)?.has(tool.name) === true,
-    );
+    tools.filter((tool) => {
+      const runOwner = runToolOwnerOf(tool);
+      if (runOwner !== undefined) {
+        return offered.runOwners.has(runOwner);
+      }
+      return tool.owner !== undefined && offered.named.get(tool.owner)?.has(tool.name) === true;
+    });
 }
 
 /**
@@ -242,11 +260,12 @@ async function openRuntime(
     );
     pluginGeneration.assertCurrent();
     const attached = pluginRun.config as AgentConfig;
+    const scoped = pluginRun;
     const config: AgentConfig = {
       ...attached,
       toolFinalizers: [
         ...(attached.toolFinalizers ?? []),
-        offeredOnly(offeredToolsOf(pluginGeneration)),
+        offeredOnly(offeredToolsOf(pluginGeneration), (tool) => scoped.runToolOwnerOf(tool)),
       ],
     };
     const runtime = createToolRuntime(run, config);
