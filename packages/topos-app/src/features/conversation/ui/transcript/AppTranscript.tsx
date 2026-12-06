@@ -59,6 +59,8 @@ import {
 } from '@/features/conversation/ui/transcript/plugin-card-context.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
 import { TurnProcessSummary } from '@/features/conversation/ui/transcript/TurnProcessSummary.js';
+import { ConversationOutline } from '@/features/conversation/ui/transcript/ConversationOutline.js';
+import { useOutlineJump } from '@/features/conversation/ui/transcript/use-outline-jump.js';
 import { FileRow, FileShelf } from '@/features/conversation/ui/transcript/FileShelf.js';
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
 import { MessageCopyButton } from '@/features/conversation/ui/transcript/MessageCopyButton.js';
@@ -279,17 +281,26 @@ function TranscriptPaneView(props: {
     return () => onNavigator(null);
   }, [blocks, onNavigator, scrollToKey, transcriptRows]);
   const scrollPaneRef = props.scrollPaneRef;
+  const [paneNode, setPaneNode] = useState<HTMLDivElement | null>(null);
   const setScrollPane = useCallback(
     (node: HTMLDivElement | null) => {
       setPane(node);
+      setPaneNode(node);
       scrollPaneRef?.(node);
     },
     [scrollPaneRef, setPane],
   );
+  const jumpToTurn = useOutlineJump(paneNode, scrollToKey, virtual.visibleItems);
   return (
     <ImageRevealContext.Provider value>
       <LatestCardsProvider latest={latestCards}>
         <section data-view="transcript" className={styles.transcriptLayout}>
+          <ConversationOutline
+            blocks={blocks}
+            activeId={virtual.activeKey}
+            container={paneNode}
+            onNavigate={jumpToTurn}
+          />
           <div
             className={styles.conversationPane}
             data-scroll-pane="true"
@@ -450,6 +461,8 @@ const UserTurn = memo(function UserTurn(props: {
       data-row={row.kind}
       data-role="user"
       data-outline-target={row.id}
+      // 对话目录跳转后焦点落在这里（U03）；不进 Tab 序列。
+      tabIndex={-1}
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
     >
