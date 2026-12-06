@@ -5,6 +5,7 @@ import {
   activateMcp,
   importMcp,
   loadMcp,
+  oauthMcp,
   removeMcp,
   setMcpEnabled,
   testMcp,
@@ -26,6 +27,7 @@ export function createMcpPort(client: PluginSurfaceClient): McpPort {
     cancelConnector: (provider, id) => client.callControl('mcp.connector-cancel', { provider, id }),
     configureManaged: (provider, fields) =>
       client.callControl('mcp.configure-managed', { provider, fields }),
+    oauth: (command, id) => oauthMcp(client, command, id),
     load: () => loadMcp(client),
     upsert: (server) => upsertMcp(client, server),
     remove: (id) => removeMcp(client, id),

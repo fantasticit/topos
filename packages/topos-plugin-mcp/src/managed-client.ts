@@ -56,7 +56,7 @@ export function managedMcpClientFactory(
   }
   return async (server, options) => {
     if (server.transport !== 'stdio' || !server.command.startsWith('topos-managed:')) {
-      return createSdkMcpClient(server, options);
+      return createSdkMcpClient(server, { ...options, oauth: { docs, root: credentialRoot } });
     }
     const provider = registry.byCommand(server.command);
     if (!provider) {

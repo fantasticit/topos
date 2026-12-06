@@ -1,4 +1,7 @@
+import type { McpOAuthView } from '@/oauth-flow.js';
 import { type McpToolLoading } from '@/types.js';
+
+export type { McpOAuthPhase, McpOAuthView } from '@/oauth-flow.js';
 
 export interface McpSecretSummary {
   readonly configured: true;
@@ -37,6 +40,8 @@ export interface McpListing {
   readonly servers: readonly McpServerRow[];
   /** 各服务器最近一次连接诊断（连接测试或运行时失败），只在读取清单时带回。 */
   readonly statuses?: Readonly<Record<string, McpTestResult>> | undefined;
+  /** 声明了 OAuth 的远程服务器的授权状态；没有这一项的服务器不接 OAuth。 */
+  readonly oauth?: Readonly<Record<string, McpOAuthView>> | undefined;
 }
 
 export interface McpTestResult {

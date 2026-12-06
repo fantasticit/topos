@@ -2,8 +2,12 @@ import type { McpConnectorDefinition, McpConnectorSetupState } from '@/connector
 import {
   type McpActivationResult,
   type McpListing,
+  type McpOAuthView,
   type McpTestResult,
 } from '@/surface/model/mcp-types.js';
+
+/** 远程服务器授权：开始（返回授权地址）、查询、取消等待、撤销。 */
+export type McpOAuthCommand = 'authorize' | 'status' | 'cancel' | 'revoke';
 
 export type { McpConnectorDefinition, McpConnectorSetupState } from '@/connectors/index.js';
 export interface McpPort {
@@ -16,6 +20,7 @@ export interface McpPort {
     provider: string,
     fields: Record<string, unknown>,
   ) => Promise<unknown>;
+  readonly oauth?: (command: McpOAuthCommand, id: string) => Promise<McpOAuthView>;
   readonly load: () => Promise<McpListing>;
   readonly upsert: (server: Record<string, unknown>) => Promise<McpListing>;
   readonly remove: (id: string) => Promise<McpListing>;
