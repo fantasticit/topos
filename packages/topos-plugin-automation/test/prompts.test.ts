@@ -38,7 +38,7 @@ import {
 } from '@topos/core';
 import { createNodePromptFileSystem } from '@topos/core/testing';
 
-import { AUTOMATION_PLUGIN_ID, AUTOMATION_TRIGGER_KINDS, invalidTask } from '@/index';
+import { AUTOMATION_PLUGIN_ID, AUTOMATION_TOOL_TRIGGER_KINDS, invalidTask } from '@/index';
 import { taskFromToolInput } from '@/node/tools/input';
 import {
   AUTOMATION_PROMPT_FLAG,
@@ -254,7 +254,7 @@ describe('automation_create 的说明：四件，一件不少', () => {
       (match) => JSON.parse(match[1] ?? '') as { readonly kind?: unknown; readonly date?: unknown },
     );
 
-    expect(examples.map((one) => one.kind)).toEqual([...AUTOMATION_TRIGGER_KINDS]);
+    expect(examples.map((one) => one.kind)).toEqual([...AUTOMATION_TOOL_TRIGGER_KINDS]);
     const once = examples.find((one) => one.kind === 'once');
     expect(once?.date).toBe(DATE_PLACEHOLDER);
     for (const example of examples) {

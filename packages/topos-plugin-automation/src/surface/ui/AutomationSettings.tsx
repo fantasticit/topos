@@ -1,7 +1,7 @@
 import type { ConnectorPort } from '../model/connector-port.js';
 import { Radio, Select, Tooltip } from 'antd';
 import { Input, Switch } from '@topos/ui/controls.js';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { cx } from '@topos/ui/shared/lib/cx.js';
 import {
@@ -35,6 +35,8 @@ export function AutomationSettings(props: {
   patch: Patch;
   timing?: 'only' | 'omit';
   permission?: 'omit';
+  /** 触发方式选 Webhook 时那一区（见 `AutomationSchedule`）。 */
+  webhook?: ReactNode;
 }) {
   const { value, issueOf, patch } = props;
   const timing = <AutomationTimingFields {...props} compact={props.timing === 'only'} />;
@@ -109,6 +111,7 @@ function AutomationTimingFields(props: {
   timeZones?: readonly string[] | undefined;
   issueOf: IssueOf;
   patch: Patch;
+  webhook?: ReactNode;
 }) {
   const zone = (
     <TimeZoneField
@@ -119,8 +122,17 @@ function AutomationTimingFields(props: {
     />
   );
   const schedule = (
-    <AutomationSchedule value={props.value} issueOf={props.issueOf} onPatch={props.patch} />
+    <AutomationSchedule
+      value={props.value}
+      issueOf={props.issueOf}
+      onPatch={props.patch}
+      webhook={props.webhook}
+    />
   );
+  // Webhook 没有时间窗口：时区与生效区间对它不起作用，不摆出来。
+  if (props.value.triggerKind === 'webhook') {
+    return <RailBlock title={props.compact ? '执行计划' : '执行时间'}>{schedule}</RailBlock>;
+  }
   return (
     <RailBlock title={props.compact ? '执行计划' : '执行时间'}>
       {props.compact ? schedule : zone}

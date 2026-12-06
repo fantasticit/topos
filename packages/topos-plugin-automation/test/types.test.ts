@@ -47,6 +47,7 @@ const SAMPLES: { readonly [K in AutomationTriggerKind]: Extract<ScheduleTrigger,
   calendar: { kind: 'calendar', cadence: { unit: 'daily' }, at: { hour: 9, minute: 0 } },
   interval: { kind: 'interval', every: 30, unit: 'minutes', anchorEpochMs: T0 },
   once: { kind: 'once', atEpochMs: T0 },
+  webhook: { kind: 'webhook' },
 };
 
 const parse = (trigger: unknown) =>

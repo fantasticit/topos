@@ -8,12 +8,37 @@ import {
 import type { ProcessContext } from '@topos/core';
 
 import type { AutomationOwner } from './host-context.js';
+import type { WebhookServerState } from './webhook/server.js';
 
 interface AutomationProcessState {
   scheduler?: AutomationSchedulerProbe | undefined;
   downtime?: AutomationDowntimeProbe | undefined;
   manualRun?: ((taskId: string) => Promise<string>) | undefined;
   dispatch?: ScheduleDispatch | undefined;
+  webhook?: AutomationWebhookService | undefined;
+}
+
+/** 后台服务持有的 Webhook 服务；控制方法经它读状态、在设置改动后重启监听。 */
+export interface AutomationWebhookService {
+  state(): WebhookServerState;
+  reconfigure(): Promise<WebhookServerState>;
+}
+
+export function provideAutomationWebhook(
+  host: AutomationOwner,
+  service: AutomationWebhookService,
+): () => void {
+  stateOf(host).webhook = service;
+  return () => {
+    const state = stateOf(host);
+    if (state.webhook === service) {
+      state.webhook = undefined;
+    }
+  };
+}
+
+export function automationWebhookFor(host: AutomationOwner): AutomationWebhookService | undefined {
+  return stateOf(host).webhook;
 }
 
 type AutomationStateRegistry = WeakMap<ProcessContext, AutomationProcessState>;

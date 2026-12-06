@@ -26,20 +26,26 @@ export interface ManualRunOptions {
   readonly dispatch: ScheduleDispatch;
   readonly now: () => number;
   readonly enabled?: (() => boolean | Promise<boolean>) | undefined;
+  /** 触发来源：手动运行或 Webhook 调用。两者键空间分开，运行记录据前缀标出来源。 */
+  readonly source?: 'manual' | 'webhook' | undefined;
 }
 
 /** 手动触发使用独立键空间；同一毫秒内的两次主动操作也是两次运行。 */
-export function manualWindowOf(taskId: string, now: number): ScheduleWindow {
+export function manualWindowOf(
+  taskId: string,
+  now: number,
+  source: 'manual' | 'webhook' = 'manual',
+): ScheduleWindow {
   return {
     startEpochMs: now,
-    idempotencyKey: `manual:${encodeURIComponent(taskId)}:${now}:${randomUUID()}`,
+    idempotencyKey: `${source}:${encodeURIComponent(taskId)}:${now}:${randomUUID()}`,
   };
 }
 
 export function manualRefOfKey(
   key: string,
 ): { taskId: string; startEpochMs: number; token: string } | undefined {
-  const match = /^manual:([^:]+):(\d+):([0-9a-f-]{36})$/u.exec(key);
+  const match = /^(?:manual|webhook):([^:]+):(\d+):([0-9a-f-]{36})$/u.exec(key);
   if (match === null) {
     return undefined;
   }
@@ -76,12 +82,14 @@ export function createManualRun(options: ManualRunOptions): (taskId: string) => 
       if (!task.enabled) {
         throw new ControlError('AUTOMATION_TASK_DISABLED', '该定时任务已停用，请先启用后再运行。');
       }
-      const window = manualWindowOf(taskId, options.now());
+      const source = options.source ?? 'manual';
+      const window = manualWindowOf(taskId, options.now(), source);
       const claimed = await options.store.claimRun({
         task,
         windowKey: window.idempotencyKey,
         status: 'claimed',
-        detail: '已手动触发，本次执行已提交。',
+        // Webhook 来源由运行记录按键前缀标出（T221），明细不再重复同一句。
+        detail: source === 'webhook' ? '' : '已手动触发，本次执行已提交。',
       });
       if (claimed === null) {
         throw new ControlError(

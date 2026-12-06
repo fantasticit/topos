@@ -1,4 +1,6 @@
 import { CONFIGURATION_METHODS, configurationControl } from './configuration-control.js';
+import { WEBHOOK_METHODS, reconfigureWebhook, webhookControl } from './webhook/control.js';
+import { FAILURE_NOTICE_METHODS, failureNoticeControl } from './failure-notices.js';
 import { cancelScriptRuns, readScriptRun } from './script-runner.js';
 import { automationRunTarget } from './run-target.js';
 import {
@@ -47,6 +49,8 @@ export const AUTOMATION_TASK_METHODS = [
 ] as const;
 export const AUTOMATION_METHODS = [
   ...CONFIGURATION_METHODS,
+  ...WEBHOOK_METHODS,
+  ...FAILURE_NOTICE_METHODS,
   'automation.execution.read',
   'automation.execution.cancel',
   ...AUTOMATION_TASK_METHODS,
@@ -326,6 +330,12 @@ async function handleAutomationControl(
   if (CONFIGURATION_METHODS.includes(method as (typeof CONFIGURATION_METHODS)[number])) {
     return configurationControl(context, method, params);
   }
+  if (WEBHOOK_METHODS.includes(method as (typeof WEBHOOK_METHODS)[number])) {
+    return webhookControl(context, ownerOf(context), method, params);
+  }
+  if (FAILURE_NOTICE_METHODS.includes(method as (typeof FAILURE_NOTICE_METHODS)[number])) {
+    return failureNoticeControl(context, automationStoreFor(ownerOf(context)), method, params);
+  }
   if (method === 'automation.execution.read') {
     return readScriptRun(context, requiredString(params, 'windowKey'));
   }
@@ -358,6 +368,10 @@ async function handleAutomationControl(
     return createDiagnostics(diagnosticsHostOf(context)).reveal();
   }
   const result = await handleAutomation(ownerOf(context), method, params);
+  if (method === 'automation.save' || method === 'automation.delete') {
+    // 任务的触发方式变了，Webhook 监听要跟上（有 Webhook 任务才占端口）。
+    await reconfigureWebhook(ownerOf(context));
+  }
   if ('runs' in result) {
     return {
       ...result,

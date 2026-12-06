@@ -105,6 +105,38 @@ it('运行记录的任务入口把当时的工作区与会话交给公开导航�
   await waitFor(() => expect(open).toHaveBeenCalledWith(target));
 });
 
+it('运行记录只给 Webhook 触发的那一次标出来源', () => {
+  const { container } = render(
+    <AutomationPane
+      automation={{
+        service: { state: 'running', detail: '' },
+        tasks: [task],
+        error: '',
+        runs: [
+          {
+            taskId: task.taskId,
+            taskName: task.name,
+            windowKey: `webhook:${task.taskId}:2:00000000-0000-4000-8000-000000000002`,
+            at: 2,
+            status: 'claimed',
+          },
+          {
+            taskId: task.taskId,
+            taskName: task.name,
+            windowKey: `manual:${task.taskId}:1:00000000-0000-4000-8000-000000000001`,
+            at: 1,
+            status: 'succeeded',
+          },
+        ],
+      }}
+    />,
+  );
+  const rows = [...container.querySelectorAll('[data-automation-run-status]')];
+  expect(rows).toHaveLength(2);
+  expect(rows[0]!.querySelector('[data-automation-run-source="webhook"]')).not.toBeNull();
+  expect(rows[1]!.querySelector('[data-automation-run-source]')).toBeNull();
+});
+
 it.each([false, true])('列表有无任务（%s）当前可用的创建入口调用创建端口', (populated) => {
   const create = vi.fn();
   const { container } = render(
@@ -272,6 +304,7 @@ it('删除入口在详情顶部操作行，确认后才调用删除端口，取�
     tasks: [task],
     runs: Array.from({ length: 40 }, (_, index) => ({
       runId: `run-${index}`,
+      windowKey: `run-${index}`,
       taskId: 'one',
       status: 'failed',
       startedAt: index,

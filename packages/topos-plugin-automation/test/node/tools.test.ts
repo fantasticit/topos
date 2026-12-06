@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   AUTOMATION_LIFECYCLE_SCOPE,
-  AUTOMATION_TRIGGER_KINDS,
+  AUTOMATION_TOOL_TRIGGER_KINDS,
   DEFAULT_AUTOMATION_GRACE_SECONDS,
   MAX_AUTOMATION_GRACE_SECONDS,
   evaluateSchedule,
@@ -354,7 +354,7 @@ describe('定时任务的四件工具', () => {
       expect({
         ok: result.ok,
         code: result.code,
-        unnamed: AUTOMATION_TRIGGER_KINDS.filter((kind) => !result.output.includes(kind)),
+        unnamed: AUTOMATION_TOOL_TRIGGER_KINDS.filter((kind) => !result.output.includes(kind)),
         tasks: await fx.store.listTasks(),
       }).toEqual({ ok: false, code: 'invalid-input', unnamed: [], tasks: [] });
     });
