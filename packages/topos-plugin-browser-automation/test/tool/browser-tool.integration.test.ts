@@ -14,7 +14,13 @@ import { listProfileProcesses } from '@/kernel/process-exit.js';
 import { locateBrowser } from '@/locate.js';
 import { browserToolExtension, DATA_DIR_NAME } from '@/runtime.js';
 import { startStaticSite, type StaticSite } from '@test/kernel/support/static-site.js';
-import { refOf, startToolHarness, tabIdOf, type ToolHarness } from '@test/support/tool-harness.js';
+import {
+  refOf,
+  startToolHarness,
+  tabIdOf,
+  type HarnessOptions,
+  type ToolHarness,
+} from '@test/support/tool-harness.js';
 
 const located = locateBrowser({
   platform: process.platform,
@@ -65,13 +71,25 @@ describe.skipIf(located.kind !== 'found')('真实浏览器上的工具调用', {
     }
   });
 
-  const start = async () => {
+  const start = async (options: Omit<HarnessOptions, 'extension'> = {}) => {
     kernels = createKernelRegistry();
     harness = await startToolHarness({
       extension: browserToolExtension({ kernels, sites: createSessionSites() }),
+      ...options,
     });
     return harness;
   };
+
+  it('截图：主模型收图时把真实页面视口的 JPEG 交给下一次模型请求（含外站框架的页面也能截）', async () => {
+    const tools = await start({ modelInputModalities: ['text', 'image'] });
+    const tabId = tabIdOf(await tools.call({ action: 'open', url: `${site.base}/framed` }));
+    const shot = await tools.call({ action: 'screenshot', tabId });
+    expect(shot.status).toBe('ok');
+    const inlined = Object.values(tools.fixture.transport.requests.at(-1)?.inlineMedia ?? {});
+    expect(inlined.map((one) => one.mediaType)).toEqual(['image/jpeg']);
+    const bytes = Buffer.from(inlined[0]?.base64 ?? '', 'base64');
+    expect([...bytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+  });
 
   it('打开、取快照、按编号输入与点击、读取：首次到站点出一张卡，之后不再出', async () => {
     const tools = await start();

@@ -71,7 +71,7 @@
       "key": "browser-automation",
       "title": "浏览器自动化",
       "description": "让梅莉在独立的浏览器中打开网页、阅读内容并完成操作。",
-      "defaultEnabled": false,
+      "defaultEnabled": true,
       "dependencies": [],
       "requires": [],
       "modelSlots": [],

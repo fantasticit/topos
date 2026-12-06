@@ -5,7 +5,12 @@
  * 离站、接管的取消、超时与无法显示）跟在后面，供模型转述给用户。页面内容一律放在不可信
  * 内容提示之后。
  */
-import type { ToolErrorCode, ToolResult } from '@topos/core';
+import {
+  MAX_READ_IMAGE_BYTES,
+  type BlobStore,
+  type ToolErrorCode,
+  type ToolResult,
+} from '@topos/core';
 import { toolFailure, untrustedContentNote } from '@topos/core/extension';
 import {
   FIELD_NOT_FILLED,
@@ -16,7 +21,13 @@ import {
 } from '../copy.js';
 import type { BrowserStatus } from '../detect.js';
 import { BrowserKernelError, type BrowserErrorCode } from '../kernel/errors.js';
-import type { ReadResult, SnapshotResult, TabResult, TabView } from '../kernel/types.js';
+import type {
+  ReadResult,
+  ScreenshotResult,
+  SnapshotResult,
+  TabResult,
+  TabView,
+} from '../kernel/types.js';
 import { LIMITS } from './input.js';
 
 /** 工具层自己的错误码；与内核的错误码同一种写法，模型不必区分来源。 */
@@ -31,7 +42,9 @@ export type ToolLayerCode =
   | 'BROWSER_HANDOFF_CANCELLED'
   | 'BROWSER_HANDOFF_DECLINED'
   | 'BROWSER_HANDOFF_TIMEOUT'
-  | 'BROWSER_HANDOFF_UNAVAILABLE';
+  | 'BROWSER_HANDOFF_UNAVAILABLE'
+  | 'BROWSER_IMAGE_UNSUPPORTED'
+  | 'BROWSER_SCREENSHOT_TOO_LARGE';
 
 export type BrowserResultCode = BrowserErrorCode | ToolLayerCode;
 
@@ -161,6 +174,14 @@ const EXPLANATIONS: Readonly<Record<BrowserResultCode, Explanation>> = {
     kind: 'launch-failed',
     text: 'No usable browser is available on this computer. Retrying will not help; tell the user to check the browser automation settings.',
   },
+  BROWSER_IMAGE_UNSUPPORTED: {
+    kind: 'invalid-input',
+    text: 'The current model does not accept images, so no screenshot was taken. Use action "snapshot" or "read" instead.',
+  },
+  BROWSER_SCREENSHOT_TOO_LARGE: {
+    kind: 'command-failed',
+    text: `The screenshot exceeds the ${String(MAX_READ_IMAGE_BYTES / (1024 * 1024))} MiB image limit and was not attached. Use action "snapshot" or "read" instead.`,
+  },
   BROWSER_READ_ONLY: {
     kind: 'read-only-mode',
     text: 'This run is read-only, so page interactions are not allowed. Opening and reading pages still works.',
@@ -272,6 +293,36 @@ export function readResult(result: ReadResult): ToolResult {
             `Continue with action "read" and offset ${String(nextOffset)}.]`,
         ];
   return pageResult(result.tab, undefined, [text], trailer);
+}
+
+/**
+ * 截图的结果：字节写进对象库，挂一份模型可见的图像附件，由平台随下一次模型请求发出。
+ * 正文不说「图在后面」：发不发由循环按预算现定（与 `Read` 读图同一规矩）。
+ */
+export async function screenshotResult(
+  result: ScreenshotResult,
+  blobs: BlobStore,
+): Promise<ToolResult> {
+  if (result.blocked || result.image === undefined) {
+    return withheld(result.tab, undefined);
+  }
+  const { image } = result;
+  if (image.byteLength > MAX_READ_IMAGE_BYTES) {
+    return browserFailure('BROWSER_SCREENSHOT_TOO_LARGE');
+  }
+  const ref = await blobs.put(image);
+  const done = `Screenshot taken: image/jpeg, ${String(image.byteLength)} bytes.`;
+  return {
+    ...pageResult(result.tab, done, [], []),
+    attachments: [
+      {
+        locator: ref.locator,
+        mediaType: 'image/jpeg',
+        bytes: image.byteLength,
+        modelVisible: true,
+      },
+    ],
+  };
 }
 
 /** 标签页列表只给标识与地址：标题属于页面内容，要看就对那个标签页取快照。 */

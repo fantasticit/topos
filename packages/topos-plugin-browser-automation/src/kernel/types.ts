@@ -97,6 +97,11 @@ export interface ReadResult extends TabResult {
   readonly content?: ReadContent;
 }
 
+/** 视口截图：JPEG 字节，内嵌框架已遮住。站点未放行时没有。 */
+export interface ScreenshotResult extends TabResult {
+  readonly image?: Uint8Array;
+}
+
 export type BrowserAction =
   | { readonly kind: 'click'; readonly ref: string }
   | { readonly kind: 'type'; readonly ref: string; readonly text: string }
@@ -202,6 +207,8 @@ export interface BrowserKernel {
     options?: WaitOptions,
     signal?: AbortSignal,
   ): Promise<TabResult>;
+  /** 截当前视口；截图前后都过站点闸门，截到一半页面去了未放行的站点就不给图。 */
+  screenshot(sessionId: string, tabId: string, signal?: AbortSignal): Promise<ScreenshotResult>;
   /** 关掉这个会话的全部标签页。 */
   endSession(sessionId: string): Promise<void>;
   /**

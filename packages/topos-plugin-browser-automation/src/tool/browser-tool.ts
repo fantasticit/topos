@@ -50,6 +50,7 @@ const DESCRIPTION = [
   '2. "snapshot" a tab to get its structure. Interactive elements carry a ref such as [ref=12.e53].',
   '3. "act" on a ref (click, type, press, select, hover, scroll). The result includes a fresh snapshot.',
   '4. "read" returns the visible text; "wait" pauses until text or an element appears or disappears.',
+  '5. "screenshot" shows you the visible part of the tab as an image when layout, charts or images matter; embedded frames are masked. Refs still come only from snapshots.',
   'A link may open a new tab; use "tabs" to find it.',
   '',
   'Rules:',
@@ -234,6 +235,8 @@ async function run(
     sensitive,
     sessionId,
     signal: context.signal,
+    blobs: context.blobs,
+    imageInput: context.imageInput === true,
   };
   // 平台放行的是哪个站点，这次执行就只许碰哪个站点；没有审批闸门时按入参算出的那个。
   const granted = originOfMatcher(context.callApproval) ?? planned.origin;

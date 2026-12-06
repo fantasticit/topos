@@ -73,6 +73,11 @@ export interface DriverPage {
   /** 各级框架（含主框架）累计的导航次数，用来发现「取快照途中有框架换了文档」。 */
   frameNavigations(): number;
   onClosed(listener: () => void): void;
+  /**
+   * 当前视口的 JPEG 截图。内嵌框架一律遮住：闸门放行的只是顶层页面的站点，框架里可能是别的
+   * 站点的内容（与快照拿掉外站框架同一条规矩，见 `frame-filter.ts`）。
+   */
+  screenshot(timeoutMs: number): Promise<Uint8Array>;
 }
 
 export interface DriverBrowser {

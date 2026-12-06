@@ -17,6 +17,7 @@ import {
   admitNavigation,
   navigateTab,
   readTab,
+  screenshotTab,
   snapshotTab,
   viewOf,
   waitOnTab,
@@ -199,6 +200,8 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
       onTab(sessionId, tabId, signal, (tab, scoped) =>
         waitOnTab(scoped, tab, condition, waitOptions),
       ),
+    screenshot: (sessionId, tabId, signal) =>
+      onTab(sessionId, tabId, signal, (tab, scoped) => screenshotTab(scoped, tab)),
     endSession: (sessionId) =>
       queue.run(sessionId, async () => {
         for (const tab of registry.ofSession(sessionId)) {

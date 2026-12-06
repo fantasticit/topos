@@ -133,6 +133,15 @@ export class FakePage implements DriverPage {
   async scrollBy(deltaY: number) {
     this.calls.push(`scrollBy ${deltaY}`);
   }
+  /** 截图返回的字节：缺省是一段 JPEG 文件头。 */
+  screenshotBytes: Uint8Array = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 1, 2, 3);
+  /** 截图的过程中要发生的事（模拟截到一半页面跳走）。 */
+  duringScreenshot: (() => void) | undefined;
+  async screenshot() {
+    this.calls.push('screenshot');
+    this.duringScreenshot?.();
+    return this.screenshotBytes;
+  }
   /** 设了之后带到前台失败。 */
   bringFailure: Error | undefined;
   async bringToFront() {

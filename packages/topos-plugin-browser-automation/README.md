@@ -1,10 +1,10 @@
 # @topos/plugin-browser-automation — 浏览器自动化
 
-让 agent 在本机一个独立的 Chrome / Chromium 窗口中打开网页、读取内容并完成点击、输入等操作。浏览器使用本插件专用的资料目录，用户在其中登录过的网站会保持登录。站点按「协议 + 主机 + 端口」逐个审批；需要用户本人完成的步骤（登录、验证码、两步验证）通过接管卡交还给用户。
+让 agent 在本机一个独立的 Chromium 系浏览器（Chrome、Chromium、Edge、Brave）窗口中打开网页、读取内容并完成点击、输入等操作。浏览器使用本插件专用的资料目录，用户在其中登录过的网站会保持登录。站点按「协议 + 主机 + 端口」逐个审批；需要用户本人完成的步骤（登录、验证码、两步验证）通过接管卡交还给用户。
 
 ## 能力
 
-- **工具**：`browser_automation` — 操作浏览器。动作共 10 种：`open`、`navigate`、`tabs`、`close`、`snapshot`、`act`、`read`、`wait`、`upload`、`handoff`；`act` 的操作类型为 `click`、`type`、`press`、`select`、`hover`、`scroll`。该工具声明了 `sessionAccess: true`，对认领会话的插件代会话执行方开放。
+- **工具**：`browser_automation` — 操作浏览器。动作共 11 种：`open`、`navigate`、`tabs`、`close`、`snapshot`、`act`、`read`、`screenshot`、`wait`、`upload`、`handoff`；`screenshot` 截当前视口为 JPEG（内嵌框架一律遮住），以模型可见的图像附件随下一次模型请求发出，单张超过平台图像上限（5 MiB）时报 `BROWSER_SCREENSHOT_TOO_LARGE`，主模型不收图时报 `BROWSER_IMAGE_UNSUPPORTED` 且不截图；`act` 的操作类型为 `click`、`type`、`press`、`select`、`hover`、`scroll`。该工具声明了 `sessionAccess: true`，对认领会话的插件代会话执行方开放。
 - **控制方法（control）**，共 9 个：
   - `browser-automation.readiness` — 就绪自报（清单 `declares.readiness.status`），「插件」页列插件时由平台调用；只做定位，不为此启动浏览器
   - `browser-automation.settings.read` / `.save` / `.redetect` / `.open` / `.clear` — 读取浏览器状态、保存浏览器路径、重新检测（会启动一次无界面浏览器确认可用）、把浏览器窗口带到前台、清除浏览数据
@@ -27,11 +27,11 @@
 
 ## 启用与依赖
 
-- 能力键 `browser-automation`，`defaultEnabled: false`。
+- 能力键 `browser-automation`，`defaultEnabled: true`。本机没有可用浏览器时启用本身不报错、不弹窗、不启动任何进程：「插件」页经就绪自报显示「尚未检测到可用的浏览器」，工具调用返回 `BROWSER_UNAVAILABLE`，其余能力不受影响。
 - 发行：仅出现在 `desktop` profile，`removable: true`、`trusted: true`，无 `nativeCapabilities`。
 - `requires`、`dependencies`：无。
 - `modelSlots`：无。
-- 运行前提：本机须有可执行的 Chrome 或 Chromium。自动查找顺序为设置中填写的路径、标准安装位置（macOS 的 `/Applications` 与 `~/Applications` 下的 Google Chrome / Chromium，Windows 的 `Program Files` 下的 Chrome，其他平台的 `/usr/bin/google-chrome` 与 `/usr/bin/chromium`）、`PATH`。填写了路径但不可用时直接报告该路径不可用，不改用其他浏览器。Edge、Brave 等不在自动查找范围内，需要时在设置中填写路径。
+- 运行前提：本机须有可执行的 Chromium 系浏览器。自动查找顺序为设置中填写的路径、标准安装位置（macOS 的 `/Applications` 与 `~/Applications` 下的 Google Chrome / Chromium / Microsoft Edge / Brave Browser；Windows 的 `Program Files`、`Program Files (x86)` 与 `%LOCALAPPDATA%` 下的 Chrome / Edge / Brave；其他平台的 `/usr/bin/google-chrome` 与 `/usr/bin/chromium`）、`PATH`，同一处按 Chrome → Chromium → Edge → Brave 的顺序。填写了路径但不可用时直接报告该路径不可用，不改用其他浏览器。其余 Chromium 系浏览器需要时在设置中填写路径。
 
 ## 配置
 

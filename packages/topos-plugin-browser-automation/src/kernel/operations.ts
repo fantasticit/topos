@@ -19,6 +19,7 @@ import type {
   OriginGate,
   ReadOptions,
   ReadResult,
+  ScreenshotResult,
   SnapshotContent,
   SnapshotOptions,
   SnapshotResult,
@@ -344,6 +345,26 @@ export async function readTab(
       ...(end < full.length ? { nextOffset: end } : {}),
     },
   };
+}
+
+/** 截视口：与读取一样，截图前后各过一次闸门，后一次不放行就不给图。 */
+export async function screenshotTab(
+  context: OperationContext,
+  tab: Tab,
+): Promise<ScreenshotResult> {
+  const before = await viewOf(context, tab);
+  if (before.blocked) {
+    return before;
+  }
+  throwIfCancelled(context.signal);
+  let image: Uint8Array;
+  try {
+    image = await tab.page.screenshot(context.actionTimeoutMs);
+  } catch (error) {
+    throw actionError(error);
+  }
+  const after = await viewOf(context, tab);
+  return after.blocked ? after : { ...after, image };
 }
 
 async function conditionMet(tab: Tab, condition: WaitCondition): Promise<boolean> {

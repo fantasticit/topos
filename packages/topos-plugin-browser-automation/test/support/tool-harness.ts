@@ -38,6 +38,8 @@ export interface HarnessOptions {
   readonly answer?: (request: PermissionRequest) => CardAnswer | Promise<CardAnswer>;
   /** 装配配置里的提问通道（工具扩展从 `config.ask` 取）；缺省不给，即这次装配没有提问通道。 */
   readonly ask?: InputResponder;
+  /** 主模型的输入模态；含 `image` 即本次运行收图。缺省不给，即主模型只收文字。 */
+  readonly modelInputModalities?: readonly ('text' | 'image')[];
 }
 
 export async function startToolHarness(options: HarnessOptions) {
@@ -90,7 +92,12 @@ export async function startToolHarness(options: HarnessOptions) {
       : { type: 'permission', decision: 'allowed-once', candidateId: picked.id };
   };
 
-  const asking = options.ask === undefined ? {} : { ask: options.ask };
+  const asking = {
+    ...(options.ask === undefined ? {} : { ask: options.ask }),
+    ...(options.modelInputModalities === undefined
+      ? {}
+      : { modelInputModalities: options.modelInputModalities }),
+  };
 
   let serial = 0;
   /** 让模型发出一批工具调用（同一批在平台里并行分发），返回各自的结局。 */

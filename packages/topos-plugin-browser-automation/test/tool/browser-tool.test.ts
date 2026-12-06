@@ -406,6 +406,7 @@ describe('内核错误码到工具结果', () => {
       act: fail,
       read: fail,
       wait: fail,
+      screenshot: fail,
       endSession: async () => undefined,
       clearData: fail,
       close: async () => undefined,

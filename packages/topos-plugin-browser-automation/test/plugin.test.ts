@@ -64,9 +64,9 @@ function toolsOf(contribution: unknown): readonly Tool[] {
 }
 
 describe('插件清单与注册', () => {
-  it('清单通过平台的清单校验，缺省不启用，数据只落在自己的命名空间', async () => {
+  it('清单通过平台的清单校验，缺省启用，数据只落在自己的命名空间', async () => {
     const { manifest } = await activated();
-    expect(manifest.capability).toMatchObject({ key: 'browser-automation', defaultEnabled: false });
+    expect(manifest.capability).toMatchObject({ key: 'browser-automation', defaultEnabled: true });
     expect(manifest.declares.storage).toEqual([
       expect.objectContaining({ scope: 'user', dataDir: 'browser-automation' }),
     ]);
