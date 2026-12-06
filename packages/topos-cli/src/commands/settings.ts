@@ -338,12 +338,23 @@ function endpointOf(
 function withSharedProtocol(
   endpoint: ModelEndpointConfig | undefined,
   baseUrlSource: SettingSource,
-  sharedProtocol: string | undefined,
+  shared:
+    | {
+        readonly protocol?: string | undefined;
+        readonly credentialHeader?: string | undefined;
+      }
+    | undefined,
 ): ModelEndpointConfig | undefined {
   return endpoint !== undefined &&
     baseUrlSource !== 'env' &&
-    sharedProtocol === 'anthropic-messages'
-    ? { ...endpoint, protocol: 'anthropic-messages' }
+    shared?.protocol === 'anthropic-messages'
+    ? {
+        ...endpoint,
+        protocol: 'anthropic-messages',
+        ...(shared.credentialHeader === 'authorization'
+          ? { credentialHeader: 'authorization' as const }
+          : {}),
+      }
     : endpoint;
 }
 
@@ -419,7 +430,7 @@ export async function resolveSettings(
   );
   const resolved = endpointOf(baseUrl, apiKey, model, auth);
   const { missing } = resolved;
-  const endpoint = withSharedProtocol(resolved.endpoint, baseUrl.source, shared?.profile.protocol);
+  const endpoint = withSharedProtocol(resolved.endpoint, baseUrl.source, shared?.profile);
   // 模型预设属于那份稳定档案，`TOPOS_MODEL` 指向其他模型时没有这份预设。
   const modelDefaults = modelDefaultsResult(shared?.profile, explicitModel, endpoint?.baseUrl);
 

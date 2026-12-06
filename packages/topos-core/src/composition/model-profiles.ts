@@ -1,5 +1,9 @@
 /** 用户级模型渠道、模型配置与能力绑定。密钥只存在渠道级，任何列表接口都不得返回原文。 */
 import { validateThinking } from '../model/thinking.js';
+import {
+  ANTHROPIC_CREDENTIAL_HEADERS,
+  type AnthropicCredentialHeader,
+} from '../model/anthropic/transport.js';
 import { validateModelKnowledge, type ModelKnowledge } from './model-knowledge.js';
 
 export const MODEL_PURPOSES = ['chat', 'embedding', 'rerank', 'unclassified'] as const;
@@ -25,9 +29,15 @@ export interface ModelChannel {
   readonly baseUrl: string;
   /**
    * 需不需要凭证。凭证怎么放由协议决定：OpenAI 形状走 `Authorization: Bearer`，
-   * Anthropic Messages 形状走 `x-api-key`。
+   * Anthropic Messages 形状缺省走 `x-api-key`，见 `credentialHeader`。
    */
   readonly auth: 'bearer' | 'none';
+  /**
+   * 仅 Anthropic Messages 形状：凭证放 `x-api-key`（缺省）还是 `Authorization: Bearer`。
+   * 两种放法各有端点只认其一，导入时按来源字段选定（如 Claude Code 的 `ANTHROPIC_AUTH_TOKEN`
+   * 走 Bearer、`ANTHROPIC_API_KEY` 走 `x-api-key`）。
+   */
+  readonly credentialHeader?: AnthropicCredentialHeader | undefined;
 }
 
 export interface ModelDefaults {
@@ -83,6 +93,7 @@ export interface ResolvedModelProfile extends ModelProfile {
   readonly protocol?: ModelChannel['protocol'];
   readonly baseUrl: string;
   readonly auth: ModelChannel['auth'];
+  readonly credentialHeader?: ModelChannel['credentialHeader'];
   readonly providerId?: string | undefined;
 }
 
@@ -211,6 +222,15 @@ export function validateModelChannel(channel: ModelChannel): void {
   requireNonEmpty(channel.baseUrl, '渠道端点');
   if (channel.protocol !== 'openai-compatible' && channel.protocol !== 'anthropic-messages') {
     throw new TypeError('当前仅支持 OpenAI 兼容与 Anthropic Messages 协议。');
+  }
+  if (
+    channel.credentialHeader !== undefined &&
+    (channel.protocol !== 'anthropic-messages' ||
+      !(ANTHROPIC_CREDENTIAL_HEADERS as readonly unknown[]).includes(channel.credentialHeader))
+  ) {
+    throw new TypeError(
+      '凭证请求头只适用于 Anthropic Messages 协议，取值为 x-api-key 或 authorization。',
+    );
   }
   let endpoint: URL;
   try {
@@ -464,6 +484,9 @@ function resolvedModelProfile(
       ...profile,
       baseUrl: channel.baseUrl,
       auth: channel.auth,
+      ...(channel.credentialHeader === undefined
+        ? {}
+        : { credentialHeader: channel.credentialHeader }),
       ...(channel.protocol === 'openai-compatible' ? {} : { protocol: channel.protocol }),
       ...(channel.providerId === undefined ? {} : { providerId: channel.providerId }),
     },

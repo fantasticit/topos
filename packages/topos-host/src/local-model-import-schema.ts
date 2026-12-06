@@ -20,6 +20,11 @@ interface SummaryMapping extends SharedMapping {
   readonly models: readonly FieldPath[];
   /** 配置里没写端点时客户端自己用的地址。 */
   readonly defaultEndpoint?: string;
+  /**
+   * 与 `credential` 逐项对应：取自那个字段的凭据放哪个请求头（仅 Messages 形状）。
+   * 同一客户端的不同字段放法不同，例如令牌走 `authorization`、密钥走 `x-api-key`。
+   */
+  readonly credentialHeaders?: readonly ('x-api-key' | 'authorization')[];
 }
 export interface EntriesMapping extends SharedMapping {
   readonly kind: 'entries';
@@ -102,6 +107,18 @@ function file(value: unknown): string {
   }
   return item.id;
 }
+function credentialHeaders(value: unknown, credential: unknown[]): void {
+  if (value === undefined) {
+    return;
+  }
+  if (
+    !Array.isArray(value) ||
+    value.length !== credential.length ||
+    value.some((one) => one !== 'x-api-key' && one !== 'authorization')
+  ) {
+    invalid();
+  }
+}
 function mapping(value: unknown, ids: string[]): void {
   const item = record(value);
   fields(item, [
@@ -118,6 +135,7 @@ function mapping(value: unknown, ids: string[]): void {
     'auth',
     'maxEntries',
     'defaultEndpoint',
+    'credentialHeaders',
   ]);
   if (!ids.includes(String(item.file))) {
     invalid();
@@ -134,6 +152,7 @@ function mapping(value: unknown, ids: string[]): void {
     if (item.defaultEndpoint !== undefined) {
       string(item.defaultEndpoint);
     }
+    credentialHeaders(item.credentialHeaders, item.credential as unknown[]);
     return;
   }
   if (item.kind !== 'entries') {

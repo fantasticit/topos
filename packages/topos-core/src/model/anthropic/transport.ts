@@ -6,7 +6,9 @@
  * 同一张重试分级表（本层不重试，错误一律交 `retry.ts`）、同一套用量补零与提醒闸门。
  *
  * **直接走 `fetch`，不引官方 SDK**：要对接的大多是兼容端点，请求头必须由我们钉死——
- * `anthropic-version` 固定为各家都认的 `2023-06-01`，凭证只走 `x-api-key`。SDK 会按自己的版本
+ * `anthropic-version` 固定为各家都认的 `2023-06-01`，凭证缺省走 `x-api-key`，部署方声明
+ * `credentialHeader: 'authorization'` 时改走 `Authorization: Bearer`（与 Claude Code 的
+ * `ANTHROPIC_AUTH_TOKEN` 同一种放法，不少中转只认这一种）。SDK 会按自己的版本
  * 抬高版本头，并从环境变量里捡凭证，两者对兼容端点都是隐患。
  *
  * **端点由部署方指定**：`baseUrl` 取根地址（形如 `https://api.anthropic.com`，与客户端常见的
@@ -34,6 +36,15 @@ import { readServerSentEvents } from './sse.js';
 /** 各家兼容端点都认的版本头取值。 */
 export const ANTHROPIC_VERSION = '2023-06-01';
 
+export const ANTHROPIC_CREDENTIAL_HEADERS = ['x-api-key', 'authorization'] as const;
+export type AnthropicCredentialHeader = (typeof ANTHROPIC_CREDENTIAL_HEADERS)[number];
+
+function credentialHeadersOf(options: AnthropicTransportOptions): Record<string, string> {
+  return options.credentialHeader === 'authorization'
+    ? { authorization: `Bearer ${options.apiKey}` }
+    : { 'x-api-key': options.apiKey };
+}
+
 /** 单次请求的等待上限，与 OpenAI 那条路同值：实测一次生成就有 908 秒。 */
 const DEFAULT_TIMEOUT_MS = 1_800_000;
 
@@ -41,9 +52,11 @@ export interface AnthropicTransportOptions {
   readonly id?: string;
   /** 端点根地址。**必填**，本包不猜端点。 */
   readonly baseUrl: string;
-  /** 凭证，经 `x-api-key` 发送。无认证时可为空。只经内存传递。 */
+  /** 凭证，按 `credentialHeader` 放进请求头。无认证时可为空。只经内存传递。 */
   readonly apiKey: string;
   readonly auth?: 'bearer' | 'none' | undefined;
+  /** 凭证放哪个请求头；缺省 `x-api-key`。 */
+  readonly credentialHeader?: AnthropicCredentialHeader | undefined;
   /** 端点确实不回传的用量字段，预先声明只为省掉那条提醒（语义同 OpenAI 那条路）。 */
   readonly fillUsage?: readonly UsageField[];
   readonly fetch?: typeof fetch;
@@ -124,7 +137,7 @@ function createHttp(options: AnthropicTransportOptions, auth: 'bearer' | 'none')
     'content-type': 'application/json',
     'anthropic-version': ANTHROPIC_VERSION,
     ...options.defaultHeaders,
-    ...(auth === 'none' ? {} : { 'x-api-key': options.apiKey }),
+    ...(auth === 'none' ? {} : credentialHeadersOf(options)),
   });
 
   const send: Http['send'] = async (

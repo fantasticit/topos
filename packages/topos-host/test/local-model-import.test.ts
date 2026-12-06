@@ -372,4 +372,37 @@ describe('摘要型来源的协议受支持时直接可导入', () => {
       expect(dynamic).toMatchObject({ status: 'needs-input', drafts: [] });
     });
   });
+
+  it('凭据取自哪个字段就按该字段声明的请求头放：令牌走 Authorization，密钥走 x-api-key', async () => {
+    const twoFields = parseLocalModelSources({
+      version: 1,
+      sources: [
+        {
+          ...sources[0],
+          mapping: {
+            ...sources[0]!.mapping,
+            protocol: 'anthropic-messages',
+            defaultEndpoint: 'http://127.0.0.1:7',
+            credential: [
+              ['env', 'TOKEN'],
+              ['env', 'KEY'],
+            ],
+            credentialHeaders: ['authorization', 'x-api-key'],
+          },
+        },
+      ],
+    });
+    const headerAfterImport = async (env: Record<string, string>) =>
+      withModelHost(async (host, home) => {
+        const exchange = new ModelExchange(host.process.docs, host.userId);
+        await mkdir(join(home, '.source-a'), { recursive: true });
+        await writeFile(join(home, '.source-a/settings.json'), JSON.stringify({ env }));
+        const scan = (await scanLocalModelSources({ home, env: {} }, exchange, twoFields))[0]!;
+        await exchange.confirm(scan.drafts[0]!.draftId, { includeCredentials: true });
+        return (await readModelDoc(host.process.docs)).channels[0]?.credentialHeader;
+      });
+
+    await expect(headerAfterImport({ TOKEN: 'token-static' })).resolves.toBe('authorization');
+    await expect(headerAfterImport({ KEY: 'key-static' })).resolves.toBe('x-api-key');
+  });
 });

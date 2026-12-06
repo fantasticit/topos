@@ -119,6 +119,15 @@ describe('Anthropic Messages 传输层：成功路径', () => {
     expect(plain.bodies[0]).toMatchObject({ model: 'claude-x', stream: true });
   });
 
+  it('凭证头声明为 authorization 时走 Bearer，不再发 x-api-key', async () => {
+    const fetchImpl = fakeFetch([{ chunks: STREAM }]);
+
+    await call(fetchImpl, { credentialHeader: 'authorization' });
+
+    expect(fetchImpl.headers[0]?.authorization).toBe(`Bearer ${FAKE_KEY}`);
+    expect(fetchImpl.headers[0]).not.toHaveProperty('x-api-key');
+  });
+
   it('无认证的渠道不发凭证头', async () => {
     const fetchImpl = fakeFetch([{ chunks: STREAM }]);
 

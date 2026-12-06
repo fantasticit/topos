@@ -176,6 +176,9 @@ function materialize(
           protocol: incoming.protocol,
           baseUrl: incoming.baseUrl,
           auth: incoming.auth,
+          ...(incoming.credentialHeader === undefined
+            ? {}
+            : { credentialHeader: incoming.credentialHeader }),
           ...(incoming.providerId === undefined ? {} : { providerId: incoming.providerId }),
         },
         secret,

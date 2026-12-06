@@ -52,7 +52,12 @@ export function summaryConfig(source: LocalModelSource, documents: Record<string
     return undefined;
   }
   const value = documents[mapping.file];
-  const key = first(value, mapping.credential);
+  const index = mapping.credential.findIndex((path) => {
+    const item = field(value, path);
+    return item !== undefined && item !== null;
+  });
+  const key = index < 0 ? undefined : field(value, mapping.credential[index]!);
+  const header = index < 0 ? undefined : mapping.credentialHeaders?.[index];
   const rawEndpoint = first(value, mapping.endpoint) ?? mapping.defaultEndpoint;
   if (!staticCredential(key, mapping.dynamic) || rawEndpoint === undefined) {
     return undefined;
@@ -68,6 +73,7 @@ export function summaryConfig(source: LocalModelSource, documents: Record<string
         protocol: mapping.protocol,
         baseUrl: safeEndpoint(rawEndpoint),
         auth: 'bearer',
+        ...(header === undefined ? {} : { credentialHeader: header }),
       },
     ],
     profiles: models.map((modelId) => chatProfile(source.id, modelId, modelId)),

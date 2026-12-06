@@ -20,13 +20,14 @@ import {
 } from '@topos/core';
 
 import { localClientOf, localModelProviders } from './local-model-provider.js';
-import { verifyChannel } from './model-connection.js';
+import { probeDraftChannel, verifyChannel } from './model-connection.js';
 import { HostError } from './errors.js';
 import { pluginModelSlots } from './plugin-model-slots.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
 import {
   applyKnowledge,
   catalogFor,
+  credentialHeaderOf,
   knowledgeStatus,
   resolveCatalog,
   listModelsWithKnowledge,
@@ -53,6 +54,7 @@ export const MODEL_METHODS = [
   'model.channel.upsert',
   'model.channel.remove',
   'model.channel.verify',
+  'model.channel.probe',
   'model.catalog.list',
   'model.catalog.probe',
   'model.catalog.local-providers',
@@ -187,6 +189,7 @@ function channelFrom(params: Record<string, unknown>, id: string): ModelChannel 
   } else {
     throw invalid('auth 只能是 bearer 或 none。');
   }
+  const credentialHeader = credentialHeaderOf(params);
   return {
     id,
     displayName: requiredString(params, 'displayName'),
@@ -194,6 +197,7 @@ function channelFrom(params: Record<string, unknown>, id: string): ModelChannel 
     protocol,
     baseUrl: requiredString(params, 'baseUrl').trim().replace(/\/+$/, ''),
     auth,
+    ...(credentialHeader === undefined ? {} : { credentialHeader }),
   };
 }
 
@@ -398,6 +402,9 @@ export async function handleModel(
   }
   if (method === 'model.channel.verify') {
     return verifyChannel(host, params);
+  }
+  if (method === 'model.channel.probe') {
+    return probeDraftChannel(params);
   }
   if (method === 'model.catalog.list') {
     return catalogFor(host, requiredString(params, 'channelId'));

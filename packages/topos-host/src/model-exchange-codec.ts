@@ -40,7 +40,15 @@ function exact(value: Record<string, unknown>, fields: readonly string[]) {
 
 function channelOf(raw: unknown): ExchangeChannel {
   const value = record(raw);
-  exact(value, ['exportId', 'displayName', 'protocol', 'providerId', 'baseUrl', 'auth']);
+  exact(value, [
+    'exportId',
+    'displayName',
+    'protocol',
+    'providerId',
+    'baseUrl',
+    'auth',
+    'credentialHeader',
+  ]);
   if (!isEndpointProtocol(value.protocol) || !['none', 'bearer'].includes(String(value.auth))) {
     return modelError(
       'MODEL_IMPORT_PROTOCOL',
@@ -56,6 +64,9 @@ function channelOf(raw: unknown): ExchangeChannel {
     auth: value.auth as ModelChannel['auth'],
     baseUrl: safeEndpoint(value.baseUrl),
     ...(value.providerId === undefined ? {} : { providerId: text(value.providerId) }),
+    ...(value.credentialHeader === undefined
+      ? {}
+      : { credentialHeader: value.credentialHeader as ModelChannel['credentialHeader'] }),
   };
   validateModelChannel(channel);
   return channel;

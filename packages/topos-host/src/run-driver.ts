@@ -376,6 +376,7 @@ function transportFor(
           baseUrl: parts.profile.baseUrl,
           apiKey: parts.apiKey,
           auth: parts.profile.auth,
+          credentialHeader: parts.profile.credentialHeader,
           fillUsage: parts.profile.fillUsage as readonly UsageField[],
         }))
   );

@@ -68,6 +68,7 @@ async function modelPortsOf(
       baseUrl: profile.baseUrl,
       apiKey,
       auth: profile.auth,
+      credentialHeader: profile.credentialHeader,
       fillUsage: profile.fillUsage as readonly UsageField[],
     });
   const slots = materializePluginModelBindingSlots(contributions, enabledPluginIds);

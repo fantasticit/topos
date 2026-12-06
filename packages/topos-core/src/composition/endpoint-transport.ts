@@ -6,7 +6,10 @@
  * 把选择收在一处：各组合根各写一份 `protocol === …` 分支的话，新增一种形状时
  * 总有一处被漏掉，而漏掉的那一处会拿着 Anthropic 的端点去发 OpenAI 形状的请求。
  */
-import { createAnthropicTransport } from '../model/anthropic/transport.js';
+import {
+  createAnthropicTransport,
+  type AnthropicCredentialHeader,
+} from '../model/anthropic/transport.js';
 import { createOpenAITransport } from '../model/openai/transport.js';
 import { classifyFailure } from '../model/retry.js';
 import type { FailureCategory, ModelTransport } from '../model/types.js';
@@ -23,6 +26,8 @@ export interface EndpointTransportOptions {
   readonly baseUrl: string;
   readonly apiKey: string;
   readonly auth?: 'bearer' | 'none' | undefined;
+  /** 只有 Anthropic Messages 形状读它；OpenAI 形状的凭证固定走 `Authorization: Bearer`。 */
+  readonly credentialHeader?: AnthropicCredentialHeader | undefined;
   readonly fillUsage?: readonly UsageField[];
   readonly fetch?: typeof fetch;
   readonly timeoutMs?: number;
@@ -33,9 +38,9 @@ export function isEndpointProtocol(value: unknown): value is EndpointProtocol {
 }
 
 export function createEndpointTransport(options: EndpointTransportOptions): ModelTransport {
-  const { protocol, ...rest } = options;
+  const { protocol, credentialHeader, ...rest } = options;
   return protocol === 'anthropic-messages'
-    ? createAnthropicTransport(rest)
+    ? createAnthropicTransport({ ...rest, credentialHeader })
     : createOpenAITransport(rest);
 }
 

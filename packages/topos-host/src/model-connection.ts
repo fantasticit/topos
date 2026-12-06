@@ -12,6 +12,7 @@ import type { DocStore, ModelChannel, ModelProfileDoc } from '@topos/core';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString } from './json-rpc.js';
+import { probeTargetOf } from './model-catalog-rpc.js';
 import { readModelDoc } from './model-doc.js';
 import { digest, exclusive } from './model-management-values.js';
 
@@ -32,7 +33,14 @@ interface StoredConnection extends ChannelConnection {
 type Stored = Readonly<Record<string, StoredConnection>>;
 
 function fingerprintOf(channel: ModelChannel, secret: string): string {
-  return digest([channel.protocol, channel.baseUrl, channel.auth, digest(secret)]);
+  return digest([
+    channel.protocol,
+    channel.baseUrl,
+    channel.auth,
+    // 缺省的放法不进指纹，旧记录照旧有效；换了放法就该重测。
+    ...(channel.credentialHeader === undefined ? [] : [channel.credentialHeader]),
+    digest(secret),
+  ]);
 }
 
 function isStoredConnection(value: unknown): value is StoredConnection {
@@ -96,17 +104,20 @@ export async function channelConnections(
   return result;
 }
 
+type ProbeTarget = Pick<ModelChannel, 'protocol' | 'baseUrl' | 'auth' | 'credentialHeader'>;
+
 async function probe(
-  channel: ModelChannel,
+  target: ProbeTarget,
   apiKey: string,
   model: string,
 ): Promise<Omit<ChannelConnection, 'checkedAt'>> {
   const result = await probeEndpointGeneration(
     {
-      protocol: channel.protocol,
-      baseUrl: channel.baseUrl,
+      protocol: target.protocol,
+      baseUrl: target.baseUrl,
       apiKey,
-      auth: channel.auth,
+      auth: target.auth,
+      credentialHeader: target.credentialHeader,
       timeoutMs: PROBE_TIMEOUT_MS,
     },
     model,
@@ -120,6 +131,21 @@ async function probe(
 
 function invalid(message: string): HostError {
   return new HostError('INVALID_PARAMS', message, { rpcCode: -32602 });
+}
+
+/**
+ * 添加来源之前，用表单里的连接信息做同一种最小生成探测。**不写盘**：
+ * 探测失败时界面要拦下保存，取消添加也不该留下任何记录。
+ */
+export async function probeDraftChannel(
+  params: Record<string, unknown>,
+): Promise<Omit<ChannelConnection, 'checkedAt'>> {
+  const target = probeTargetOf(params);
+  return probe(
+    { ...target, protocol: target.protocol ?? 'openai-compatible' },
+    target.apiKey,
+    requiredString(params, 'remoteModelId'),
+  );
 }
 
 /**
