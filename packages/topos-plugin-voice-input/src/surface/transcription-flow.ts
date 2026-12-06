@@ -5,15 +5,32 @@ interface AudioInput {
   mediaType: string;
   language: string;
 }
+/** 转写失败的两类：来源没完成（可重试）与没听到内容（录音本身无效）。 */
+export type TranscriptionFailure = 'service' | 'empty';
 export interface TranscriptionSnapshot {
   phase: 'idle' | 'transcribing' | 'review' | 'cancelled' | 'failed' | 'applied';
+  /** 回填未成功时保留的文字，供用户复制。 */
   text: string;
+  /** 回填未成功时的说明。 */
   error: string;
+  failure?: TranscriptionFailure;
+  /** 本次转写的来源展示名，宿主回报缺席时为空。 */
+  source: string;
+  /** 来源返回的原文，只在证据层展示。 */
+  detail: string;
+}
+const IDLE: TranscriptionSnapshot = { phase: 'idle', text: '', error: '', source: '', detail: '' };
+
+interface JobResult {
+  state: string;
+  text?: string;
+  source?: string;
+  detail?: string;
 }
 
-/** 仅持有本次音频与草稿凭证；取消、销毁后不接受迟到结果。 */
+/** 仅持有本次音频与草稿凭证；取消、销毁后不接受迟到结果。转写结果只插入草稿，不发送。 */
 class TranscriptionFlow {
-  private snapshot: TranscriptionSnapshot = { phase: 'idle', text: '', error: '' };
+  private snapshot: TranscriptionSnapshot = IDLE;
   private generation = 0;
   private pendingId: string | undefined;
   private ticket: unknown;
@@ -30,8 +47,8 @@ class TranscriptionFlow {
       this.listeners.delete(listener);
     };
   };
-  private publish(next: TranscriptionSnapshot) {
-    this.snapshot = next;
+  private publish(next: Partial<TranscriptionSnapshot> & Pick<TranscriptionSnapshot, 'phase'>) {
+    this.snapshot = { ...IDLE, ...next };
     this.listeners.forEach((listener) => listener());
   }
   async cancel() {
@@ -39,22 +56,20 @@ class TranscriptionFlow {
     this.ticket = undefined;
     const id = this.pendingId;
     this.pendingId = undefined;
-    this.publish({ phase: 'cancelled', text: '', error: '' });
+    this.publish({ phase: 'cancelled' });
     if (id !== undefined) {
       await this.client
         .callControl('voice-input.transcription.cancel', { id })
         .catch(() => undefined);
     }
   }
-  async start(
-    loadAudio: () => Promise<AudioInput>,
-    options?: { finish: () => 'review' | 'apply' | 'submit' },
-  ) {
+  async start(loadAudio: () => Promise<AudioInput>) {
     if (this.snapshot.phase === 'transcribing' || this.applying) {
       return;
     }
     const current = ++this.generation;
-    this.publish({ phase: 'transcribing', text: '', error: '' });
+    this.publish({ phase: 'transcribing' });
+    let result: JobResult | undefined;
     try {
       const target = (await this.client.call('composer.captureInput')) as { ticket: unknown };
       if (current !== this.generation) {
@@ -70,65 +85,68 @@ class TranscriptionFlow {
       this.ticket = target.ticket;
       const id = this.newId();
       this.pendingId = id;
-      const result = (await this.client.callControl('voice-input.transcription.start', {
+      result = (await this.client.callControl('voice-input.transcription.start', {
         ...audio,
         id,
-      })) as { state: string; text?: string };
-      if (current !== this.generation) {
-        return;
-      }
-      this.pendingId = undefined;
-      if (result.state !== 'completed' || !result.text?.trim()) {
-        throw new Error(result.state === 'completed' ? 'NO_RESULT' : 'TRANSCRIPTION_FAILED');
-      }
-      this.publish({ phase: 'review', text: result.text, error: '' });
-      const finish = options?.finish() ?? 'review';
-      if (finish !== 'review' && current === this.generation) {
-        await this.apply(result.text, finish === 'submit');
-      }
-    } catch (error) {
-      if (current === this.generation) {
-        this.pendingId = undefined;
-        this.publish({
-          phase: 'failed',
-          text: '',
-          error:
-            error instanceof Error && error.message === 'NO_RESULT'
-              ? '未检测到语音，请重新录音。'
-              : '转写未完成。请检查模型连接、音频格式与当前任务后重试。',
-        });
-      }
+      })) as JobResult;
+    } catch {
+      result = undefined;
+    }
+    if (current !== this.generation) {
+      return;
+    }
+    this.pendingId = undefined;
+    await this.settle(current, result);
+  }
+  private async settle(current: number, result: JobResult | undefined) {
+    const text = result?.text?.trim() ?? '';
+    const evidence = { source: result?.source ?? '', detail: result?.detail ?? '' };
+    if (result?.state !== 'completed' || text === '') {
+      this.publish({
+        phase: 'failed',
+        failure: result?.state === 'completed' ? 'empty' : 'service',
+        ...evidence,
+      });
+      return;
+    }
+    this.publish({ phase: 'review', text, ...evidence });
+    if (current === this.generation) {
+      await this.apply(text);
     }
   }
-  async apply(text: string, submit = false) {
+  async apply(text: string) {
     if (this.snapshot.phase !== 'review' || !text.trim() || text.length > 32000 || this.applying) {
       return;
     }
     const current = this.generation;
+    const { source } = this.snapshot;
     this.applying = true;
     try {
-      const result = (await this.client.call(
-        submit ? 'composer.submitInput' : 'composer.applyInput',
-        {
-          ticket: this.ticket,
-          text,
-        },
-      )) as { accepted: boolean; applied?: boolean };
+      const result = (await this.client.call('composer.applyInput', {
+        ticket: this.ticket,
+        text,
+      })) as { accepted: boolean };
       if (current !== this.generation) {
         return;
       }
       this.publish(
-        result.accepted || result.applied === true
-          ? { phase: 'applied', text: '', error: '' }
+        result.accepted
+          ? { phase: 'applied', source }
           : {
               phase: 'review',
               text,
+              source,
               error: '目标草稿已变化，未插入文字。请复制审阅内容，或重新转写。',
             },
       );
     } catch {
       if (current === this.generation) {
-        this.publish({ phase: 'review', text, error: '文字未插入，请检查当前任务后重试。' });
+        this.publish({
+          phase: 'review',
+          text,
+          source,
+          error: '文字未插入，请检查当前任务后重试。',
+        });
       }
     } finally {
       this.applying = false;

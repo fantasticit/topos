@@ -4,6 +4,7 @@ import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { createProcessContext } from '@topos/core';
 import { createVoiceControl } from '@/control.js';
+import { VoiceServiceError } from '@/transcription.js';
 import type { PluginModelCallAccess } from '@topos/plugin-node-api';
 
 it('真实控制入口隔离用户并阻止重复付费，取消阻止迟到结果交付', async () => {
@@ -24,7 +25,10 @@ it('真实控制入口隔离用户并阻止重复付费，取消阻止迟到结�
     home,
     runtime,
     userId: 'first',
-    modelCalls: { invoke } as unknown as PluginModelCallAccess,
+    modelCalls: {
+      invokeSelected: invoke,
+      selectSource: async () => ({ sourceName: 'Fixture' }),
+    } as unknown as PluginModelCallAccess,
   };
   const control = createVoiceControl();
   const call = (method: string, params: Record<string, unknown>) =>
@@ -63,6 +67,54 @@ it('真实控制入口隔离用户并阻止重复付费，取消阻止迟到结�
       mediaType: 'audio/wav',
     });
     expect(invoke).toHaveBeenCalledTimes(1);
+  } finally {
+    await runtime.dispose();
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+it('就绪与来源取自宿主自动挑选；失败回报来源与原文，原文不落盘', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'q4-voice-'));
+  const runtime = createProcessContext({ home, homedir: home });
+  let source: string | undefined = undefined;
+  const invokeSelected = vi.fn(async () => {
+    throw new VoiceServiceError('VOICE_HTTP_429', 'HTTP 429 quota');
+  });
+  const context = {
+    home,
+    runtime,
+    userId: 'first',
+    modelCalls: {
+      invokeSelected,
+      selectSource: async () => (source === undefined ? undefined : { sourceName: source }),
+    } as unknown as PluginModelCallAccess,
+  };
+  const control = createVoiceControl();
+  try {
+    expect(await control.handle(context, 'voice-input.readiness', {})).toMatchObject({
+      ready: false,
+      transcriptionReady: false,
+    });
+    source = 'Fixture';
+    expect(await control.handle(context, 'voice-input.readiness', {})).toMatchObject({
+      ready: true,
+      source: 'Fixture',
+    });
+    const result = await control.handle(context, 'voice-input.transcription.start', {
+      id: 'failing',
+      audioBase64: 'AQ==',
+      mediaType: 'audio/wav',
+    });
+    expect(result).toEqual({
+      id: 'failing',
+      state: 'failed',
+      reason: 'VOICE_HTTP_429',
+      source: 'Fixture',
+      detail: 'HTTP 429 quota',
+    });
+    expect(
+      await control.handle(context, 'voice-input.transcription.read', { id: 'failing' }),
+    ).toEqual({ id: 'failing', state: 'failed', reason: 'VOICE_HTTP_429' });
   } finally {
     await runtime.dispose();
     await rm(home, { recursive: true, force: true });

@@ -1,5 +1,36 @@
 import { expect, it, vi } from 'vitest';
-import { createAudioRecorder, type AudioRecorderEnvironment } from '@/surface/audio-recorder.js';
+import {
+  createAudioRecorder,
+  MAX_RECORDING_MS,
+  type AudioRecorderEnvironment,
+} from '@/surface/audio-recorder.js';
+
+it('达到时长上限自动结束并交出录音，标记为上限结束；手动结束不带标记', async () => {
+  vi.useFakeTimers();
+  try {
+    const { capture, recorder, finish, track } = fixture();
+    const pending = capture.record();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(MAX_RECORDING_MS - 1);
+    expect(recorder.stop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    finish();
+    expect(await (await pending).text()).toBe('recorded');
+    expect(capture.read()).toMatchObject({ phase: 'finished', limited: true });
+    expect(track.stop).toHaveBeenCalledTimes(1);
+    const again = capture.record();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(recorder.start).toHaveBeenCalledTimes(2);
+    capture.stop();
+    finish();
+    await again;
+    expect(capture.read()).toMatchObject({ phase: 'finished', limited: false });
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 function fixture() {
   const track = { stop: vi.fn() };
@@ -97,21 +128,6 @@ it('设备拒绝或编码启动失败时保留失败状态并释放已取得的�
   await expect(capture.record()).rejects.toThrow('ENCODER_FAILED');
   expect(capture.read().phase).toBe('failed');
   expect(track.stop).toHaveBeenCalledTimes(1);
-});
-it('达到最长录音时间时停止录音并正常返回已录音频', async () => {
-  vi.useFakeTimers();
-  const { capture, recorder, finish, track } = fixture();
-  try {
-    const pending = capture.record();
-    await Promise.resolve();
-    await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
-    expect(recorder.stop).toHaveBeenCalledTimes(1);
-    finish();
-    expect((await pending).size).toBeGreaterThan(0);
-    expect(track.stop).toHaveBeenCalledTimes(1);
-  } finally {
-    vi.useRealTimers();
-  }
 });
 it('设备报告错误后释放音轨，不将已录片段作为成功结果', async () => {
   const { capture, recorder, track } = fixture();

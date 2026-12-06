@@ -1,13 +1,17 @@
 import { createVoiceLibrary } from './library.js';
 import type { DocStore } from '@topos/core';
 import type { PluginControlContext } from '@topos/plugin-node-api';
-import { transcribeAudio, VOICE_MODEL_SLOT } from './transcription.js';
+import { transcribeAudio, VOICE_MODEL_SLOT, VoiceServiceError } from './transcription.js';
 
 export interface TranscriptionJob {
   readonly id: string;
   readonly state: 'running' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
   readonly text?: string;
   readonly reason?: string;
+  /** 本次转写发往的来源展示名。 */
+  readonly source?: string;
+  /** 来源返回的原文，失败时供证据层展示。 */
+  readonly detail?: string;
   readonly target?: Readonly<Record<string, unknown>>;
 }
 function idOf(params: Record<string, unknown>): string {
@@ -67,7 +71,7 @@ export function createTranscriptionJobs() {
       if (method !== 'voice-input.transcription.start') {
         throw new Error('VOICE_METHOD_INVALID');
       }
-      if (context.modelCalls === undefined) {
+      if (context.modelCalls?.invokeSelected === undefined) {
         throw new Error('VOICE_MODEL_CALL_UNAVAILABLE');
       }
       const audio = audioOf(params);
@@ -113,9 +117,11 @@ async function runJob(
     context.signal === undefined ? abort.signal : AbortSignal.any([abort.signal, context.signal]);
   const library = createVoiceLibrary(docs);
   const { historyEpoch, historyEnabled } = await library.read();
+  const calls = context.modelCalls!;
+  const source = (await calls.selectSource?.(VOICE_MODEL_SLOT))?.sourceName;
   let job: TranscriptionJob;
   try {
-    const text = await context.modelCalls!.invoke(
+    const text = await calls.invokeSelected!(
       VOICE_MODEL_SLOT,
       transcribeAudio,
       {
@@ -126,13 +132,9 @@ async function runJob(
       signal,
     );
     signal.throwIfAborted();
-    job = { id, state: 'completed', text };
+    job = { id, state: 'completed', text, ...(source === undefined ? {} : { source }) };
   } catch (error) {
-    const reason =
-      error instanceof Error && /^VOICE_[A-Z_0-9]+$/.test(error.message)
-        ? error.message
-        : 'VOICE_TRANSCRIPTION_FAILED';
-    job = signal.aborted ? { id, state: 'cancelled' } : { id, state: 'failed', reason };
+    job = signal.aborted ? { id, state: 'cancelled' } : failedJob(id, error, source);
   }
   const metadata = {
     id: job.id,
@@ -148,6 +150,26 @@ async function runJob(
     }
   }
   return job;
+}
+/** 失败带上来源名与对方原文（只回给界面，不落盘）。 */
+function failedJob(id: string, error: unknown, source: string | undefined): TranscriptionJob {
+  const reason =
+    error instanceof Error && /^VOICE_[A-Z_0-9]+$/.test(error.message)
+      ? error.message
+      : 'VOICE_TRANSCRIPTION_FAILED';
+  let detail: string | undefined;
+  if (error instanceof VoiceServiceError) {
+    detail = error.detail;
+  } else if (error instanceof Error && reason === 'VOICE_TRANSCRIPTION_FAILED') {
+    detail = error.message;
+  }
+  return {
+    id,
+    state: 'failed',
+    reason,
+    ...(source === undefined ? {} : { source }),
+    ...(detail === undefined || detail === '' ? {} : { detail }),
+  };
 }
 function languageOf(value: unknown): 'auto' | 'zh-CN' | 'en' {
   if (value === undefined || value === 'auto') {

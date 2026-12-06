@@ -27,8 +27,10 @@ it('激活贡献将输入区入口、真实控制面与用户数据接成可审�
     runtime,
     userId: 'member',
     workspaceId: 'workspace',
-    models: { isBound: async () => true },
-    modelCalls: { invoke },
+    modelCalls: {
+      invokeSelected: invoke,
+      selectSource: async () => ({ sourceName: '来源甲' }),
+    },
   } as unknown as PluginControlContext;
   try {
     await plugin.activate({
@@ -47,16 +49,22 @@ it('激活贡献将输入区入口、真实控制面与用户数据接成可审�
     });
     const callControl = (method: string, params: Record<string, unknown> = {}) =>
       controls.get(method)!.handle(context, method, params);
-    const call = vi
-      .fn()
-      .mockResolvedValue({ ticket: { draftId: 'draft', revision: 0, capture: 1, from: 0, to: 0 } });
+    const ticket = { draftId: 'draft', revision: 0, capture: 1, from: 0, to: 0 };
+    const call = vi.fn(async (method: string, _params?: unknown) =>
+      method === 'composer.captureInput' ? { ticket } : { accepted: true },
+    );
     const flow = createTranscriptionFlow({ call, callControl }, () => 'transcription');
+    expect(await callControl('voice-input.readiness')).toMatchObject({
+      ready: true,
+      source: '来源甲',
+    });
     await flow.start(async () => ({
       audioBase64: 'AQID',
       mediaType: 'audio/wav',
       language: 'auto',
     }));
-    expect(flow.read()).toMatchObject({ phase: 'review', text: '会议结论' });
+    expect(flow.read()).toMatchObject({ phase: 'applied', source: '来源甲' });
+    expect(call).toHaveBeenLastCalledWith('composer.applyInput', { ticket, text: '会议结论' });
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(await callControl('voice-input.transcription.read', { id: 'transcription' })).toEqual({
       id: 'transcription',
@@ -66,10 +74,7 @@ it('激活贡献将输入区入口、真实控制面与用户数据接成可审�
       historyEnabled: false,
       history: [],
     });
-    expect(call).toHaveBeenCalledTimes(1);
-    call.mockResolvedValueOnce({ accepted: true });
-    await flow.apply('会议结论');
-    expect(flow.read().phase).toBe('applied');
+    expect(call).toHaveBeenCalledTimes(2);
     flow.dispose();
   } finally {
     await runtime.dispose();

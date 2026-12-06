@@ -14,21 +14,22 @@ export async function audioInput(blob: Blob) {
   }
   return { audioBase64: btoa(parts.join('')), mediaType };
 }
-export function recordingError(error: string): string {
+/** 录音没开成：权限被拒走系统设置指引；其余设备问题只给原因，没有可说的原因时只留标题。 */
+export function recordingFailure(error: string): { permission: boolean; text: string } {
   if (error.includes('NotAllowedError') || error.includes('SecurityError')) {
-    return '无法访问麦克风。请在系统或浏览器隐私设置中允许本应用使用麦克风，然后重试。';
-  }
-  if (error.includes('NotFoundError')) {
-    return '没有找到麦克风。请连接录音设备，或选择音频文件。';
+    return { permission: true, text: '' };
   }
   if (error.includes('NotReadableError')) {
-    return '麦克风暂时不可用。请检查设备是否被其他应用占用，然后重试。';
+    return {
+      permission: false,
+      text: '麦克风暂时不可用。请检查设备是否被其他应用占用，然后重试。',
+    };
   }
   if (error.includes('VOICE_AUDIO_TOO_LARGE')) {
-    return '音频超过 16 MiB 上限。请缩短录音后重试。';
+    return { permission: false, text: '音频超过 16 MiB 上限。请缩短录音后重试。' };
   }
   if (error.includes('VOICE_AUDIO_EMPTY')) {
-    return '未获得有效音频。请检查麦克风后重新录音。';
+    return { permission: false, text: '未获得有效音频。请检查麦克风后重新录音。' };
   }
-  return '录音未完成。请检查麦克风与系统权限，或选择音频文件。';
+  return { permission: false, text: '' };
 }

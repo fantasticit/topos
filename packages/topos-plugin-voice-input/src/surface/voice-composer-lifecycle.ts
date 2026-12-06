@@ -6,7 +6,6 @@ import type { createAudioRecorder } from './audio-recorder.js';
 export function useVoiceCompletion(
   phase: string,
   audio: RefObject<Blob | undefined>,
-  finish: RefObject<'apply' | 'submit'>,
   close: () => void,
 ) {
   useEffect(() => {
@@ -14,37 +13,25 @@ export function useVoiceCompletion(
       audio.current = undefined;
       close();
     }
-    if (phase === 'failed' || phase === 'review') {
-      finish.current = 'apply';
-    }
-  }, [phase, audio, finish, close]);
+  }, [phase, audio, close]);
 }
 
-export function useVoiceReadiness(client: PluginSurfaceClient) {
-  const [ready, setReady] = useState<boolean | null>(null);
-  const [language, setLanguage] = useState('auto');
-  useEffect(() => {
-    let current = true;
-    void Promise.all([
+/** 现读就绪：`source` 是宿主此刻挑中的转写来源，缺席即没有可转写来源。读不到按缺席处理。 */
+export async function readVoiceReadiness(
+  client: PluginSurfaceClient,
+): Promise<{ source?: string; language: string }> {
+  try {
+    const [status, settings] = (await Promise.all([
       client.callControl('voice-input.readiness'),
       client.callControl('voice-input.settings.read'),
-    ])
-      .then(([status, settings]) => {
-        if (current) {
-          setReady((status as { transcriptionReady: boolean }).transcriptionReady);
-          setLanguage((settings as { value: { language: string } }).value.language);
-        }
-      })
-      .catch(() => {
-        if (current) {
-          setReady(false);
-        }
-      });
-    return () => {
-      current = false;
-    };
-  }, [client]);
-  return { ready, language };
+    ])) as [{ transcriptionReady?: boolean; source?: string }, { value: { language: string } }];
+    const language = settings.value.language;
+    return status.transcriptionReady === true && typeof status.source === 'string'
+      ? { source: status.source, language }
+      : { language };
+  } catch {
+    return { language: 'auto' };
+  }
 }
 
 export function useRecordingClock(started: number | null) {
