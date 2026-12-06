@@ -2,7 +2,8 @@ import { isAbsolute, join } from 'node:path';
 import { ModelExchange } from './model-exchange.js';
 import { digest, modelError, record } from './model-management-values.js';
 import { staticFile } from './local-model-import-files.js';
-import { entryConfig, field, summary } from './local-model-import-mapping.js';
+import { isEndpointProtocol } from '@topos/core';
+import { entryConfig, field, summary, summaryConfig } from './local-model-import-mapping.js';
 import {
   parseLocalModelSources,
   type LocalModelSource,
@@ -70,6 +71,18 @@ async function readSource(context: LocalModelSourceContext, source: LocalModelSo
   }
   return values;
 }
+/** 摘要型来源没能落成配置时：读到了东西但协议不支持，还是缺端点或静态凭据。 */
+function incompleteSummaryStatus(
+  configuration: NonNullable<LocalModelSourceResult['configuration']>,
+): LocalModelSourceResult['status'] {
+  const found =
+    configuration.endpoint !== null ||
+    configuration.models.length > 0 ||
+    configuration.hasCredential;
+  return found && !isEndpointProtocol(configuration.protocol)
+    ? 'unsupported-protocol'
+    : 'needs-input';
+}
 async function scanSource(
   context: LocalModelSourceContext,
   source: LocalModelSource,
@@ -100,16 +113,20 @@ async function scanSource(
         documents[file.id] = record(JSON.parse(raw[file.id]!));
       }
     }
+    const snapshot = digest(raw);
+    const revalidate = async () => {
+      if (digest(await readSource(context, source)) !== snapshot) {
+        modelError('MODEL_IMPORT_SOURCE_CHANGED', '本机配置已变化，请重新扫描后确认。');
+      }
+    };
     const configuration = summary(source, documents);
     if (configuration) {
-      return result(
-        configuration.endpoint !== null ||
-          configuration.models.length > 0 ||
-          configuration.hasCredential
-          ? 'unsupported-protocol'
-          : 'needs-input',
-        configuration,
-      );
+      const config = summaryConfig(source, documents);
+      if (config) {
+        made.push(await exchange.preview(JSON.stringify(config), 'file', revalidate));
+        return result('ready', configuration);
+      }
+      return result(incompleteSummaryStatus(configuration), configuration);
     }
     if (mapping.kind !== 'entries') {
       return result('needs-input');
@@ -118,12 +135,6 @@ async function scanSource(
     if (Object.keys(entries).length > (mapping.maxEntries ?? 50)) {
       return result('invalid');
     }
-    const snapshot = digest(raw);
-    const revalidate = async () => {
-      if (digest(await readSource(context, source)) !== snapshot) {
-        modelError('MODEL_IMPORT_SOURCE_CHANGED', '本机配置已变化，请重新扫描后确认。');
-      }
-    };
     let status: LocalModelSourceResult['status'] = 'needs-input';
     for (const [id, value] of Object.entries(entries)) {
       const item = entryConfig(id, value, documents, mapping);

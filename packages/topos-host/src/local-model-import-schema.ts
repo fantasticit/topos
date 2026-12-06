@@ -18,6 +18,8 @@ interface SummaryMapping extends SharedMapping {
   readonly kind: 'summary';
   readonly protocol: string;
   readonly models: readonly FieldPath[];
+  /** 配置里没写端点时客户端自己用的地址。 */
+  readonly defaultEndpoint?: string;
 }
 export interface EntriesMapping extends SharedMapping {
   readonly kind: 'entries';
@@ -115,6 +117,7 @@ function mapping(value: unknown, ids: string[]): void {
     'modelName',
     'auth',
     'maxEntries',
+    'defaultEndpoint',
   ]);
   if (!ids.includes(String(item.file))) {
     invalid();
@@ -128,6 +131,9 @@ function mapping(value: unknown, ids: string[]): void {
   if (item.kind === 'summary') {
     string(item.protocol);
     paths(item.models);
+    if (item.defaultEndpoint !== undefined) {
+      string(item.defaultEndpoint);
+    }
     return;
   }
   if (item.kind !== 'entries') {

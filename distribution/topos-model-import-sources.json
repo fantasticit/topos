@@ -21,6 +21,7 @@
         "file": "config",
         "protocol": "anthropic-messages",
         "endpoint": [["env", "ANTHROPIC_BASE_URL"]],
+        "defaultEndpoint": "https://api.anthropic.com",
         "models": [
           ["env", "ANTHROPIC_MODEL"],
           ["env", "ANTHROPIC_DEFAULT_SONNET_MODEL"],
