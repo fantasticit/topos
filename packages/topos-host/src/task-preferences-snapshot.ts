@@ -21,10 +21,13 @@ export interface TaskPreferenceSnapshot {
   readonly sessionId: string;
   readonly value: TaskPreferences;
 }
-export async function freezeInputPreferences(host: ToposHost, sessionId: string): Promise<void> {
+export async function freezeInputPreferences(
+  host: ToposHost,
+  sessionId: string,
+): Promise<TaskPreferenceSnapshot> {
   const workspaceId = host.sessions.require(sessionId).workspaceId;
   const records = await readSessionLog(host, workspaceId, sessionId);
-  await freezeTaskPreferences(
+  return freezeTaskPreferences(
     host,
     workspaceId,
     sessionId,
