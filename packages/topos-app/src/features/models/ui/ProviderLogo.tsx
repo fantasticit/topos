@@ -1,4 +1,5 @@
 import { Terminal } from 'lucide-react';
+import { logoIdOf } from '../model/model-providers.js';
 import styles from './provider-logo.module.css';
 
 const assets = import.meta.glob<string>('../../../assets/providers/*.svg', {
@@ -21,7 +22,8 @@ export function ProviderLogo({
   size?: number;
   fallback?: 'initial' | 'terminal';
 }) {
-  const logo = logos.get(id);
+  const asset = logoIdOf(id);
+  const logo = asset === null ? undefined : logos.get(asset);
   const initial = Array.from((name || id).trim())[0]?.toLocaleUpperCase() ?? '?';
   if (logo) {
     return (

@@ -32,6 +32,7 @@
           ["env", "ANTHROPIC_AUTH_TOKEN"],
           ["env", "ANTHROPIC_API_KEY"]
         ],
+        "credentialHeaders": ["authorization", "x-api-key"],
         "dynamic": ["${"]
       }
     },
@@ -110,10 +111,26 @@
             "home": [".codex"]
           },
           "name": "config.toml",
-          "format": "opaque",
+          "format": "toml",
           "maxBytes": 4194304
         }
-      ]
+      ],
+      "mapping": {
+        "kind": "entries",
+        "file": "config",
+        "entries": ["model_providers"],
+        "protocol": {
+          "path": ["wire_api"],
+          "equals": "chat"
+        },
+        "endpoint": [["base_url"]],
+        "credential": [["experimental_bearer_token"]],
+        "dynamic": [],
+        "name": ["name"],
+        "models": ["models"],
+        "modelName": ["name"],
+        "maxEntries": 50
+      }
     }
   ]
 }

@@ -85,7 +85,11 @@ export function DesktopBehaviorSettings(props: {
                 </ActionButton>
               </SettingsRow>
             ) : null}
-            <SettingsRow title="切回窗口时防止误触" description={focusDescription(focus)}>
+            <SettingsRow
+              searchId="focus-guard"
+              title="切回窗口时防止误触"
+              description={focusDescription(focus)}
+            >
               <Switch
                 aria-label="切回窗口时防止误触"
                 checked={resource.value.windowBehavior?.focusGuardRequested ?? false}
@@ -98,6 +102,7 @@ export function DesktopBehaviorSettings(props: {
           </SettingsGroup>
           <SettingsGroup title="离开电脑时" id="privacy">
             <SettingsRow
+              searchId="privacy-screen"
               title="隐私屏"
               description="遮挡本应用所有内容窗口，不改变系统锁定和安全设置。"
             >
@@ -108,6 +113,7 @@ export function DesktopBehaviorSettings(props: {
               </ActionButton>
             </SettingsRow>
             <SettingsRow
+              searchId="idle-cover"
               title="闲置时自动遮挡"
               description="仅统计本应用内的有意输入。修饰键或鼠标移动不会解除遮挡。"
             >
@@ -119,6 +125,7 @@ export function DesktopBehaviorSettings(props: {
               />
             </SettingsRow>
             <SettingsRow
+              searchId="idle-minutes"
               title="闲置时间"
               description="1–60 分钟。恢复遮挡的第一次操作不会传给底层内容。"
             >
@@ -146,6 +153,7 @@ export function DesktopBehaviorSettings(props: {
               </SelectField>
             </SettingsRow>
             <SettingsRow
+              searchId="startup-page"
               title="启动页面"
               description="下次打开应用时使用。现有任务和文件保持不变。"
             >
@@ -162,6 +170,7 @@ export function DesktopBehaviorSettings(props: {
               </SelectField>
             </SettingsRow>
             <SettingsRow
+              searchId="send-mode"
               title="发送方式"
               description="输入法确认候选时不发送；Shift + Enter 换行。"
             >

@@ -39,8 +39,9 @@
     "@topos/experts": "workspace:*",
     "@topos/model-catalog": "workspace:*",
     "@topos/plugin-contract": "workspace:*",
+    "@topos/plugin-node-api": "workspace:*",
     "@topos/plugin-runtime": "workspace:*",
-    "@topos/plugin-node-api": "workspace:*"
+    "smol-toml": "^1.9.1"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

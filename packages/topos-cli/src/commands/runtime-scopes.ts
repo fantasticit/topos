@@ -93,6 +93,7 @@ export function endpointTransport(
     baseUrl: endpoint.baseUrl,
     apiKey: endpoint.apiKey,
     ...(endpoint.auth === undefined ? {} : { auth: endpoint.auth }),
+    credentialHeader: endpoint.credentialHeader,
     fillUsage,
   });
 }

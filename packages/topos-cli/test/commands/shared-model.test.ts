@@ -56,6 +56,7 @@ async function plantSharedProfile(
     readonly contextWindow?: number;
     readonly inputModalities?: readonly string[];
     readonly protocol?: 'openai-compatible' | 'anthropic-messages';
+    readonly credentialHeader?: 'x-api-key' | 'authorization';
   } = {},
 ): Promise<void> {
   const env = { [ENV_KEYS.home]: temp.home };
@@ -70,6 +71,9 @@ async function plantSharedProfile(
           protocol: overrides.protocol ?? 'openai-compatible',
           baseUrl: 'http://127.0.0.1:8080',
           auth: overrides.auth ?? 'bearer',
+          ...(overrides.credentialHeader === undefined
+            ? {}
+            : { credentialHeader: overrides.credentialHeader }),
         },
       ],
       profiles: [
@@ -170,6 +174,16 @@ describe('命令行读共用的模型档案', () => {
     expect((await settingsOf(temp)).endpoint).toMatchObject({ protocol: 'anthropic-messages' });
     const changed = await settingsOf(temp, { [ENV_KEYS.baseUrl]: 'http://127.0.0.1:9090' });
     expect(changed.endpoint).not.toHaveProperty('protocol');
+  });
+
+  it('共用渠道声明凭证走 Authorization 时端点带上该声明', async () => {
+    const temp = home();
+    await plantSharedProfile(temp, {
+      protocol: 'anthropic-messages',
+      credentialHeader: 'authorization',
+    });
+
+    expect((await settingsOf(temp)).endpoint).toMatchObject({ credentialHeader: 'authorization' });
   });
 
   it.each(['chat', 'unclassified'] as const)(

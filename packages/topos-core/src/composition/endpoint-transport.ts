@@ -6,7 +6,10 @@
  * 把选择收在一处：各组合根各写一份 `protocol === …` 分支的话，新增一种形状时
  * 总有一处被漏掉，而漏掉的那一处会拿着 Anthropic 的端点去发 OpenAI 形状的请求。
  */
-import { createAnthropicTransport } from '../model/anthropic/transport.js';
+import {
+  createAnthropicTransport,
+  type AnthropicCredentialHeader,
+} from '../model/anthropic/transport.js';
 import { createOpenAITransport } from '../model/openai/transport.js';
 import { classifyFailure } from '../model/retry.js';
 import type { FailureCategory, ModelTransport } from '../model/types.js';
@@ -26,6 +29,8 @@ export interface EndpointTransportOptions {
   readonly baseUrl: string;
   readonly apiKey: string;
   readonly auth?: 'bearer' | 'none' | undefined;
+  /** 只有 Anthropic Messages 形状读它；OpenAI 形状的凭证固定走 `Authorization: Bearer`。 */
+  readonly credentialHeader?: AnthropicCredentialHeader | undefined;
   readonly fillUsage?: readonly UsageField[];
   readonly fetch?: typeof fetch;
   readonly timeoutMs?: number;
@@ -36,9 +41,9 @@ export function isEndpointProtocol(value: unknown): value is EndpointProtocol {
 }
 
 export function createEndpointTransport(options: EndpointTransportOptions): ModelTransport {
-  const { protocol, ...rest } = options;
+  const { protocol, credentialHeader, ...rest } = options;
   return protocol === 'anthropic-messages'
-    ? createAnthropicTransport(rest)
+    ? createAnthropicTransport({ ...rest, credentialHeader })
     : createOpenAITransport(rest);
 }
 
@@ -62,17 +67,27 @@ const REACHED_CODES: ReadonlySet<string> = new Set(['MODEL_RESPONSE_INVALID']);
  *
  * 读 `/models` 证明不了凭据能用：不少端点的目录是公开的，错的密钥照样读得到列表。
  * 只试一次，不走重试——探测要的是此刻的结论，不是把请求做成功。
+ *
+ * 不给模型时先读目录取第一个：目录读取本身就被拒（不少端点读目录也要鉴权）时，
+ * 按同一张分级表直接下结论，不再发生成；目录为空则如实给「未通过、无类别」。
  */
 export async function probeEndpointGeneration(
   options: EndpointTransportOptions,
-  model: string,
+  model?: string,
 ): Promise<EndpointProbeResult> {
   try {
     const transport = createEndpointTransport(options);
     if (transport.completePrompt === undefined) {
       return { reached: false };
     }
-    await transport.completePrompt({ model, prompt: 'ping', maxOutputTokens: 1 }, { attempt: 1 });
+    const target = model ?? (await transport.listModels?.({ attempt: 1 }))?.[0]?.id ?? undefined;
+    if (target === undefined) {
+      return { reached: false };
+    }
+    await transport.completePrompt(
+      { model: target, prompt: 'ping', maxOutputTokens: 1 },
+      { attempt: 1 },
+    );
     return { reached: true };
   } catch (error: unknown) {
     const { category, error: classified } = classifyFailure(error);

@@ -1,0 +1,53 @@
+.status,
+.passed,
+.failed {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+.status {
+  color: var(--text-readable-secondary);
+}
+.passed {
+  color: hsl(var(--tone-green));
+}
+.failed {
+  color: hsl(var(--danger));
+}
+.passed > svg,
+.failed > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.suggestion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--surface-border);
+  border-inline-start: 3px solid hsl(var(--accent));
+  border-radius: 8px;
+  background: var(--surface-control);
+}
+.suggestion > p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.keyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  color: hsl(var(--accent));
+  font-size: var(--fs-xs);
+}
+.keyLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

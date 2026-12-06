@@ -150,9 +150,15 @@ export function SettingsRow(props: {
   readonly children: ReactNode;
   readonly htmlFor?: string;
   readonly density?: 'regular' | 'compact';
+  /** 设置搜索的直达锚点：与页面注册的条目级搜索项 `id` 对应。 */
+  readonly searchId?: string;
 }) {
   return (
-    <div className={styles.row} data-density={props.density ?? 'regular'}>
+    <div
+      className={styles.row}
+      data-density={props.density ?? 'regular'}
+      data-settings-item={props.searchId}
+    >
       <div>
         <label htmlFor={props.htmlFor}>{props.title}</label>
         {props.description === undefined ? null : <p>{props.description}</p>}

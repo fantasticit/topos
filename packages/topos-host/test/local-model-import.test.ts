@@ -372,4 +372,99 @@ describe('摘要型来源的协议受支持时直接可导入', () => {
       expect(dynamic).toMatchObject({ status: 'needs-input', drafts: [] });
     });
   });
+
+  it('凭据取自哪个字段就按该字段声明的请求头放：令牌走 Authorization，密钥走 x-api-key', async () => {
+    const twoFields = parseLocalModelSources({
+      version: 1,
+      sources: [
+        {
+          ...sources[0],
+          mapping: {
+            ...sources[0]!.mapping,
+            protocol: 'anthropic-messages',
+            defaultEndpoint: 'http://127.0.0.1:7',
+            credential: [
+              ['env', 'TOKEN'],
+              ['env', 'KEY'],
+            ],
+            credentialHeaders: ['authorization', 'x-api-key'],
+          },
+        },
+      ],
+    });
+    const headerAfterImport = async (env: Record<string, string>) =>
+      withModelHost(async (host, home) => {
+        const exchange = new ModelExchange(host.process.docs, host.userId);
+        await mkdir(join(home, '.source-a'), { recursive: true });
+        await writeFile(join(home, '.source-a/settings.json'), JSON.stringify({ env }));
+        const scan = (await scanLocalModelSources({ home, env: {} }, exchange, twoFields))[0]!;
+        await exchange.confirm(scan.drafts[0]!.draftId, { includeCredentials: true });
+        return (await readModelDoc(host.process.docs)).channels[0]?.credentialHeader;
+      });
+
+    await expect(headerAfterImport({ TOKEN: 'token-static' })).resolves.toBe('authorization');
+    await expect(headerAfterImport({ KEY: 'key-static' })).resolves.toBe('x-api-key');
+  });
+});
+
+describe('TOML 配置按条目声明解释', () => {
+  const tomlSource = parseLocalModelSources({
+    version: 1,
+    sources: [
+      {
+        id: 'source-t',
+        label: '应用丁',
+        files: [
+          { id: 'config', root: { home: ['.source-t'] }, name: 'config.toml', format: 'toml' },
+        ],
+        mapping: {
+          kind: 'entries',
+          file: 'config',
+          entries: ['model_providers'],
+          protocol: { path: ['wire_api'], equals: 'chat' },
+          endpoint: [['base_url']],
+          credential: [['experimental_bearer_token']],
+          dynamic: [],
+          name: ['name'],
+          models: ['models'],
+          modelName: ['name'],
+        },
+      },
+    ],
+  });
+
+  async function scanToml(home: string, exchange: ModelExchange, text: string) {
+    await mkdir(join(home, '.source-t'), { recursive: true });
+    await writeFile(join(home, '.source-t/config.toml'), text);
+    return (await scanLocalModelSources({ home, env: {} }, exchange, tomlSource))[0]!;
+  }
+
+  it('协议匹配且有静态凭据时可导入；协议不符标为不支持；语法错误标为无效', async () => {
+    await withModelHost(async (host, home) => {
+      const exchange = new ModelExchange(host.process.docs, host.userId);
+      const ready = await scanToml(
+        home,
+        exchange,
+        [
+          '[model_providers.gw]',
+          'name = "网关"',
+          'base_url = "http://127.0.0.1:9/v1"',
+          'wire_api = "chat"',
+          'experimental_bearer_token = "toml-static"',
+        ].join('\n'),
+      );
+      expect(ready).toMatchObject({ status: 'ready' });
+      expect(JSON.stringify(ready)).not.toContain('toml-static');
+
+      const other = await scanToml(
+        home,
+        exchange,
+        '[model_providers.gw]\nbase_url = "http://127.0.0.1:9/v1"\nwire_api = "responses"\n',
+      );
+      expect(other).toMatchObject({ status: 'unsupported-protocol', drafts: [] });
+
+      const broken = await scanToml(home, exchange, '[model_providers.gw\n');
+      expect(broken).toMatchObject({ status: 'invalid', drafts: [] });
+    });
+  });
 });

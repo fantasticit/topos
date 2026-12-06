@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ModelAddDialog } from '@/features/models/ui/model-add-dialog.js';
@@ -8,7 +8,9 @@ import { ProviderChoices } from '@/features/models/ui/ProviderChoices.js';
 afterEach(cleanup);
 
 function renderConnection() {
-  const run = vi.fn(async (_method: string) => []);
+  const run = vi.fn(async (method: string): Promise<unknown> =>
+    method === 'model.channel.probe' ? { status: 'connected' } : [],
+  );
   render(
     <ModelAddDialog
       channels={[]}
@@ -47,14 +49,16 @@ it('更换供应商清空密钥，自定义连接使用自己的名称、地址�
   );
   await user.type(key(), 'gateway-secret');
   await user.click(document.querySelector('[data-model-connect]')!);
-  expect(run).toHaveBeenCalledWith(
-    'model.catalog.probe',
-    expect.objectContaining({
-      providerId: 'custom',
-      baseUrl: 'http://127.0.0.1:9000/v1',
-      auth: 'bearer',
-      apiKey: 'gateway-secret',
-    }),
+  await waitFor(() =>
+    expect(run).toHaveBeenCalledWith(
+      'model.catalog.probe',
+      expect.objectContaining({
+        providerId: 'custom',
+        baseUrl: 'http://127.0.0.1:9000/v1',
+        auth: 'bearer',
+        apiKey: 'gateway-secret',
+      }),
+    ),
   );
   expect(run.mock.calls.some(([method]) => method === 'model.channel.upsert')).toBe(false);
 });
