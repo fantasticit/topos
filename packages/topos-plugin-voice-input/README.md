@@ -1,6 +1,6 @@
 # @topos/plugin-voice-input — 语音输入
 
-在桌面端任务输入框旁提供语音输入：点麦克风录音，「完成」后经已配置模型来源的转写接口转成文本，插入草稿光标处，不自动发送。来源由宿主自动挑选（当前对话所用来源支持转写就用它，否则用排在最前的可转写来源；槽若显式绑定则用绑定的），录音中标明由哪个来源转写。没有可转写来源时点麦克风只给出指引、不录音；转写失败时录音保留，可重试或放弃。设置页提供识别语言、词汇与转写历史管理。
+在桌面端任务输入框旁提供语音输入：点麦克风录音，「完成」后经已配置模型来源的转写接口转成文本，插入草稿光标处；选「转写并发送任务」则转写完成后直接发送。录音中、麦克风不可用或转写失败时也可改选音频文件转写。来源由宿主自动挑选（当前对话所用来源支持转写就用它，否则用排在最前的可转写来源；槽若显式绑定则用绑定的），录音中标明由哪个来源转写。没有可转写来源时点麦克风只给出指引、不录音；转写失败时录音保留，可重试或放弃。设置页提供识别语言、词汇与转写历史管理。
 
 ## 能力
 
@@ -16,7 +16,7 @@
 - **就绪状态（`readiness`）**：清单声明 `status: "voice-input.readiness"`。就绪的判据是宿主经 `modelCalls.selectSource` 为模型槽 `topos.voice-input` 挑得出来源（显式绑定优先，否则按槽要求自动挑选）。
 - **界面（surface）**：
   - `voice-input-settings`「语音输入」，slot `settings`，`layout: page`，`settingsPlacement: pane`，归入 `preferences` 分组（`settingsOrder: 110`）。
-  - `voice-transcription`「语音输入」，slot `composer-addon`，清单声明 `layout: inline`、`composerPlacement: action`。界面通过宿主的 `composer.captureInput`、`composer.applyInput`、`composer.presentInput` 与输入框交互；经 `navigation.targets` 的 `configureModel` 打开「设置 → 模型」，经 `system.openSettings`（`section: microphone`）打开系统麦克风权限页。
+  - `voice-transcription`「语音输入」，slot `composer-addon`，清单声明 `layout: inline`、`composerPlacement: action`。界面通过宿主的 `composer.captureInput`、`composer.applyInput`、`composer.submitInput`、`composer.presentInput` 与输入框交互；经 `navigation.targets` 的 `configureModel` 打开「设置 → 模型」，经 `system.openSettings`（`section: microphone`）打开系统麦克风权限页。
 - **存储**：用户级，数据目录 `voice-input`（`settings.json`、`library.json`、`jobs/<id>.json`）。
 
 ## 启用与依赖

@@ -58,11 +58,10 @@ it('激活贡献将输入区入口、真实控制面与用户数据接成可审�
       ready: true,
       source: '来源甲',
     });
-    await flow.start(async () => ({
-      audioBase64: 'AQID',
-      mediaType: 'audio/wav',
-      language: 'auto',
-    }));
+    await flow.start(
+      async () => ({ audioBase64: 'AQID', mediaType: 'audio/wav', language: 'auto' }),
+      { finish: () => 'apply' },
+    );
     expect(flow.read()).toMatchObject({ phase: 'applied', source: '来源甲' });
     expect(call).toHaveBeenLastCalledWith('composer.applyInput', { ticket, text: '会议结论' });
     expect(invoke).toHaveBeenCalledTimes(1);

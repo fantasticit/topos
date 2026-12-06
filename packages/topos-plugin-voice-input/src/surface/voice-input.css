@@ -102,6 +102,9 @@
 .voice-card-spacer {
   flex: 1;
 }
+.voice-card-foot {
+  margin-top: 6px;
+}
 .voice-card-note,
 .voice-card-pending {
   margin: 0;

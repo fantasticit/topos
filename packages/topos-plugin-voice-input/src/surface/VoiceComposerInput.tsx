@@ -97,7 +97,7 @@ function UnavailableNotice(props: {
   );
 }
 
-/** 输入框动作位的麦克风：点开录音，转写结果插入草稿光标处，不自动发送。 */
+/** 输入框动作位的麦克风：点开录音，转写结果插入草稿光标处；用户选「转写并发送任务」时才发送。 */
 export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) {
   const voice = useVoiceComposer(client);
   const openModelSettings = useModelSettings(client);
@@ -152,6 +152,9 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
     cancel: voice.cancel,
     retry: () => {
       void voice.retry();
+    },
+    chooseFile: (file) => {
+      void voice.chooseFile(file);
     },
     openModelSettings,
     openSystemSettings,

@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Input } from 'antd';
+import { Button, Input, Tooltip, Upload } from 'antd';
+import { ArrowUp } from '@topos/ui/icons.js';
 import { MAX_RECORDING_MINUTES } from './audio-recorder.js';
 import type { VoiceView } from './use-voice-composer.js';
 
 /** 录音替换区各屏共用的操作；缺席的按钮不画。 */
 export interface VoiceActions {
   readonly source: string;
-  finish(): void;
+  /** `send` 为真时转写完成后直接发送任务。 */
+  finish(send?: boolean): void;
   cancel(): void;
   retry(): void;
+  chooseFile(file: Blob): void;
   openModelSettings?: (() => void) | undefined;
   openSystemSettings?: (() => void) | undefined;
 }
@@ -24,6 +27,22 @@ function useInitialFocus<T extends HTMLElement>() {
     ref.current?.focus();
   }, []);
   return ref;
+}
+
+/** 改用音频文件转写；文件不上传到别处，只交给当前转写来源。 */
+function FileChoice(props: { readonly onChoose: (file: Blob) => void }) {
+  return (
+    <Upload
+      accept="audio/wav,audio/mpeg,audio/mp4,audio/webm,audio/ogg"
+      showUploadList={false}
+      beforeUpload={(file) => {
+        props.onChoose(file);
+        return false;
+      }}
+    >
+      <Button shape="round">选择音频文件</Button>
+    </Upload>
+  );
 }
 
 function Recording(props: {
@@ -48,21 +67,33 @@ function Recording(props: {
         <Button type="text" onClick={props.actions.cancel}>
           取消录音
         </Button>
-        <Button ref={done} type="primary" shape="round" onClick={props.actions.finish}>
+        <Button ref={done} type="primary" shape="round" onClick={() => props.actions.finish()}>
           完成
         </Button>
+        <Tooltip title="转写并发送任务">
+          <Button
+            shape="circle"
+            aria-label="转写并发送任务"
+            icon={<ArrowUp size={17} />}
+            onClick={() => props.actions.finish(true)}
+          />
+        </Tooltip>
       </div>
-      {props.actions.source === '' ? null : (
-        <p className="voice-card-note" data-voice-source={props.actions.source}>
-          由 {props.actions.source} 转写
-        </p>
-      )}
+      <div className="voice-card-row voice-card-foot">
+        {props.actions.source === '' ? null : (
+          <p className="voice-card-note" data-voice-source={props.actions.source}>
+            由 {props.actions.source} 转写
+          </p>
+        )}
+        <span className="voice-card-spacer" />
+        <FileChoice onChoose={props.actions.chooseFile} />
+      </div>
     </div>
   );
 }
 
 /** 没有按钮的等待屏也接住焦点：上一屏的按钮消失后 Esc 仍落在这一区里。 */
-function Transcribing(props: { readonly limited: boolean }) {
+function Transcribing(props: { readonly limited: boolean; readonly submitting: boolean }) {
   const self = useInitialFocus<HTMLDivElement>();
   return (
     <div
@@ -72,7 +103,9 @@ function Transcribing(props: { readonly limited: boolean }) {
       data-voice-state="transcribing"
       role="status"
     >
-      <span className="voice-card-pending">正在转写…</span>
+      <span className="voice-card-pending" data-voice-submitting={props.submitting}>
+        {props.submitting ? '正在转写，完成后发送' : '正在转写…'}
+      </span>
       {props.limited ? (
         <p className="voice-card-note" data-voice-limit="true">
           录音已达 {MAX_RECORDING_MINUTES} 分钟上限，已自动结束并开始转写。
@@ -161,6 +194,7 @@ function Failed(props: {
             打开模型设置
           </Button>
         ) : null}
+        <FileChoice onChoose={actions.chooseFile} />
       </div>
       <Evidence source={actions.source} detail={props.view.detail} />
     </Notice>
@@ -193,6 +227,7 @@ function Microphone(props: {
         >
           取消录音
         </Button>
+        <FileChoice onChoose={actions.chooseFile} />
       </div>
     </Notice>
   );
@@ -230,7 +265,7 @@ export function VoiceState(props: { readonly view: VoiceView; readonly actions: 
     case 'preparing':
       return <Preparing />;
     case 'transcribing':
-      return <Transcribing limited={view.limited} />;
+      return <Transcribing limited={view.limited} submitting={view.submitting} />;
     case 'failed':
       return <Failed view={view} actions={actions} />;
     case 'microphone':

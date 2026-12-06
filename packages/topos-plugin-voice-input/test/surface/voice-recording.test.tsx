@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Blob as NodeBlob } from 'node:buffer';
+import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
@@ -264,9 +264,9 @@ it('录音到时长上限自动结束并开始转写，转写中给出上限提�
   timers.mockRestore();
 });
 
-it('转写中焦点留在替换区，Esc 撤销后迟到结果不插入', async () => {
-  const f = fixture({ source: '来源甲' });
-  let resolve!: (value: Job) => void;
+/** 转写请求挂起，返回手动放行的函数。 */
+function holdTranscription(f: ReturnType<typeof fixture>) {
+  const held: { resolve?: (value: Job) => void } = {};
   f.callControl.mockImplementation(async (method: string) => {
     if (method === 'voice-input.readiness') {
       return { transcriptionReady: true, source: '来源甲' };
@@ -276,19 +276,128 @@ it('转写中焦点留在替换区，Esc 撤销后迟到结果不插入', async 
     }
     if (method === 'voice-input.transcription.start') {
       return new Promise<Job>((done) => {
-        resolve = done;
+        held.resolve = done;
       });
     }
     return {};
   });
+  return held;
+}
+
+it('转写中焦点留在替换区，Esc 撤销后迟到结果不插入也不发送（含快捷发送）', async () => {
+  for (const action of ['完成', '转写并发送任务']) {
+    const f = fixture({ source: '来源甲' });
+    const held = holdTranscription(f);
+    await startRecording(f);
+    fireEvent.click(f.view.getByRole('button', { name: action }));
+    await waitFor(() => expect(held.resolve).toBeTypeOf('function'));
+    expect(f.state('transcribing')).toBe(document.activeElement);
+    expect(f.state('transcribing')?.querySelector('[data-voice-limit]')).toBeNull();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await act(async () => {
+      held.resolve!({ state: 'completed', text: '迟到结果' });
+    });
+    expect(f.call).not.toHaveBeenCalledWith('composer.applyInput', expect.anything());
+    expect(f.call).not.toHaveBeenCalledWith('composer.submitInput', expect.anything());
+    cleanup();
+  }
+});
+
+it('快捷发送：转写完成后只经原凭证发送一次；「完成」只回填不发送', async () => {
+  for (const submit of [false, true]) {
+    const f = fixture({ source: '来源甲' });
+    await startRecording(f);
+    fireEvent.click(f.view.getByRole('button', { name: submit ? '转写并发送任务' : '完成' }));
+    await waitFor(() =>
+      expect(f.call).toHaveBeenCalledWith(submit ? 'composer.submitInput' : 'composer.applyInput', {
+        ticket: f.ticket,
+        text: '识别出的任务',
+      }),
+    );
+    expect(f.call.mock.calls.filter(([method]) => method === 'composer.submitInput')).toHaveLength(
+      submit ? 1 : 0,
+    );
+    cleanup();
+  }
+});
+
+it('快捷发送转写失败后重试只回填，不恢复旧发送意图', async () => {
+  const f = fixture({ source: '来源甲', jobs: [{ state: 'failed', source: '来源甲' }] });
   await startRecording(f);
-  fireEvent.click(f.view.getByRole('button', { name: '完成' }));
-  await waitFor(() => expect(resolve).toBeTypeOf('function'));
-  expect(f.state('transcribing')).toBe(document.activeElement);
-  expect(f.state('transcribing')?.querySelector('[data-voice-limit]')).toBeNull();
-  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-  await act(async () => {
-    resolve({ state: 'completed', text: '迟到结果' });
-  });
-  expect(f.call).not.toHaveBeenCalledWith('composer.applyInput', expect.anything());
+  fireEvent.click(f.view.getByRole('button', { name: '转写并发送任务' }));
+  fireEvent.click(await f.view.findByRole('button', { name: '重试' }));
+  await waitFor(() =>
+    expect(f.call).toHaveBeenCalledWith('composer.applyInput', {
+      ticket: f.ticket,
+      text: '识别出的任务',
+    }),
+  );
+  expect(f.call).not.toHaveBeenCalledWith('composer.submitInput', expect.anything());
+});
+
+it('快捷发送进行中界面标明完成后发送', async () => {
+  const f = fixture({ source: '来源甲' });
+  const held = holdTranscription(f);
+  await startRecording(f);
+  fireEvent.click(f.view.getByRole('button', { name: '转写并发送任务' }));
+  await waitFor(() => expect(held.resolve).toBeTypeOf('function'));
+  expect(f.state('transcribing')?.querySelector('[data-voice-submitting="true"]')).not.toBeNull();
+});
+
+function chooseFile(f: ReturnType<typeof fixture>, content: string) {
+  const input = f.view.container.ownerDocument.querySelector(
+    'input[type="file"]',
+  ) as HTMLInputElement;
+  // jsdom 的 File 没有 arrayBuffer；用 Node 的实现代替真实 WebView 文件。
+  const file = new NodeFile([content], 'memo.wav', { type: 'audio/wav' });
+  fireEvent.change(input, { target: { files: [file] } });
+}
+
+it('录音中改选音频文件：释放麦克风、不上传录音，转写所选文件并回填', async () => {
+  const f = fixture({ source: '来源甲' });
+  await startRecording(f);
+  chooseFile(f, 'file-audio');
+  await waitFor(() =>
+    expect(f.call).toHaveBeenCalledWith('composer.applyInput', {
+      ticket: f.ticket,
+      text: '识别出的任务',
+    }),
+  );
+  expect(f.track.stop).toHaveBeenCalledTimes(1);
+  const starts = transcriptionStarts(f.callControl);
+  expect(starts).toHaveLength(1);
+  expect(starts[0]![1]).toMatchObject({ mediaType: 'audio/wav', audioBase64: btoa('file-audio') });
+  expect(f.call).not.toHaveBeenCalledWith('composer.submitInput', expect.anything());
+});
+
+it('找不到麦克风时指引改选音频文件，选中即转写', async () => {
+  const f = fixture({ source: '来源甲' });
+  f.getUserMedia.mockRejectedValueOnce(new DOMException('none', 'NotFoundError'));
+  fireEvent.click(f.view.getByRole('button', { name: '语音输入' }));
+  await waitFor(() => expect(f.state('microphone')).not.toBeNull());
+  chooseFile(f, 'file-audio');
+  await waitFor(() =>
+    expect(f.call).toHaveBeenCalledWith('composer.applyInput', {
+      ticket: f.ticket,
+      text: '识别出的任务',
+    }),
+  );
+  expect(transcriptionStarts(f.callControl)).toHaveLength(1);
+});
+
+it('卸载期间取消授权，迟到的音轨被释放且不转写', async () => {
+  const f = fixture({ source: '来源甲' });
+  let grant!: (stream: { getTracks(): unknown[] }) => void;
+  f.getUserMedia.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        grant = resolve;
+      }),
+  );
+  fireEvent.click(f.view.getByRole('button', { name: '语音输入' }));
+  await waitFor(() => expect(grant).toBeTypeOf('function'));
+  f.view.unmount();
+  grant({ getTracks: () => [f.track] });
+  await waitFor(() => expect(f.track.stop).toHaveBeenCalledTimes(1));
+  expect(transcriptionStarts(f.callControl)).toHaveLength(0);
 });

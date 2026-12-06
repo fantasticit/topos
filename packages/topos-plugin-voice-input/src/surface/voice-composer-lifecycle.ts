@@ -1,11 +1,26 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { createTranscriptionFlow } from './transcription-flow.js';
 import type { createAudioRecorder } from './audio-recorder.js';
 
+export type FinishIntent = 'apply' | 'submit';
+
+/** 本次转写完成后插入草稿还是插入并发送；转写返回时才读取，`submitting` 供界面显示。 */
+export function useFinishIntent() {
+  const intent = useRef<FinishIntent>('apply');
+  const [submitting, setSubmitting] = useState(false);
+  const setIntent = useCallback((next: FinishIntent) => {
+    intent.current = next;
+    setSubmitting(next === 'submit');
+  }, []);
+  return { intent, submitting, setIntent };
+}
+
+/** 插入成功即收起；失败或待复制时撤销发送意图，重试不会再发送。 */
 export function useVoiceCompletion(
   phase: string,
   audio: RefObject<Blob | undefined>,
+  setIntent: (next: FinishIntent) => void,
   close: () => void,
 ) {
   useEffect(() => {
@@ -13,7 +28,10 @@ export function useVoiceCompletion(
       audio.current = undefined;
       close();
     }
-  }, [phase, audio, close]);
+    if (phase === 'failed' || phase === 'review') {
+      setIntent('apply');
+    }
+  }, [phase, audio, setIntent, close]);
 }
 
 /** 现读就绪：`source` 是宿主此刻挑中的转写来源，缺席即没有可转写来源。读不到按缺席处理。 */
