@@ -96,8 +96,7 @@ fn parse_binding(binding: &str) -> Result<Option<Shortcut>, String> {
     normalized.join("+").parse::<Shortcut>().map(Some).map_err(|_| UNPARSABLE.to_string())
 }
 
-pub fn toggle_fullscreen(app: &AppHandle) -> Result<(), String> {
-    let window = app.get_webview_window("main").ok_or("主窗口不可用")?;
+pub fn toggle_fullscreen(window: &tauri::WebviewWindow) -> Result<(), String> {
     let current = window.is_fullscreen().map_err(|e| e.to_string())?;
     window.set_fullscreen(!current).map_err(|e| e.to_string())
 }

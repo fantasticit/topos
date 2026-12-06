@@ -1,0 +1,34 @@
+/*
+ * 任务窗口（U20）的两样东西：工作栏右侧「在主窗口中显示」与任务没了时的横幅。
+ * 表面、文字、描边全取主题 token，亮暗两档跟着主题走；横幅带字形与文字，不只靠颜色。
+ */
+.showInMain {
+  flex: none;
+}
+
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 8px var(--space-page-inline) 0;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+}
+
+.glyph {
+  flex: none;
+  display: inline-flex;
+  margin-top: 2px;
+  color: hsl(var(--sidebar-text-dim));
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}

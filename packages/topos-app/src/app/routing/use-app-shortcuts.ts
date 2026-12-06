@@ -103,6 +103,8 @@ export interface TaskShortcutCommands {
   readonly archiveTask?: (() => void) | undefined;
   /** 第 `slot` 个（1 起）。 */
   readonly switchTask?: ((slot: number) => void) | undefined;
+  /** 当前任务在新窗口打开（U20）。 */
+  readonly openInWindow?: (() => void) | undefined;
 }
 
 type ShortcutProps = Parameters<typeof useAppShortcuts>[0];
@@ -140,6 +142,7 @@ function handleShortcut(event: KeyboardEvent, props: ShortcutProps): void {
     nextAttention: props.taskCommands?.nextAttention,
     renameTask: props.taskCommands?.renameTask,
     archiveTask: props.taskCommands?.archiveTask,
+    openInWindow: props.taskCommands?.openInWindow,
   };
   const select = (delta: number) => {
     const sessionId = adjacentSessionId(state, delta);

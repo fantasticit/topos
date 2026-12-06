@@ -34,6 +34,8 @@ export function TaskWorkspaceServices(props: {
   workspaceId: string;
   sessionId: string | null;
   activeRoute: string;
+  /** 缺省即主窗口；任务窗口传 `false`。 */
+  mainWindow?: boolean;
   workspaces: readonly ListedWorkspace[];
   dispatch: (action: AppAction) => void;
   dispatchLive: (action: LiveAction) => void;
@@ -119,8 +121,15 @@ export function TaskWorkspaceServices(props: {
       }),
     [dispatch],
   );
-  // 菜单栏摘要、系统通知、深链接经原生壳请主窗口打开任务或设置页。
-  useDesktopNavigation({ openTask: open, openSettings, ready: bridge !== undefined });
+  /*
+   * 菜单栏摘要、系统通知、深链接经原生壳请主窗口打开任务或设置页。任务窗口（U20）不取这份：
+   * 原生壳只把导航交给主窗口，任务窗口去取会把主窗口就绪前记下的那一次请求截走。
+   */
+  useDesktopNavigation({
+    openTask: open,
+    openSettings,
+    ready: bridge !== undefined && props.mainWindow !== false,
+  });
   const create = useCallback(
     async (id: string, root?: string) => {
       if (bridge === undefined) {
