@@ -1923,7 +1923,12 @@ pub fn run() {
      */
     .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
       // 第二个进程若是被深链接拉起的（Windows / Linux），链接在它的参数里。
-      follow_link(app, deep_link::from_args(argv));
+      // 不带链接时照旧只经 show_main_window 叫回窗口（退出收尾期间由它记下、稍后重开）；
+      // 带链接时 navigate 同样经它。
+      match deep_link::from_args(argv) {
+        Some(target) => follow_link(app, Some(target)),
+        None => show_main_window(app.clone()),
+      }
     }))
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_autostart::init(
