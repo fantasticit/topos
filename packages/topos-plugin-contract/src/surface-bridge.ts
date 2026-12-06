@@ -8,6 +8,10 @@ import { createConversationInputOf, type CreateConversationInput } from './surfa
 import { validReportField, revealOffsetsFitHeight } from './surface-report-offsets.js';
 import type { DesktopAppearanceRequest } from './surface-desktop-appearance.js';
 import { parseAppearanceRequest } from './surface-appearance-requests.js';
+import {
+  parseSystemSettingsRequest,
+  type SystemSettingsRequest,
+} from './surface-system-settings.js';
 
 export const SURFACE_PLATFORM_CAPABILITIES = [
   'workspace.current',
@@ -38,6 +42,7 @@ export const SURFACE_PLATFORM_CAPABILITIES = [
   'input-request.current',
   'input-request.answer',
   'external.open',
+  'system.openSettings',
   'network.authorize',
   'folder.pick',
   'notification.deliver',
@@ -226,6 +231,7 @@ export type SurfacePlatformRequest =
       readonly input: { readonly action: SurfaceInputRequestAction };
     }
   | { readonly capability: 'external.open'; readonly input: { readonly url: string } }
+  | SystemSettingsRequest
   | { readonly capability: 'network.authorize'; readonly input: { readonly host: string } }
   | { readonly capability: 'folder.pick'; readonly input: Readonly<Record<never, never>> }
   | {
@@ -484,7 +490,11 @@ function parseExternalRequest(
   capability: string,
   input: Readonly<Record<string, unknown>>,
 ): SurfacePlatformRequest | null {
-  return capability === 'external.open' && exactKeys(input, ['url']) && nonEmptyText(input.url)
+  if (capability !== 'external.open') {
+    // 交给应用之外的两类：系统浏览器与系统设置页。
+    return parseSystemSettingsRequest(capability, input);
+  }
+  return exactKeys(input, ['url']) && nonEmptyText(input.url)
     ? { capability, input: { url: input.url } }
     : null;
 }

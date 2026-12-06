@@ -85,6 +85,7 @@ export {
   removeModelChannel,
   removeModelProfile,
   removeModelProfileWithImpact,
+  resolvedModelProfile,
   selectModelBinding,
   selectModelProfile,
   upsertModelChannel,

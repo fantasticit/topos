@@ -466,7 +466,8 @@ export function selectModelProfile(
   };
 }
 
-function resolvedModelProfile(
+/** 档案连同所在来源的端点与凭据；来源缺席或要凭据却没填时为 `undefined`。 */
+export function resolvedModelProfile(
   doc: ModelProfileDoc,
   profileId: string,
 ): { readonly profile: ResolvedModelProfile; readonly apiKey: string } | undefined {

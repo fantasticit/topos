@@ -159,3 +159,11 @@ export { desktopUpdateAdapter } from './native-settings.js';
 export async function openNotificationSettings(globals: DesktopSystemGlobals): Promise<void> {
   await invokeRequired(globals, 'open_notification_settings');
 }
+
+/** 原生壳只打开预先声明的系统隐私设置页（目前只有麦克风）；不支持的环境拒绝。 */
+export async function openSystemSettings(
+  globals: DesktopSystemGlobals,
+  section: 'microphone',
+): Promise<void> {
+  await invokeRequired(globals, 'open_system_settings', { section });
+}

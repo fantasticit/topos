@@ -9,6 +9,9 @@ import {
 } from '@/features/capabilities/data/index.js';
 import type { AppAction } from '@/app/composition/app-state.js';
 
+/** 「设置 → 模型」的平台句柄；页面导航与会话页插件界面共用这一个。 */
+export const MODEL_SETTINGS_HANDLE = 'platform-route:model-settings';
+
 /**
  * 交给插件界面的 `navigation`（`navigation.targets` / `navigation.open` 的唯一来源）：
  * 平台自有目的地 + 每个 route 界面一个句柄 + 每个**声明了配置能力**的插件一个配置二级页句柄。
@@ -25,7 +28,7 @@ export function useSurfaceNavigation(input: {
       routes.map((surface) => [surface.id, `plugin-route:${surface.pluginId}:${surface.id}`]),
     );
     const targets: Readonly<Record<string, string>> = {
-      configureModel: 'platform-route:model-settings',
+      configureModel: MODEL_SETTINGS_HANDLE,
       resources: 'platform-route:resources',
       workspaces: 'platform-route:workspaces',
       ...routeHandles,
@@ -38,7 +41,7 @@ export function useSurfaceNavigation(input: {
           dispatch({ type: 'route', route: 'plugins' });
           return;
         }
-        if (handle === 'platform-route:model-settings') {
+        if (handle === MODEL_SETTINGS_HANDLE) {
           dispatch({ type: 'open-settings', pane: 'model' });
           return;
         }

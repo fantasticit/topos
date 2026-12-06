@@ -131,6 +131,7 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "set_keep_awake",
   "request_notification_permission",
   "open_notification_settings",
+  "open_system_settings",
   "set_window_shortcut",
   "toggle_fullscreen",
   "native_material_status",
@@ -320,6 +321,11 @@ async fn desktop_system_state(app: AppHandle) -> Result<DesktopSystemState, Stri
 #[tauri::command]
 fn open_notification_settings(app: AppHandle) -> Result<(), String> {
   system_preferences::open_notification_settings(&app)
+}
+
+#[tauri::command]
+fn open_system_settings(app: AppHandle, section: String) -> Result<(), String> {
+  system_preferences::open_system_settings(&app, &section)
 }
 
 #[tauri::command]
@@ -2027,6 +2033,7 @@ pub fn run() {
       set_keep_awake,
       request_notification_permission,
       open_notification_settings,
+      open_system_settings,
       set_window_shortcut,
       toggle_fullscreen,
       native_material_status,
