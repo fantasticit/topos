@@ -1,3 +1,4 @@
+import { pluginConnectionConfigurations } from '../model/plugin-config.js';
 import { usePageLocation } from '@topos/ui/shared/ui/use-page-location.js';
 import { InstallationReceipts } from './InstallationReceipts.js';
 import { LocalPluginCatalog } from './LocalPluginCatalog.js';
@@ -271,12 +272,11 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                     catalogRow={catalog.find((row) => row.id === detail)}
                     capabilities={capabilities}
                     onSetEnabled={onSetEnabled}
-                    dependencyConfigurations={configEntries
-                      .filter((entry) =>
-                        catalog
-                          .find((row) => row.id === detail)
-                          ?.dependencies?.includes(entry.pluginId),
-                      )
+                    dependencyConfigurations={pluginConnectionConfigurations(
+                      catalog.find((row) => row.id === detail),
+                      configEntries,
+                    )
+                      .filter((entry) => entry.pluginId !== detail)
                       .flatMap((entry) =>
                         props.onConfigure === undefined
                           ? []
@@ -337,6 +337,13 @@ export function PluginCollectionPage(props: PluginCollectionPageProps) {
                 capabilities={capabilities}
                 rejections={props.rejections}
                 onDetail={setDetail}
+                onConfigure={(id) => {
+                  const entries = pluginConnectionConfigurations(
+                    catalog.find((row) => row.id === id),
+                    configEntries,
+                  );
+                  return configurationAction(entries, props.onConfigure, () => setDetail(id));
+                }}
                 onSetEnabled={onSetEnabled}
               />
               <RejectedCommands items={props.orphans} />
@@ -475,4 +482,15 @@ function InstalledSort(props: { tab: string; value: string; onChange: (value: st
       ]}
     />
   );
+}
+
+function configurationAction(
+  entries: readonly { readonly pluginId: string }[],
+  configure: PluginCollectionPageProps['onConfigure'],
+  detail: () => void,
+): (() => void) | undefined {
+  if (!configure || entries.length === 0) {
+    return undefined;
+  }
+  return entries.length === 1 ? () => configure(entries[0]!.pluginId) : detail;
 }

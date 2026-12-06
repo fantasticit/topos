@@ -114,7 +114,7 @@ export function PluginConnection(props: {
   );
   const connected = status.value?.state === 'connected';
   const configurations = props.configurations ?? [];
-  const requiresConfiguration = status.value?.state === 'unavailable' && configurations.length > 0;
+  const requiresConfiguration = configurations.length > 0;
   const description = status.value?.reason ?? props.connection.description;
   const disconnect = async () => {
     if (!props.bridge) {
@@ -171,13 +171,7 @@ export function PluginConnection(props: {
       setBusy(false);
     }
   };
-  let actionLabel = status.value?.state === 'needs-config' ? '配置' : '连接';
-  if (requiresConfiguration) {
-    actionLabel = '配置连接';
-  }
-  if (connected) {
-    actionLabel = '断开';
-  }
+  const actionLabel = connectionActionLabel(status.value?.state, requiresConfiguration);
   const StatusIcon = connected ? CircleCheck : CircleAlert;
   return (
     <section
@@ -197,13 +191,13 @@ export function PluginConnection(props: {
         <ActionButton
           emphasis="primary"
           data-connection-primary
-          disabled={!props.bridge || !status.value || busy}
+          disabled={!props.bridge || (!status.value && !requiresConfiguration) || busy}
           loading={busy}
           onClick={() => {
-            if (connected) {
-              void disconnect();
-            } else if (requiresConfiguration && configurations.length === 1) {
+            if (requiresConfiguration && configurations.length === 1) {
               configurations[0]!.open();
+            } else if (connected && !requiresConfiguration) {
+              void disconnect();
             } else {
               setOpen(true);
             }
@@ -241,7 +235,7 @@ export function PluginConnection(props: {
           >
             {description ? <p>{description}</p> : null}
             {waiting ? <p role="status">请在系统浏览器中完成授权，此页面会自动更新。</p> : null}
-            {(props.connection.fields ?? []).map((field) => (
+            {(requiresConfiguration ? [] : (props.connection.fields ?? [])).map((field) => (
               <TextField
                 key={field.key}
                 label={field.label}
@@ -324,4 +318,17 @@ function ConnectionConfigurations(props: {
       ))}
     </div>
   );
+}
+
+function connectionActionLabel(
+  state: PluginConnectionStatus['state'] | undefined,
+  configured: boolean,
+) {
+  if (configured) {
+    return '配置连接';
+  }
+  if (state === 'connected') {
+    return '断开';
+  }
+  return state === 'needs-config' ? '配置' : '连接';
 }

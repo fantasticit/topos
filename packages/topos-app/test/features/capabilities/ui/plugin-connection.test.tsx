@@ -39,6 +39,32 @@ it('详情页将已有依赖配置接到连接主操作，不引入插件专属�
   );
 });
 
+it.each(['needs-config', 'disconnected', 'connected', 'error'])(
+  '有配置界面时 %s 状态仍进入同一配置，不走通用授权或断开',
+  async (state) => {
+    const open = vi.fn();
+    const call = vi.fn(async () => ({ state }));
+    const view = render(
+      <PluginConnection
+        pluginId="fixture"
+        title="示例插件"
+        connection={{
+          kind: 'apiKey',
+          fields: [{ key: 'token', label: '令牌', required: true }],
+        }}
+        bridge={{ call }}
+        configurations={[{ id: 'owner', title: '连接设置', open }]}
+      />,
+    );
+    const primary = view.container.querySelector<HTMLButtonElement>('[data-connection-primary]')!;
+    await waitFor(() => expect(primary.disabled).toBe(false));
+    fireEvent.click(primary);
+    expect(open).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(call.mock.calls).toHaveLength(1);
+  },
+);
+
 it('多个配置入口由用户选择，选择后只打开目标且不发起授权', async () => {
   const first = vi.fn();
   const second = vi.fn();

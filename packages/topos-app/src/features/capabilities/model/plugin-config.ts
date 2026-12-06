@@ -130,3 +130,15 @@ export function pluginConfigTargets(
     ]),
   );
 }
+
+/** 连接入口与设置使用同一份公开配置声明；多目标由用户选择。 */
+export function pluginConnectionConfigurations(
+  plugin: PluginCatalogRow | undefined,
+  entries: readonly PluginConfigEntry[],
+): readonly PluginConfigEntry[] {
+  return plugin === undefined
+    ? []
+    : entries.filter(
+        (entry) => entry.pluginId === plugin.id || plugin.dependencies?.includes(entry.pluginId),
+      );
+}
