@@ -23,6 +23,7 @@ import { ComposerBeam } from '@/features/conversation/ui/composer/ComposerBeam.j
 import { canRestoreFailedPrompt, RestoreFailedPrompt } from './RestoreFailedPrompt.js';
 import { AttachmentUploadStatus } from './AttachmentUploadStatus.js';
 import { useAttachmentUploads } from './use-attachment-uploads.js';
+import { FailedUploads, SendOrWait, useUploadSendGate } from './ComposerUploadGate.js';
 import { useComposerDrop } from './use-composer-drop.js';
 import { ComposerDropOverlay, FolderRefusal } from './ComposerDrop.js';
 import {
@@ -44,7 +45,6 @@ import {
 import { AttachmentCards } from '@/features/conversation/ui/attachments/AttachmentCards.js';
 import { uploadAsMention } from '@/features/conversation/application/composer/attachment-upload.js';
 import {
-  settleAttach,
   type UploadFile,
   type UploadFilePath,
 } from '@/features/conversation/model/composer/attachments.js';
@@ -526,7 +526,12 @@ export function AppComposer(props: {
    */
   const [attachRefusal, setAttachRefusal] = useState('');
   const contentActions = useContentActions(editorRef, props.onOpenFiles, setAttachRefusal);
-  const { uploads, track: trackUpload } = useAttachmentUploads(props.draftKey);
+  const { uploads, failures, run: runUpload } = useAttachmentUploads(props.draftKey);
+  const sendGate = useUploadSendGate({
+    uploading: uploads.length,
+    failed: failures.length,
+    submit: () => formRef.current?.requestSubmit(),
+  });
   useWindowDraft(
     draftWithAttachments,
     uploads.length,
@@ -668,16 +673,14 @@ export function AppComposer(props: {
     }
     void (async () => {
       for (const file of files) {
-        const tracked = trackUpload(file.name, file.size);
-        try {
-          settleAttach(
-            await uploadAsMention(file, upload, tracked.feedback),
-            addAttachment,
-            setAttachRefusal,
-          );
-        } finally {
-          tracked.finish();
-        }
+        await runUpload(
+          {
+            name: file.name,
+            total: file.size,
+            start: (feedback) => uploadAsMention(file, upload, feedback),
+          },
+          addAttachment,
+        );
       }
     })();
   };
@@ -887,7 +890,8 @@ export function AppComposer(props: {
             const fromEditor = editorRef.current?.serialized() ?? '';
             const fromForm = String(new FormData(form).get('text') ?? '');
             const text = fromEditor.trim() === '' ? fromForm : fromEditor;
-            if (attachments.length === 0 && text.trim() === '') {
+            // 只有在传的附件也算有内容：点发送进「等待附件」（U14）。
+            if (attachments.length + uploads.length === 0 && text.trim() === '') {
               return;
             }
             /*
@@ -906,8 +910,12 @@ export function AppComposer(props: {
               editorRef.current?.setText(submission.text);
               return;
             }
-            if (sendDisabled(false, modelGate.reason, uploads.length > 0, locked)) {
+            if (sendDisabled(false, modelGate.reason, false, locked)) {
               setAttemptedSend(true);
+              return;
+            }
+            // 附件还在传：先等它们就绪再投递；有没传上的：这次不发（U14）。
+            if (sendGate.hold()) {
               return;
             }
             const imagePaths = imageAttachmentPaths(attachments);
@@ -1005,6 +1013,7 @@ export function AppComposer(props: {
                 <ComposerDropOverlay dragging={drop.dragging} />
                 {props.addonsTop}
                 <div className={styles.field}>
+                  <FailedUploads failures={failures} blocked={sendGate.blocked} />
                   <AttachmentCards
                     attachments={attachments}
                     onRemove={(id) => {
@@ -1041,6 +1050,8 @@ export function AppComposer(props: {
                     }}
                     {...(props.onUpload === undefined ? {} : { onFiles: takePastedFiles })}
                     foldLongPaste
+                    // 已点发送、在等附件：草稿只读，「取消」恢复（U14）。
+                    editable={!sendGate.waiting}
                     submitOnEnter={!listing && !atListing && !plusOpen}
                     sendShortcut={composerSendShortcut}
                     onKey={(event) =>
@@ -1077,8 +1088,7 @@ export function AppComposer(props: {
                                 upload={props.onUpload}
                                 uploadPath={props.onUploadPath}
                                 uploading={uploads.length > 0}
-                                onRefused={setAttachRefusal}
-                                onUploadStatus={trackUpload}
+                                run={runUpload}
                                 onAttached={(mention) => {
                                   addAttachment(mention);
                                   close();
@@ -1146,35 +1156,33 @@ export function AppComposer(props: {
                       </NativeControls>
                       <ComposerToolbarSlot />
                       <ComposerActionSlot />
-                      <SendButton
-                        /*
-                         * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
-                         * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
-                         */
-                        busy={stopsInsteadOfSends}
-                        activity={props.activity}
-                        // 模型缺失交由提交校验反馈，按钮仍能触发提示并保留草稿。
-                        disabled={sendDisabled(
-                          stopsInsteadOfSends,
-                          blocked,
-                          uploads.length > 0,
-                          locked,
-                        )}
-                        unavailable={composerSendUnavailable(
-                          stopsInsteadOfSends,
-                          attachments.length,
-                          draft,
-                          modelGate.reason,
-                        )}
-                        sendShortcut={composerSendShortcut}
-                        onStop={() => {
-                          props.onStop?.();
-                        }}
-                        onSend={() => {
-                          setAttemptedSend(true);
-                          formRef.current?.requestSubmit();
-                        }}
-                      />
+                      <SendOrWait gate={sendGate}>
+                        <SendButton
+                          /*
+                           * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
+                           * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
+                           */
+                          busy={stopsInsteadOfSends}
+                          activity={props.activity}
+                          // 模型缺失交由提交校验反馈，按钮仍能触发提示并保留草稿。
+                          // 上传中不再禁用：点下去进「等待附件」（U14）。
+                          disabled={sendDisabled(stopsInsteadOfSends, blocked, false, locked)}
+                          unavailable={composerSendUnavailable(
+                            stopsInsteadOfSends,
+                            attachments.length + uploads.length,
+                            draft,
+                            modelGate.reason,
+                          )}
+                          sendShortcut={composerSendShortcut}
+                          onStop={() => {
+                            props.onStop?.();
+                          }}
+                          onSend={() => {
+                            setAttemptedSend(true);
+                            formRef.current?.requestSubmit();
+                          }}
+                        />
+                      </SendOrWait>
                     </>
                   }
                 />

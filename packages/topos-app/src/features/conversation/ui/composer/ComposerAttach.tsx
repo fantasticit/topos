@@ -1,5 +1,5 @@
 import { HiddenFileInput } from '@topos/ui/v6.js';
-import type { TrackedUpload } from './use-attachment-uploads.js';
+import type { UploadJob } from './use-attachment-uploads.js';
 import { Button } from '@topos/ui/controls.js';
 import { Paperclip } from '@topos/ui/icons.js';
 import { useRef, useState } from 'react';
@@ -9,8 +9,6 @@ import {
   uploadPathAsMention,
 } from '@/features/conversation/application/composer/attachment-upload.js';
 import {
-  settleAttach,
-  type AttachOutcome,
   type UploadFile,
   type UploadFilePath,
 } from '@/features/conversation/model/composer/attachments.js';
@@ -51,21 +49,21 @@ export function ComposerAttach(props: {
   uploadPath: UploadFilePath | undefined;
   uploading?: boolean | undefined;
   onAttached: (mention: Mention) => void;
-  onUploadStatus?: ((name: string, total?: number) => TrackedUpload) | undefined;
-  /** 上传失败时宿主给的原因。调用方负责摆出来。 */
-  onRefused?: ((message: string) => void) | undefined;
+  /**
+   * 跑一份上传：进度、成败与失败后的重试都归调用方（`useAttachmentUploads().run`）。
+   * 宿主给的拒绝原因随失败那一份留在附件区，不另摆提示。
+   */
+  run: (job: UploadJob, place: (mention: Mention) => void) => Promise<void>;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
   /** 逐个跑、逐个落。**一份的结局不影响下一份**。 */
-  const runAll = async (jobs: readonly (() => Promise<AttachOutcome>)[]): Promise<void> => {
+  const runAll = async (jobs: readonly UploadJob[]): Promise<void> => {
     setBusy(true);
     try {
       for (const job of jobs) {
-        settleAttach(await job(), props.onAttached, (message) => {
-          props.onRefused?.(message);
-        });
+        await props.run(job, props.onAttached);
       }
     } finally {
       setBusy(false);
@@ -85,14 +83,11 @@ export function ComposerAttach(props: {
      * 得通"，那件事这一次尝试已经回答过了。
      */
     await runAll(
-      [...files].map((file) => async () => {
-        const tracked = props.onUploadStatus?.(file.name, file.size);
-        try {
-          return await uploadAsMention(file, props.upload, tracked?.feedback);
-        } finally {
-          tracked?.finish();
-        }
-      }),
+      [...files].map((file) => ({
+        name: file.name,
+        total: file.size,
+        start: (feedback) => uploadAsMention(file, props.upload, feedback),
+      })),
     );
     // 同一份文件连传两次要能触发第二次 change：不清值的话浏览器认为没变化。
     if (inputRef.current !== null) {
@@ -115,16 +110,10 @@ export function ComposerAttach(props: {
       return;
     }
     await runAll(
-      picked.paths.map((source) => async () => {
-        const tracked = props.onUploadStatus?.(
-          source.replaceAll('\\', '/').split('/').pop() ?? source,
-        );
-        try {
-          return await uploadPathAsMention(source, uploadPath);
-        } finally {
-          tracked?.finish();
-        }
-      }),
+      picked.paths.map((source) => ({
+        name: source.replaceAll('\\', '/').split('/').pop() ?? source,
+        start: () => uploadPathAsMention(source, uploadPath),
+      })),
     );
   };
 
