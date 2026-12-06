@@ -334,6 +334,19 @@ function endpointOf(
   };
 }
 
+/** 线上协议只随共用渠道走：环境变量与旧配置给的端点没有协议，一律按 OpenAI 形状。 */
+function withSharedProtocol(
+  endpoint: ModelEndpointConfig | undefined,
+  baseUrlSource: SettingSource,
+  sharedProtocol: string | undefined,
+): ModelEndpointConfig | undefined {
+  return endpoint !== undefined &&
+    baseUrlSource !== 'env' &&
+    sharedProtocol === 'anthropic-messages'
+    ? { ...endpoint, protocol: 'anthropic-messages' }
+    : endpoint;
+}
+
 function sharedApiProfileOf(doc: ModelProfileDoc): ReturnType<typeof currentModelProfile> {
   const current = currentModelProfile(doc);
   if (current !== null && current.profile.protocol !== 'local-client') {
@@ -404,7 +417,9 @@ export async function resolveSettings(
     explicitModel,
     nonBlank(shared?.profile.remoteModelId) ?? nonBlank(stored.model),
   );
-  const { endpoint, missing } = endpointOf(baseUrl, apiKey, model, auth);
+  const resolved = endpointOf(baseUrl, apiKey, model, auth);
+  const { missing } = resolved;
+  const endpoint = withSharedProtocol(resolved.endpoint, baseUrl.source, shared?.profile.protocol);
   // 模型预设属于那份稳定档案，`TOPOS_MODEL` 指向其他模型时没有这份预设。
   const modelDefaults = modelDefaultsResult(shared?.profile, explicitModel, endpoint?.baseUrl);
 

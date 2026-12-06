@@ -7,13 +7,14 @@ import { thinkingForRun } from './thinking-snapshot.js';
 import {
   beginRun,
   createAgent,
-  createOpenAITransport,
+  createEndpointTransport,
   openSessionContext,
   settleCleanup,
   UNRESTRICTED_SANDBOX_MODE,
   type AgentConfig,
   type AgentEvent,
   type InputResponder,
+  type ModelTransport,
   type SandboxMode,
   type UsageField,
 } from '@topos/core';
@@ -359,18 +360,19 @@ export function runtimeAccessOf(
 /**
  * 这一轮用哪个传输层。
  *
- * **宿主注入的那一份优先**：用例靠它换掉真端点。没有就按档案现造一份 OpenAI 形状的
- * ——那不是"某个端点"，是一种线上形状，绝大多数端点都提供兼容层。
+ * **宿主注入的那一份优先**：用例靠它换掉真端点。没有就按渠道协议现造一份对应线上形状的
+ * ——那不是"某个端点"，是一种线上形状。
  */
 function transportFor(
   host: ToposHost,
   parts: Awaited<ReturnType<ToposHost['requireModel']>>,
-): ReturnType<typeof createOpenAITransport> {
+): ModelTransport {
   return (
     host.transport ??
     (parts.profile.protocol === 'local-client'
       ? localTransportOf(host, localClientOf(parts.profile.providerId))
-      : createOpenAITransport({
+      : createEndpointTransport({
+          protocol: parts.profile.protocol,
           baseUrl: parts.profile.baseUrl,
           apiKey: parts.apiKey,
           auth: parts.profile.auth,

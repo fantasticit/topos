@@ -1,7 +1,8 @@
 import { providerAvailability } from './model-provider-rpc.js';
 /** 模型资料相关 RPC：读取候选、保存前探测、补全存量、资料库状态。 */
 import {
-  createOpenAITransport,
+  createEndpointTransport,
+  isEndpointProtocol,
   upsertModelProfile,
   validateModelChannel,
   type ModelCatalogEntry,
@@ -31,6 +32,7 @@ function invalid(message: string, cause?: unknown): HostError {
 }
 
 interface ListingTarget {
+  readonly protocol?: ModelChannel['protocol'] | undefined;
   readonly baseUrl: string;
   readonly auth: ModelChannel['auth'];
   readonly apiKey: string;
@@ -64,7 +66,8 @@ async function listedEntries(
   target: ListingTarget,
   snapshot: CatalogSnapshot,
 ): Promise<{ readonly entries: readonly ModelCatalogEntry[]; readonly degraded?: string }> {
-  const transport = createOpenAITransport({
+  const transport = createEndpointTransport({
+    protocol: target.protocol,
     baseUrl: target.baseUrl,
     apiKey: target.apiKey,
     auth: target.auth,
@@ -168,11 +171,15 @@ function probeTargetOf(params: Record<string, unknown>): ListingTarget {
   }
   const baseUrl = requiredString(params, 'baseUrl').trim().replace(/\/+$/, '');
   const providerId = optionalString(params, 'providerId');
+  const protocol = params.protocol ?? 'openai-compatible';
+  if (!isEndpointProtocol(protocol)) {
+    throw invalid('protocol 只能是 openai-compatible 或 anthropic-messages。');
+  }
   try {
     validateModelChannel({
       id: 'probe',
       displayName: 'probe',
-      protocol: 'openai-compatible',
+      protocol,
       baseUrl,
       auth,
     });
@@ -186,7 +193,7 @@ function probeTargetOf(params: Record<string, unknown>): ListingTarget {
       '尚未填写 API 密钥，无法读取模型列表。请填写密钥后重试。',
     );
   }
-  return { baseUrl, auth, apiKey, ...(providerId === undefined ? {} : { providerId }) };
+  return { protocol, baseUrl, auth, apiKey, ...(providerId === undefined ? {} : { providerId }) };
 }
 
 /** 用表单里的连接信息读取候选。**不写盘**：取消添加不该留下空渠道。 */

@@ -77,7 +77,13 @@ describe('model 公开面', () => {
     // `normalizeTransportUsage` 属第二类：补零只许发生在归一这一处（design D9），
     // 不给它，每个传输层只会各写一行 `?? 0`——那样补出来的 0 无人记录，
     // "端点不支持缓存"与"这次没命中"从此不可分。
-    const allowed = ['ModelTransport', 'normalizeTransportUsage', 'createOpenAITransport'];
+    // Anthropic Messages 同属线上形状的适配器：一批端点共用这个形状，它自己不认识任何一家。
+    const allowed = [
+      'ModelTransport',
+      'normalizeTransportUsage',
+      'createOpenAITransport',
+      'createAnthropicTransport',
+    ];
     const suspicious = Object.keys(model).filter(
       (name) => /transport/i.test(name) && !allowed.includes(name),
     );
@@ -93,6 +99,7 @@ describe('model 公开面', () => {
         .filter((name) => /^create/.test(name))
         .sort(),
     ).toEqual([
+      'createAnthropicTransport',
       'createCacheAssembler',
       'createChunkTranslator',
       'createDeliveryTracker',
@@ -120,6 +127,9 @@ describe('model 公开面', () => {
 
     expect(model.isModelError(thrown, 'MODEL_TRANSPORT_UNUSABLE')).toBe(true);
     expect((thrown as Error).message).toContain('baseUrl');
+    expect(() => model.createAnthropicTransport({ baseUrl: '', apiKey: '' })).toThrow(
+      model.ModelError,
+    );
   });
 
   it('环境变量里恰好有一份配置也不算数——SDK 会去捡它，我们不许', () => {

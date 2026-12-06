@@ -66,7 +66,9 @@ export function ProviderEditor(props: {
               ...(initial === undefined ? {} : { id: initial.id }),
               displayName: displayName.trim(),
               providerId,
-              protocol: 'openai-compatible',
+              // 编辑既有来源时沿用它的线上协议：改名或换凭证不该把 Messages 来源改成 OpenAI 形状。
+              protocol:
+                initial?.protocol === 'anthropic-messages' ? initial.protocol : 'openai-compatible',
               baseUrl: baseUrl.trim(),
               auth,
               ...(apiKey.trim() === '' ? {} : { apiKey: apiKey.trim() }),

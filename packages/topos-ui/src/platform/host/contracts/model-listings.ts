@@ -117,7 +117,7 @@ export interface ListedModelChannel {
   readonly id: string;
   readonly displayName: string;
   readonly providerId?: string | undefined;
-  readonly protocol: 'openai-compatible' | 'local-client';
+  readonly protocol: 'openai-compatible' | 'anthropic-messages' | 'local-client';
   readonly baseUrl: string;
   readonly auth: 'bearer' | 'none';
   readonly apiKeySet: boolean;

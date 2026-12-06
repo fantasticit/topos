@@ -122,6 +122,13 @@ export {
   type EmbeddingCallPort,
 } from './auxiliary-model-port.js';
 export {
+  ENDPOINT_PROTOCOLS,
+  createEndpointTransport,
+  isEndpointProtocol,
+  type EndpointProtocol,
+  type EndpointTransportOptions,
+} from './endpoint-transport.js';
+export {
   EMPTY_SYSTEM_CONFIG,
   SYSTEM_CONFIG_KEY,
   SYSTEM_CONFIG_VERSION,

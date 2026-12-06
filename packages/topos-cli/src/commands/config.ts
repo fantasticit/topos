@@ -95,6 +95,8 @@ export interface ModelEndpointConfig {
   readonly model: string;
   /** 缺省 Bearer；只有共用渠道明确声明无认证时才出现。 */
   readonly auth?: 'none' | undefined;
+  /** 缺省 OpenAI 形状；只有端点取自共用渠道且该渠道是 Anthropic Messages 时才出现。 */
+  readonly protocol?: 'anthropic-messages' | undefined;
 }
 
 export interface ToposConfig {

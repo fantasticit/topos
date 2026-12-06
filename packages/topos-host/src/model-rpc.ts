@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import {
   clearModelChannelSecret,
   currentModelProfile,
+  isEndpointProtocol,
   removeModelChannel,
   removeModelProfileWithImpact,
   selectModelProfile,
@@ -173,8 +174,9 @@ function channelFrom(params: Record<string, unknown>, id: string): ModelChannel 
       auth: 'none',
     };
   }
-  if (params.protocol !== undefined && params.protocol !== 'openai-compatible') {
-    throw invalid('protocol 当前只支持 openai-compatible。');
+  const protocol = params.protocol ?? 'openai-compatible';
+  if (!isEndpointProtocol(protocol)) {
+    throw invalid('protocol 只能是 openai-compatible、anthropic-messages 或 local-client。');
   }
   const providerId = optionalString(params, 'providerId');
   let auth: ModelChannel['auth'];
@@ -187,7 +189,7 @@ function channelFrom(params: Record<string, unknown>, id: string): ModelChannel 
     id,
     displayName: requiredString(params, 'displayName'),
     ...(providerId === undefined ? {} : { providerId }),
-    protocol: 'openai-compatible',
+    protocol,
     baseUrl: requiredString(params, 'baseUrl').trim().replace(/\/+$/, ''),
     auth,
   };

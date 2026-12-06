@@ -258,7 +258,7 @@ export function exportModelConfig(doc: ModelProfileDoc, selection: Record<string
   }
   const channels = doc.channels.filter(
     (one) =>
-      one.protocol === 'openai-compatible' && (selected === undefined || selected.includes(one.id)),
+      one.protocol !== 'local-client' && (selected === undefined || selected.includes(one.id)),
   );
   const channelIds = new Set(channels.map((one) => one.id));
   const profiles =

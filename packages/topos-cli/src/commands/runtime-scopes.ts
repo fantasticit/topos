@@ -11,7 +11,7 @@
  * 而不是因为它属于插件装配——两者的开关分别在这里和标志那一侧，理由见下面的长注释。
  */
 import {
-  createOpenAITransport,
+  createEndpointTransport,
   createProcessContext,
   createTextExcerptProvider,
   openSessionContext,
@@ -76,7 +76,7 @@ export function openProcess(options: ProcessOptions): ProcessContext {
 }
 
 /**
- * 装一个说 OpenAI 方言的传输层。
+ * 按共用渠道的线上协议装一个传输层（缺省 OpenAI 形状）。
  *
  * `fillUsage` 必须一路传下来，**不能在这里给个方便的默认值**：允许补零的字段是
  * 一句关于具体端点的判断（`@topos/core` 的 `normalizeTransportUsage` 拒绝静默补零，
@@ -88,7 +88,8 @@ export function endpointTransport(
   endpoint: ModelEndpointConfig,
   fillUsage: readonly UsageField[],
 ): ModelTransport {
-  return createOpenAITransport({
+  return createEndpointTransport({
+    protocol: endpoint.protocol,
     baseUrl: endpoint.baseUrl,
     apiKey: endpoint.apiKey,
     ...(endpoint.auth === undefined ? {} : { auth: endpoint.auth }),

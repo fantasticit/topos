@@ -154,5 +154,17 @@ export {
   translateChunks,
 } from './openai/index.js';
 
+/**
+ * Anthropic Messages 线上形状：与上面同理，是一种形状而不是一家端点——官方接口之外，
+ * 一批 Coding Plan 与中转服务也以这个形状提供服务。按渠道协议挑适配器的唯一入口是
+ * 装配层的 `createEndpointTransport`（`composition/endpoint-transport.ts`）。
+ */
+export type { AnthropicEndpointErrorInit, AnthropicTransportOptions } from './anthropic/index.js';
+export {
+  ANTHROPIC_VERSION,
+  AnthropicEndpointError,
+  createAnthropicTransport,
+} from './anthropic/index.js';
+
 export { estimateContextTokens, estimateValueTokens } from './context-tokens.js';
 export { replaysReasoning } from './thinking.js';

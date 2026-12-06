@@ -9,7 +9,7 @@
  * 混在一处的代价不是行数：探测的结果**每台机器不同**，拼装的规则**每台机器相同**，
  * 两者放一起时，一条"少了件工具"的报告没法一眼判断该往哪边查。
  */
-import { createOpenAITransport, isSandboxError, readSystemConfig } from '@topos/core';
+import { createEndpointTransport, isSandboxError, readSystemConfig } from '@topos/core';
 import {
   createAuxiliaryModelBindingAccess,
   createPluginModelBindingAccess,
@@ -62,8 +62,9 @@ async function modelPortsOf(
 ): Promise<CapabilityModelPorts> {
   const { models } = await readSystemConfig(workspace.process.docs);
   const transportFor: AuxiliaryModelTransportFactory = (profile, apiKey) =>
-    createOpenAITransport({
-      id: `openai-compatible\u0000${profile.baseUrl}`,
+    createEndpointTransport({
+      protocol: profile.protocol,
+      id: `${profile.protocol ?? 'openai-compatible'}\u0000${profile.baseUrl}`,
       baseUrl: profile.baseUrl,
       apiKey,
       auth: profile.auth,

@@ -111,8 +111,17 @@ const CODE_CATEGORIES: Readonly<Record<string, FailureCategory>> = {
   // `exceeded_current_quota_error` 报：都必须先于「429 即限流」命中，否则会被退避重试五次。
   insufficient_quota: 'quota-exhausted',
   exceeded_current_quota_error: 'quota-exhausted',
-  // Anthropic Messages 的余额类错误类型（402 `billing_error`）；流中途没有状态码时它就是全部判据。
+  // ── Anthropic Messages 的错误类型（`error.type`，端点方公开文档）──────────
+  // 流中途的 `event: error` 没有状态码，类型就是全部判据。`invalid_request_error`
+  // 与上面同理不登记。
   billing_error: 'quota-exhausted',
+  rate_limit_error: 'rate-limit',
+  overloaded_error: 'overloaded',
+  api_error: 'overloaded',
+  authentication_error: 'auth',
+  permission_error: 'auth',
+  not_found_error: 'not-found',
+  request_too_large: 'context-overflow',
 };
 
 /** 类别没有自带码时用的缺省码。 */
@@ -180,14 +189,19 @@ function categoryOf(
   category: FailureCategory;
   fromStatus: boolean;
 } {
-  // 码优先；码认不出时再看端点的错误类型——有的端点只在类型里说「余额耗尽」。
-  const byCode = registeredCategory(code) ?? registeredCategory(type);
+  const byCode = registeredCategory(code);
   if (byCode !== undefined) {
     return { category: byCode, fromStatus: false };
   }
   // 端点给了专用码就不必猜文本。`fromStatus: false` 保证它自己的码被原样保留（D3 铁律）。
   if (isContextOverflowCode(code)) {
     return { category: 'context-overflow', fromStatus: false };
+  }
+  // 码认不出时再看端点的错误类型——有的端点只在类型里说「余额耗尽」。类型不是码，
+  // 与状态码推出的类别一样用类别缺省码，端点的原码（若有）不被当作身份冒用。
+  const byType = registeredCategory(type);
+  if (byType !== undefined) {
+    return { category: byType, fromStatus: true };
   }
   if (status !== undefined) {
     return { category: categoryForStatus(status, message), fromStatus: true };

@@ -192,7 +192,10 @@ function asModelChannels(value: unknown): ListedModelChannel[] {
           : {}),
         displayName: channel.displayName,
         ...(typeof channel.providerId === 'string' ? { providerId: channel.providerId } : {}),
-        protocol: channel.protocol === 'local-client' ? 'local-client' : 'openai-compatible',
+        protocol:
+          channel.protocol === 'local-client' || channel.protocol === 'anthropic-messages'
+            ? channel.protocol
+            : 'openai-compatible',
         baseUrl: channel.baseUrl,
         auth: channel.auth === 'none' ? 'none' : 'bearer',
         apiKeySet: channel.apiKeySet === true,
