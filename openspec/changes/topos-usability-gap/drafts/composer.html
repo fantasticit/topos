@@ -1,0 +1,234 @@
+<!doctype html>
+<!--
+  topos-usability-gap B 期 UX 初稿 · 输入框（U08–U14）
+  版本 v1 · 2026-12-05 · 状态：初稿（待用户逐条批准）
+  新增文字以 data-t="T###" 标出，对应 ../copy.md；.note 为设计标注，不进产品。
+-->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>B 期初稿 · 输入框</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <link rel="stylesheet" href="draft.css" />
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') || 'light';
+    </script>
+  </head>
+  <body>
+    <!-- ───────────────────────── U08 ───────────────────────── -->
+    <section class="screen" id="U08" data-narrow>
+      <div class="sh">
+        <h2>U08 运行中插话引导当前轮</h2>
+        <span class="meta">I3 / E6 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">
+        运行中输入框有草稿时，发送键旁多一个发送方式菜单：插话（并入正在运行的这一轮，当前步骤结束后生效，不中断）或排队（现有行为）。
+        默认方式与快捷键见「待用户决定 Q2」；此稿按推荐项画：<span class="kbd">Enter</span> 用默认方式，<span class="kbd">⌥ Enter</span> 用另一种。
+      </p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>运行中有草稿：打开发送方式菜单</b></p>
+          <div class="win" style="padding-top: 140px">
+            <div class="menu" style="position: absolute; right: 18px; top: 12px; min-width: 300px">
+              <div class="mi on">
+                <span class="glyph">✓</span>
+                <div class="col" style="gap: 0">
+                  <span data-t="T054">插话</span>
+                  <span class="small muted" data-t="T056">当前步骤结束后并入本轮，不中断执行</span>
+                </div>
+                <span class="kbd">Enter</span>
+              </div>
+              <div class="mi">
+                <span class="glyph"> </span>
+                <div class="col" style="gap: 0">
+                  <span data-t="T055">排队</span>
+                  <span class="small muted" data-t="T057">本轮结束后再发送</span>
+                </div>
+                <span class="kbd">⌥ Enter</span>
+              </div>
+            </div>
+            <div class="composer">
+              <div class="text">别改 README，只改 docs 目录</div>
+              <div class="tools">
+                <span class="chip">DeepSeek · deepseek-chat</span><span class="spacer"></span>
+                <span class="btn tool focus" aria-label="选择发送方式">▾</span><span class="send">↑</span>
+              </div>
+            </div>
+          </div>
+          <div class="note">▾ 按钮 aria-label：<span data-t="T058">选择发送方式</span>。草稿为空时圆钮仍是停止（现状）。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>已插话：等待并入</b> → <b>已并入</b></p>
+          <div class="win">
+            <div class="conv">
+              <div class="rail"><div class="r now"><span class="k">执行命令</span>pnpm test<span class="faint">· 进行中</span></div></div>
+              <div class="u">
+                <span class="tag" data-t="T054">插话</span> 别改 README，只改 docs 目录
+                <div class="small muted" data-t="T061">将在当前步骤结束后并入本轮</div>
+              </div>
+              <div class="rail"><div class="r"><span class="k">编辑文件</span>docs/install.md</div></div>
+              <div class="u"><span class="tag">插话</span> 别改 README，只改 docs 目录</div>
+            </div>
+          </div>
+          <div class="note">并入前可撤下（沿用队列项「撤下此项」）；并入后标签「插话」保留在消息上，状态句消失。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>当前模型不支持插话</b>（禁用并说明）</p>
+          <div class="menu" style="min-width: 300px">
+            <div class="mi" style="color: var(--text-disabled)">
+              <span class="glyph"> </span>
+              <div class="col" style="gap: 0"><span>插话</span><span class="small" data-t="T060">当前模型不支持插话</span></div>
+            </div>
+            <div class="mi on"><span class="glyph">✓</span><span>排队</span><span class="kbd">Enter</span></div>
+          </div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>空闲时</b>：不出现 ▾，与现状完全一致</p>
+          <div class="win"><div class="composer" style="margin-top: 14px"><div class="text ph">（现有占位提示）</div><div class="tools"><span class="spacer"></span><span class="send">↑</span></div></div></div>
+          <div class="note">菜单键盘：<span class="kbd">↑</span><span class="kbd">↓</span> 选择、<span class="kbd">Enter</span> 发送、<span class="kbd">Esc</span> 关闭并把焦点还给输入框。菜单出现无位移动画；减少动态效果时直接出现。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U09 ───────────────────────── -->
+    <section class="screen" id="U09">
+      <div class="sh">
+        <h2>U09 拖拽落点高亮</h2>
+        <span class="meta">I6 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">整张输入卡片（以及对话区，转发给输入框）都是落点；拖入时整卡出现虚线遮罩。文件夹不再被静默丢弃。</p>
+      <div class="frames" style="--cols: 3">
+        <div class="frame"><p class="cap"><b>拖动经过输入卡片</b></p>
+          <div class="win"><div class="composer" style="margin-top: 14px; height: 110px"><div class="drop">⇩ <span data-t="T063">松开以添加为附件</span></div></div></div></div>
+        <div class="frame"><p class="cap"><b>拖动经过对话区</b>（遮罩画在输入卡片上）</p>
+          <div class="win"><div class="conv faint">（对话正文）</div><div class="composer" style="height: 110px"><div class="drop">⇩ <span>松开以添加为附件</span></div></div></div></div>
+        <div class="frame"><p class="cap"><b>拖入了文件夹</b></p>
+          <div class="win"><div class="composer" style="margin-top: 14px">
+            <div class="notice warn"><div class="t" data-t="T064">暂不支持添加文件夹</div>
+            <div class="why" data-t="T065">请打开文件夹后选择其中的文件，或输入 @ 引用工作区中的文件。</div></div>
+          </div></div></div>
+      </div>
+      <div class="note">遮罩出现/消失 120ms 透明度；减少动态效果时直接出现，虚线边与底色仍在。拖拽计数器防闪烁。键盘用户不受影响（回形针按钮仍是主入口）。</div>
+    </section>
+
+    <!-- ───────────────────────── U10 ───────────────────────── -->
+    <section class="screen" id="U10">
+      <div class="sh">
+        <h2>U10 长文本粘贴折叠</h2>
+        <span class="meta">I8a · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">超过 40 行或 4000 字的粘贴折叠成一枚文本块（阈值实现时可调）；发送时内联原文。点文本块查看与编辑。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame"><p class="cap"><b>折叠后</b></p>
+          <div class="win"><div class="composer" style="margin-top: 14px">
+            <div class="text">帮我看看这段日志为什么失败 <span class="chip focus">≡ <span data-t="T066">粘贴的文本 · 312 行</span> <span aria-label="移除" class="glyph">×</span></span></div>
+            <div class="tools"><span class="spacer"></span><span class="send">↑</span></div></div></div>
+          <div class="note">文本块 aria-label：<span data-t="T067">查看与编辑粘贴的文本</span>；× 的 aria-label：<span data-t="T068">移除</span>。光标在文本块后按 <span class="kbd">⌫</span> 先选中文本块，再按一次移除。</div></div>
+        <div class="frame"><p class="cap"><b>查看与编辑</b></p>
+          <div class="modal" style="max-width: none">
+            <h3 data-t="T069">粘贴的文本</h3>
+            <div class="raw" style="height: 120px; overflow: hidden">2026-12-05T09:12:01Z INFO start\n2026-12-05T09:12:02Z ERROR connect ECONNREFUSED 127.0.0.1:5432\n…</div>
+            <div class="foot"><span class="btn tool" data-t="T070">展开到输入框</span><span class="spacer"></span><span class="btn">取消</span><span class="btn primary">保存</span></div>
+          </div></div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U11 ───────────────────────── -->
+    <section class="screen" id="U11">
+      <div class="sh">
+        <h2>U11 模型选择器：最近使用与收藏</h2>
+        <span class="meta">I10 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">搜索框下方先列「已收藏」，再列「最近使用」（最多 3 个，不与收藏重复），之后是现有分组。两组为空时不出现组头。搜索时只显示匹配结果，不分这两组。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame"><p class="cap"><b>有收藏与最近使用</b></p>
+          <div class="menu" style="max-width: 380px">
+            <div class="input small muted">⌕ 搜索模型</div>
+            <div class="grp" data-t="T072">已收藏</div>
+            <div class="mi">DeepSeek · deepseek-chat<span class="spacer"></span><span class="glyph tone-amber" aria-label="取消收藏">★</span></div>
+            <div class="grp" data-t="T071">最近使用</div>
+            <div class="mi on">Kimi · kimi-k2<span class="spacer"></span><span class="glyph muted focus" aria-label="收藏">☆</span></div>
+            <div class="mi">智谱 · glm-4.6<span class="spacer"></span><span class="glyph muted">☆</span></div>
+            <div class="sep"></div>
+            <div class="grp">模型组</div>
+            <div class="mi">日常编码</div>
+          </div>
+          <div class="note">☆/★ 按钮 aria-label：<span data-t="T073">收藏</span> / <span data-t="T074">取消收藏</span>，悬停或键盘聚焦到该行才显示空心星；已收藏的实心星常显（形状区分，不只靠颜色）。</div></div>
+        <div class="frame"><p class="cap"><b>首次使用</b>（两组都为空：与现状相同）</p>
+          <div class="menu" style="max-width: 380px"><div class="input small muted">⌕ 搜索模型</div><div class="grp">模型组</div><div class="mi">日常编码</div><div class="mi">DeepSeek · deepseek-chat</div></div>
+          <div class="note">键盘：<span class="kbd">↑</span><span class="kbd">↓</span> 选择，<span class="kbd">Enter</span> 选中，<span class="kbd">⌘ D</span> 收藏/取消收藏当前行（不新增文字，快捷键在 tooltip 中显示）。「最近使用」全局记录，跨会话共用。</div></div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U12 ───────────────────────── -->
+    <section class="screen" id="U12">
+      <div class="sh">
+        <h2>U12 思考档位常驻可见（含本机程序）</h2>
+        <span class="meta">I11 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">把「思考档位」从模型菜单里提到工具条：模型按钮右侧一个独立小控件，显示当前档名（沿用现有档名）。本机程序声明支持推理强度时走同一控件；不支持时不摆（不放点了没反应的按钮）。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame"><p class="cap"><b>工具条</b></p>
+          <div class="win"><div class="composer" style="margin-top: 14px"><div class="text ph">（现有占位提示）</div>
+            <div class="tools"><span class="chip">DeepSeek · deepseek-reasoner</span><span class="chip focus" aria-label="思考档位">◐ 高</span><span class="spacer"></span><span class="send">↑</span></div></div></div></div>
+        <div class="frame"><p class="cap"><b>展开</b>（现有「思考档位」选项，原样搬出）</p>
+          <div class="menu" style="max-width: 240px"><div class="grp">思考档位</div><div class="mi">默认</div><div class="mi">低</div><div class="mi">中</div><div class="mi on">✓ 高</div></div>
+          <div class="note">档名来自模型配置（现有 thinkingLabel）；本机程序的档名由程序上报。选「默认」时控件只显示图标 ◐，tooltip「思考档位」。不新增文字。</div></div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U13 ───────────────────────── -->
+    <section class="screen" id="U13">
+      <div class="sh">
+        <h2>U13 语音输入</h2>
+        <span class="meta">I12 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">工具条加麦克风按钮：点一下开始，再点「完成」转写成草稿文本插入光标处（不自动发送）。转写服务来源见「待用户决定 Q4」，未决前此屏只定交互与状态。</p>
+      <div class="frames" style="--cols: 3">
+        <div class="frame"><p class="cap"><b>录音中</b></p>
+          <div class="win"><div class="composer" style="margin-top: 14px"><div class="row">
+            <span class="dot" style="background: hsl(var(--tone-rose))"></span><span data-t="T077">正在录音</span><span class="muted mono">0:12</span>
+            <span class="wave"><i style="height: 6px"></i><i style="height: 14px"></i><i style="height: 9px"></i><i style="height: 16px"></i><i style="height: 7px"></i><i style="height: 12px"></i></span>
+            <span class="spacer"></span><span class="btn tool" data-t="T080">取消录音</span><span class="btn primary focus" data-t="T079">完成</span></div></div></div>
+          <div class="note">麦克风按钮 aria-label：<span data-t="T076">语音输入</span>。<span class="kbd">Esc</span> 取消录音；减少动态效果时波形改为静态电平条。</div></div>
+        <div class="frame"><p class="cap"><b>转写中</b> → 文本插入草稿</p>
+          <div class="win"><div class="composer" style="margin-top: 14px"><div class="text">把安装文档拆成两节<span class="faint" data-t="T081">正在转写…</span></div></div></div></div>
+        <div class="frame"><p class="cap"><b>没有麦克风权限</b></p>
+          <div class="win"><div class="conv"><div class="notice warn">
+            <div class="t" data-t="T082">无法使用麦克风</div>
+            <div class="why" data-t="T083">梅莉没有麦克风权限。请在「系统设置 → 隐私与安全性 → 麦克风」中允许梅莉，然后重试。</div>
+            <div class="row"><span class="btn primary" data-t="T084">打开系统设置</span></div></div></div></div></div>
+        <div class="frame"><p class="cap"><b>转写失败</b>（录音保留）</p>
+          <div class="win"><div class="conv"><div class="notice">
+            <div class="t" data-t="T085">转写未完成，录音已保留</div>
+            <div class="why" data-t="T086">语音转写服务没有响应。可以重试转写，或放弃这段录音。</div>
+            <div class="row"><span class="btn primary">重试</span><span class="btn" data-t="T087">放弃录音</span></div></div></div></div></div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U14 ───────────────────────── -->
+    <section class="screen" id="U14">
+      <div class="sh">
+        <h2>U14 上传期间可发送、附件失败可重试</h2>
+        <span class="meta">I13 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">上传中发送键不再禁用：点发送后消息进入「等待附件」状态，附件全部就绪即投递。上传失败的附件留在附件区，可重试或移除。</p>
+      <div class="frames" style="--cols: 3">
+        <div class="frame"><p class="cap"><b>上传中点了发送</b></p>
+          <div class="win"><div class="composer" style="margin-top: 14px">
+            <div class="row"><span class="chip">▤ report.pdf · 64%</span></div>
+            <div class="text">总结这份报告</div>
+            <div class="tools"><span class="muted small" data-t="T089">附件上传完成后发送</span><span class="spacer"></span><span class="btn tool">取消</span></div></div></div>
+          <div class="note">此时草稿锁定为只读；「取消」撤回发送、恢复可编辑，上传继续。</div></div>
+        <div class="frame"><p class="cap"><b>附件上传失败</b></p>
+          <div class="win"><div class="composer" style="margin-top: 14px">
+            <div class="row wrap"><span class="chip" style="border: 1px solid hsl(var(--tone-rose) / 0.6)"><span class="glyph tone-rose">!</span> data.xlsx · <span data-t="T090">上传失败</span></span><span class="btn tool focus">重试</span><span class="btn tool">移除</span></div>
+            <div class="text">把表格整理成周报</div></div></div>
+          <div class="note">失败原因沿用现有提示句，悬停或聚焦附件时显示；「移除」为 T068。</div></div>
+        <div class="frame"><p class="cap"><b>等待中失败</b>（消息未发出）</p>
+          <div class="win"><div class="composer" style="margin-top: 14px"><div class="hint err" data-t="T091">附件上传失败，消息未发送。请重试上传，或移除该附件后再发送。</div></div></div></div>
+      </div>
+    </section>
+  </body>
+</html>

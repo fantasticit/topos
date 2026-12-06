@@ -1,0 +1,135 @@
+<!doctype html>
+<!--
+  topos-usability-gap B 期 UX 初稿 · 本机编程助手（U15–U17）
+  版本 v1 · 2026-12-05 · 状态：初稿（待用户逐条批准）
+  新增文字以 data-t="T###" 标出，对应 ../copy.md；.note 为设计标注，不进产品。
+  承载位置：插件「本机编程助手」的设置页与输入框恢复行（沿用 meyli-session-engines 已批准的版式）。
+-->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>B 期初稿 · 本机编程助手</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <link rel="stylesheet" href="draft.css" />
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') || 'light';
+    </script>
+  </head>
+  <body>
+    <!-- ───────────────────────── U15 ───────────────────────── -->
+    <section class="screen" id="U15" data-narrow>
+      <div class="sh">
+        <h2>U15 程序已更新、未安装、版本不兼容的引导</h2>
+        <span class="meta">E7b · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">
+        程序路径没变、只是摘要变了，判为「已更新」：一步确认即可继续，不再说「安装位置已变化」。未安装与版本不兼容时给出可复制的终端命令。
+        是否在应用内一键安装见「待用户决定 Q5」，此稿按推荐项（只给命令）画。
+      </p>
+      <div class="frames" style="--cols: 3">
+        <div class="frame">
+          <p class="cap"><b>程序已更新</b>（原「安装位置已变化」）</p>
+          <div class="win pad col">
+            <div class="row"><b>Codex</b><span class="tag"><span class="glyph tone-amber">◔</span><span data-t="T092">已更新到 0.64.0</span></span></div>
+            <div class="why" data-t="T093">检测到本机 Codex 已更新。确认后继续使用本机账号执行任务。</div>
+            <div class="row"><span class="btn primary focus" data-t="T094">确认使用新版本</span><span class="btn tool">撤销授权</span></div>
+          </div>
+          <div class="note">路径也变了时仍走现有「重新授权本机程序」，文案不变。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>未安装</b></p>
+          <div class="win pad col">
+            <div class="row"><b>Claude Code</b><span class="tag">未找到程序</span></div>
+            <div class="why">未在这台电脑上找到 Claude Code。安装完成后，点击「重新检测」。</div>
+            <div class="small muted" data-t="T095">在终端中运行以下命令安装：</div>
+            <div class="row"><div class="raw" style="flex: 1">npm install -g @anthropic-ai/claude-code</div><span class="btn tool" data-t="T096">复制命令</span></div>
+            <div class="row"><span class="btn primary">重新检测</span><span class="link small">查看安装说明</span></div>
+          </div>
+          <div class="note">复制成功后按钮文字不变，用现有的复制成功反馈（勾形图标 + 读屏播报）。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>版本不兼容</b></p>
+          <div class="win pad col">
+            <div class="row"><b>Codex</b><span class="tag">版本不兼容</span></div>
+            <div class="why">当前版本的 Codex 缺少梅莉需要的功能。请更新后点击「重新检测」。</div>
+            <div class="small muted" data-t="T097">在终端中运行以下命令更新：</div>
+            <div class="row"><div class="raw" style="flex: 1">npm install -g @openai/codex@latest</div><span class="btn tool">复制命令</span></div>
+            <div class="row"><span class="btn primary">重新检测</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="note">同一组状态也出现在输入框上方的恢复行（现有承载）；恢复行只放主按钮，不放命令块，命令块在设置页。</div>
+    </section>
+
+    <!-- ───────────────────────── U16 ───────────────────────── -->
+    <section class="screen" id="U16" data-narrow>
+      <div class="sh">
+        <h2>U16 附加工作目录</h2>
+        <span class="meta">E8 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">
+        选中本机程序时，输入框工具条在工作区选择旁多一枚「附加目录」，记在会话上，透传为 Claude 的 additionalDirectories 与 Codex 的 writableRoots。
+        没有附加目录时只显示图标；选中自带模型时不出现。
+      </p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>弹出列表</b></p>
+          <div class="win" style="padding-top: 190px">
+            <div class="menu" style="position: absolute; left: 14px; top: 12px; min-width: 340px">
+              <div class="grp" data-t="T098">附加目录</div>
+              <div class="mi"><span class="mono">~/projects/demo-api</span><span class="spacer"></span><span class="glyph" aria-label="移除此目录">×</span></div>
+              <div class="mi"><span class="mono">~/projects/shared-types</span><span class="spacer"></span><span class="glyph">×</span></div>
+              <div class="sep"></div>
+              <div class="mi on">＋ <span data-t="T100">添加目录…</span></div>
+              <div class="hint" style="padding: 0 10px 6px" data-t="T101">本机程序可读写这些目录，当前权限档位同样适用。</div>
+            </div>
+            <div class="composer"><div class="text">前后端一起改登录接口</div>
+              <div class="tools"><span class="chip">▣ demo-web</span><span class="chip focus">⊕ 附加目录 2</span><span class="chip">Codex · 越界询问</span><span class="spacer"></span><span class="send">↑</span></div></div>
+          </div>
+          <div class="note">× 的 aria-label：<span data-t="T099">移除此目录</span>。「添加目录…」打开系统文件夹选择窗口；同一目录或工作区内的子目录不重复添加。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>空</b> · <b>目录失效</b></p>
+          <div class="menu" style="max-width: 340px">
+            <div class="grp">附加目录</div>
+            <div class="hint" style="padding: 4px 10px" data-t="T102">仅使用工作区目录。</div>
+            <div class="sep"></div><div class="mi">＋ 添加目录…</div>
+          </div>
+          <div class="menu" style="max-width: 340px; margin-top: 12px">
+            <div class="grp">附加目录</div>
+            <div class="mi"><span class="glyph tone-amber">!</span><span class="mono faint">~/projects/old-api</span><span class="spacer"></span><span class="glyph">×</span></div>
+            <div class="hint" style="padding: 0 10px 6px" data-t="T103">该目录不存在或无法访问，本轮已跳过。</div>
+          </div>
+          <div class="note">任务运行中可查看不可改（列表只读，「添加目录…」禁用并在 tooltip 说明原因，沿用会话锁的现有提示）。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U17 ───────────────────────── -->
+    <section class="screen" id="U17">
+      <div class="sh">
+        <h2>U17 新任务的默认权限档位</h2>
+        <span class="meta">E9 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">缺省值改不改是产品决定（「待用户决定 Q6」）。此屏只画「让用户自己设默认档」这一项设置，档名与说明全部沿用已批准的四档。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>设置 → 插件 → 本机编程助手</b></p>
+          <div class="win pad col">
+            <div class="row"><div class="col" style="gap: 0; flex: 1"><b data-t="T104">新任务的默认权限</b><span class="hint" data-t="T105">只影响之后新建的任务；已有任务保持各自的设置。</span></div><span class="btn focus">越界询问 ▾</span></div>
+          </div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>展开</b>（四档原样）</p>
+          <div class="menu" style="max-width: 320px">
+            <div class="mi">只读</div><div class="mi on">✓ 越界询问</div>
+            <div class="mi"><div class="col" style="gap: 0"><span>自动</span><span class="small muted">由本机程序自动审查，必要时仍需确认。</span></div></div>
+            <div class="mi">完全放行</div>
+          </div>
+          <div class="note">选「完全放行」作默认时沿用已批准的危险档确认（S10-FULL-ACCESS）。Claude Code 不支持「只读」时该项按现有规则不出现。</div>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>

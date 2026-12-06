@@ -1,0 +1,192 @@
+<!doctype html>
+<!--
+  topos-usability-gap B 期 UX 初稿 · 模型与设置（U24–U28）
+  版本 v1 · 2026-12-05 · 状态：初稿（待用户逐条批准）
+  新增文字以 data-t="T###" 标出，对应 ../copy.md；.note 为设计标注，不进产品。
+  脱敏：密钥只显示掩码，地址使用 127.0.0.1。
+-->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>B 期初稿 · 模型与设置</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <link rel="stylesheet" href="draft.css" />
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') || 'light';
+    </script>
+  </head>
+  <body>
+    <!-- ───────────────────────── U24 ───────────────────────── -->
+    <section class="screen" id="U24" data-narrow>
+      <div class="sh">
+        <h2>U24 统一的添加模型向导</h2>
+        <span class="meta">S6 / S10 / S11 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">
+        设置页「添加来源」与首次引导共用现有的「添加模型」两步向导（1 连接提供商 · 2 选择模型），设置页那套只保存不探测的表单退役。
+        第 1 步先选服务商（本机程序按检测结果排在前面），再填凭据并发一次 1 token 的生成探测；探测通过才进第 2 步。
+      </p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>第 1 步 · 选择服务商</b></p>
+          <div class="modal" style="max-width: none">
+            <h3>添加模型</h3>
+            <div class="row small"><b>1 连接提供商</b><span class="faint">2 选择模型</span><span class="spacer"></span><span class="link">从本机应用导入</span></div>
+            <div class="sgh" data-t="T131">本机程序</div>
+            <div class="grid" style="--g: 2">
+              <div class="tile sel"><b>Codex</b><span class="small tone-green"><span class="glyph">✓</span><span data-t="T133">已登录，可直接使用</span></span></div>
+              <div class="tile"><b>Claude Code</b><span class="small muted">尚未登录</span></div>
+            </div>
+            <div class="sgh" data-t="T132">API 服务</div>
+            <div class="grid">
+              <div class="tile"><b>深度求索 / DeepSeek</b><span class="small muted">模型服务</span></div>
+              <div class="tile"><b>Kimi 中国版 / Kimi China</b><span class="small muted">模型服务</span></div>
+              <div class="tile"><b>智谱开放平台 / GLM API</b><span class="small muted">模型服务</span></div>
+              <div class="tile"><b>Ollama 本地 / Ollama</b><span class="small muted">本机模型服务</span></div>
+              <div class="tile"><b>自定义 / Custom</b><span class="small muted">模型服务</span></div>
+            </div>
+          </div>
+          <div class="note">服务商名与副标题沿用现有预设与 ProviderChoices。本机程序未安装时显示「尚未安装」（复用现有词）并排在最后；检测中显示现有的「正在检测」。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>第 1 步 · 填写凭据并探测</b></p>
+          <div class="modal" style="max-width: none">
+            <h3>添加模型</h3>
+            <div class="row small"><b>1 连接提供商</b><span class="faint">2 选择模型</span></div>
+            <div class="field" style="margin-top: 12px"><label>API 密钥</label>
+              <div class="input err">sk-••••••••••••3f9a</div>
+              <div class="row"><span class="hint err" data-t="T138">密钥无效：DeepSeek 拒绝了测试请求。请核对密钥后重试。</span><span class="spacer"></span><a class="link small" data-t="T134">获取 API 密钥 ↗</a></div>
+            </div>
+            <div class="foot"><span class="btn">取消</span><span class="btn primary focus" data-t="T135">验证并继续</span></div>
+          </div>
+          <div class="note">「获取 API 密钥」打开预设里的控制台密钥页（只在有该链接的预设上出现）。探测失败时停在本步、保留输入，不落盘。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>探测的其余状态</b></p>
+          <div class="win pad col small">
+            <div class="row"><span class="glyph">◌</span><span data-t="T136">正在发送一次测试请求…</span></div>
+            <div class="row tone-green"><span class="glyph">✓</span><span data-t="T137">连接成功</span></div>
+            <div class="hint err" data-t="T139">密钥有效，但账户额度不足。请在服务商控制台充值后重试。</div>
+            <div class="hint err" data-t="T140">无法连接到该地址。请检查地址、网络与代理设置后重试。</div>
+          </div>
+          <div class="note">探测中「验证并继续」为 loading，禁止重复提交；Esc / 取消中止探测。连接成功后 600ms 自动进入第 2 步（减少动态效果时同样切换，只是无过渡）。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>来源侧栏状态</b>（探测结果持久化后，S7 的既有词）</p>
+          <div class="win" style="max-width: 300px"><div class="side" style="border: 0">
+            <div class="srow"><span class="glyph tone-green">●</span><span class="t">DeepSeek</span><span class="small muted">模型目录已读取</span></div>
+            <div class="srow"><span class="glyph tone-rose">✕</span><span class="t">Kimi</span><span class="small muted">连接失败</span></div>
+          </div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U25 ───────────────────────── -->
+    <section class="screen" id="U25">
+      <div class="sh">
+        <h2>U25 自定义地址识别服务类型</h2>
+        <span class="meta">S12 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">选「自定义」并填地址后，若探测失败，对根地址做有限次只读探测识别常见本地服务或中转站，给出一键采纳的建议；识别不出就照常按 OpenAI 兼容连接。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame"><p class="cap"><b>识别到</b></p>
+          <div class="modal" style="max-width: none">
+            <div class="field"><label>服务地址</label><div class="input">http://127.0.0.1:1234</div></div>
+            <div class="notice info" style="margin-top: 10px">
+              <div data-t="T141">该地址看起来是 LM Studio 服务，建议改用 http://127.0.0.1:1234/v1。</div>
+              <div class="row"><span class="btn primary focus" data-t="T142">采用建议</span></div>
+            </div>
+          </div></div>
+        <div class="frame"><p class="cap"><b>识别不出</b></p>
+          <div class="modal" style="max-width: none">
+            <div class="field"><label>服务地址</label><div class="input">http://127.0.0.1:8080/api</div><div class="hint" data-t="T143">未能识别服务类型，将按 OpenAI 兼容接口连接。</div></div>
+          </div>
+          <div class="note">「服务地址」为现有字段名。可识别类型首批：LM Studio、Ollama、vLLM、LiteLLM（产品名，不翻译）。</div></div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U26 ───────────────────────── -->
+    <section class="screen" id="U26">
+      <div class="sh">
+        <h2>U26 首次引导模型步与模型空态</h2>
+        <span class="meta">S9 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">引导的模型步直接嵌 U24 第 1 步的服务商网格（含「从本机应用导入」），不再嵌整个 ModelCenter。设置页模型为空时，空态带主按钮；右上角「刷新模型」只在已有来源时出现，语义回到「刷新」。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame"><p class="cap"><b>设置 → 模型 · 空态</b></p>
+          <div class="win pad col" style="align-items: center; padding: 36px">
+            <b>添加第一个模型</b><span class="muted small">（现有空态说明）</span>
+            <span class="btn primary focus" data-t="T145">添加模型来源</span>
+          </div></div>
+        <div class="frame"><p class="cap"><b>首次引导 · 模型步</b></p>
+          <div class="win pad col">
+            <div class="muted small">（引导现有标题与步骤）</div>
+            <div class="grid" style="--g: 2"><div class="tile sel"><b>Codex</b><span class="small tone-green">✓ 已登录，可直接使用</span></div><div class="tile"><b>DeepSeek</b><span class="small muted">模型服务</span></div></div>
+            <div class="row"><span class="link small">从本机应用导入</span><span class="spacer"></span><span class="btn primary">（引导现有按钮）</span></div>
+          </div>
+          <div class="note">引导的前进按钮沿用现有文字；未选任何服务商时禁用。</div></div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U27 ───────────────────────── -->
+    <section class="screen" id="U27" data-narrow>
+      <div class="sh">
+        <h2>U27 设置项级搜索</h2>
+        <span class="meta">S13 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">设置页注册时声明条目级搜索项（标题、关键词、锚点）。结果分「设置项」与「页面」两组；设置项带路径。选中后跳到对应页并让该控件闪一次描边、获得焦点。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame"><p class="cap"><b>搜索「密钥」</b></p>
+          <div class="win"><div class="split keep" style="--split: 260px; min-height: 240px">
+            <div class="side">
+              <div class="input small focus">⌕ 密钥</div>
+              <div class="sgh" data-t="T146">设置项</div>
+              <div class="srow on col" style="align-items: flex-start; gap: 0"><span>API 密钥</span><span class="small faint">模型 → DeepSeek</span></div>
+              <div class="srow col" style="align-items: flex-start; gap: 0"><span>API 密钥</span><span class="small faint">模型 → Kimi</span></div>
+              <div class="sgh" data-t="T147">页面</div>
+              <div class="srow">模型</div>
+            </div>
+            <div class="body"><div class="field"><label>API 密钥</label><div class="input focus">sk-••••••••3f9a</div></div></div>
+          </div></div>
+          <div class="note">命中控件：2px 焦点色描边 1.2 秒后淡出（减少动态效果时描边保持到焦点离开）。路径段用界面上的真实名字。</div></div>
+        <div class="frame"><p class="cap"><b>无结果</b></p>
+          <div class="win" style="max-width: 280px"><div class="side" style="border: 0"><div class="input small">⌕ 代理服务器端口</div><div class="hint" style="padding: 10px 4px" data-t="T148">没有匹配的设置项。请尝试其他关键词。</div></div></div></div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U28 ───────────────────────── -->
+    <section class="screen" id="U28">
+      <div class="sh">
+        <h2>U28 用量页的估算费用</h2>
+        <span class="meta">S14 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">单价来源是产品决定（「待用户决定 Q7」）；此稿按推荐项画：目录知识带公开单价、用户可覆盖，表头明确是估算。没有单价的行不编数字。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame"><p class="cap"><b>按模型</b></p>
+          <div class="win pad">
+            <table class="table">
+              <tr><th>模型</th><th class="num">输入</th><th class="num">输出</th><th class="num" data-t="T149">估算费用</th></tr>
+              <tr><td>deepseek-chat</td><td class="num">1.2M</td><td class="num">310K</td><td class="num">¥ 3.46</td></tr>
+              <tr><td>kimi-k2</td><td class="num">420K</td><td class="num">88K</td><td class="num">¥ 2.70</td></tr>
+              <tr><td>本机 · qwen3</td><td class="num">90K</td><td class="num">40K</td><td class="num"><span class="muted" data-t="T151">未设置单价</span> <span class="link small" data-t="T152">设置单价</span></td></tr>
+            </table>
+            <div class="row" style="margin-top: 8px"><b data-t="T158">本期估算合计</b><span class="spacer"></span><b>¥ 6.16</b></div>
+            <div class="hint" data-t="T150">按单价估算，实际金额以服务商账单为准；未设置单价的模型不计入。</div>
+          </div></div>
+        <div class="frame"><p class="cap"><b>设置单价</b></p>
+          <div class="modal">
+            <h3 data-t="T153">设置单价 · qwen3</h3>
+            <div class="grid" style="--g: 2">
+              <div class="field"><label data-t="T154">输入（每百万 token）</label><div class="input">0</div></div>
+              <div class="field"><label data-t="T155">输出（每百万 token）</label><div class="input">0</div></div>
+              <div class="field"><label data-t="T156">缓存命中输入（每百万 token）</label><div class="input"></div></div>
+              <div class="field"><label data-t="T157">币种</label><div class="input">人民币 ▾</div></div>
+            </div>
+            <div class="foot"><span class="btn">取消</span><span class="btn primary">保存</span></div>
+          </div>
+          <div class="note">币种选项：人民币 / 美元（<span data-t="T159">人民币</span>、<span data-t="T160">美元</span>）；不做汇率换算，合计按币种分行。</div></div>
+      </div>
+    </section>
+  </body>
+</html>
