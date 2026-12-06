@@ -29,10 +29,10 @@ function profile(model: string) {
 }
 
 describe('本机模型的桌面宿主接线', () => {
-  it('本机客户端清单带上登录探测：读宿主环境指向的认证文件', async () => {
+  it('本机客户端清单带上登录探测：读宿主环境指向的配置', async () => {
     await withHost(async (host, home) => {
-      const codexHome = join(home, 'codex-home');
-      Object.assign(host.env, { PATH: '', HOME: home, CODEX_HOME: codexHome });
+      const configDir = join(home, 'client-config');
+      Object.assign(host.env, { PATH: '', HOME: home, CLAUDE_CONFIG_DIR: configDir });
       const call = async () =>
         (
           (await dispatchControl(host, {
@@ -41,10 +41,15 @@ describe('本机模型的桌面宿主接线', () => {
             method: 'model.catalog.local-providers',
             params: {},
           })) as { result: { id: string; signedIn?: boolean; installed: boolean }[] }
-        ).result.find((one) => one.id === 'codex');
-      expect(await call()).toMatchObject({ signedIn: false, installed: expect.any(Boolean) });
-      await mkdir(codexHome, { recursive: true });
-      await writeFile(join(codexHome, 'auth.json'), '{}');
+        ).result.find((one) => one.id === localChannel.providerId);
+      const before = await call();
+      expect(before).toMatchObject({ installed: expect.any(Boolean) });
+      expect(before?.signedIn).not.toBe(true);
+      await mkdir(configDir, { recursive: true });
+      await writeFile(
+        join(configDir, 'settings.json'),
+        JSON.stringify({ env: { ANTHROPIC_API_KEY: 'static' } }),
+      );
       expect(await call()).toMatchObject({ signedIn: true });
     });
   });
