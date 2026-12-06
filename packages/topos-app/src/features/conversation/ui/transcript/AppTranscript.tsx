@@ -1101,13 +1101,13 @@ function AssistantText(props: { row: GuiRow; replying: boolean }) {
   const row = props.row;
   const live = !row.frozen;
   /*
-   * **上色等整轮收场，不等这一段定稿。**
+   * **整轮收场才按定稿渲染，不等这一段定稿。**
    *
    * 一轮回复里正文常被工具调用切成几段。按段判的话，前一段一收到 `message.end` 就从
-   * 流式切到静态：整块代码卸载重挂，先以纯文本出现、一拍之后再上色——而模型此刻还在
-   * 往下说。用户原话：「模型还在回复消息的时候 codeblock 不要高亮，否则会闪烁。」
-   * 整轮收场时各段一起上色一次，跳在用户本来就在等的那个节点上（`MarkdownBody` 上
-   * 那条裁决说的正是这个节点）。光标只跟着真正还在写的那一段。
+   * 流式切到定稿，而模型此刻还在往下说。用户原话：「模型还在回复消息的时候 codeblock
+   * 不要高亮，否则会闪烁。」闪烁的来源是重挂与逐字符重算颜色：代码高亮现在流式期间
+   * 就按整行上色、不重挂（`MarkdownBody` 与 `streaming-code-highlight.ts`），Mermaid
+   * 仍等整轮收场才画。光标只跟着真正还在写的那一段。
    */
   const streaming = live || props.replying;
   return (
@@ -1121,8 +1121,6 @@ function AssistantText(props: { row: GuiRow; replying: boolean }) {
       data-md="true"
       data-selectable
       data-stream={live ? 'live' : 'static'}
-      // 上色推迟到整轮收场（见上）。机检钩子：判据落在这一层，不必等高亮真的发生。
-      data-md-highlight={streaming ? 'deferred' : 'ready'}
     >
       <MarkdownBody text={row.text ?? ''} live={streaming} animating={live && Boolean(row.text)} />
     </div>

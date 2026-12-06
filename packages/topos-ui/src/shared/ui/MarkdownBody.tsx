@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
 import remarkParse from 'remark-parse';
 import {
@@ -15,6 +15,7 @@ import { MarkdownImage } from './MarkdownImage.js';
 import { MarkdownLocalReference } from './MarkdownLocalReference.js';
 import { createLazyCodePlugin } from './lazy-code-plugin.js';
 import { createLazyMermaidPlugin } from './lazy-mermaid-plugin.js';
+import { createStreamingCodePlugins } from './streaming-code-highlight.js';
 import { isFigureParagraph } from './markdown-figure.js';
 import { liveSegmentsOf } from './markdown-live-segments.js';
 import { LOCAL_REFERENCE_TAG, rehypeLocalReferences } from './markdown-local-references.js';
@@ -49,7 +50,10 @@ import {
  * 等于把缓存扔掉，一屏十几个代码块就会重复初始化十几次。
  */
 // 高亮插件用自己那一份：shiki 核心上色时才加载，理由在 `lazy-code-plugin.ts`。
-const CODE_PLUGIN = createLazyCodePlugin({ themes: ['github-light', 'github-dark'] });
+// 流式与定稿共用一份记忆，定稿那一刻能接着流式时已经上好的颜色（`streaming-code-highlight.ts`）。
+const CODE_PLUGINS = createStreamingCodePlugins(
+  createLazyCodePlugin({ themes: ['github-light', 'github-dark'] }),
+);
 // 图表插件用自己那一份：mermaid 本体画图时才加载，理由在 `lazy-mermaid-plugin.ts`。
 const MERMAID_PLUGIN = createLazyMermaidPlugin();
 /*
@@ -61,14 +65,14 @@ const MERMAID_PLUGIN = createLazyMermaidPlugin();
  * 仍是 65ms）。用例在 `test/shared/ui/markdown-rerender.test.tsx`。
  */
 const SHIKI_THEMES: ['github-light', 'github-dark'] = ['github-light', 'github-dark'];
-const LIVE_PLUGINS = {};
+const LIVE_PLUGINS = { code: CODE_PLUGINS.live };
 /*
  * **定稿的插件表按深浅色各一份。** 两份装的是同一组插件实例，身份各自稳定；Streamdown
  * 的比较器不看 `mermaid` 配置，只看 `plugins` 的身份——只留一份的话，切换深浅色时它
  * 跳过重渲，已经画出来的图停在旧主题（`markdown-mermaid-scheme.test.tsx`）。
  */
-const STATIC_PLUGINS_LIGHT = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
-const STATIC_PLUGINS_DARK = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
+const STATIC_PLUGINS_LIGHT = { code: CODE_PLUGINS.settled, mermaid: MERMAID_PLUGIN };
+const STATIC_PLUGINS_DARK = { code: CODE_PLUGINS.settled, mermaid: MERMAID_PLUGIN };
 
 /**
  * **默认那两条要自己带上。**
@@ -346,27 +350,25 @@ interface MarkdownBodyProps {
  *
  * 段与段之间的边距由两个修饰类接上（`markdown.css`）：各段根节点的首尾子元素原本被
  * 清零边距，分段处不清，排出来与整段一样。
+ *
+ * **流式与定稿是同一棵树**：不论几段，一律是一组按序号带键的 `MarkdownFlow`，没有外包
+ * 的那层 `<div>`。从前分段时包一层 `<div>`、定稿时直接返回 `MarkdownFlow`，根节点类型
+ * 一换，React 就把整段卸载重挂——代码块先退回纯文本再上色，选区丢失、高度跳动。现在
+ * 定稿时第一段原地并入后文，已经挂着的节点不动（`markdown-live-settle.test.tsx`）。
  */
 export function MarkdownBody(props: MarkdownBodyProps): ReactNode {
   const segments = props.live ? liveSegmentsOf(props.text) : [props.text];
-  if (segments.length === 1) {
-    return <MarkdownFlow {...props} className="markdown-flow" />;
-  }
   const last = segments.length - 1;
-  return (
-    <div>
-      {segments.map((segment, index) => (
-        <MarkdownFlow
-          // 边界稳定（`liveSegmentsOf`），第几段就是这一段的身份。
-          key={index}
-          {...props}
-          text={segment}
-          animating={index === last && props.animating === true}
-          className={segmentClassOf(index, last)}
-        />
-      ))}
-    </div>
-  );
+  return segments.map((segment, index) => (
+    <MarkdownFlow
+      // 边界稳定（`liveSegmentsOf`），第几段就是这一段的身份。
+      key={index}
+      {...props}
+      text={segment}
+      animating={index === last && props.animating === true}
+      className={segmentClassOf(index, last)}
+    />
+  ));
 }
 
 function segmentClassOf(index: number, last: number): string {
@@ -380,10 +382,17 @@ function segmentClassOf(index: number, last: number): string {
 function MarkdownFlow(props: MarkdownBodyProps & { className: string }): ReactNode {
   const dark = useColorScheme() === 'dark';
   const staticPlugins = dark ? STATIC_PLUGINS_DARK : STATIC_PLUGINS_LIGHT;
+  /*
+   * **流式里长出来的那一份，定稿后仍按分块模式渲染。** Streamdown 的 `static` 与
+   * `streaming` 是两棵不同的树（整份一棵 vs 按块各一棵），切模式就整段重挂。定稿只关掉
+   * 未闭合语法的补全；重新挂载（重开会话、滚出视口再滚回）时才走整份的 `static`。
+   */
+  const grewLive = useRef(props.live);
+  grewLive.current ||= props.live;
   return (
     <Streamdown
       className={props.className}
-      mode={props.live ? 'streaming' : 'static'}
+      mode={grewLive.current ? 'streaming' : 'static'}
       parseIncompleteMarkdown={props.live}
       {...(props.live ? streamingOptions(props.text) : DEFAULT_STREAMING_OPTIONS)}
       isAnimating={props.animating === true}
@@ -414,21 +423,14 @@ function MarkdownFlow(props: MarkdownBodyProps & { className: string }): ReactNo
       rehypePlugins={REHYPE_PLUGINS}
       components={props.plainEmailLinks ? PLAIN_EMAIL_COMPONENTS : COMPONENTS}
       /*
-       * **流式期间不挂高亮，定稿之后才挂。**
+       * **流式期间代码高亮照挂，但走 `streaming-code-highlight.ts` 那一层。**
        *
-       * `@streamdown/code` 的缓存键里带着 `code.length` 与末尾 100 字符
-       * （它 `dist` 里那个 `x()`）——流式时每多一个字符键就变、缓存永不命中，
-       * `highlight()` 当帧返回 `null`（这一帧没有高亮），异步算完再回调塞进去。
-       * 于是**每个字符都走一遍「无色 → 有色」**，屏幕上就是代码块一直在闪。
+       * `@streamdown/code` 的缓存键里带着 `code.length` 与末尾 100 字符——流式时每多
+       * 一个字符键就变、缓存永不命中，直接挂上去代码块会一直在闪（实测 74 字符逐字符
+       * 喂进去，当帧拿到结果 0 次）。中间那一层只给完整的行上色、当帧总拿记住的前缀
+       * 顶上、丢掉过期回调，于是流式时代码按行上色而不闪，定稿时也不整块退回无色。
        *
-       * 实测：74 字符的代码逐字符喂进去，74 帧里当帧拿到结果的次数是 **0**；
-       * 内容不变时重复 5 次全部命中。所以不是"高亮慢"，是"流式的每一帧对它
-       * 都是全新内容"——这条在插件那一侧改不了，只能不在那个阶段用它。
-       *
-       * 代价是流式时代码没有颜色。换来的是它**稳定**：定稿那一刻一次上色，
-       * 只跳一次，且跳在用户本来就在等的那个节点上。
-       *
-       * **Mermaid 一起关，而且它更该关**：那个插件（`@streamdown/mermaid`）连缓存
+       * **Mermaid 流式期间仍然关着，而且它该关**：那个插件（`@streamdown/mermaid`）连缓存
        * 都没有，每一帧都真跑一次 `mermaid.render()`——而流式中途的图定义大多是
        * 半截的，`suppressErrorRendering` 把失败吞掉，屏幕上就是一张图反复出现又
        * 消失。一次完整渲染的代价也远大于一次高亮。定稿之前先让用户看着源码长出来。
