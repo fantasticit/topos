@@ -1040,6 +1040,7 @@ export function AppComposer(props: {
                       setEditorReady(true);
                     }}
                     {...(props.onUpload === undefined ? {} : { onFiles: takePastedFiles })}
+                    foldLongPaste
                     submitOnEnter={!listing && !atListing && !plusOpen}
                     sendShortcut={composerSendShortcut}
                     onKey={(event) =>
