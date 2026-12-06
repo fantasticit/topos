@@ -1,0 +1,172 @@
+<!doctype html>
+<!--
+  topos-usability-gap B 期 UX 初稿 · 扩展与产物（U29–U34）
+  版本 v1 · 2026-12-05 · 状态：初稿（待用户逐条批准）
+  新增文字以 data-t="T###" 标出，对应 ../copy.md；.note 为设计标注，不进产品。
+  插件文字归插件所有（浏览器、MCP、定时任务各自的 surface），平台不出现插件领域词。
+-->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>B 期初稿 · 扩展与产物</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <link rel="stylesheet" href="draft.css" />
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') || 'light';
+    </script>
+  </head>
+  <body>
+    <!-- ───────────────────────── U29 ───────────────────────── -->
+    <section class="screen" id="U29">
+      <div class="sh">
+        <h2>U29 浏览器沿用日常登录状态</h2>
+        <span class="meta">X1b · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">
+        方式需用户先定（「待用户决定 Q8」）。此稿按推荐项画：在现有「浏览器配置」一组里加「从日常浏览器导入登录状态」——一次性复制所选浏览器的网站登录状态到独立资料，之后两者互不影响。
+        现有「打开浏览器」手动登录的路径保留。
+      </p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>设置 → 插件 → 浏览器 · 浏览器配置</b></p>
+          <div class="win pad col">
+            <b>浏览器配置</b>
+            <div class="muted small">此浏览器使用独立的资料，与您日常使用的浏览器互不影响。在这里登录过的网站会保持登录状态。</div>
+            <div class="row"><span class="btn">打开浏览器</span></div>
+            <div class="sep" style="height: 1px; background: var(--border-subtle)"></div>
+            <div class="row"><div class="col" style="gap: 0; flex: 1"><b data-t="T161">从日常浏览器导入登录状态</b>
+              <span class="hint" data-t="T162">将所选浏览器中已登录网站的登录状态复制到此浏览器。导入后两者互不影响，可随时清除浏览数据。</span></div></div>
+            <div class="row"><span class="btn">Microsoft Edge ▾</span><span class="btn primary focus" data-t="T163">导入登录状态</span></div>
+            <div class="hint" data-t="T164">导入前请关闭 Microsoft Edge 的所有窗口。</div>
+          </div>
+          <div class="note">macOS 会弹出系统钥匙串授权窗口（系统文字，不可控）。浏览器下拉只列本机检测到的 Chromium 系浏览器。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>结果</b></p>
+          <div class="win pad col">
+            <div class="row tone-green"><span class="glyph">✓</span><span data-t="T165">已导入 23 个网站的登录状态。</span></div>
+            <div class="hint err" data-t="T166">导入未完成：无法读取 Microsoft Edge 的资料。请关闭该浏览器的所有窗口后重试。</div>
+          </div>
+          <div class="note">导入中按钮 loading 并禁用下拉；导入不会覆盖此浏览器里已有的登录（同站以导入为准时需用户确认——留给实现前复核，不新增文字）。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U30 ───────────────────────── -->
+    <section class="screen" id="U30" data-narrow>
+      <div class="sh">
+        <h2>U30 智能体操作浏览器时用户可见</h2>
+        <span class="meta">X2 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">
+        浏览器插件补「截取页面」动作（结果以图片返回模型）；同一截图流镜像进右侧面板，由插件贡献一个页签（平台只提供承载，不认识浏览器）。用户可暂停并接管，用现有 handoff 流程交还。
+      </p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>操作中</b></p>
+          <div class="win">
+            <div class="bar"><span class="title">浏览器</span><span class="spacer"></span><span class="btn tool focus" data-t="T169">暂停并接管</span></div>
+            <div class="body col">
+              <div class="row small"><span class="dot"></span><span data-t="T167">智能体正在操作此页面</span><span class="spacer"></span><span class="faint" data-t="T168">画面更新于 2 秒前</span></div>
+              <div class="mono faint">127.0.0.1:3000/settings</div>
+              <div class="shot" style="height: 180px"></div>
+            </div>
+          </div>
+          <div class="note">截图约每 2 秒或每次动作后刷新一帧；不做视频流。减少动态效果时帧替换不淡入。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>已暂停</b> · <b>空闲</b></p>
+          <div class="win">
+            <div class="bar"><span class="title">浏览器</span><span class="spacer"></span><span class="btn primary" data-t="T171">交还给智能体</span></div>
+            <div class="body col">
+              <div class="row small"><span class="glyph">‖</span><span data-t="T170">已暂停，您可以在浏览器窗口中操作。</span></div>
+              <div class="shot" style="height: 80px"></div>
+            </div>
+          </div>
+          <div class="win pad" style="margin-top: 12px"><span class="muted small" data-t="T172">智能体当前没有在操作浏览器。</span></div>
+          <div class="note">过程导轨里新动作名：<span data-t="T173">截取页面</span>（与「读取文件」等同档）。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U31 ───────────────────────── -->
+    <section class="screen" id="U31">
+      <div class="sh">
+        <h2>U31 远程 MCP 授权（OAuth）</h2>
+        <span class="meta">X7b · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">通用 Streamable HTTP 服务返回 401 且声明 OAuth 时，卡片进入「需要授权」，点「授权」在默认浏览器完成授权；令牌由插件保存并自动刷新。</p>
+      <div class="frames" style="--cols: 3">
+        <div class="frame"><p class="cap"><b>需要授权</b></p>
+          <div class="win pad col"><div class="row"><b>linear</b><span class="tag"><span class="glyph tone-amber">!</span><span data-t="T174">需要授权</span></span></div>
+          <div class="row"><span class="btn primary focus" data-t="T175">授权</span></div></div></div>
+        <div class="frame"><p class="cap"><b>等待中</b></p>
+          <div class="win pad col"><div class="row"><b>linear</b></div><div class="row small"><span class="glyph">◌</span><span data-t="T176">正在等待您在浏览器中完成授权</span></div><div class="row"><span class="btn">取消</span></div></div></div>
+        <div class="frame"><p class="cap"><b>已授权</b></p>
+          <div class="win pad col"><div class="row"><b>linear</b><span class="tag"><span class="glyph tone-green">✓</span><span data-t="T177">已授权</span></span></div><div class="row"><span class="btn tool">撤销授权</span></div></div></div>
+        <div class="frame"><p class="cap"><b>失败</b></p>
+          <div class="win pad col"><div class="hint err" data-t="T178">授权未完成：服务拒绝了授权请求。请重新授权；如仍失败，请确认您的账户有权使用该服务。</div><div class="row"><span class="btn primary" data-t="T180">重新授权</span></div></div></div>
+        <div class="frame"><p class="cap"><b>过期</b></p>
+          <div class="win pad col"><div class="hint" data-t="T179">授权已过期，请重新授权。</div><div class="row"><span class="btn primary">重新授权</span></div></div></div>
+      </div>
+      <div class="note">等待超过 5 分钟自动取消，回到「需要授权」。服务原文（若有）按「{服务名} 返回：」证据层展示，不翻译。</div>
+    </section>
+
+    <!-- ───────────────────────── U32 ───────────────────────── -->
+    <section class="screen" id="U32" data-narrow>
+      <div class="sh">
+        <h2>U32 表格与 Word 预览、用默认应用打开</h2>
+        <span class="meta">X8 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">预览栏动作新增「用默认应用打开」（与「下载文件」「打开文件位置」并列，图标按钮 + tooltip）。xlsx / csv 以表格渲染（多工作表时底部页签）；docx 以只读文档渲染。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame"><p class="cap"><b>表格</b></p>
+          <div class="win">
+            <div class="bar"><span class="title">weekly.xlsx</span><span class="spacer"></span><span class="btn tool focus" data-t="T181">用默认应用打开</span><span class="btn tool" aria-label="下载文件">⇩</span><span class="btn tool" aria-label="打开文件位置">▤</span><span class="btn tool" aria-label="关闭预览">×</span></div>
+            <div class="body">
+              <table class="table"><tr><th>日期</th><th>事项</th><th class="num">耗时</th></tr><tr><td>12-01</td><td>安装文档</td><td class="num">2.5</td></tr><tr><td>12-02</td><td>登录接口</td><td class="num">4.0</td></tr></table>
+              <div class="hint" data-t="T182">仅显示前 500 行，共 2,340 行。完整内容请用默认应用打开。</div>
+              <div class="row small" style="margin-top: 8px"><span class="chip">本周</span><span class="faint">上周</span></div>
+            </div>
+          </div></div>
+        <div class="frame"><p class="cap"><b>Word</b> · <b>打开失败</b></p>
+          <div class="win"><div class="bar"><span class="title">proposal.docx</span><span class="spacer"></span><span class="btn tool">用默认应用打开</span></div>
+            <div class="body col"><b>项目提案</b><span class="muted small">正文段落……</span>
+              <div class="hint" data-t="T183">部分格式无法在此显示，用默认应用打开可查看完整排版。</div>
+              <div class="hint err" data-t="T184">无法打开：系统中没有可打开此类文件的应用。</div></div></div>
+          <div class="note">窄窗时动作收进「…」菜单（现有行为），菜单项文字同 tooltip。</div></div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U33 ───────────────────────── -->
+    <section class="screen" id="U33">
+      <div class="sh">
+        <h2>U33 浏览器网站审批策略</h2>
+        <span class="meta">X9 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">策略需用户先定（「待用户决定 Q9」）。此稿按推荐项画：打开与读取网页不再按网站审批，点击、输入、上传仍按网站审批；在「已授权的网站」上方加一项策略选择，缺省为前者。</p>
+      <div class="win pad col" style="max-width: 760px">
+        <div class="row"><div class="col" style="gap: 0; flex: 1"><b data-t="T185">网站访问审批</b><span class="hint" data-t="T188">打开与读取网页不再询问；点击、输入、上传等操作仍按网站请您确认。</span></div><span class="btn focus"><span data-t="T186">仅在操作网页时询问</span> ▾</span></div>
+        <div class="menu" style="max-width: 280px; align-self: flex-end"><div class="mi on">✓ 仅在操作网页时询问</div><div class="mi" data-t="T187">访问每个新网站都询问</div></div>
+        <b style="margin-top: 8px">已授权的网站</b>
+        <div class="list small"><div class="li">127.0.0.1:3000<span class="spacer"></span><span class="muted">工作区「demo-web」· 始终允许</span><span class="btn tool">撤销授权</span></div></div>
+      </div>
+      <div class="note">说明行随所选项变：选「访问每个新网站都询问」时说明为 <span data-t="T191">首次访问每个网站时都会请您确认，包括只打开或读取网页。</span></div>
+    </section>
+
+    <!-- ───────────────────────── U34 ───────────────────────── -->
+    <section class="screen" id="U34">
+      <div class="sh">
+        <h2>U34 定时任务失败的系统通知</h2>
+        <span class="meta">X10 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">运行结束为失败时经平台通知原语发一条系统通知（含脚本类运行与首次即失败），点击打开该定时任务的「运行记录」。新增触发方式需用户先定（「待用户决定 Q10」），此稿不画。</p>
+      <div class="win pad row" style="max-width: 520px; gap: 12px; align-items: flex-start">
+        <div style="width: 36px; height: 36px; border-radius: 9px; background: var(--hover-bg); flex: none"></div>
+        <div class="col" style="gap: 0"><b>梅莉</b><b data-t="T189">定时任务执行失败</b><span class="small" data-t="T190">每日依赖检查：命令以退出码 1 结束。点击查看运行记录。</span></div>
+      </div>
+      <div class="note">通知由系统绘制。原因一句取运行记录里已有的失败摘要；按现有通知设置开关生效，不新增开关。同一任务连续失败只保留最新一条。</div>
+    </section>
+  </body>
+</html>

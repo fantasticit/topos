@@ -37,3 +37,14 @@
 ### 人工兜底
 
 - 界面验收。结论：B 期每项需桌面原生真机截图（亮/暗/窄窗）随 PR 报告附上；合并例外按 `control/rules/git-workflow.md` 人工留痕。来源：常设边界。
+
+## B 期 UX 初稿（v1，2026-12-05，状态：初稿，待用户批准）
+
+34 屏（U01–U34），覆盖 `tasks.md`「B 期」全部条目。逐屏规格、交互约定、验收映射与 10 个待决问题见 [`specs/usability/spec.md`](specs/usability/spec.md)；新增用户可见文字 183 条见 [`copy.md`](copy.md)，未批准的不得落进产品。设计源为 `drafts/*.html`（直接引用产品 `tokens.css`），截图由 `drafts/render.mjs` 生成到 `assets/`。
+
+关键屏（亮色）：
+
+![U01 失败后的恢复动作](assets/u01-v1-light.png)
+![U07 本轮改动卡](assets/u07-v1-light.png)
+![U08 运行中插话](assets/u08-v1-light.png)
+![U24 统一的添加模型向导](assets/u24-v1-light.png)

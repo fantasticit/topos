@@ -1,0 +1,193 @@
+<!doctype html>
+<!--
+  topos-usability-gap B 期 UX 初稿 · 会话导航与原生（U18–U23）
+  版本 v1 · 2026-12-05 · 状态：初稿（待用户逐条批准）
+  新增文字以 data-t="T###" 标出，对应 ../copy.md；.note 为设计标注，不进产品。
+-->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>B 期初稿 · 会话导航</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <link rel="stylesheet" href="draft.css" />
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') || 'light';
+    </script>
+  </head>
+  <body>
+    <!-- ───────────────────────── U18 ───────────────────────── -->
+    <section class="screen" id="U18">
+      <div class="sh">
+        <h2>U18 未查看标记与程序坞角标</h2>
+        <span class="meta">N2 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">
+        任务跑完或进入「待确认」后、用户尚未打开它，侧栏行尾出现一个圆点；程序坞图标角标显示这类任务的数量（Windows 为任务栏覆盖图标）。打开任务即清除。
+        圆点是形状（不是给整行换色），读屏有文字。
+      </p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>侧栏</b></p>
+          <div class="win" style="max-width: 300px"><div class="side" style="border: 0">
+            <div class="srow"><span class="t">整理安装文档</span><span class="dot" aria-label="有未查看的结果"></span></div>
+            <div class="srow"><span class="t">修复登录接口 401</span><span class="tag">待确认</span><span class="dot"></span></div>
+            <div class="srow on"><span class="t">周报草稿</span></div>
+            <div class="srow"><span class="t">迁移测试到 Vitest</span></div>
+          </div></div>
+          <div class="note">圆点 aria-label：<span data-t="T106">有未查看的结果</span>。已在看的那条（当前任务）不出圆点。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>程序坞</b>（系统绘制，无产品文字）</p>
+          <div class="win pad row" style="justify-content: center; height: 120px">
+            <div style="position: relative; width: 56px; height: 56px; border-radius: 14px; background: var(--hover-bg); border: 1px solid var(--border-subtle)">
+              <span style="position: absolute; right: -8px; top: -8px; min-width: 22px; height: 22px; border-radius: 11px; background: hsl(var(--danger)); color: var(--action-foreground); font-size: 12px; display: flex; align-items: center; justify-content: center">2</span>
+            </div>
+          </div>
+          <div class="note">行右键菜单新增 <span data-t="T107">标为已读</span>（见 U19）。系统通知点击直达任务时同样清除。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U19 ───────────────────────── -->
+    <section class="screen" id="U19" data-narrow>
+      <div class="sh">
+        <h2>U19 侧栏任务行：右键菜单、双击改名、置顶、删除</h2>
+        <span class="meta">N3 / N8 / N9 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">
+        行上右键（或聚焦行后按 <span class="kbd">⇧ F10</span> / 菜单键）弹出任务菜单；双击标题就地改名。置顶的任务集中在列表最上方一组。菜单右侧显示已设置的快捷键（U22）。
+      </p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>右键菜单</b></p>
+          <div class="win" style="height: 330px">
+            <div class="side" style="width: 240px; height: 330px">
+              <div class="sgh" data-t="T113">已置顶</div>
+              <div class="srow"><span class="glyph faint">⌃</span><span class="t">周报草稿</span></div>
+              <div class="sgh">今天</div>
+              <div class="srow on focus"><span class="t">整理安装文档</span><span class="dot"></span></div>
+              <div class="srow"><span class="t">修复登录接口 401</span></div>
+            </div>
+            <div>
+              <div class="menu" style="position: absolute; left: 150px; top: 96px">
+                <div class="mi">重命名<span class="kbd">⇧⌘R</span></div>
+                <div class="mi on" data-t="T108">置顶</div>
+                <div class="mi" data-t="T107">标为已读</div>
+                <div class="mi"><span data-t="T110">在新窗口打开</span><span class="kbd">⇧⌘O</span></div>
+                <div class="sep"></div>
+                <div class="mi">归档任务<span class="kbd">⇧⌘⌫</span></div>
+                <div class="mi tone-rose" data-t="T111">删除任务</div>
+              </div>
+            </div>
+          </div>
+          <div class="note">已置顶任务的菜单项为 <span data-t="T109">取消置顶</span>。置顶组为空时不出组头。置顶由宿主持久化，与插件下发的 pinned 合并显示，用户置顶优先。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>双击改名</b> · <b>删除确认</b></p>
+          <div class="win" style="max-width: 300px"><div class="side" style="border: 0">
+            <div class="srow on"><div class="input focus" style="flex: 1; min-height: 26px; padding: 2px 6px">整理安装文档（v2）</div></div>
+            <div class="hint err" style="padding: 0 8px" data-t="T114">名称未保存，请重试。</div>
+          </div></div>
+          <div class="note">Enter 保存、Esc 放弃并恢复原名、失焦保存；空名不保存（恢复原名）。复用 session.rename。</div>
+          <div class="modal" style="margin-top: 12px">
+            <h3>永久删除该任务？</h3>
+            <div class="why" data-t="T112">任务及其对话记录将被永久删除，无法恢复。工作区中的文件不会删除。</div>
+            <div class="foot"><span class="btn focus">取消</span><span class="btn danger">永久删除</span></div>
+          </div>
+          <div class="note">删除确认默认焦点在「取消」。运行中的任务删除前先停止（沿用归档确认里的说法，不新增文字）。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U20 ───────────────────────── -->
+    <section class="screen" id="U20">
+      <div class="sh">
+        <h2>U20 在新窗口打开任务</h2>
+        <span class="meta">N8 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">新窗口只有该任务的对话与输入框（无侧栏），窗口标题为任务名。同一任务再次「在新窗口打开」时聚焦已有窗口，不开第二个；主窗口里该任务照常可看（两处同步，不互斥）。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>任务窗口</b></p>
+          <div class="win">
+            <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="title">整理安装文档</span><span class="spacer"></span><span class="btn tool" data-t="T115">在主窗口中显示</span></div>
+            <div class="conv"><div class="u">把 README 里的安装步骤整理成清单</div><div class="a">已整理为 6 步安装清单……</div></div>
+            <div class="composer"><div class="text ph">（现有占位提示）</div></div>
+          </div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>任务被归档或删除</b></p>
+          <div class="win">
+            <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="title">整理安装文档</span></div>
+            <div class="banner"><span class="glyph">i</span><span data-t="T116">该任务已在其他窗口中归档或删除。关闭此窗口不会影响其他任务。</span></div>
+            <div class="conv faint">（只读显示最后内容，输入框禁用）</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U21 ───────────────────────── -->
+    <section class="screen" id="U21" data-narrow>
+      <div class="sh">
+        <h2>U21 后台服务断连：状态与重试</h2>
+        <span class="meta">N7 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">工作栏的「未连接到后台服务」保留；正文区顶部增加一条横幅，状态来自 Tauri 的 supervise 循环（连接中 / 重连第 N 次 / 失败），说明草稿已保留。恢复后横幅显示「已重新连接」2 秒后消失并刷新任务列表。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame"><p class="cap"><b>重连中</b></p>
+          <div class="win"><div class="banner"><span class="glyph">◌</span><div class="col" style="gap: 0"><span data-t="T117">正在重新连接后台服务（第 2 次）</span><span class="muted small" data-t="T118">您的草稿已保留，连接恢复后可以继续发送。</span></div></div><div class="conv faint">（对话正文，发送键禁用）</div></div></div>
+        <div class="frame"><p class="cap"><b>重连失败</b></p>
+          <div class="win"><div class="banner"><span class="glyph tone-rose">!</span><div class="col" style="gap: 2px; flex: 1">
+            <b data-t="T119">无法连接后台服务</b>
+            <span class="small" data-t="T120">后台服务已连续 3 次启动失败。</span>
+            <span class="small muted" data-t="T121">请点击「重试」；如仍失败，请在「设置 → 关于 → 日志位置」中查看后台服务日志。</span></div><span class="btn primary focus">重试</span></div></div></div>
+        <div class="frame"><p class="cap"><b>启动时首次连接</b> · <b>已恢复</b></p>
+          <div class="win"><div class="banner"><span class="glyph">◌</span><span data-t="T123">正在连接后台服务</span></div><div class="banner"><span class="glyph tone-green">✓</span><span data-t="T122">已重新连接</span></div></div>
+          <div class="note">横幅为 role="status"（失败为 role="alert"）；◌ 在减少动态效果时不旋转，改为静态图形。启动首连超过 2 秒才出横幅，避免一闪而过。</div></div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U22 ───────────────────────── -->
+    <section class="screen" id="U22">
+      <div class="sh">
+        <h2>U22 快捷键补全</h2>
+        <span class="meta">N9 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">在现有「快捷键」设置列表里新增 5 条，可改键、可设为不启用，与现有 12 条同一套编辑与冲突检测。默认键位为提议值。</p>
+      <div class="win pad" style="max-width: 760px">
+        <table class="table">
+          <tr><th>操作</th><th class="num">快捷键</th></tr>
+          <tr><td>新建任务</td><td class="num"><span class="kbd">⌘N</span></td></tr>
+          <tr><td data-t="T124">跳到下一个需要处理的任务</td><td class="num"><span class="kbd">⌘J</span></td></tr>
+          <tr><td data-t="T127">切换到侧栏第 1–9 个任务</td><td class="num"><span class="kbd">⌘1</span> … <span class="kbd">⌘9</span></td></tr>
+          <tr><td data-t="T126">重命名当前任务</td><td class="num"><span class="kbd">⇧⌘R</span></td></tr>
+          <tr><td data-t="T125">归档当前任务</td><td class="num"><span class="kbd">⇧⌘⌫</span></td></tr>
+          <tr><td data-t="T128">在新窗口打开当前任务</td><td class="num"><span class="kbd">⇧⌘O</span></td></tr>
+        </table>
+      </div>
+      <div class="note">「需要处理」= 待确认优先，其次是 U18 的未查看任务，按更新时间从近到远循环；没有时不动作并由读屏播报现有的空态（不新增文字）。Windows 以 Ctrl 代 ⌘。</div>
+    </section>
+
+    <!-- ───────────────────────── U23 ───────────────────────── -->
+    <section class="screen" id="U23">
+      <div class="sh">
+        <h2>U23 侧栏查看已归档任务</h2>
+        <span class="meta">N11 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">侧栏任务视图筛选（全部任务 / 进行中 / … / 可继续）末尾加一项「已归档」，分隔线隔开；选中后列表换成已归档任务（复用 ArchivedTaskRows），行内「恢复任务」。「设置 → 已归档任务」保留。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame"><p class="cap"><b>筛选菜单</b></p>
+          <div class="menu" style="max-width: 240px"><div class="mi">全部任务</div><div class="mi">进行中</div><div class="mi">待确认</div><div class="mi">可继续</div><div class="sep"></div><div class="mi on" data-t="T129">已归档</div></div></div>
+        <div class="frame"><p class="cap"><b>已归档视图</b> · <b>空</b></p>
+          <div class="win" style="max-width: 300px"><div class="side" style="border: 0">
+            <div class="sgh">已归档</div>
+            <div class="srow"><span class="t">旧版发布清单</span><span class="btn tool focus">恢复任务</span></div>
+            <div class="srow"><span class="t">调研 Vite 6</span></div>
+            <div class="hint" style="padding: 12px 8px" data-t="T130">没有已归档的任务。</div>
+          </div></div>
+          <div class="note">空态那一句只在列表为空时出现（图中同时画出两种情况）。</div></div>
+      </div>
+    </section>
+  </body>
+</html>
