@@ -41,6 +41,8 @@ export interface GuiRow {
   readonly text?: string | undefined;
   readonly seq: number;
   readonly role?: GuiRowRole | undefined;
+  /** 用户那一句是运行中插进这一轮的（U08），气泡上带「插话」标签。 */
+  readonly delivery?: 'steer' | undefined;
   /**
    * 这一行**什么时候发生的**（Unix 毫秒）。
    *

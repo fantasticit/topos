@@ -452,6 +452,7 @@ const UserTurn = memo(function UserTurn(props: {
       data-outline-target={row.id}
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
+      data-delivery={row.delivery}
     >
       {/*
        * **`data-selectable` 是这条气泡能被划选复制的唯一原因。** 桌面壳把整页
@@ -459,6 +460,8 @@ const UserTurn = memo(function UserTurn(props: {
        * 用户自己打的这几句话正是他最想原样复制走的内容之一。
        */}
       <div data-wallpaper-surface className={styles.userBubble} data-selectable>
+        {/* 运行中插进这一轮的那一句（U08）：并入后标签留着，状态句不再出现。 */}
+        {row.delivery === 'steer' ? <span className={styles.steerTag}>插话</span> : null}
         <UserMessage
           text={text}
           {...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile })}

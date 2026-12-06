@@ -72,6 +72,12 @@ import {
   type ComposerActivity,
 } from '@/features/conversation/ui/composer/ComposerSendButton.js';
 import { SlashPicker } from '@/features/conversation/ui/composer/SlashPicker.js';
+import { ComposerDeliveryMenu } from '@/features/conversation/ui/composer/ComposerDeliveryMenu.js';
+import {
+  deliveryField,
+  deliveryOfKey,
+  type ComposerDelivery,
+} from '@/features/conversation/model/composer/composer-delivery.js';
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
 import { useComposerToolbarFit } from '@/features/conversation/ui/composer/use-composer-toolbar-fit.js';
 import { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer.js';
@@ -167,6 +173,36 @@ function AttachRefusal(props: { readonly message: string; readonly onDismiss: ()
  */
 function stopsRatherThanSends(busy: boolean | undefined, draft: string): boolean {
   return busy === true && draft.trim() === '';
+}
+
+/**
+ * 输入框里按下回车时记下这一次的发送方式（U08）：带 `⌥` 即排队。只记不拦——发不发仍由
+ * 编辑器的发送键判据决定，所以永远交回 `false`。
+ */
+function noteDeliveryKey(
+  event: KeyboardEvent,
+  steerable: boolean,
+  delivery: { current: ComposerDelivery | undefined },
+): boolean {
+  if (event.key === 'Enter') {
+    delivery.current = deliveryOfKey(steerable, event.altKey);
+  }
+  return false;
+}
+
+/** 提交时取走这一次定下的方式（没定即默认那一种），并清掉以免带到下一次。 */
+function takeDelivery(
+  delivery: { current: ComposerDelivery | undefined },
+  steerable: boolean,
+): ComposerDelivery {
+  const taken = delivery.current ?? deliveryOfKey(steerable, false);
+  delivery.current = undefined;
+  return taken;
+}
+
+/** 发送方式菜单只在运行中、有草稿且没收起输入时出现。 */
+function offersDelivery(busy: boolean | undefined, stops: boolean, locked: boolean): boolean {
+  return busy === true && !stops && !locked;
 }
 
 /**
@@ -392,6 +428,8 @@ export function AppComposer(props: {
    */
   onUploadPath?: UploadFilePath;
   busy?: boolean;
+  /** 这一轮收插话（U08）：运行中送出的这一句默认并入本轮；不收即默认排队。 */
+  steerable?: boolean;
   activity?: ComposerActivity | undefined;
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
@@ -441,6 +479,9 @@ export function AppComposer(props: {
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
   const submissions = useRef(0);
+  // 这一次送出用哪种方式（U08）：按键或菜单定下，提交时取走；没定即默认那一种。
+  const deliveryRef = useRef<ComposerDelivery | undefined>(undefined);
+  const steerable = Boolean(props.steerable);
   const { replacing } = useComposerToolbar();
   const toolbarRef = useComposerToolbarFit();
   const {
@@ -919,6 +960,7 @@ export function AppComposer(props: {
               return;
             }
             const imagePaths = imageAttachmentPaths(attachments);
+            const delivery = takeDelivery(deliveryRef, steerable);
             props.onSend?.(
               buildPayload({
                 workspaceId: props.workspaceId,
@@ -931,6 +973,7 @@ export function AppComposer(props: {
                 ...(props.thinkingValue === undefined
                   ? {}
                   : { thinkingValue: props.thinkingValue }),
+                ...deliveryField(Boolean(props.busy), delivery),
               }),
             );
             setAttemptedSend(false);
@@ -1055,6 +1098,7 @@ export function AppComposer(props: {
                     submitOnEnter={!listing && !atListing && !plusOpen}
                     sendShortcut={composerSendShortcut}
                     onKey={(event) =>
+                      noteDeliveryKey(event, steerable, deliveryRef) ||
                       handleFileKey(event) ||
                       recommendation.onKey(event) ||
                       handleSlashKey(event, listing, picks, slashActive, setSlashActive, pickSlash)
@@ -1156,6 +1200,20 @@ export function AppComposer(props: {
                       </NativeControls>
                       <ComposerToolbarSlot />
                       <ComposerActionSlot />
+                      {/* 运行中且有草稿才有这道选择（U08）；空闲或草稿为空时与现状一致。 */}
+                      <ComposerDeliveryMenu
+                        offered={offersDelivery(props.busy, stopsInsteadOfSends, locked)}
+                        steerable={steerable}
+                        sendShortcut={composerSendShortcut}
+                        onPick={(delivery) => {
+                          deliveryRef.current = delivery;
+                          setAttemptedSend(true);
+                          formRef.current?.requestSubmit();
+                        }}
+                        onReturnFocus={() => {
+                          editorRef.current?.focus('selection');
+                        }}
+                      />
                       <SendOrWait gate={sendGate}>
                         <SendButton
                           /*
@@ -1178,6 +1236,7 @@ export function AppComposer(props: {
                             props.onStop?.();
                           }}
                           onSend={() => {
+                            deliveryRef.current = undefined;
                             setAttemptedSend(true);
                             formRef.current?.requestSubmit();
                           }}

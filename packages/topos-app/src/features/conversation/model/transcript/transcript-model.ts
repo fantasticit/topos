@@ -295,6 +295,7 @@ function appendUserTurn(
         seq,
         role: 'user',
         ...(typeof event.at === 'number' && Number.isFinite(event.at) ? { at: event.at } : {}),
+        ...(event.delivery === 'steer' ? { delivery: 'steer' as const } : {}),
       },
       runId,
     ),

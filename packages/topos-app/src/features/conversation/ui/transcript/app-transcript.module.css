@@ -159,6 +159,37 @@
   white-space: pre-wrap;
 }
 
+/*
+ * 插话（U08）的标签：一枚描边小签，紧贴在正文前。并入前后都在，靠文字而不是颜色区分。
+ */
+.steerTag {
+  display: inline-block;
+  margin-inline-end: 8px;
+  padding: 0 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  line-height: 20px;
+  color: hsl(var(--foreground) / 0.62);
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+/* 等待并入时的状态句：在正文下面一行，并入即随这一项一起离开。 */
+.steerNote {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.55);
+}
+
+/* 等并入的插话接在转录末尾，与上下轮次同一行距。 */
+.pendingSteers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .assistant {
   /* 另一位发言者那一段与本产品自己那一段同一条左缘：段与段之间不靠缩进表达从属。 */
   --assistant-content-inset: 0px;

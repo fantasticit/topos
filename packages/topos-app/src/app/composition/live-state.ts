@@ -428,6 +428,7 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
           ? {
               ...session,
               phase: envelope.phase,
+              steerable: envelope.steerable,
               statusRevision: envelope.statusRevision ?? session.statusRevision,
               ...(pendingOnly && envelope.phase === session.phase
                 ? {}

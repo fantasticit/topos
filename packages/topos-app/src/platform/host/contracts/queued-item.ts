@@ -35,6 +35,8 @@ export interface QueuedItem {
   readonly text: string;
   /** 交上来的那一刻（epoch 毫秒），由宿主给——两个窗口看同一条会话必须是同一个值。 */
   readonly at: number;
+  /** 插话（U08）：等当前步骤结束后并入本轮，不在排队条里，画在转录末尾。 */
+  readonly delivery?: 'steer';
 }
 
 /** 回显的附注：没有即 `undefined`，不是「插件标识 → 对象」的形状即 `null`（整项不要）。平台不读内容。 */
@@ -69,12 +71,13 @@ export function queuedItemsFrom(value: unknown): readonly QueuedItem[] | undefin
     if (typeof raw !== 'object' || raw === null) {
       return undefined;
     }
-    const { id, text, at, annotations, hasImageAttachments } = raw as {
+    const { id, text, at, annotations, hasImageAttachments, delivery } = raw as {
       id?: unknown;
       text?: unknown;
       at?: unknown;
       annotations?: unknown;
       hasImageAttachments?: unknown;
+      delivery?: unknown;
     };
     if (typeof id !== 'string' || typeof text !== 'string' || typeof at !== 'number') {
       return undefined;
@@ -89,6 +92,7 @@ export function queuedItemsFrom(value: unknown): readonly QueuedItem[] | undefin
       at,
       ...(notes === undefined ? {} : { annotations: notes }),
       ...(hasImageAttachments === true ? { hasImageAttachments: true } : {}),
+      ...(delivery === 'steer' ? { delivery: 'steer' as const } : {}),
     });
   }
   return items;

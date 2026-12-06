@@ -173,6 +173,8 @@ export interface ConversationWorkspaceProps {
    * 队列本身画在输入框那一条，不归这一层管。
    */
   readonly queuedItems?: readonly QueuedItem[] | undefined;
+  /** 接在转录末尾的一块（等着并入本轮的插话，U08）。 */
+  readonly transcriptFooter?: ReactNode;
   readonly view: Pick<
     ReturnType<typeof useWorkspaceNavigation>,
     | 'visiblePreview'
@@ -532,6 +534,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
                                     ? {}
                                     : { sidePreviewId: visiblePreview.id })}
                                   onCloseSidePreview={closeTranscriptPreview}
+                                  footer={props.transcriptFooter}
                                   {...(props.onRetrieve === undefined
                                     ? {}
                                     : { onRetrieve: props.onRetrieve })}

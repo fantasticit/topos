@@ -385,6 +385,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
               addonsTop={props.addonsTop}
               addonsBottom={props.addonsBottom}
               busy={runInFlight(props.current?.phase)}
+              steerable={props.current?.steerable === true}
               activity={props.activity}
               onStop={props.onStop}
               onSelectWorkspace={props.onSelectWorkspace}
