@@ -6,13 +6,24 @@ import { useEffect, useRef, useState } from 'react';
 import { confirmOverlay } from '@topos/ui/shared/ui/AppOverlay.js';
 import { useOwnedEscape } from '@topos/ui/shared/ui/OwnedPopconfirm.js';
 
-import { type McpServerRow, type McpTestResult } from '@/surface/model/mcp-types.js';
+import type { McpPort } from '@/surface/model/mcp-port.js';
+import {
+  type McpOAuthView,
+  type McpServerRow,
+  type McpTestResult,
+} from '@/surface/model/mcp-types.js';
 import { messageOf, secretSummary, toolLoadingOf } from '../model/mcp-view-helpers.js';
 import styles from './mcp-center.module.css';
+import { McpOAuthPanel, McpOAuthTag } from './McpOAuthPanel.js';
+import oauthStyles from './mcp-oauth.module.css';
 
 export function McpServerCard(props: {
   readonly server: McpServerRow;
   readonly test?: McpTestResult | undefined;
+  /** 声明了 OAuth 的远程服务器的授权状态；缺席表示不接 OAuth。 */
+  readonly oauth?: McpOAuthView | undefined;
+  readonly oauthPort?: Pick<McpPort, 'oauth' | 'openExternal'> | undefined;
+  readonly onOAuthChange?: ((view: McpOAuthView) => void) | undefined;
   readonly onView: () => void;
   readonly onOpenTools: () => void;
   readonly onEdit: () => void;
@@ -109,9 +120,12 @@ export function McpServerCard(props: {
           <h3 id={headingId}>{props.server.name}</h3>
           <code>{props.server.id}</code>
         </div>
-        <Tag data-mcp-status={props.server.enabled ? 'enabled' : 'disabled'}>
-          {props.server.enabled ? '已启用' : '未启用'}
-        </Tag>
+        <div className={oauthStyles.badges}>
+          <McpOAuthTag view={props.oauth} />
+          <Tag data-mcp-status={props.server.enabled ? 'enabled' : 'disabled'}>
+            {props.server.enabled ? '已启用' : '未启用'}
+          </Tag>
+        </div>
       </div>
       <div className={styles.facts} data-mcp-facts>
         <span>{props.server.transport === 'stdio' ? '本地进程' : 'Streamable HTTP'}</span>
@@ -123,6 +137,15 @@ export function McpServerCard(props: {
         <span>{toolStateOf(props.test)}</span>
       </div>
       <p className={styles.meta}>凭据：{secretSummary(props.server)}</p>
+      {props.oauthPort === undefined || props.onOAuthChange === undefined ? null : (
+        <McpOAuthPanel
+          serverId={props.server.id}
+          serverName={props.server.name}
+          view={props.oauth}
+          port={props.oauthPort}
+          onChange={props.onOAuthChange}
+        />
+      )}
       {error === null ? null : (
         <div ref={errorRef} tabIndex={-1} data-mcp-card-error={props.server.id}>
           <Alert
@@ -133,7 +156,8 @@ export function McpServerCard(props: {
           />
         </div>
       )}
-      {props.test === undefined ? null : (
+      {/* 连接卡在授权上时，原因已由授权那一节说清，不再重复一份连接未通过的说明。 */}
+      {props.test === undefined || (!props.test.ok && oauthBlocks(props.oauth)) ? null : (
         <TestSummary
           serverId={props.server.id}
           result={props.test}
@@ -233,6 +257,10 @@ export function McpServerCard(props: {
       </div>
     </article>
   );
+}
+
+function oauthBlocks(view: McpOAuthView | undefined): boolean {
+  return view !== undefined && view.phase !== 'none' && view.phase !== 'authorized';
 }
 
 function toolStateOf(test: McpTestResult | undefined): string {

@@ -6,13 +6,18 @@ import { ArrowsClockwise, Plus, UploadSimple } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { type McpPort } from '@/surface/model/mcp-port.js';
-import { type McpServerRow, type McpTestResult } from '@/surface/model/mcp-types.js';
+import {
+  type McpOAuthView,
+  type McpServerRow,
+  type McpTestResult,
+} from '@/surface/model/mcp-types.js';
 import { EmptyState } from '@topos/ui/shared/ui/EmptyState.js';
 import { messageOf } from '../model/mcp-view-helpers.js';
 import { McpEditor, type McpEditorState, emptyMcpEditor, mcpEditorOf } from './McpEditor.js';
 import { McpImporter } from './McpImporter.js';
 import { McpServerCard } from './McpServerCard.js';
 import { McpServerDetail, McpToolCatalog } from './McpServerDetail.js';
+import { useMcpOAuthStates } from './use-mcp-oauth-states.js';
 import styles from './mcp-center.module.css';
 
 type McpView =
@@ -74,6 +79,8 @@ export function McpCenter(props: {
   const errorRef = useRef<HTMLDivElement>(null);
   const loadRequestRef = useRef(0);
   const testCoordinatorRef = useRef(new McpTestCoordinator());
+  const oauth = useMcpOAuthStates(props.port);
+  const { replace: replaceOAuth } = oauth;
   useEffect(() => {
     if (error !== '') {
       errorRef.current?.focus();
@@ -103,6 +110,7 @@ export function McpCenter(props: {
           testCoordinatorRef.current.invalidate();
           setServers(next.servers);
           setTests(next.statuses ?? {});
+          replaceOAuth(next.oauth ?? {});
         }
       } catch (cause) {
         if (loadRequestRef.current === request) {
@@ -118,18 +126,18 @@ export function McpCenter(props: {
         }
       }
     },
-    [props.port],
+    [props.port, replaceOAuth],
   );
   useEffect(() => void load(true), [load]);
   const test = (id: string): Promise<McpTestResult> =>
     testCoordinatorRef.current.run(
       id,
-      () => props.port.test(id),
+      () => props.port.test(id).finally(() => void oauth.refresh(id)),
       (result) => setTests((current) => ({ ...current, [id]: result })),
     );
   const activate = async (id: string): Promise<McpTestResult> => {
     const revision = testCoordinatorRef.current.currentRevision();
-    const result = await props.port.activate(id);
+    const result = await props.port.activate(id).finally(() => void oauth.refresh(id));
     if (testCoordinatorRef.current.isCurrent(revision)) {
       invalidateConfiguration();
       setServers(result.config.servers);
@@ -161,6 +169,9 @@ export function McpCenter(props: {
         <McpServerList
           servers={servers}
           tests={tests}
+          oauth={oauth.states}
+          oauthPort={props.port}
+          onOAuthChange={oauth.set}
           refreshing={refreshing}
           onRefresh={() => void load()}
           onAdd={() => setView({ kind: 'editor', state: emptyMcpEditor() })}
@@ -188,6 +199,8 @@ export function McpCenter(props: {
           onSave={async (draft) => {
             setServers((await props.port.upsert(draft)).servers);
             invalidateServerTest(String(draft.id ?? view.state.id));
+            // 改了地址的服务器不再采信旧授权：重查这一台。
+            void oauth.refresh(String(draft.id ?? view.state.id));
             setView({ kind: 'list' });
           }}
         />
@@ -230,6 +243,9 @@ export function McpCenter(props: {
 function McpServerList(props: {
   readonly servers: readonly McpServerRow[];
   readonly tests: Readonly<Record<string, McpTestResult>>;
+  readonly oauth: Readonly<Record<string, McpOAuthView>>;
+  readonly oauthPort: McpPort;
+  readonly onOAuthChange: (id: string, view: McpOAuthView) => void;
   readonly refreshing: boolean;
   readonly onRefresh: () => void;
   readonly onAdd: () => void;
@@ -298,6 +314,9 @@ function McpServerList(props: {
               key={server.id}
               server={server}
               test={props.tests[server.id]}
+              oauth={props.oauth[server.id]}
+              oauthPort={props.oauthPort}
+              onOAuthChange={(next) => props.onOAuthChange(server.id, next)}
               onView={() => props.onView(server.id)}
               onOpenTools={() => props.onOpenTools(server.id)}
               onEdit={() => props.onEdit(server)}
