@@ -63,7 +63,7 @@ export function engineDispatchFields(
   }
   // 附加目录（E8）：会话上这一轮可用的那几个，档位照旧决定能做什么。
   return {
-    profile: engineProfile(engine, engineModel.model),
+    profile: engineProfile(engine, engineModel.model, engineModel.effort),
     access: {
       ...accessOfPermission(engineModel.permission),
       ...(extraDirs.length === 0 ? {} : { extraDirs: [...extraDirs] }),
@@ -102,7 +102,9 @@ export async function retargetEngineAccess(
     binding.sessionId,
     binding.workspaceId,
     async (latest) => {
-      const sameProfile = latest.profile.id === fields.profile.id;
+      // 推理强度每句可变，换了也要把档案对齐（续作这一句即按新强度传参）。
+      const sameProfile =
+        latest.profile.id === fields.profile.id && latest.profile.effort === fields.profile.effort;
       if (sameAccess(latest.access, access) && sameProfile) {
         return latest;
       }

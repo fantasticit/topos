@@ -385,6 +385,24 @@ describe('档位每句可变', () => {
       expect((await binding())?.engineModel?.permission).toBe('native-auto'),
     );
   });
+
+  it('选择里带的推理强度随这一句写回绑定；不合文法的当没选，回到程序默认', async () => {
+    const { inputs, binding, submit } = await setup();
+    const first = await inputs.claim(contextOf({ ...CODEX, thinking: 'xhigh' }));
+    if (first.kind === 'claimed') {
+      first.start();
+    }
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    await vi.waitFor(async () => expect((await binding())?.engineModel?.effort).toBe('xhigh'));
+    const odd = await inputs.claim(contextOf({ ...CODEX, thinking: 'rm -rf' }, '怪档名'));
+    if (odd.kind === 'claimed') {
+      odd.start();
+    }
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+    await vi.waitFor(async () =>
+      expect((await binding())?.engineModel).not.toHaveProperty('effort'),
+    );
+  });
 });
 
 describe('平台交来的上下文', () => {

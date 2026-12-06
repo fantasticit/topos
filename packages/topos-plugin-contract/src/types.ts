@@ -379,6 +379,11 @@ export interface PluginSessionEngineSelection {
   readonly engineId: string;
   readonly ref: string;
   readonly permission: SessionEnginePermission;
+  /**
+   * 这一句的思考档位：引擎行 `capabilities.thinkingLevels` 里的一个，原样交回声明方；缺省即
+   * 引擎自己的默认。平台不解释档名。
+   */
+  readonly thinking?: string | undefined;
 }
 
 /**

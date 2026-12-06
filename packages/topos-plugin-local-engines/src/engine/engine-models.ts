@@ -39,8 +39,22 @@ export interface EngineModelRow {
   readonly capabilities?: {
     readonly inputModalities?: readonly string[];
     readonly thinking?: boolean;
+    /** 程序自报的推理强度档名（原样显示，选中后作为 `effort` 交回程序）。 */
+    readonly thinkingLevels?: readonly string[];
   };
 }
+
+/** 推理强度档名：程序给什么报什么，只收短的小写词，重复的去掉。 */
+function effortNames(values: readonly unknown[]): readonly string[] {
+  return [
+    ...new Set(
+      values.filter((one): one is string => typeof one === 'string' && EFFORT_NAME.test(one)),
+    ),
+  ];
+}
+
+/** 档名的文法：引擎上报与选择交回两头共用，防止把任意串当参数传给程序。 */
+export const EFFORT_NAME = /^[a-z][a-z0-9_-]{0,31}$/u;
 
 /** SDK 启动 Claude Code 时固定在最前的五个参数；清单检查请求里的那条前缀与它逐字相同。 */
 export const CLAUDE_CATALOG_ARGS = Object.freeze([
@@ -132,10 +146,15 @@ export function codexModelRows(
       ? item.inputModalities.filter((one): one is string => typeof one === 'string')
       : undefined;
     const efforts = item.supportedReasoningEfforts;
+    // `supportedReasoningEfforts: [{ reasoningEffort, description }]`（Codex `model/list`）。
+    const levels = Array.isArray(efforts)
+      ? effortNames(efforts.map((one) => record(one).reasoningEffort))
+      : [];
     rows.push(
       rowOf(engine, model, text(item.displayName) ?? model, engine.permissionLevels, {
         ...(modalities === undefined ? {} : { inputModalities: modalities }),
         ...(Array.isArray(efforts) ? { thinking: efforts.length > 0 } : {}),
+        ...(levels.length === 0 ? {} : { thinkingLevels: levels }),
       }),
     );
   }
@@ -189,13 +208,23 @@ function claudeRows(engine: ExternalEngine, models: unknown): EngineModelRow[] {
       typeof item.supportsEffort === 'boolean' || typeof item.supportsAdaptiveThinking === 'boolean'
         ? item.supportsEffort === true || item.supportsAdaptiveThinking === true
         : undefined;
+    // SDK `ModelInfo.supportedEffortLevels`；模型不支持推理强度时不报档名。
+    const efforts =
+      item.supportsEffort === true && Array.isArray(item.supportedEffortLevels)
+        ? effortNames(item.supportedEffortLevels)
+        : [];
     rows.push(
       rowOf(
         engine,
         model,
         text(item.displayName) ?? model,
         levels,
-        thinking === undefined ? undefined : { thinking },
+        thinking === undefined && efforts.length === 0
+          ? undefined
+          : {
+              ...(thinking === undefined ? {} : { thinking }),
+              ...(efforts.length === 0 ? {} : { thinkingLevels: efforts }),
+            },
       ),
     );
   }

@@ -49,6 +49,8 @@ export interface ComposerEngineFact {
   readonly permission?: SessionEnginePermission | undefined;
   /** 引擎行声明的新任务默认档（贡献方设置里用户定的）；没有会话档时以它为起点。 */
   readonly defaultPermission?: SessionEnginePermission | undefined;
+  /** 这一行引擎自报的思考档名（U12）；缺省即不摆思考档位。 */
+  readonly thinkingLevels?: readonly string[] | undefined;
 }
 
 const NOBODY: ComposerAddress = { annotate: () => undefined };

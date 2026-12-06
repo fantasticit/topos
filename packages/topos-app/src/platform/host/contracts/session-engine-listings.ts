@@ -33,12 +33,17 @@ function capabilitiesOf(value: unknown) {
         MODALITIES.includes(one as ModelModality),
       )
     : undefined;
+  // 思考档名原样显示；只收短串，空表即不摆。
+  const levels = Array.isArray(source.thinkingLevels)
+    ? source.thinkingLevels.filter((one): one is string => text(one, 64) !== undefined)
+    : [];
   return {
     ...(typeof window === 'number' && Number.isInteger(window) && window > 0
       ? { contextWindow: window }
       : {}),
     ...(modalities === undefined ? {} : { inputModalities: modalities }),
     ...(typeof source.thinking === 'boolean' ? { thinking: source.thinking } : {}),
+    ...(levels.length === 0 ? {} : { thinkingLevels: [...new Set(levels)] }),
   };
 }
 

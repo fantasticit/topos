@@ -88,7 +88,12 @@ describe('Codex：model/list', () => {
       sourceKind: 'openai',
       ready: true,
       permissionLevels: codex.permissionLevels,
-      capabilities: { inputModalities: ['text', 'image'], thinking: true },
+      capabilities: {
+        inputModalities: ['text', 'image'],
+        thinking: true,
+        // 程序自报的推理强度档名原样上报（U12）。
+        thinkingLevels: ['medium'],
+      },
     });
     const launch = supervisor.launches[0] as ProcessLaunch;
     expect(launch.args).toEqual(['app-server']);
@@ -129,6 +134,31 @@ describe('Claude Code：初始化模型目录', () => {
     ]);
     expect(rows[0]).toMatchObject({ sourceId: 'anthropic', sourceKind: 'anthropic', ready: true });
     expect(supervisor.stops).toBeGreaterThan(0);
+  });
+
+  it('支持推理强度的模型上报 SDK 给的档名；不支持的不报，非法档名丢掉', async () => {
+    const supervisor = claudeServer([
+      {
+        value: 'opus',
+        displayName: 'Opus',
+        description: '',
+        supportsEffort: true,
+        supportedEffortLevels: ['low', 'high', 'xhigh', 'max', 'NOT VALID', 'low'],
+      },
+      {
+        value: 'haiku',
+        displayName: 'Haiku',
+        description: '',
+        supportsEffort: false,
+        supportedEffortLevels: ['low'],
+      },
+    ]);
+    const rows = await listEngineModels(claude, supervisor, {}, '/home');
+    expect(rows[0]?.capabilities).toEqual({
+      thinking: true,
+      thinkingLevels: ['low', 'high', 'xhigh', 'max'],
+    });
+    expect(rows[1]?.capabilities).toEqual({ thinking: false });
   });
 
   it('回放录制：真实初始化里的模型目录逐行列出', async () => {

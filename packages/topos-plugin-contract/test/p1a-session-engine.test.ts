@@ -168,6 +168,15 @@ describe('会话输入的引擎选择', () => {
     );
   });
 
+  it('思考档位可选：短串原样带上，非法值当没给、不拒整条选择', () => {
+    expect(sessionEngineSelectionOf({ ...SELECTION, thinking: 'xhigh' })).toEqual({
+      ...SELECTION,
+      thinking: 'xhigh',
+    });
+    expect(sessionEngineSelectionOf({ ...SELECTION, thinking: 'x'.repeat(65) })).toEqual(SELECTION);
+    expect(sessionEngineSelectionOf({ ...SELECTION, thinking: 3 })).toEqual(SELECTION);
+  });
+
   it.each([
     undefined,
     { ...SELECTION, engineId: '' },

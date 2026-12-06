@@ -13,6 +13,8 @@ export interface EngineModelSelection {
   readonly owner: string;
   readonly engineId: string;
   readonly ref: string;
+  /** 提交时这一句的思考档位（引擎自报的档名之一）；只在发送那一刻带，选择身份不含它。 */
+  readonly thinking?: string;
 }
 
 /** 两个引擎选择是否指同一行（同一插件、同一引擎、同一引用）。 */

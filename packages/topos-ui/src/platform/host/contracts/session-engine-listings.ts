@@ -21,6 +21,8 @@ export interface ComposerEngineModel {
   readonly contextWindow?: number | undefined;
   readonly inputModalities?: readonly ModelModality[] | undefined;
   readonly thinking?: boolean | undefined;
+  /** 引擎自报的思考档名（原样显示）；缺省即这一行不摆思考档位。 */
+  readonly thinkingLevels?: readonly string[] | undefined;
   /** 此刻能否执行；不可执行的行仍列出，由贡献方给出恢复提示。 */
   readonly ready: boolean;
   readonly permissionLevels: readonly string[];

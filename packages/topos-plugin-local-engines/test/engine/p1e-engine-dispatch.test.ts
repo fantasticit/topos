@@ -98,6 +98,30 @@ describe('模型优先任务', () => {
       await manager.dispose();
     }
   });
+
+  it('绑定上的推理强度进到交给程序的那一轮；下一句换了强度，续作按新强度传参', async () => {
+    const { fixture, manager, submit, binding } = await rig();
+    try {
+      await bindExternalSession(fixture.docs, {
+        ...binding,
+        engineModel: { ...binding.engineModel, effort: 'high' },
+      });
+      const task = await submit('engine-session', 'workspace', '第一句', async () => true);
+      await manager.wait(task.id, 'engine-session');
+      expect(fixture.prompts.at(-1)?.profile.effort).toBe('high');
+      await bindExternalSession(fixture.docs, {
+        ...binding,
+        taskId: task.id,
+        engineModel: { ...binding.engineModel, effort: 'xhigh' },
+      });
+      const next = await submit('engine-session', 'workspace', '第二句', async () => true);
+      await manager.wait(next.id, 'engine-session');
+      expect(next.id).toBe(task.id);
+      expect(fixture.prompts.at(-1)?.profile.effort).toBe('xhigh');
+    } finally {
+      await manager.dispose();
+    }
+  });
 });
 
 describe('附加工作目录（E8）', () => {

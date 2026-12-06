@@ -99,15 +99,25 @@ for (const scoped of [false, true]) {
         return row!;
       }),
     );
-    await user.click(document.querySelector('[data-composer-model]')!);
-    await waitFor(() => expect(document.querySelector('[data-model-menu]')).not.toBeNull());
-    const high = await waitFor(() => {
-      const radio = view.getByRole('radio', { name: '高' });
-      expect(radio).not.toBeNull();
-      return radio!;
+    // 思考档位常驻在工具条上（U12）：模型菜单里不再有它。
+    const pick = await waitFor(() => {
+      const button = document.querySelector<HTMLElement>('[data-thinking-pick]');
+      expect(button).not.toBeNull();
+      return button!;
     });
-    await user.click(high.parentElement!);
-    await user.keyboard('{Escape}');
+    await user.click(pick);
+    await user.click(
+      await waitFor(() => {
+        const option = document.querySelector<HTMLElement>('[data-thinking-option="high"]');
+        expect(option).not.toBeNull();
+        return option!;
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-thinking-pick]')?.getAttribute('data-thinking-value'),
+      ).toBe('high'),
+    );
     const send = async () => {
       const editor = view.container.querySelector<HTMLElement>('[data-composer-input]')!;
       await user.type(editor, '验证参数');
@@ -128,9 +138,8 @@ for (const scoped of [false, true]) {
     call.mockClear();
     await user.click(document.querySelector('[data-composer-model]')!);
     await user.click(await waitFor(() => document.querySelector('[data-model-option="plain"]')!));
-    await user.click(document.querySelector('[data-composer-model]')!);
-    expect(document.querySelector('[data-model-menu] [aria-label="思考档位"]')).toBeNull();
-    await user.keyboard('{Escape}');
+    // 不支持思考的模型不摆这个控件。
+    await waitFor(() => expect(document.querySelector('[data-thinking-pick]')).toBeNull());
     await send();
     const params = call.mock.calls
       .filter(([method]) => method === 'session.submit')

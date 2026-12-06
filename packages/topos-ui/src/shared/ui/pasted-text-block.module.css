@@ -1,0 +1,63 @@
+.block {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  margin-inline: 2px;
+  border-radius: 999px;
+  background: var(--mention-bg);
+  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  vertical-align: baseline;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* 退格第一下选中它：选中态用描边表达，不只靠底色。 */
+.block[data-selected='true'] {
+  outline: 2px solid hsl(var(--focus-accent) / 0.8);
+  outline-offset: 1px;
+}
+
+.open,
+.remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.open {
+  padding: 1px 4px 1px 10px;
+}
+
+.remove {
+  padding: 1px 8px 1px 4px;
+  color: var(--text-secondary);
+}
+
+.open:hover,
+.remove:hover {
+  background: var(--surface-row-hover);
+}
+
+.open:focus-visible,
+.remove:focus-visible {
+  outline: 2px solid hsl(var(--focus-accent) / 0.8);
+  outline-offset: 1px;
+}
+
+.area {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+.expand {
+  margin-inline-end: auto;
+}

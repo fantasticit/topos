@@ -77,6 +77,7 @@ export function composerEngineOf(
     ...(levels === undefined ? {} : { permissionLevels: levels }),
     ...(permission === undefined ? {} : { permission }),
     ...(declared === undefined ? {} : { defaultPermission: declared }),
+    ...(row?.thinkingLevels === undefined ? {} : { thinkingLevels: row.thinkingLevels }),
   };
 }
 
