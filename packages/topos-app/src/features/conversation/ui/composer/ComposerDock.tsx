@@ -100,6 +100,8 @@ export interface ComposerDockProps {
   readonly connected?: boolean | undefined;
   /** 本会话的转录行；失败块「重试」据它找回失败那一轮的原指令。 */
   readonly recoveryRows?: readonly GuiRow[] | undefined;
+  /** 与后台服务的连接断了：发送键停用，草稿留在原处（说明在正文区顶部横幅里，这里不重复）。 */
+  readonly sendOffline?: boolean | undefined;
   readonly onStop: () => void;
   readonly onAnswer: (payload: RequestAnswer) => void;
   readonly onSelectWorkspace: (workspaceId: string) => void;
@@ -375,7 +377,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
               retryPrompt={canRestoreRun(props.current) ? props.retryPrompt : undefined}
               draftKey={JSON.stringify([state.workspaceId, state.currentSessionId])}
               history={props.inputHistory}
-              {...lockProps(props.holder?.gate, sendHeld)}
+              {...lockProps(props.holder?.gate, sendHeld || props.sendOffline === true)}
               workspaceId={state.workspaceId}
               sandboxMode={state.sandboxMode}
               placement={placement}

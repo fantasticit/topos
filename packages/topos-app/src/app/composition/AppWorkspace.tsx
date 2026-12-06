@@ -24,9 +24,7 @@ import { PluginFeedbackLayer } from '@/app/composition/PluginFeedback.js';
 import {
   composerPlacementOf,
   conversationTaskHandlerOf,
-  shouldFollowSession,
   submitErrorOf,
-  sidebarHandlers,
   workspaceRevealProps,
 } from '@/app/composition/app-flows.js';
 import { collaborationTaskHandlerOf } from '@/app/composition/collaboration-task-flow.js';
@@ -40,14 +38,15 @@ import { TaskWorkspaceServices } from './TaskWorkspaceServices.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { SubmitError } from '@/features/conversation/index.js';
 import { modelPurposeOptionsOf } from '@/features/models/model/index.js';
-import { useCallback, useMemo, useReducer } from 'react';
+import { useMemo, useReducer } from 'react';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
 import { initialStateFrom, reduceApp } from '@/app/composition/app-state.js';
 import {
   desktopPreferencePortsOf,
   useDesktopPreferenceSynchronization,
 } from '@/app/composition/desktop-preferences.js';
-import { emptyLive, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
+import { emptyLive, reduceLive } from '@/app/composition/live-state.js';
+import { useFollowingLiveDispatch } from '@/app/composition/use-following-live-dispatch.js';
 import { useConversationOverlays } from '@/app/composition/use-conversation-overlays.js';
 import {
   useAppearanceFailure,
@@ -55,7 +54,6 @@ import {
   useComposeHandlers,
   useHistoricalColumns,
   useLaunchpadAssets,
-  useWorkspaceRefs,
   useLocalPagePreview,
   useRootVisuals,
   useDerivedLogPort,
@@ -70,6 +68,7 @@ import { AppShell } from '@/app/shell/AppShell.js';
 import { useSessionAttach, useSessionQueue } from '@/features/conversation/application/index.js';
 import { sessionMaterializationPending } from '@/features/conversation/model/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
+import { useSidebarTasks } from '@/app/composition/use-sidebar-tasks.js';
 import { useSummon } from '@/features/launchpad/application/index.js';
 import { useMentionCandidates } from '@/features/mention-sources/index.js';
 import { avatarsByAgentOf } from '@/features/launchpad/model/index.js';
@@ -96,40 +95,8 @@ export function AppWorkspace(props: AppProps) {
   const [state, rawDispatch] = useReducer(reduceApp, props.initial, initialStateFrom);
   const [live, dispatchLive] = useReducer(reduceLive, undefined, emptyLive);
   const dispatch = useGuardedAppDispatch(rawDispatch, state, live.pluginCatalog);
-  const { currentRef, routeRef } = useWorkspaceRefs(state);
-  const liveDispatch = useCallback(
-    (action: LiveAction) => {
-      dispatchLive(action);
-      /*
-       * **这里只认 `frame`，不认 `frames`，而那是对的。**
-       *
-       * 批量那一档只在 `attach` 之后产生，而 `attach` 只对**已经是当前**的那条会话发生
-       * （`use-session-attach.ts`）——它要跟的那个"跟过去"因此早就发生过了。写成第三处
-       * 按类型分流的地方却不同步，是 `envelope.ts` 的 `wireEnvelope` 点名要防的坑，
-       * 所以这条不同步是**记下来的**，不是漏掉的。
-       */
-      if (action.type === 'envelope' && action.envelope.type === 'frame') {
-        /*
-         * **只在"用户没在看别的东西"时才跟过去。**
-         *
-         * `select-session` 会强制 `route: 'transcript'`（`app-state.ts`），而流式
-         * 输出期间 delta 每秒几十条。原来的条件是"当前会话的帧就跟"，于是用户点进
-         * 资料库 / 连接 / 流程，下一帧就把他弹回对话页——那几个页面在模型说话
-         * 期间事实上不可达。
-         *
-         * 从起始页跟过去仍然要保留：那正是"刚发完一句话，画面转到对话里"。
-         * **但只跟当前这条**——只写"在起始页就跟"的话，用户点了新建回到起始页时，
-         * 上一条还在流式输出的会话每来一帧都把他拽回去。那不是修好了劫持，
-         * 是把它换了个方向（实测复现）。
-         */
-        const sessionId = action.envelope.sessionId;
-        if (shouldFollowSession(routeRef.current, currentRef.current, sessionId)) {
-          dispatch({ type: 'select-session', sessionId });
-        }
-      }
-    },
-    [currentRef, routeRef, dispatch],
-  );
+  // 实时派发：帧到达时按需把画面跟到那条会话（判据见该 hook）。
+  const liveDispatch = useFollowingLiveDispatch(state, dispatchLive, dispatch);
   const bridge = useHostRuntime(props.bridge, liveDispatch);
   const { workspaceService, preferenceService, catalogService, conversationService } =
     useAppServices(bridge);
@@ -309,6 +276,14 @@ export function AppWorkspace(props: AppProps) {
   const conversationOverlays = useConversationOverlays(live, current, dispatch);
   // 安全、归档这几格与诊断一样由设置页按需读取。
   const settingsPorts = useSettingsPorts(bridge, state.workspaceId, liveDispatch, workspaces);
+  const sidebarTasks = useSidebarTasks({
+    bridge,
+    state,
+    sessions,
+    dispatchLive,
+    actions,
+    dispatch,
+  });
   // 插件目录与平台端口：设置弹窗的插件格与输入框工具条共用同一份。
   const pluginPlatform = { pluginCatalog: live.pluginCatalog, appearance, bridge };
 
@@ -359,9 +334,8 @@ export function AppWorkspace(props: AppProps) {
     pagePreview,
     fileActions: fileState.actions,
     onStop: handleStop,
-    current: current,
+    ...{ current, dispatch, taskCommands: sidebarTasks.taskCommands },
     state: { ...state, sessions },
-    dispatch: dispatch,
     onNew: handleNativeNew,
   });
   const fileColumn = useWorkspaceFileColumn(state, bridge);
@@ -432,9 +406,8 @@ export function AppWorkspace(props: AppProps) {
                 {...workspaceManagement}
                 onSelectWorkspace={handleSelectWorkspace}
                 onCreateWorkspace={handleCreateWorkspace}
-                {...sidebarHandlers(actions, (sessions) =>
-                  dispatch({ type: 'sessions', sessions }),
-                )}
+                archivedPort={settingsPorts.archived}
+                {...sidebarTasks.sidebarProps}
               />
             }
             overlays={

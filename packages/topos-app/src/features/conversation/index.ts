@@ -4,6 +4,12 @@ export {
 } from '@/features/conversation/model/composer/composer-files.js';
 export { ActiveDock, type DockPluginInfo } from '@/features/conversation/ui/activity/ActiveDock.js';
 export {
+  TaskRowControlsContext,
+  useTaskRowControls,
+  type TaskRowControls,
+  type TaskRowShortcut,
+} from '@/features/conversation/ui/task-row-controls.js';
+export {
   AttachmentPreviewContext,
   type AttachmentPreviewPort,
 } from '@/features/conversation/ui/attachments/attachment-preview.js';

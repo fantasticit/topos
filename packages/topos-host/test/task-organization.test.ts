@@ -1,5 +1,37 @@
 import { expect, it, vi } from 'vitest';
 import { q1Fixture } from '@test/q1-fixture.js';
+it('用户置顶由宿主持久化：可置顶、可取消，进任务事实快照，非布尔值拒收', async () => {
+  const f = await q1Fixture();
+  try {
+    const current = await f.rpc('task.organize.get', f.ref);
+    expect(current.pinned).toBe(false);
+    expect((await f.rpc('task.attention.snapshot')).items[0].pinned).toBeUndefined();
+    const pinned = await f.rpc('task.organize.patch', {
+      ...f.ref,
+      expectedRevision: current.revision,
+      patch: { pinned: true },
+    });
+    expect(pinned.pinned).toBe(true);
+    expect((await f.rpc('task.organize.get', f.ref)).pinned).toBe(true);
+    expect((await f.rpc('task.attention.snapshot')).items[0].pinned).toBe(true);
+    await expect(
+      f.rpc('task.organize.patch', {
+        ...f.ref,
+        expectedRevision: pinned.revision,
+        patch: { pinned: 'yes' },
+      }),
+    ).rejects.toMatchObject({ data: { code: 'INVALID_PARAMS' } });
+    const unpinned = await f.rpc('task.organize.patch', {
+      ...f.ref,
+      expectedRevision: pinned.revision,
+      patch: { pinned: false },
+    });
+    expect(unpinned.pinned).toBe(false);
+    expect((await f.rpc('task.attention.snapshot')).items[0].pinned).toBeUndefined();
+  } finally {
+    await f.dispose();
+  }
+});
 it('任务偏好CAS、标签增量关联和删除预览从真实RPC贯通', async () => {
   const f = await q1Fixture();
   try {
