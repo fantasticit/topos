@@ -11,6 +11,7 @@ import { SourceQuotaMeter } from '@topos/ui/features/models/ui/SourceQuotaMeter.
 import { useTaskModelScope } from '../application/task-model-choice.js';
 import { useSourceQuotaScope } from '../application/source-quota-scope.js';
 import { useModelSettings } from '../application/use-model-settings.js';
+import { useModelPins } from '../application/use-model-pins.js';
 import { MAIN_MODEL_REQUIREMENTS, isListedModelCompatible } from '../model/model-compatibility.js';
 
 export function ComposerModel(props: ComposerModelProps & { thinkingValue?: string | undefined }) {
@@ -26,6 +27,7 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
     [bridge],
   );
   const state = useModelSettings(run, bridge !== undefined);
+  const pinned = useModelPins(bridge === undefined ? undefined : run);
   const engines = useSessionEngineModels(bridge, scope?.workspaceId ?? '');
   // 只在输入坞里有：组头额度（Q01），菜单打开时拉一次。
   const quota = useSourceQuotaScope();
@@ -78,6 +80,11 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
       sourceOrder={state.settings?.sourceOrder ?? props.sourceOrder}
       groups={scope === null ? props.groups : groups}
       selection={selection}
+      pins={pinned.pins}
+      onSelect={(profileId) => {
+        pinned.noteUsed(profileId);
+        props.onSelect(profileId);
+      }}
       loading={bridge === undefined ? props.loading : state.loading}
       error={bridge === undefined ? props.error : state.error}
       onOpen={
@@ -85,6 +92,7 @@ export function ComposerModel(props: ComposerModelProps & { thinkingValue?: stri
           ? props.onOpen
           : () => {
               void state.reload();
+              pinned.reload();
               engines.reload();
               quota?.reload();
               props.onOpen?.();
