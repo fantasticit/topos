@@ -14,9 +14,10 @@
  *  - 文件变更参数 `FileChangeRequestApprovalParams.json`：`grantRoot`:4（[UNSTABLE] 请求本会话剩余
  *    时间写该根，属于更大范围）。
  *  - 答复：`CommandExecutionRequestApprovalResponse.json` / `FileChangeRequestApprovalResponse.json`
- *    的 `decision`。只用 `accept`（本次）与 `decline`（拒绝本次、回合继续）；**不用** `cancel`
- *    （会中断回合）、`acceptForSession`、`acceptWithExecpolicyAmendment`、`applyNetworkPolicyAmendment`
- *    （都是更大范围）。
+ *    的 `decision`。用 `accept`（本次）、`acceptForSession`（E1：平台答复范围为本会话时，即用户选了
+ *    「本次任务期间」或此前选过；只发生在目标稳定的命令与网络审批上，平台对逐次入参摘要的目标不给
+ *    会话级候选，所以文件变更永远只回 `accept`）与 `decline`（拒绝本次、回合继续）；**不用** `cancel`
+ *    （会中断回合）、`acceptWithExecpolicyAmendment`、`applyNetworkPolicyAmendment`（长期规则）。
  *  - 执行终态：`v2/ItemCompletedNotification.json` 的 `commandExecution`（`status`、`exitCode`:999）
  *    与 `fileChange`（`status`），状态枚举 `CommandExecutionStatus`:324 / `PatchApplyStatus`:706。
  *
@@ -120,9 +121,15 @@ export function codexPermissionRequest(
   };
 }
 
-/** 只有允许一次回 `accept`；其余（拒绝、取消、超时、不可用）都回 `decline`，回合继续。 */
+/**
+ * 放行回 `accept`，范围是本会话时回 `acceptForSession`（引擎把同一命令记进本会话的免询缓存，与平台
+ * 那条会话级授权同一目标）；其余（拒绝、取消、超时、不可用）都回 `decline`，回合继续。
+ */
 export function codexDecision(answer: PluginPermissionAnswer): ServerAnswer {
-  return { result: { decision: answer.decision === 'allowed-once' ? 'accept' : 'decline' } };
+  if (answer.decision !== 'allowed-once') {
+    return { result: { decision: 'decline' } };
+  }
+  return { result: { decision: answer.scope === 'session' ? 'acceptForSession' : 'accept' } };
 }
 
 function itemKey(generation: number, threadId: string, itemId: unknown): string {

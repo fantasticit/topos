@@ -119,8 +119,16 @@ describe('归一：三类原生请求 → 中性申请', () => {
   });
 });
 
-describe('答复：只回单次范围', () => {
+describe('答复：按平台给的范围回单次或本会话', () => {
   const handler = codexServerRequests();
+
+  it('宿主放行且范围为本会话（用户选了本次任务期间）→ acceptForSession', async () => {
+    const port = fakePermissionPort();
+    const answer = handler(request(COMMAND, { command: 'ls' }, { permission: port }));
+    await vi.waitFor(() => expect(port.asks).toHaveLength(1));
+    port.asks[0]!.settle('allowed-once', 'session');
+    expect(await answer).toEqual({ result: { decision: 'acceptForSession' } });
+  });
 
   it.each([
     ['allowed-once', 'accept'],
@@ -133,7 +141,7 @@ describe('答复：只回单次范围', () => {
       const answer = handler(request(method, { command: 'ls' }, { permission: port }));
       await vi.waitFor(() => expect(port.asks.length).toBeGreaterThan(0));
       port.asks.at(-1)!.settle(decision);
-      // 逐字节：只有 `decision` 一个键，永不出现 `acceptForSession` 等更大范围。
+      // 逐字节：只有 `decision` 一个键；范围不是本会话时不出现 `acceptForSession`。
       expect(JSON.stringify(await answer)).toBe(JSON.stringify({ result: { decision: native } }));
     }
   });

@@ -1,5 +1,5 @@
 /**
- * P3-D：Claude Code 的 `canUseTool` 归一成中性权限申请，答复只回单次范围。
+ * P3-D：Claude Code 的 `canUseTool` 归一成中性权限申请；答复按平台给的范围回单次或本会话（E1）。
  *
  * 回调签名与答复形状出自已装 SDK 0.3.333 的 `sdk.d.ts`：`CanUseTool`（246 行起）、
  * `PermissionResult`（2723 行）。这里只核对归一与答复两张表；经真实 SDK 的回放契约在
@@ -139,6 +139,40 @@ describe('宿主结局 → PermissionResult（只回单次范围）', () => {
       behavior: 'allow',
       updatedInput: frozen,
       decisionClassification: 'user_temporary',
+    });
+  });
+
+  it('本会话授权的命令：allow + 同一整条命令的会话级规则', () => {
+    const frozen = { command: 'pnpm test' };
+    const result = claudePermissionResult(
+      { ...answer('allowed-once', frozen), scope: 'session' },
+      'Bash',
+    );
+    expect(result).toEqual({
+      behavior: 'allow',
+      updatedInput: frozen,
+      updatedPermissions: [
+        {
+          type: 'addRules',
+          rules: [{ toolName: 'Bash', ruleContent: 'pnpm test' }],
+          behavior: 'allow',
+          destination: 'session',
+        },
+      ],
+      decisionClassification: 'user_permanent',
+    });
+  });
+
+  it('本会话授权的非命令类：allow，不回原生规则（由平台的会话级授权放行后续申请）', () => {
+    const frozen = { file_path: outside, content: 'x' };
+    const result = claudePermissionResult(
+      { ...answer('allowed-once', frozen), scope: 'session' },
+      'Write',
+    );
+    expect(result).toEqual({
+      behavior: 'allow',
+      updatedInput: frozen,
+      decisionClassification: 'user_permanent',
     });
   });
 

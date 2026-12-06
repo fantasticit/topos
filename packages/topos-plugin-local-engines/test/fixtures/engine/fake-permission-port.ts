@@ -9,7 +9,11 @@ import type { ProviderPermissionPort, ProviderPermissionRequest } from '@/ports.
 export interface FakeAsk {
   readonly request: ProviderPermissionRequest;
   readonly signal: AbortSignal;
-  settle(decision: PluginPermissionAnswer['decision']): void;
+  /** `scope` 缺省即单次；`session` 模拟用户选了「本次任务期间」。 */
+  settle(
+    decision: PluginPermissionAnswer['decision'],
+    scope?: PluginPermissionAnswer['scope'],
+  ): void;
 }
 
 export interface FakePermissionPort extends ProviderPermissionPort {
@@ -34,13 +38,17 @@ export function fakePermissionPort(): FakePermissionPort {
       }
       return new Promise((resolve) => {
         let settled = false;
-        const settle = (decision: PluginPermissionAnswer['decision']): void => {
+        const settle = (
+          decision: PluginPermissionAnswer['decision'],
+          scope?: PluginPermissionAnswer['scope'],
+        ): void => {
           if (settled) {
             return;
           }
           settled = true;
           resolve({
             decision,
+            ...(scope === undefined ? {} : { scope }),
             cause: decision === 'cancelled' ? 'aborted' : 'answered',
             modelText: `model-${decision}`,
             input: request.input,

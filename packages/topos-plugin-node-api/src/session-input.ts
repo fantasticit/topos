@@ -191,7 +191,9 @@ export interface PluginSessionAnswer {
 
 /**
  * 被认领会话的执行方申请一次越界权限。平台按宿主同一套审批策略裁决并记两本账（中央审计与会话日志）；
- * 宿主的长期允许规则、自主模式与完全访问都不代放行，放行只能由用户当场点「允许一次」。
+ * 宿主的长期允许规则、自主模式与完全访问都不代放行，放行只能由用户当场决定：「允许一次」，或目标
+ * 稳定时（命令、路径、网络目标、外部服务）选「本次任务期间」——之后本会话里同一目标的申请由平台
+ * 按那条会话级授权直接放行、不再出卡（答复的 `scope` 为 `session`）。
  */
 export interface PluginPermissionRequest {
   /** 本插件对这次原生动作的不透明关联键；进审计与界面关联，平台不解释。 */
@@ -223,6 +225,12 @@ export interface PluginPermissionOptions {
 export interface PluginPermissionAnswer {
   /** 只有 `allowed-once` 可以执行，且只执行这一次。 */
   readonly decision: ApprovalDecision;
+  /**
+   * 放行的范围：`session` 表示这次放行出自本会话的会话级授权（用户当场选了「本次任务期间」，
+   * 或此前选过、这次由平台按它直接放行），执行方可把同一目标在原生会话里也记为本会话允许；
+   * 其余（含未放行）为 `call`。旧宿主不给即按 `call`。
+   */
+  readonly scope?: 'call' | 'session' | undefined;
   readonly cause: ApprovalCause;
   /** 交还执行方（模型）的说明。 */
   readonly modelText: string;
