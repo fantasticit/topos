@@ -177,6 +177,10 @@ function stopsRatherThanSends(busy: boolean | undefined, draft: string): boolean
  * **已经被别人处理掉的那一下不算**（`defaultPrevented`）：斜杠菜单与文件菜单开着时
  * `Esc` 是「关掉这个菜单」，那一下不该顺手把运行也停了。
  *
+ * **输入法组字中的那一下也不算**：拼音候选开着时 `Esc` 是「取消候选」，编辑器不拦它，
+ * 事件照样冒泡到这里。WebKit 在组字中报 `keyCode 229`，部分时序下 `isComposing` 为假，
+ * 所以两样都认（与全局快捷键层 `use-app-shortcuts.ts` 同一条排除）。
+ *
  * 摆在组件外是因为它是一句纯判断，进去只会占掉那份已经顶格的圈复杂度。
  */
 function stopOnShortcut(
@@ -190,13 +194,15 @@ function stopOnShortcut(
     | 'shiftKey'
     | 'defaultPrevented'
     | 'preventDefault'
-  >,
+  > & { readonly nativeEvent: Pick<KeyboardEvent, 'isComposing' | 'keyCode'> },
   busy: boolean,
   binding: string,
   onStop: (() => void) | undefined,
 ): void {
   if (
     event.defaultPrevented ||
+    event.nativeEvent.isComposing ||
+    event.nativeEvent.keyCode === 229 ||
     !busy ||
     !shortcutMatches(binding, {
       ...event,
