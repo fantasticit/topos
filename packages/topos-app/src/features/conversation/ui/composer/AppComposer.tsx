@@ -23,6 +23,8 @@ import { ComposerBeam } from '@/features/conversation/ui/composer/ComposerBeam.j
 import { canRestoreFailedPrompt, RestoreFailedPrompt } from './RestoreFailedPrompt.js';
 import { AttachmentUploadStatus } from './AttachmentUploadStatus.js';
 import { useAttachmentUploads } from './use-attachment-uploads.js';
+import { useComposerDrop } from './use-composer-drop.js';
+import { ComposerDropOverlay, FolderRefusal } from './ComposerDrop.js';
 import {
   ComposerRequest,
   useRequestInteraction,
@@ -679,6 +681,13 @@ export function AppComposer(props: {
       }
     })();
   };
+  const [folderRefused, setFolderRefused] = useState(false);
+  const drop = useComposerDrop({
+    form: formRef,
+    canUpload: props.onUpload !== undefined,
+    onFiles: takePastedFiles,
+    onFolder: () => setFolderRefused(true),
+  });
   const placeMention = (mention: Mention) => {
     const editor = editorRef.current;
     if (editor === null) {
@@ -992,6 +1001,8 @@ export function AppComposer(props: {
                     setAttachRefusal('');
                   }}
                 />
+                <FolderRefusal shown={folderRefused} onDismiss={() => setFolderRefused(false)} />
+                <ComposerDropOverlay dragging={drop.dragging} />
                 {props.addonsTop}
                 <div className={styles.field}>
                   <AttachmentCards
