@@ -89,7 +89,8 @@ async function runCall(host: ToposHost, call: AuxiliaryCall, content: string, si
         model: profile.remoteModelId,
         messages: request.messages,
         stream: false,
-        maxOutputTokens: 200,
+        // 输出预算包含推理 token，需为推理后的简短正文留出空间。
+        maxOutputTokens: 2048,
         temperature: 0,
       },
       { attempt: 1, signal },

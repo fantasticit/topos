@@ -153,9 +153,6 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
     retry: () => {
       void voice.retry();
     },
-    chooseFile: (file) => {
-      void voice.chooseFile(file);
-    },
     openModelSettings,
     openSystemSettings,
   };

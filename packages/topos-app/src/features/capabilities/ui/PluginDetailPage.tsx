@@ -87,6 +87,12 @@ export function PluginDetailPage(props: {
           title={detail.title}
           connection={detail.connection}
           bridge={props.bridge}
+          configurations={[
+            ...(props.onConfigure
+              ? [{ id: detail.id, title: '连接设置', open: props.onConfigure }]
+              : []),
+            ...(props.dependencyConfigurations ?? []),
+          ]}
         />
       ) : null}
       {props.statusDetails}

@@ -102,13 +102,6 @@ export function useVoiceComposer(client: PluginSurfaceClient) {
     setActive(true);
     await transcribe();
   };
-  /** 改用音频文件：放下当前录音（或失败的那段），在同一个替换区里转写所选文件。 */
-  const chooseFile = async (file: Blob) => {
-    setIntent('apply');
-    await flow.cancel();
-    recorder.cancel();
-    await transcribe(file);
-  };
   /** 点麦克风：现查一次就绪，避免用户刚在设置里添加来源后仍看到旧状态。 */
   const press = async () => {
     if (active) {
@@ -154,6 +147,5 @@ export function useVoiceComposer(client: PluginSurfaceClient) {
     finish,
     cancel,
     retry,
-    chooseFile,
   };
 }

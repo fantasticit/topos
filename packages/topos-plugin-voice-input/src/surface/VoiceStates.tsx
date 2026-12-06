@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Input, Tooltip, Upload } from 'antd';
+import { Button, Input, Tooltip } from 'antd';
 import { ArrowUp } from '@topos/ui/icons.js';
 import { MAX_RECORDING_MINUTES } from './audio-recorder.js';
 import type { VoiceView } from './use-voice-composer.js';
@@ -11,7 +11,6 @@ export interface VoiceActions {
   finish(send?: boolean): void;
   cancel(): void;
   retry(): void;
-  chooseFile(file: Blob): void;
   openModelSettings?: (() => void) | undefined;
   openSystemSettings?: (() => void) | undefined;
 }
@@ -27,22 +26,6 @@ function useInitialFocus<T extends HTMLElement>() {
     ref.current?.focus();
   }, []);
   return ref;
-}
-
-/** 改用音频文件转写；文件不上传到别处，只交给当前转写来源。 */
-function FileChoice(props: { readonly onChoose: (file: Blob) => void }) {
-  return (
-    <Upload
-      accept="audio/wav,audio/mpeg,audio/mp4,audio/webm,audio/ogg"
-      showUploadList={false}
-      beforeUpload={(file) => {
-        props.onChoose(file);
-        return false;
-      }}
-    >
-      <Button shape="round">选择音频文件</Button>
-    </Upload>
-  );
 }
 
 function Recording(props: {
@@ -85,8 +68,6 @@ function Recording(props: {
             由 {props.actions.source} 转写
           </p>
         )}
-        <span className="voice-card-spacer" />
-        <FileChoice onChoose={props.actions.chooseFile} />
       </div>
     </div>
   );
@@ -194,7 +175,6 @@ function Failed(props: {
             打开模型设置
           </Button>
         ) : null}
-        <FileChoice onChoose={actions.chooseFile} />
       </div>
       <Evidence source={actions.source} detail={props.view.detail} />
     </Notice>
@@ -227,7 +207,6 @@ function Microphone(props: {
         >
           取消录音
         </Button>
-        <FileChoice onChoose={actions.chooseFile} />
       </div>
     </Notice>
   );

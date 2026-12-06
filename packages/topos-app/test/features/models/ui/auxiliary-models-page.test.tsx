@@ -27,7 +27,16 @@ const purpose = {
   selection: null,
   requirements: { anyOf: [{ purpose: 'chat' }] },
 };
-function setup(models: ListedModel[] = []) {
+function setup(models: ListedModel[] = [], locked = false) {
+  let enabled = true;
+  let connected = true;
+  const bindings = new Map<string, string>();
+  const owners = () => [
+    {
+      id: purpose.ownerId,
+      enablement: { enabled, selfEnabled: enabled, ...(locked ? { pinned: '固定启用' } : {}) },
+    },
+  ];
   const run = vi.fn(async (method: string, params: Record<string, unknown>) => {
     if (method === 'auxiliary.route.get') {
       return { revision: 2, value: { enabled: false, profileIds: ['profile'] } };
@@ -36,7 +45,34 @@ function setup(models: ListedModel[] = []) {
       return { revision: 3, value: params.value };
     }
     if (method === 'model.auxiliary.list') {
-      return { purposes: [purpose] };
+      return {
+        purposes: [purpose, { ...purpose, key: 'second-purpose', title: '第二用途' }].map(
+          (item) => ({
+            ...item,
+            availability: bindings.has(item.key) ? 'bound' : 'unbound',
+            selection: bindings.has(item.key)
+              ? { kind: 'profile', profileId: bindings.get(item.key) }
+              : null,
+          }),
+        ),
+      };
+    }
+    if (method === 'plugin.list') {
+      return owners();
+    }
+    if (method === 'plugin.set-enabled') {
+      enabled = params.enabled === true;
+      return owners();
+    }
+    if (method === 'model.auxiliary.set') {
+      bindings.set(String(params.key), String(params.profileId));
+      return {};
+    }
+    if (method === 'model.catalog.list') {
+      if (!connected) {
+        throw new Error('服务不可达');
+      }
+      return { entries: [{ id: model.remoteModelId }] };
     }
     if (method === 'model.favorites.list') {
       return { revision: 0, items: [] };
@@ -46,7 +82,23 @@ function setup(models: ListedModel[] = []) {
   const call = vi.fn(async () => ({ status: 'completed' }));
   const navigate = vi.fn();
   const view = render(
-    <ModelSettingsProvider value={{ run, models, channels: [], currentModelId: null }}>
+    <ModelSettingsProvider
+      value={{
+        run,
+        models,
+        channels: [
+          {
+            id: 'connection',
+            displayName: '连接',
+            protocol: 'openai-compatible',
+            baseUrl: 'http://127.0.0.1:39471/v1',
+            auth: 'none',
+            apiKeySet: false,
+          },
+        ],
+        currentModelId: null,
+      }}
+    >
       <ScopedRequestProvider
         value={{ session: { ref: { workspaceId: 'w', sessionId: 's' } }, call, active: () => true }}
       >
@@ -60,7 +112,15 @@ function setup(models: ListedModel[] = []) {
       </ScopedRequestProvider>
     </ModelSettingsProvider>,
   );
-  return { view, run, call, navigate };
+  return {
+    view,
+    run,
+    call,
+    navigate,
+    disconnect: () => {
+      connected = false;
+    },
+  };
 }
 it('未配置模型时保留页首引导与只读用途', async () => {
   const { view, navigate } = setup();
@@ -123,7 +183,7 @@ it('用途开关提交原修订，连接检查保留任务归属并在行内显�
   );
   await waitFor(() => expect(check.parentElement?.querySelector('[role="status"]')).not.toBeNull());
 });
-it('贡献用途保持真实绑定入口，不伪造启用或检查能力', async () => {
+it('贡献用途通过公开绑定和目录接口配置与检查，不发起任务生成', async () => {
   const { view, run, call } = setup([model]);
   await waitFor(() =>
     expect(view.container.querySelector('[data-settings-section="extra-purpose"]')).not.toBeNull(),
@@ -131,7 +191,7 @@ it('贡献用途保持真实绑定入口，不伪造启用或检查能力', asyn
   const card = view.container.querySelector<HTMLElement>(
     '[data-settings-section="extra-purpose"]',
   )!;
-  expect(within(card).queryByRole('switch')).toBeNull();
+  expect(within(card).getByRole('switch').getAttribute('aria-checked')).toBe('true');
   expect(within(card).getByRole('button', { name: '检查连接' }).hasAttribute('disabled')).toBe(
     true,
   );
@@ -145,6 +205,76 @@ it('贡献用途保持真实绑定入口，不伪造启用或检查能力', asyn
       key: 'extra-purpose',
       profileId: 'profile',
     }),
+  );
+  expect(call).not.toHaveBeenCalled();
+});
+
+it('所属功能启停在同一功能的用途间同步并保持宿主锁定', async () => {
+  const { view, run } = setup([model]);
+  const card = (key: string) =>
+    view.container.querySelector<HTMLElement>(`[data-settings-section="${key}"]`)!;
+  await waitFor(() => expect(card('extra-purpose')).not.toBeNull());
+  fireEvent.click(within(card('extra-purpose')).getByRole('switch'));
+  await waitFor(() =>
+    expect(run).toHaveBeenCalledWith('plugin.set-enabled', {
+      pluginId: purpose.ownerId,
+      enabled: false,
+    }),
+  );
+  await waitFor(() =>
+    expect(within(card('second-purpose')).getByRole('switch').getAttribute('aria-checked')).toBe(
+      'false',
+    ),
+  );
+  fireEvent.click(within(card('second-purpose')).getByRole('switch'));
+  await waitFor(() =>
+    expect(within(card('extra-purpose')).getByRole('switch').getAttribute('aria-checked')).toBe(
+      'true',
+    ),
+  );
+  cleanup();
+  const fixed = setup([model], true);
+  await waitFor(() =>
+    expect(
+      fixed.view.container.querySelector('[data-settings-section="extra-purpose"]'),
+    ).not.toBeNull(),
+  );
+  const control = within(
+    fixed.view.container.querySelector<HTMLElement>('[data-settings-section="extra-purpose"]')!,
+  ).getByRole('switch');
+  fireEvent.click(control);
+  expect(control.hasAttribute('disabled')).toBe(true);
+  expect(fixed.run.mock.calls.some(([method]) => method === 'plugin.set-enabled')).toBe(false);
+});
+
+it('绑定完成后使用所属模型来源检查连接，连接失败可恢复且不触发生成', async () => {
+  const { view, run, call, disconnect } = setup([model]);
+  const card = () =>
+    view.container.querySelector<HTMLElement>('[data-settings-section="extra-purpose"]')!;
+  await waitFor(() => expect(card()).not.toBeNull());
+  fireEvent.mouseDown(within(card()).getByRole('combobox'));
+  fireEvent.click(
+    await view.findByText('模型 · 连接', { selector: '.ant-select-item-option-content' }),
+  );
+  await waitFor(() =>
+    expect(within(card()).getByRole('button', { name: '检查连接' }).hasAttribute('disabled')).toBe(
+      false,
+    ),
+  );
+  fireEvent.click(within(card()).getByRole('button', { name: '检查连接' }));
+  await waitFor(() =>
+    expect(run).toHaveBeenCalledWith('model.catalog.list', { channelId: model.channelId }),
+  );
+  await waitFor(() =>
+    expect(within(card()).getByRole('button', { name: '检查连接' }).hasAttribute('disabled')).toBe(
+      false,
+    ),
+  );
+  disconnect();
+  fireEvent.click(within(card()).getByRole('button', { name: '检查连接' }));
+  await waitFor(() => expect(within(card()).getByRole('alert')).not.toBeNull());
+  expect(within(card()).getByRole('button', { name: '检查连接' }).hasAttribute('disabled')).toBe(
+    false,
   );
   expect(call).not.toHaveBeenCalled();
 });

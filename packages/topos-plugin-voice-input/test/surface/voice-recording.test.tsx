@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
+import { Blob as NodeBlob } from 'node:buffer';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
@@ -342,47 +342,6 @@ it('快捷发送进行中界面标明完成后发送', async () => {
   fireEvent.click(f.view.getByRole('button', { name: '转写并发送任务' }));
   await waitFor(() => expect(held.resolve).toBeTypeOf('function'));
   expect(f.state('transcribing')?.querySelector('[data-voice-submitting="true"]')).not.toBeNull();
-});
-
-function chooseFile(f: ReturnType<typeof fixture>, content: string) {
-  const input = f.view.container.ownerDocument.querySelector(
-    'input[type="file"]',
-  ) as HTMLInputElement;
-  // jsdom 的 File 没有 arrayBuffer；用 Node 的实现代替真实 WebView 文件。
-  const file = new NodeFile([content], 'memo.wav', { type: 'audio/wav' });
-  fireEvent.change(input, { target: { files: [file] } });
-}
-
-it('录音中改选音频文件：释放麦克风、不上传录音，转写所选文件并回填', async () => {
-  const f = fixture({ source: '来源甲' });
-  await startRecording(f);
-  chooseFile(f, 'file-audio');
-  await waitFor(() =>
-    expect(f.call).toHaveBeenCalledWith('composer.applyInput', {
-      ticket: f.ticket,
-      text: '识别出的任务',
-    }),
-  );
-  expect(f.track.stop).toHaveBeenCalledTimes(1);
-  const starts = transcriptionStarts(f.callControl);
-  expect(starts).toHaveLength(1);
-  expect(starts[0]![1]).toMatchObject({ mediaType: 'audio/wav', audioBase64: btoa('file-audio') });
-  expect(f.call).not.toHaveBeenCalledWith('composer.submitInput', expect.anything());
-});
-
-it('找不到麦克风时指引改选音频文件，选中即转写', async () => {
-  const f = fixture({ source: '来源甲' });
-  f.getUserMedia.mockRejectedValueOnce(new DOMException('none', 'NotFoundError'));
-  fireEvent.click(f.view.getByRole('button', { name: '语音输入' }));
-  await waitFor(() => expect(f.state('microphone')).not.toBeNull());
-  chooseFile(f, 'file-audio');
-  await waitFor(() =>
-    expect(f.call).toHaveBeenCalledWith('composer.applyInput', {
-      ticket: f.ticket,
-      text: '识别出的任务',
-    }),
-  );
-  expect(transcriptionStarts(f.callControl)).toHaveLength(1);
 });
 
 it('卸载期间取消授权，迟到的音轨被释放且不转写', async () => {

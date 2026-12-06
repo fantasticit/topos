@@ -14,13 +14,10 @@ export async function audioInput(blob: Blob) {
   }
   return { audioBase64: btoa(parts.join('')), mediaType };
 }
-/** 录音没开成：权限被拒走系统设置指引；其余设备问题给出原因，并可改选音频文件。 */
+/** 录音没开成：权限被拒走系统设置指引；其余设备问题只给原因，没有可说的原因时只留标题。 */
 export function recordingFailure(error: string): { permission: boolean; text: string } {
   if (error.includes('NotAllowedError') || error.includes('SecurityError')) {
     return { permission: true, text: '' };
-  }
-  if (error.includes('NotFoundError')) {
-    return { permission: false, text: '没有找到麦克风。请连接录音设备，或选择音频文件。' };
   }
   if (error.includes('NotReadableError')) {
     return {
@@ -34,5 +31,5 @@ export function recordingFailure(error: string): { permission: boolean; text: st
   if (error.includes('VOICE_AUDIO_EMPTY')) {
     return { permission: false, text: '未获得有效音频。请检查麦克风后重新录音。' };
   }
-  return { permission: false, text: '录音未完成。请检查麦克风与系统权限，或选择音频文件。' };
+  return { permission: false, text: '' };
 }

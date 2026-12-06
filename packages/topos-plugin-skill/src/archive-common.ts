@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 /** 文件数量仍需设防；它与压缩前后字节数无关。 */
-const DEFAULT_MAX_ENTRIES = 20_000;
+export const DEFAULT_MAX_ENTRIES = 20_000;
 
 export interface ExtractOptions {
   readonly maxEntries?: number | undefined;

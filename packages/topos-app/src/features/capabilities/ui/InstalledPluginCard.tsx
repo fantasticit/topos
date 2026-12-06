@@ -22,6 +22,7 @@ export function InstalledPluginCard(props: {
   readonly capabilities: readonly CapabilityRow[];
   readonly rejections: readonly ShownRejection[];
   readonly onDetail: () => void;
+  readonly onConfigure?: (() => void) | undefined;
   readonly onSetEnabled: ((id: string, enabled: boolean) => Promise<void>) | undefined;
 }) {
   const block = props.capabilities.find((entry) => entry.packageName === props.row.id);
@@ -77,6 +78,7 @@ export function InstalledPluginCard(props: {
       </button>
       <div className={styles.cardActions}>
         <CardAction
+          onConfigure={hasConnection && enabled ? props.onConfigure : undefined}
           block={block}
           enabled={enabled}
           needsConnection={needsConnection && connection.value?.state !== 'needs-config'}
@@ -116,6 +118,7 @@ export function InstalledPluginDetails(props: {
 }
 
 function CardAction(props: {
+  onConfigure: (() => void) | undefined;
   block: CapabilityRow | undefined;
   enabled: boolean;
   needsConnection: boolean;
@@ -125,6 +128,13 @@ function CardAction(props: {
   onSetEnabled: ((id: string, enabled: boolean) => Promise<void>) | undefined;
 }) {
   const { block } = props;
+  if (props.onConfigure) {
+    return (
+      <ActionButton size="small" onClick={props.onConfigure}>
+        配置
+      </ActionButton>
+    );
+  }
   if (props.needsConnection || props.needsConfig || block?.blockedBy) {
     return (
       <ActionButton size="small" onClick={props.onDetail}>
