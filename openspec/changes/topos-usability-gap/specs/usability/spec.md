@@ -2,7 +2,7 @@
 
 - 版本：v1；U13、U17、U34 为 v2（按 2026-12-05 用户裁决改稿，替代各自 v1）；U28 作废
 - 日期：2026-12-05
-- 状态：**初稿**（v1 文字已获用户批准；v2 改稿新增文字 T192–T223 待批；屏幕本身仍是初稿，不是已确认设计）
+- 状态：**初稿已批准**（2026-12-05 用户批准 v1 全部屏幕与文字、v2 改稿与新增文字 T192–T223，Q1–Q13 已裁决；T208 不落地，U28 作废）
 - 设计源：`../../drafts/conversation.html`（U01–U07）、`composer.html`（U08–U14）、`engines.html`（U15–U17）、`navigation.html`（U18–U23）、`settings.html`（U24–U28）、`extensions.html`（U29–U34），共用 `draft.css`，配色直接 `<link>` 产品的 `packages/topos-app/src/shared/theme/tokens.css`，零颜色字面量。
 - 截图：`node openspec/changes/topos-usability-gap/drafts/render.mjs [屏幕…]`，回执 `../../drafts/captures-v1.json`、`captures-v2.json`。每屏亮、暗各一张；涉及布局的屏再加 430 宽窄窗（亮）。文件名带版本，改稿后旧版本图片保留作历史。
 - 新文字：全部列在 `../../copy.md`（v1：T001–T191 共 183 条；v2：T192–T223 共 32 条），初稿中以 `data-t` 标出。**本文件不新增清单外文字**。
