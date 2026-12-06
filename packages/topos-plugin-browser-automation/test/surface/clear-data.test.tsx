@@ -17,7 +17,12 @@ const AVAILABLE = {
   executable: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   source: 'standard',
 };
-const viewOf = (status: unknown) => ({ revision: 3, executable: '', status });
+const viewOf = (status: unknown) => ({
+  revision: 3,
+  executable: '',
+  sitePolicy: 'interactions',
+  status,
+});
 
 type ClearAnswer = () => Promise<unknown>;
 

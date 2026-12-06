@@ -84,6 +84,102 @@
   overflow: hidden;
 }
 
+/* 「网站访问审批」的下拉：宽度按最长的选项，不随说明变。 */
+.ba-site-policy-select {
+  min-width: 200px;
+}
+
+/* 对话右侧「浏览器」页签（U30）。帧直接替换，没有过渡。 */
+.ba-live {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  min-width: 0;
+  color: hsl(var(--foreground));
+  font-family: var(--font);
+}
+.ba-live-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ba-live .ba-live-status,
+.ba-live .ba-live-idle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ba-live .ba-live-idle {
+  color: hsl(var(--subtle));
+}
+.ba-live-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: hsl(var(--tone-blue));
+}
+.ba-live-glyph {
+  flex: none;
+}
+.ba-live-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: var(--fs-sm);
+  color: hsl(var(--subtle));
+  min-width: 0;
+}
+.ba-live-url {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ba-live-frame {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+}
+
+/* 「导入登录状态」一行的右栏：下拉与按钮一排，提示与结果在下方、靠右。 */
+.ba-import {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+.ba-import-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.ba-import .ba-import-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: hsl(var(--subtle));
+  overflow-wrap: anywhere;
+}
+.ba-import .ba-import-failed {
+  color: hsl(var(--danger));
+}
+.ba-import-glyph {
+  flex: none;
+  margin-top: 2px;
+}
+
 /* 「浏览数据」一行的右栏：按钮在上，完成提示在它下方、靠右。 */
 .ba-clear {
   display: flex;

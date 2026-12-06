@@ -11,6 +11,7 @@ import { createBrowserKernel } from '@/kernel/kernel.js';
 import type { BrowserKernel } from '@/kernel/types.js';
 import { browserToolExtension } from '@/runtime.js';
 import { deferred, fakeLauncher, PLAIN_FIELD } from '@test/kernel/support/fake-driver.js';
+import { fixedSitePolicies } from '@test/support/site-policies.js';
 import {
   startToolHarness,
   tabIdOf,
@@ -33,11 +34,12 @@ afterEach(async () => {
 });
 
 /** 一套共用的假浏览器与登记；同一套上可以起多个会话。 */
-function world(installed = true) {
+function world(installed = true, policies = fixedSitePolicies('every-site')) {
   const launcher = fakeLauncher();
   const created: BrowserKernel[] = [];
   const sites = createSessionSites();
   const extension = browserToolExtension({
+    policies,
     detector: createBrowserDetector({
       facts: () => ({
         platform: 'linux',
@@ -407,11 +409,14 @@ describe('内核错误码到工具结果', () => {
       read: fail,
       wait: fail,
       screenshot: fail,
+      peek: fail,
       endSession: async () => undefined,
       clearData: fail,
+      importCookies: fail,
       close: async () => undefined,
     };
     return browserToolExtension({
+      policies: fixedSitePolicies('every-site'),
       detector: createBrowserDetector({
         facts: () => ({
           platform: 'linux',

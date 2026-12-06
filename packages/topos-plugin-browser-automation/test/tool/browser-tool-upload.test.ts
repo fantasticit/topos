@@ -14,6 +14,7 @@ import { createKernelRegistry } from '@/kernel-registry.js';
 import { createBrowserKernel } from '@/kernel/kernel.js';
 import { browserToolExtension } from '@/runtime.js';
 import { fakeLauncher, PLAIN_FIELD, type FakePage } from '@test/kernel/support/fake-driver.js';
+import { fixedSitePolicies } from '@test/support/site-policies.js';
 import {
   startToolHarness,
   tabIdOf,
@@ -39,6 +40,7 @@ afterEach(async () => {
 async function start(options: Omit<HarnessOptions, 'extension'> = {}) {
   const launcher = fakeLauncher();
   const extension = browserToolExtension({
+    policies: fixedSitePolicies('every-site'),
     detector: createBrowserDetector({
       facts: () => ({
         platform: 'linux',

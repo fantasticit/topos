@@ -25,6 +25,7 @@ import {
   type FieldFacts,
   type SubmitFacts,
 } from './driver.js';
+import { cdpCookieKeys, cdpSetCookies, type CdpSend } from './cdp-cookies.js';
 import { browserLaunchArgs } from './launch-args.js';
 import { inspectInPage, type InspectMode } from './page-inspect.js';
 import { waitForProfileExit } from './process-exit.js';
@@ -170,6 +171,15 @@ function wrapPage(page: Page, id: string, openerId: string | undefined): DriverP
   };
 }
 
+/** 浏览器级会话的收发，按协议方法名的宽类型交给 `cdp-cookies.ts`。 */
+function cdpSendOf(control: CDPSession): CdpSend {
+  return (method, params) =>
+    (control.send as (name: string, args?: Record<string, unknown>) => Promise<unknown>)(
+      method,
+      params,
+    );
+}
+
 interface TargetInfo {
   readonly targetId: string;
   readonly openerId?: string;
@@ -242,6 +252,8 @@ function driverOf(
       context.on('close', listener);
     },
     product: async () => (await control.send('Browser.getVersion')).product,
+    cookieKeys: () => cdpCookieKeys(cdpSendOf(control)),
+    setCookies: (cookies) => cdpSetCookies(cdpSendOf(control), cookies),
     close: async () => {
       await context.close().catch(() => undefined);
       await waitForProfileExit({ profileDir });

@@ -26,7 +26,7 @@ const AVAILABLE = {
   executable: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   source: 'standard',
 };
-const VIEW = { revision: 1, executable: '', status: AVAILABLE };
+const VIEW = { revision: 1, executable: '', sitePolicy: 'interactions', status: AVAILABLE };
 
 const site = (protocol: string, host: string, port: number): ApprovalMatcher => ({
   kind: 'network',

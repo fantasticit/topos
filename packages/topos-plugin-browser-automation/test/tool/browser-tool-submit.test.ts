@@ -12,6 +12,7 @@ import type { FieldFacts } from '@/kernel/driver.js';
 import { createBrowserKernel } from '@/kernel/kernel.js';
 import { browserToolExtension } from '@/runtime.js';
 import { fakeLauncher, PLAIN_FIELD, type FakePage } from '@test/kernel/support/fake-driver.js';
+import { fixedSitePolicies } from '@test/support/site-policies.js';
 import {
   startToolHarness,
   tabIdOf,
@@ -37,6 +38,7 @@ async function start(options: Omit<HarnessOptions, 'extension' | 'sessionId'> = 
   const launcher = fakeLauncher();
   const sensitive = createSensitiveRefs();
   const extension = browserToolExtension({
+    policies: fixedSitePolicies('every-site'),
     detector: createBrowserDetector({
       facts: () => ({
         platform: 'linux',

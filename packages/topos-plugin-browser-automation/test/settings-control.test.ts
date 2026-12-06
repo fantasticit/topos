@@ -18,7 +18,9 @@ import {
   SETTINGS_READ,
   SETTINGS_REDETECT,
   SETTINGS_SAVE,
+  SETTINGS_SITE_POLICY,
 } from '@/settings-control.js';
+import { createSitePolicies } from '@/authority/site-policies.js';
 import { fakeLauncher } from '@test/kernel/support/fake-driver.js';
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -62,7 +64,9 @@ function harness(present: string[], answers: ProbeResult[] = [{ ok: true, versio
   /** 「清空资料」这一步：记下是哪份资料目录被清空，可设成失败。 */
   const wipe = { dirs: [] as string[], failure: undefined as Error | undefined };
   const kernels = createKernelRegistry();
+  const policies = createSitePolicies();
   const control = createSettingsControl({
+    policies,
     detector,
     kernels,
     createKernel: (input) => {
@@ -89,7 +93,7 @@ function harness(present: string[], answers: ProbeResult[] = [{ ok: true, versio
   const call = (method: string, params: Record<string, unknown> = {}, userId = 'u1') =>
     control.handle(contextOf(userId), method, params) as Promise<Record<string, unknown>>;
   const filesOf = (userId: string) => storeOf(`/data/${userId}/browser-automation`).files;
-  return { call, probe, launcher, created, kernels, filesOf, control, wipe };
+  return { call, probe, launcher, created, kernels, filesOf, control, wipe, policies };
 }
 
 describe('读取与重新检测', () => {
@@ -323,10 +327,60 @@ describe('清除浏览数据', () => {
   });
 });
 
+describe('网站访问审批', () => {
+  it('没存过时是「仅在操作网页时询问」；读设置当场记下，工具按它判', async () => {
+    const { call, policies } = harness([CHROME]);
+    expect(policies.of('u1')).toBeUndefined();
+    expect(await call(SETTINGS_READ)).toMatchObject({ sitePolicy: 'interactions' });
+    expect(policies.of('u1')).toBe('interactions');
+  });
+
+  it('保存后落盘并当场生效；程序路径不受影响；只改发起的那个用户', async () => {
+    const { call, policies, filesOf } = harness([CHROME, '/opt/b/chrome']);
+    await call(SETTINGS_SAVE, { expectedRevision: 0, executable: '/opt/b/chrome' });
+    const saved = await call(SETTINGS_SITE_POLICY, {
+      expectedRevision: 1,
+      sitePolicy: 'every-site',
+    });
+    expect(saved).toMatchObject({
+      revision: 2,
+      executable: '/opt/b/chrome',
+      sitePolicy: 'every-site',
+      status: { available: true },
+    });
+    expect(policies.of('u1')).toBe('every-site');
+    expect(policies.of('u2')).toBeUndefined();
+    expect(JSON.parse(filesOf('u1').get('settings.json') ?? '{}')).toMatchObject({
+      sitePolicy: 'every-site',
+      executable: '/opt/b/chrome',
+    });
+  });
+
+  it('不认识的值与版本冲突都拒绝，不落盘，生效值不变', async () => {
+    const { call, policies } = harness([CHROME]);
+    await call(SETTINGS_READ);
+    await expect(
+      call(SETTINGS_SITE_POLICY, { expectedRevision: 0, sitePolicy: 'never' }),
+    ).rejects.toThrow('BROWSER_SITE_POLICY_INVALID');
+    await expect(
+      call(SETTINGS_SITE_POLICY, { expectedRevision: 5, sitePolicy: 'every-site' }),
+    ).rejects.toThrow('BROWSER_SETTINGS_CONFLICT');
+    expect(policies.of('u1')).toBe('interactions');
+    expect(await call(SETTINGS_READ)).toMatchObject({ revision: 0, sitePolicy: 'interactions' });
+  });
+});
+
 describe('方法表', () => {
-  it('五个方法都由同一个 control 处理', () => {
+  it('六个方法都由同一个 control 处理', () => {
     expect([...SETTINGS_METHODS].sort()).toEqual(
-      [SETTINGS_CLEAR, SETTINGS_OPEN, SETTINGS_READ, SETTINGS_REDETECT, SETTINGS_SAVE].sort(),
+      [
+        SETTINGS_CLEAR,
+        SETTINGS_OPEN,
+        SETTINGS_READ,
+        SETTINGS_REDETECT,
+        SETTINGS_SAVE,
+        SETTINGS_SITE_POLICY,
+      ].sort(),
     );
   });
 });

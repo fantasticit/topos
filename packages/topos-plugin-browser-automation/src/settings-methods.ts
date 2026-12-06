@@ -10,6 +10,8 @@ export const SETTINGS_SAVE = 'browser-automation.settings.save';
 export const SETTINGS_REDETECT = 'browser-automation.settings.redetect';
 export const SETTINGS_OPEN = 'browser-automation.settings.open';
 export const SETTINGS_CLEAR = 'browser-automation.settings.clear';
+/** 保存网站访问审批（U33）。参数 `{ expectedRevision, sitePolicy }`，答复同读取。 */
+export const SETTINGS_SITE_POLICY = 'browser-automation.settings.site-policy';
 
 export const SETTINGS_METHODS = [
   SETTINGS_READ,
@@ -17,6 +19,7 @@ export const SETTINGS_METHODS = [
   SETTINGS_REDETECT,
   SETTINGS_OPEN,
   SETTINGS_CLEAR,
+  SETTINGS_SITE_POLICY,
 ] as const;
 
 export type ExecutableProblem = 'not-absolute' | 'not-executable';
