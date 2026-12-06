@@ -9,6 +9,7 @@ import { flushSync } from 'react-dom';
 import type { RefObject } from 'react';
 import type { ModelSelection } from '@topos/ui/features/models/model/model-selection.js';
 import type { Mention } from '@/shared/lib/mention.js';
+import { appendAttachments } from '@/features/conversation/model/attachments/attachment-text.js';
 import type { ComposerModelSwitch } from './use-composer-model-scope.js';
 
 export interface DraftHandoff {
@@ -47,14 +48,14 @@ export function draftTaker(input: {
     clear(): void;
     setText(text: string, references?: boolean): void;
   } | null>;
-  readonly serialized: string;
-  readonly body: string;
-  readonly attachments: readonly Mention[];
+  /** 取走那一刻的草稿。键入不一定重渲染，所以不能用渲染时捕获的值。 */
+  readonly read: () => { readonly body: string; readonly attachments: readonly Mention[] };
   readonly setDraft: (body: string) => void;
   readonly setAttachments: (attachments: readonly Mention[]) => void;
 }): () => DraftHandoff {
   return () => {
-    const { serialized, body, attachments } = input;
+    const { body, attachments } = input.read();
+    const serialized = appendAttachments(body, attachments);
     flushSync(() => {
       input.editor.current?.clear();
       input.setDraft('');

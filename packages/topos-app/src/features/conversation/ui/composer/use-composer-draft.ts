@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type SetStateAction } from 'react';
+import { useCallback, useReducer, useRef, type SetStateAction } from 'react';
 import {
   splitDraftAttachments,
   appendAttachments,
@@ -6,7 +6,7 @@ import {
 import {
   readStoredDraft,
   writeStoredDraft,
-} from '@/features/conversation/data/composer/draft-storage.js';
+} from '@/features/conversation/application/composer/draft-storage.js';
 import type { Mention } from '@/shared/lib/mention.js';
 
 /**
@@ -30,6 +30,7 @@ function storedDraft(key: string | undefined): string {
 }
 
 type DraftValue = ReturnType<typeof splitDraftAttachments>;
+const EMPTY_DRAFT: DraftValue = { body: '', attachments: [] };
 
 function saveDraft(key: string, value: DraftValue): void {
   const text = appendAttachments(value.body, value.attachments);
@@ -41,20 +42,20 @@ function withAttachment(current: readonly Mention[], mention: Mention): readonly
   return current.some(({ id }) => id === mention.id) ? current : [...current, mention];
 }
 
+/**
+ * 草稿的当前值住在 ref 里，渲染只是它的投影：按键可以只更新值、不重渲染整个输入框
+ * （`setDraft` 的 `renders` 判据），而任何一次渲染、任何一个事件读到的都是最新值。
+ */
 export function useComposerDraft(key: string | undefined) {
-  const [snapshot, setSnapshot] = useState(() => ({
-    key,
-    value: splitDraftAttachments(storedDraft(key)),
-  }));
-  const value = snapshot.key === key ? snapshot.value : splitDraftAttachments(storedDraft(key));
-  if (snapshot.key !== key) {
-    setSnapshot({ key, value });
+  const latest = useRef<{ key: string | undefined; value: DraftValue } | undefined>(undefined);
+  if (latest.current === undefined || latest.current.key !== key) {
+    latest.current = { key, value: splitDraftAttachments(storedDraft(key)) };
   }
-  const latest = useRef({ key, value });
-  latest.current = { key, value };
+  const value = latest.current.value;
+  const [, rerender] = useReducer((count: number) => count + 1, 0);
   const update = useCallback(
-    (next: DraftValue) => {
-      if (latest.current.key !== key) {
+    (next: DraftValue, render = true) => {
+      if (latest.current?.key !== key) {
         return;
       }
       latest.current = { key, value: next };
@@ -62,20 +63,30 @@ export function useComposerDraft(key: string | undefined) {
       if (key) {
         saveDraft(key, next);
       }
-      setSnapshot({ key, value: next });
+      if (render) {
+        rerender();
+      }
     },
     [key],
   );
+  /**
+   * 改正文。`renders` 给出时由它判断这一下要不要重渲染（键入走这条，见
+   * `composer-render-gate.ts`）；不给即总是重渲染（程序化改写走这条）。
+   */
   const setDraft = useCallback(
-    (body: string) => update({ ...latest.current.value, body }),
+    (body: string, renders?: (previous: string, next: string) => boolean) => {
+      const previous = latest.current?.value ?? EMPTY_DRAFT;
+      update({ ...previous, body }, renders === undefined || renders(previous.body, body));
+    },
     [update],
   );
+  const readDraft = useCallback(() => latest.current?.value ?? EMPTY_DRAFT, []);
   const setAttachments = useCallback(
     (action: SetStateAction<readonly Mention[]>) => {
-      const current = latest.current.value;
+      const previous = latest.current?.value ?? EMPTY_DRAFT;
       update({
-        ...current,
-        attachments: typeof action === 'function' ? action(current.attachments) : action,
+        ...previous,
+        attachments: typeof action === 'function' ? action(previous.attachments) : action,
       });
     },
     [update],
@@ -88,7 +99,7 @@ export function useComposerDraft(key: string | undefined) {
    */
   const addAttachment = useCallback(
     (mention: Mention): boolean => {
-      if (latest.current.key === key) {
+      if (latest.current?.key === key) {
         setAttachments((current) => withAttachment(current, mention));
         return true;
       }
@@ -106,5 +117,6 @@ export function useComposerDraft(key: string | undefined) {
     setDraft,
     setAttachments,
     addAttachment,
+    readDraft,
   };
 }

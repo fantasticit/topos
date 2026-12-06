@@ -17,6 +17,7 @@ import {
 import { useContentActions } from './use-content-actions.js';
 import { ComposerWorkspace } from './ComposerWorkspace.js';
 import { useComposerDraft } from './use-composer-draft.js';
+import { cursorChangesRender, draftChangesRender } from './composer-render-gate.js';
 import { useWindowDraft } from '@/shared/ui/use-window-draft.js';
 import { ComposerBeam } from '@/features/conversation/ui/composer/ComposerBeam.js';
 import { canRestoreFailedPrompt, RestoreFailedPrompt } from './RestoreFailedPrompt.js';
@@ -444,6 +445,7 @@ export function AppComposer(props: {
     attachments,
     setAttachments,
     addAttachment: attachToDraft,
+    readDraft,
   } = useComposerDraft(props.draftKey);
   const draftWithAttachments = appendAttachments(draft, attachments);
   const restoreAttachments = useCallback(
@@ -464,6 +466,18 @@ export function AppComposer(props: {
   const [attemptedSend, setAttemptedSend] = useState(false);
   useEffect(() => setAttemptedSend(false), [props.draftKey]);
   const [dismissedAt, setDismissedAt] = useState<string>();
+  /*
+   * 光标前文本的最新值住在 ref 里；只有清单开合或针变了才写进状态、重渲染
+   * （判据在 `composer-render-gate.ts`）。
+   */
+  const cursorRef = useRef('');
+  const noteCursor = (text: string) => {
+    const previous = cursorRef.current;
+    cursorRef.current = text;
+    if (cursorChangesRender(previous, text, dismissedAt)) {
+      setCursorText(text);
+    }
+  };
   const blocked = props.sendBlockedReason;
   const locked = props.lock !== undefined;
   const address = useComposerAddress();
@@ -492,9 +506,7 @@ export function AppComposer(props: {
     useTaskModelScope()?.onChange,
     draftTaker({
       editor: editorRef,
-      serialized: draftWithAttachments,
-      body: draft,
-      attachments,
+      read: readDraft,
       setDraft,
       setAttachments,
     }),
@@ -795,7 +807,7 @@ export function AppComposer(props: {
     }
     if (event.key === 'Escape') {
       event.preventDefault();
-      setDismissedAt(cursorText);
+      setDismissedAt(cursorRef.current);
       return true;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -999,11 +1011,11 @@ export function AppComposer(props: {
                       identityPlaceholder(identity, props.history) ??
                       composerPlaceholder(mentionHintOf(props.mentions?.sections ?? []))
                     }
+                    // 键入只在输入框长相会变时重渲染（`composer-render-gate.ts`）。
                     onChange={(text) => {
-                      setDraft(text);
-                      setCursorText(text);
+                      setDraft(text, draftChangesRender);
                     }}
-                    onCursorText={setCursorText}
+                    onCursorText={noteCursor}
                     onReady={() => {
                       setEditorReady(true);
                     }}
