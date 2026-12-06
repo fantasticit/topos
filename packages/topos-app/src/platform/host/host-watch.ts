@@ -27,6 +27,11 @@ export async function watchHostBridge(options: {
    * 只靠退避表的话，后台服务在第 4 s 就绪、页面要到第 7.75 s 才去连——白等约 3.7 s。
    */
   wake?: (listener: () => void) => () => void;
+  /**
+   * 这一轮没连上（没有端点，或连接失败）。连上后又断开的那一次不算——那是 `onBridge(undefined)`。
+   * 断连横幅据它数「第几次」（`host-connection.ts`）。
+   */
+  onAttemptFailed?: () => void;
 }): Promise<void> {
   const alarm = wakeAlarm(options.wake);
   try {
@@ -57,6 +62,7 @@ async function superviseLoop(
      * 退避与"连上过又断了"共用同一条：两者都是"现在连不上，待会儿再试"。
      */
     if (endpoint === undefined) {
+      options.onAttemptFailed?.();
       attempt = (await pause(backoffOf(attempt))) ? 0 : attempt + 1;
       continue;
     }
@@ -75,6 +81,7 @@ async function superviseLoop(
         return;
       }
       options.onError(error instanceof Error ? error.message : String(error));
+      options.onAttemptFailed?.();
     }
     if (options.signal.aborted) {
       return;

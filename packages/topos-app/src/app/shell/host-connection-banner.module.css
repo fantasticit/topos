@@ -1,0 +1,85 @@
+/*
+ * 正文区顶部的连接横幅（U21）。表面、文字与色调都取主题 token，亮暗两档跟着主题走；
+ * 状态不只靠颜色：每档有自己的字形（缺口圆 / 圆圈叹号 / 圆圈对勾）与自己的文字。
+ */
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 8px var(--space-page-inline) 0;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+}
+
+.icon {
+  flex: none;
+  display: inline-flex;
+  margin-top: 2px;
+  color: hsl(var(--sidebar-text-dim));
+}
+
+.banner[data-host-connection='failed'] .icon {
+  color: hsl(var(--tone-rose));
+}
+
+.banner[data-host-connection='recovered'] .icon {
+  color: hsl(var(--tone-green));
+}
+
+.text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.title {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  margin: 0;
+  color: hsl(var(--sidebar-text-dim));
+  overflow-wrap: anywhere;
+}
+
+.retry {
+  flex: none;
+}
+
+/* 与侧栏运行中那一枚同一套参数（1.2s 线性无限），见 `sidebar.module.css`。 */
+.banner[data-host-connection='connecting'] .icon svg,
+.banner[data-host-connection='reconnecting'] .icon svg {
+  animation: host-connection-spin 1.2s linear infinite;
+}
+
+@keyframes host-connection-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 减少动态效果：缺口圆静止，状态仍由字形与文字表达。 */
+@media (prefers-reduced-motion: reduce) {
+  .banner[data-host-connection='connecting'] .icon svg,
+  .banner[data-host-connection='reconnecting'] .icon svg {
+    animation: none;
+  }
+}
+
+/* 窄窗：重试按钮换到文字下方，不挤压说明。 */
+@media (max-width: 560px) {
+  .banner {
+    flex-wrap: wrap;
+  }
+
+  .retry {
+    margin-left: 26px;
+  }
+}
