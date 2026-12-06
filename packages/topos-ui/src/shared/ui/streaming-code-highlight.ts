@@ -26,7 +26,7 @@ interface Remembered {
   readonly result: HighlightResult;
 }
 
-const MEMORY_LIMIT = 128;
+const CACHE_LIMIT = 128;
 
 function plainLine(content: string): HighlightResult['tokens'][number] {
   return [{ content, color: 'inherit', bgColor: 'transparent', htmlStyle: {}, offset: 0 }];
@@ -58,22 +58,22 @@ export function createStreamingCodePlugins(inner: CodeHighlighterPlugin): {
   readonly live: CodeHighlighterPlugin;
   readonly settled: CodeHighlighterPlugin;
 } {
-  const memory: Remembered[] = [];
+  const cache: Remembered[] = [];
   /** 已经发出、还没被更长代码接替的那几份。 */
   const open = new Set<string>();
   const remember = (key: string, code: string, result: HighlightResult): void => {
-    const same = memory.findIndex((entry) => entry.key === key && entry.code === code);
+    const same = cache.findIndex((entry) => entry.key === key && entry.code === code);
     if (same >= 0) {
-      memory.splice(same, 1);
+      cache.splice(same, 1);
     }
-    memory.push({ key, code, result });
-    if (memory.length > MEMORY_LIMIT) {
-      memory.shift();
+    cache.push({ key, code, result });
+    if (cache.length > CACHE_LIMIT) {
+      cache.shift();
     }
   };
   const recall = (key: string, code: string): Remembered | undefined => {
     let best: Remembered | undefined;
-    for (const entry of memory) {
+    for (const entry of cache) {
       if (
         entry.key === key &&
         alignsWith(entry.code, code) &&
@@ -91,7 +91,7 @@ export function createStreamingCodePlugins(inner: CodeHighlighterPlugin): {
       }
     }
     open.add(code);
-    if (open.size > MEMORY_LIMIT) {
+    if (open.size > CACHE_LIMIT) {
       open.delete(open.values().next().value as string);
     }
   };
