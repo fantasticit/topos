@@ -19,6 +19,9 @@ struct SessionStatus {
   session_id: String,
   phase: String,
   title: Option<String>,
+  /// 点通知时打开这条任务要用。旧版本后台服务不带这一格，缺席即通知只把应用叫到前台。
+  #[serde(default)]
+  workspace_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -55,6 +58,17 @@ enum Envelope {
 struct Notice {
   title: &'static str,
   body: String,
+  /// 点击后打开哪条任务（工作区、任务）。
+  target: Option<(String, String)>,
+}
+
+/// 通知点开后去哪：两样标识都在才算数，缺一样就只把应用叫到前台。
+fn target_of(status: &SessionStatus) -> Option<(String, String)> {
+  status
+    .workspace_id
+    .clone()
+    .filter(|id| !id.is_empty())
+    .map(|workspace_id| (workspace_id, status.session_id.clone()))
 }
 
 pub(super) fn start(app: &AppHandle) {
@@ -149,6 +163,7 @@ async fn watch(app: &AppHandle, client: &reqwest::Client, session: &Session) -> 
             session_id: session_id.clone(),
             phase,
             title: None,
+            workspace_id: None,
           },
         };
         /*
@@ -173,6 +188,9 @@ async fn watch(app: &AppHandle, client: &reqwest::Client, session: &Session) -> 
             if let Some(fresh) = current.sessions.into_iter().find(|one| one.session_id == session_id)
             {
               after.title = fresh.title;
+              if fresh.workspace_id.is_some() {
+                after.workspace_id = fresh.workspace_id;
+              }
             }
           }
           if enabled {
@@ -182,7 +200,7 @@ async fn watch(app: &AppHandle, client: &reqwest::Client, session: &Session) -> 
             if let Ok(claim) = claim {
               if claim.get("deliver").and_then(|v| v.as_bool()) == Some(true) {
                 let body = claim.get("body").and_then(|v| v.as_str()).unwrap_or("请返回应用查看任务状态。").to_string();
-                deliver(app, Notice { title, body });
+                deliver(app, Notice { title, body, target: target_of(&after) });
               }
             }
           }
@@ -247,7 +265,9 @@ fn deliver(app: &AppHandle, notice: Notice) {
   // 系统回执未返回时，继续读取后续状态并判断对应的窗口焦点。
   let app = app.clone();
   tauri::async_runtime::spawn(async move {
-    if let Err(error) = super::macos_notifications::deliver(&app, notice.title, notice.body).await {
+    if let Err(error) =
+      super::macos_notifications::deliver(&app, notice.title, notice.body, notice.target).await
+    {
       super::log_line(&app, &format!("[后台通知] 系统通知发送失败：{error}"));
     }
   });
@@ -339,7 +359,25 @@ mod tests {
       session_id: "s1".into(),
       phase: phase.into(),
       title: Some("  月度报告  ".into()),
+      workspace_id: Some("w1".into()),
     }
+  }
+
+  #[test]
+  fn 宿主给出工作区时通知带上任务位置_缺席时只叫回应用() {
+    let status: DesktopStatus = serde_json::from_str(
+      r#"{"sessions":[{"sessionId":"s1","workspaceId":"w1","phase":"idle","title":"报告"}],"clientNotifications":true}"#,
+    )
+    .unwrap();
+    assert_eq!(target_of(&status.sessions[0]), Some(("w1".into(), "s1".into())));
+    let legacy: DesktopStatus = serde_json::from_str(
+      r#"{"sessions":[{"sessionId":"s1","phase":"idle"}],"clientNotifications":true}"#,
+    )
+    .unwrap();
+    assert_eq!(target_of(&legacy.sessions[0]), None);
+    let mut blank = session("idle");
+    blank.workspace_id = Some(String::new());
+    assert_eq!(target_of(&blank), None);
   }
 
   #[test]

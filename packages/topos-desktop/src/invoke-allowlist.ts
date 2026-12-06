@@ -39,6 +39,7 @@ export const INVOKE_ALLOWLIST = [
   'save_text_file',
   'open_directory',
   'open_task_window',
+  'desktop_navigation_ready',
   'pick_path',
   'pick_file',
   'pick_upload_files',
