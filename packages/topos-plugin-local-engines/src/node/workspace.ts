@@ -9,7 +9,7 @@ import { executionExclusive } from './execution-lock.js';
  *
  * - `prepare`：不应被调用到（引擎任务不经它取目录）；万一调用即拒绝，不悄悄退回共享目录。
  * - `materialize`：确认执行目录仍在。
- * - `exclusive`：同一工作区的任务按目录串行（跨进程互斥存储）。
+ * - `exclusive`：同一任务的执行跨进程串行（跨进程互斥存储）；同一工作区的不同任务可以同时执行。
  */
 export function createNodeWorkspaceManager(options: { readonly docs: DocStore }): WorkspaceManager {
   return {
@@ -17,7 +17,7 @@ export function createNodeWorkspaceManager(options: { readonly docs: DocStore })
     async materialize(directory) {
       await access(directory.cwd);
     },
-    exclusive: (directory, signal, action) =>
-      executionExclusive(options.docs, directory.cwd, signal, action),
+    exclusive: (taskId, signal, action) =>
+      executionExclusive(options.docs, `task:${taskId}`, signal, action),
   };
 }
