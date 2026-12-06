@@ -438,7 +438,13 @@ export function AppComposer(props: {
   const submissions = useRef(0);
   const { replacing } = useComposerToolbar();
   const toolbarRef = useComposerToolbarFit();
-  const { draft, setDraft, attachments, setAttachments } = useComposerDraft(props.draftKey);
+  const {
+    draft,
+    setDraft,
+    attachments,
+    setAttachments,
+    addAttachment: attachToDraft,
+  } = useComposerDraft(props.draftKey);
   const draftWithAttachments = appendAttachments(draft, attachments);
   const restoreAttachments = useCallback(
     (text: string) => {
@@ -448,11 +454,11 @@ export function AppComposer(props: {
     },
     [setAttachments],
   );
+  // 上传完成时用户可能已切到别的会话：附件按发起时的会话键落下（见 `useComposerDraft`）。
   const addAttachment = (mention: Mention) => {
-    setAttachments((current) =>
-      current.some(({ id }) => id === mention.id) ? current : [...current, mention],
-    );
-    editorRef.current?.noteDraftEdit();
+    if (attachToDraft(mention)) {
+      editorRef.current?.noteDraftEdit();
+    }
   };
   const [cursorText, setCursorText] = useState('');
   const [attemptedSend, setAttemptedSend] = useState(false);
