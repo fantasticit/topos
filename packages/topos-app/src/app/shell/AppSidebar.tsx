@@ -13,7 +13,7 @@ import {
   useTaskManagement,
   type TaskRowControls,
 } from '@/features/conversation/index.js';
-import { taskViewSessions } from '@/features/conversation/model/index.js';
+import { taskViewSessions, type TaskViewFact } from '@/features/conversation/model/index.js';
 import {
   ListChecks,
   Search as MagnifyingGlass,
@@ -106,6 +106,8 @@ export function AppSidebar(props: {
   readonly archivedPort?: ArchivedPort | undefined;
   /** 任务行的整理动作（右键菜单、改名、置顶、未查看标记）。不给即行上没有这些。 */
   readonly taskRowControls?: TaskRowControls | undefined;
+  /** 任务事实（最近活动、置顶）每读到一份就报上去：「跳到下一个需要处理的任务」按它排。 */
+  readonly onTaskFacts?: ((facts: readonly TaskViewFact[]) => void) | undefined;
 }) {
   const { state, dispatch } = props;
   const version = useAppVersion();
@@ -117,6 +119,13 @@ export function AppSidebar(props: {
   useEffect(() => {
     setEntries?.((props.additionalNav ?? []).map((item) => ({ id: item.id, title: item.title })));
   }, [props.additionalNav, setEntries]);
+  const { onTaskFacts } = props;
+  const facts = management?.facts;
+  useEffect(() => {
+    if (facts !== undefined) {
+      onTaskFacts?.(facts);
+    }
+  }, [facts, onTaskFacts]);
   const [moreOpen, setMoreOpen] = useState(false);
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [collapsedTasksOpen, setCollapsedTasksOpen] = useState(false);

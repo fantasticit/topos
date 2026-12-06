@@ -1,12 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { TaskShortcutCommands } from '@/app/routing/use-app-shortcuts.js';
 import type { TaskRowControls, TaskRowShortcut } from '@/features/conversation/index.js';
-import { nextAttentionSessionId, type UiSession } from '@/features/conversation/model/index.js';
+import {
+  nextAttentionSessionId,
+  type TaskViewFact,
+  type UiSession,
+} from '@/features/conversation/model/index.js';
 import { shortcutLabel } from '@/features/preferences/index.js';
 import type { AppShortcuts } from '@/features/preferences/model/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
-import { byRecency } from '@/shared/lib/recency.js';
 import { sidebarHandlers } from './app-flows.js';
 import type { AppAction, AppState } from './app-state.js';
 import type { HostActions } from './host-actions.js';
@@ -51,18 +54,27 @@ export function useSidebarTasks(props: {
     () => sidebarHandlers(actions, (next) => dispatch({ type: 'sessions', sessions: next })),
     [actions, dispatch],
   );
+  /*
+   * 「更新时间」= 任务事实里的最近活动时刻。事实由侧栏读（它在任务管理上下文里），读到即
+   * 报上来；按键时才取，存在 ref 里，不为它重渲染。还没报上来时为空表，排序退回创建时间。
+   */
+  const activityAt = useRef<ReadonlyMap<string, number>>(new Map());
+  const onTaskFacts = useCallback((facts: readonly TaskViewFact[]) => {
+    activityAt.current = new Map(
+      facts.flatMap((fact) =>
+        fact.activityAt === undefined ? [] : [[fact.ref.sessionId, fact.activityAt] as const],
+      ),
+    );
+  }, []);
   const sidebarProps = useMemo(
-    () => ({ ...handlers, taskRowControls }),
-    [handlers, taskRowControls],
+    () => ({ ...handlers, taskRowControls, onTaskFacts }),
+    [handlers, taskRowControls, onTaskFacts],
   );
   const selected = state.currentSessionId;
   const taskCommands = useMemo<TaskShortcutCommands>(
     () => ({
       nextAttention: () => {
-        const activity = new Map(
-          byRecency(sessions).map((one, index) => [one.sessionId, sessions.length - index]),
-        );
-        const target = nextAttentionSessionId(sessions, unviewed, selected, activity);
+        const target = nextAttentionSessionId(sessions, unviewed, selected, activityAt.current);
         if (target !== undefined) {
           dispatch({ type: 'select-session', sessionId: target });
         }
