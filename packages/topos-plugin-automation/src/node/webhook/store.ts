@@ -3,8 +3,12 @@ import { scopedDocuments, type PluginControlContext } from '@topos/plugin-node-a
 
 import { newWebhookSecret, type WebhookRejectReason } from './auth.js';
 
-/** 清单 `declares.storage` 里登记的命名空间；只有本插件占用。 */
-export const WEBHOOK_DATA_DIR = 'automation-webhook';
+/**
+ * 借用清单已登记的本机配置命名空间（`declares.storage` 至多四项，已满）。文档名统一带
+ * `hook-` 前缀，与同一命名空间里的模板（`template-`）和事件草稿（`webhook-`）互不相撞。
+ */
+export const WEBHOOK_DATA_DIR = 'automation-configuration';
+const DOC_PREFIX = 'hook-';
 export const DEFAULT_WEBHOOK_PORT = 47310;
 /** 点开拒绝明细时最多列这么多条；累计数不受它限制。 */
 const RECENT_LIMIT = 20;
@@ -69,7 +73,12 @@ function activityOf(value: unknown): WebhookActivity {
  * 所以这里存原文而不是摘要。
  */
 export function webhookStore(context: Pick<PluginControlContext, 'runtime' | 'userId'>) {
-  const docs = scopedDocuments<Value>(context as PluginControlContext, WEBHOOK_DATA_DIR);
+  const scoped = scopedDocuments<Value>(context as PluginControlContext, WEBHOOK_DATA_DIR);
+  const docs = {
+    read: (id: string) => scoped.read(`${DOC_PREFIX}${id}`),
+    write: (id: string, revision: number, value: Value) =>
+      scoped.write(`${DOC_PREFIX}${id}`, revision, value),
+  };
   const update = async <T extends Value>(
     id: string,
     parse: (value: unknown) => T,

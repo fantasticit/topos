@@ -306,16 +306,6 @@
           "scope": "user",
           "purpose": "持续任务绑定",
           "dataDir": "automation-bindings"
-        },
-        {
-          "scope": "user",
-          "purpose": "Webhook 密钥、端口与调用记录",
-          "dataDir": "automation-webhook"
-        },
-        {
-          "scope": "user",
-          "purpose": "失败通知送达进度",
-          "dataDir": "automation-notices"
         }
       ]
     }
