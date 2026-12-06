@@ -20,7 +20,7 @@ import type { AutomationPort } from '../application/use-automation.js';
 import {
   emptyAutomation,
   triggerTextOf,
-  nextRunTextOf,
+  listNextTextOf,
   executionScopeLabelOf,
   runStatusLabelOf,
   type AutomationTaskView,
@@ -234,9 +234,7 @@ export function AutomationPane(props: PaneProps) {
                         {one.executionKind === undefined ? null : (
                           <small className={styles.typeBadge}>脚本</small>
                         )}
-                        <span>
-                          {one.enabled ? nextRunTextOf(one.nextRun, one.timeZone) : '已停用'}
-                        </span>
+                        <span>{one.enabled ? listNextTextOf(one) : '已停用'}</span>
                       </button>
                     ))}
                 </details>

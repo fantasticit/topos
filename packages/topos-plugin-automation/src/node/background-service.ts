@@ -15,6 +15,7 @@ import {
   provideAutomationScheduler,
 } from './host-state.js';
 import { createManualRun } from './manual-run.js';
+import { startAutomationWebhook } from './webhook/service.js';
 import {
   AUTOMATION_SCHEDULE_TICK_MS,
   startScheduleLoop,
@@ -113,6 +114,9 @@ export function createAutomationBackgroundService(
         lifecycle.run(() => manualRun(taskId)),
       );
       rollback.push(revokeManualRun);
+      const guard = <T>(work: () => Promise<T>) => lifecycle.run(work);
+      const webhook = await startAutomationWebhook({ owner, store, dispatch, now, guard });
+      rollback.push(() => void webhook.close());
       const tickIntervalMs = options.tickIntervalMs ?? AUTOMATION_SCHEDULE_TICK_MS;
       const progress = startSchedulerProgress({
         path: progressPath,
@@ -140,6 +144,7 @@ export function createAutomationBackgroundService(
           }
           closed = true;
           loop.stop();
+          await webhook.close();
           await cancelScriptRuns(runtime);
           await loop.quiesce();
           progress.close();

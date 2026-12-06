@@ -178,6 +178,20 @@ describe('三种触发形态', () => {
     expect(after.next).toBeNull();
     expect(after.exhausted).toBe(true);
   });
+
+  it('Webhook：永不到点、不留错过、也不耗尽（否则调用方会把等调用的任务停用）', () => {
+    const decision = evaluateSchedule(
+      task({ kind: 'webhook' }),
+      cursorAt('2026-06-01T00:00:00Z'),
+      clock('2026-06-11T16:00:00Z'),
+    );
+    expect({
+      due: decision.due,
+      missed: decision.missed,
+      next: decision.next,
+      exhausted: decision.exhausted,
+    }).toEqual({ due: null, missed: [], next: null, exhausted: false });
+  });
 });
 
 describe('语义一：每个 tick 按墙钟重新判', () => {

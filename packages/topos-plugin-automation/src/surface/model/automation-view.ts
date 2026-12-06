@@ -68,7 +68,8 @@ export type AutomationTrigger =
       readonly at: { readonly hour: number; readonly minute: number };
     }
   | { readonly kind: 'interval'; readonly every: number; readonly unit: 'minutes' | 'hours' }
-  | { readonly kind: 'once'; readonly atEpochMs: number };
+  | { readonly kind: 'once'; readonly atEpochMs: number }
+  | { readonly kind: 'webhook' };
 
 /**
  * 下一次什么时候。**只有宿主算得出**（界面没有游标也没有调度器），因此这一栏是
@@ -368,6 +369,9 @@ export function triggerTextOf(trigger: AutomationTrigger, timeZone: string): str
   if (trigger.kind === 'once') {
     return `${localStampOf(trigger.atEpochMs, timeZone)}，仅一次`;
   }
+  if (trigger.kind === 'webhook') {
+    return 'Webhook';
+  }
   return `${cadenceTextOf(trigger.cadence)} ${pad2(trigger.at.hour)}:${pad2(trigger.at.minute)}`;
 }
 
@@ -418,6 +422,13 @@ export function missedRunsNoticeOf(
     latestStamp,
     text: `应用未运行期间${counted}${when}，这些不会补执行。`,
   };
+}
+
+/** 列表行那一格：Webhook 任务没有"下一次"，摆它的触发方式。 */
+export function listNextTextOf(task: AutomationTaskView): string {
+  return task.trigger.kind === 'webhook'
+    ? triggerTextOf(task.trigger, task.timeZone)
+    : nextRunTextOf(task.nextRun, task.timeZone);
 }
 
 /** 下一次什么时候。四档各是一句话，**"停用"与"不会再有"不许合成一句**。 */

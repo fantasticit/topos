@@ -91,6 +91,9 @@ export function asService(value: unknown): AutomationService {
  */
 function asTrigger(value: unknown): AutomationTrigger | undefined {
   const raw = recordOf(value);
+  if (raw.kind === 'webhook') {
+    return { kind: 'webhook' };
+  }
   if (raw.kind === 'interval' && typeof raw.every === 'number') {
     return { kind: 'interval', every: raw.every, unit: raw.unit === 'hours' ? 'hours' : 'minutes' };
   }
@@ -391,6 +394,9 @@ function asSummonRef(value: unknown): SummonRef | undefined {
  */
 function asTriggerFields(value: unknown): AutomationTriggerFields | undefined {
   const raw = recordOf(value);
+  if (raw.kind === 'webhook') {
+    return { kind: 'webhook' };
+  }
   if (raw.kind === 'interval') {
     return typeof raw.every === 'number' && typeof raw.anchorEpochMs === 'number'
       ? {
