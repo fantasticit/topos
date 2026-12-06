@@ -143,9 +143,25 @@ async function applyResult(host: ToposHost, call: AuxiliaryCall) {
     host.emitCatalog('sessions');
   }
 }
+function boundProfileOf(route: { profileIds: string[]; enabled: boolean }): string {
+  if (!route.enabled || route.profileIds[0] === undefined) {
+    throw preferenceError('AUXILIARY_UNBOUND');
+  }
+  return route.profileIds[0];
+}
+/**
+ * `profileId` 只由宿主内部的自动标题服务给出（它已按路由或主模型选定）；
+ * 对外 RPC 不传，仍以用户配置的路由为准。
+ */
 export async function generateAuxiliary(
   host: ToposHost,
-  input: { ref: TaskRef; purpose: AuxiliaryPurpose; requestId: string; healthCheck?: boolean },
+  input: {
+    ref: TaskRef;
+    purpose: AuxiliaryPurpose;
+    requestId: string;
+    healthCheck?: boolean;
+    profileId?: string;
+  },
   signal?: AbortSignal,
 ): Promise<AuxiliaryCall> {
   assertRestartAllowed(host);
@@ -179,15 +195,13 @@ export async function generateAuxiliary(
     }
     const source = await historyRecords(host, input.ref);
     const route = await readAuxiliaryRoute(host, input.purpose);
-    if (!route.value.enabled || route.value.profileIds[0] === undefined) {
-      throw preferenceError('AUXILIARY_UNBOUND');
-    }
-    await host.requireModel(route.value.profileIds[0]);
+    const profileId = input.profileId ?? boundProfileOf(route.value);
+    await host.requireModel(profileId);
     const call: AuxiliaryCall = {
       ...input,
       sourceHistoryRevision: source.historyRevision,
       routeRevision: route.revision,
-      profileId: route.value.profileIds[0],
+      profileId,
       status: 'prepared',
       usage: null,
       at: Date.now(),
