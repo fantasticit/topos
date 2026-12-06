@@ -283,6 +283,43 @@ export class SessionTable {
     return true;
   }
 
+  /**
+   * 取走此刻排着的插话（`delivery: 'steer'`），按交上来的顺序。正在主输入框里编辑的那一项
+   * 不取——它在改，改完还是插话，下一次模型调用之前再取。
+   */
+  takeSteers(sessionId: string): readonly QueuedInput[] {
+    const record = this.sessions.get(sessionId);
+    if (record === undefined) {
+      return [];
+    }
+    const taken = record.inputQueue.filter(
+      (item) => item.delivery === 'steer' && item.id !== record.editingId,
+    );
+    if (taken.length > 0) {
+      record.inputQueue.splice(
+        0,
+        record.inputQueue.length,
+        ...record.inputQueue.filter((item) => !taken.includes(item)),
+      );
+    }
+    return taken;
+  }
+
+  /**
+   * 这一轮收场了，还没被取走的插话改成普通排队（位置不动），由收尾照常放行。回答"有没有改到"。
+   */
+  settleSteers(sessionId: string): boolean {
+    const queue = this.sessions.get(sessionId)?.inputQueue;
+    let changed = false;
+    queue?.forEach((item, index) => {
+      if (item.delivery === 'steer') {
+        queue[index] = { ...item, delivery: undefined };
+        changed = true;
+      }
+    });
+    return changed;
+  }
+
   /** 就地改掉那一项的文本，**位置不动**；回答"改到了没有"。 */
   updateQueued(
     sessionId: string,

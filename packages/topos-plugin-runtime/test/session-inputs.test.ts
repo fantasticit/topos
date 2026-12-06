@@ -109,6 +109,20 @@ describe('会话输入认领', () => {
     expect(seen.get(ONE.id)?.turn).toEqual({ runId: 'turn-1' });
   });
 
+  it('认领者交回的插话入口原样交给平台；没交就没有这一格（U08）', async () => {
+    const steer = vi.fn(async () => true);
+    const withSteer = await claimPluginSessionInput(
+      registryWith([ONE, () => ({ kind: 'claimed', start: () => {}, steer })]),
+      request(),
+    );
+    expect(withSteer).toMatchObject({ kind: 'claimed', steer });
+    const without = await claimPluginSessionInput(
+      registryWith([ONE, () => ({ kind: 'claimed', start: () => {} })]),
+      request(),
+    );
+    expect(without).not.toHaveProperty('steer');
+  });
+
   it('会话已归属某插件时只问它：别的插件问都不问，截不走这条会话', async () => {
     const other = vi.fn(() => ({ kind: 'claimed', start: () => {} }));
     const registry = registryWith(

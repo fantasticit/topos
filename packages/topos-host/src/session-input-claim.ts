@@ -44,6 +44,8 @@ import {
   sessionClaimantOf,
 } from './plugin-session-control.js';
 import { userTurnFrame } from './session-frames.js';
+import { turnJournalOf } from './plugin-session-presenter.js';
+import { closeSteering, openSteering, type SteerDelivery } from './run-steer.js';
 import { sessionContextOf } from './session-engine-context.js';
 import { sessionPersonaOf } from './session-engine-persona.js';
 import { engineNeedsNewSession, engineUnclaimed } from './session-engines.js';
@@ -178,6 +180,28 @@ async function holdSession(
 }
 
 /**
+ * 认领者交回了插话入口就登记这一轮收插话（`run-steer.ts`），插话那一句记在这一轮的账上；没交回
+ * 即清掉上一轮可能留下的登记，界面据此禁用插话。须在发 `running` 之前。
+ */
+function registerClaimSteer(
+  host: ToposHost,
+  sessionId: string,
+  steer: ((input: SteerDelivery) => Promise<boolean>) | undefined,
+  turnRunId: string | undefined,
+): void {
+  if (steer === undefined) {
+    closeSteering(host, sessionId, 'idle');
+    return;
+  }
+  openSteering(host, sessionId, {
+    kind: 'plugin',
+    deliver: steer,
+    journal: () =>
+      turnRunId === undefined ? undefined : turnJournalOf(host, sessionId, turnRunId),
+  });
+}
+
+/**
  * 问一遍。认领了返回 `true`（这一句已经交出去或排进平台队列），没人认领返回 `false`，
  * 由调用方交主模型。带引擎选择的一句永远不返回 `false`：要么交给拥有者，要么抛错。
  */
@@ -257,8 +281,10 @@ export async function claimSessionInput(
   const userFrame = userTurnFrame(input.text, input.at);
   claim.userFrameIds.set(input.id, userFrame.runId);
   host.emitFrame(sessionId, userFrame);
+  const perTurn = !result.holdSession && holder === undefined;
+  registerClaimSteer(host, sessionId, result.steer, perTurn ? turnRunId : undefined);
   host.emitStatus(sessionId, 'running');
-  if (!result.holdSession && holder === undefined) {
+  if (perTurn) {
     beginClaimTurn(host, sessionId, claim, turnRunId);
   }
   try {

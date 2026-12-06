@@ -139,6 +139,11 @@ export interface QueuedInput extends InputImages {
   readonly modelProfileId?: string | undefined;
   /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不带**。 */
   readonly preapproval?: UnattendedPreapproval | undefined;
+  /**
+   * 插话（`session.steer`）：等当前这一轮在下一次模型调用之前取走。这一轮先收场了就去掉
+   * 这一格、按普通排队放行（`run-steer.ts`）。
+   */
+  readonly delivery?: 'steer' | undefined;
 }
 
 /**
@@ -153,6 +158,8 @@ export interface QueuedItem {
   readonly id: string;
   readonly text: string;
   readonly at: number;
+  /** 尚未并入当前这一轮的插话；缺省即普通排队。 */
+  readonly delivery?: 'steer';
 }
 
 export type AgentEnvelope =
@@ -241,6 +248,10 @@ export type AgentEnvelope =
       readonly failedUserFrameId?: string;
       /** 实际执行的用户原文，仅发给订阅会话的客户端。 */
       readonly failedInputText?: string;
+      /**
+       * 这一轮的执行方收插话（`session.steer`）。只随在飞的相位出现；缺席即不收，界面据此禁用插话。
+       */
+      readonly steerable?: true;
       /**
        * 此刻**真正还停着**的那些槽。`attach` 快照与回答成功后的广播携带它；普通相位广播可省略。
        *

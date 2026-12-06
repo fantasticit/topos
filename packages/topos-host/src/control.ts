@@ -7,7 +7,7 @@ import {
   purgeArchivedTasks,
   unarchiveTask,
 } from './archived-tasks.js';
-import { submitFrom, updateQueuedFrom } from './session-submit-rpc.js';
+import { steerFrom, submitFrom, updateQueuedFrom } from './session-submit-rpc.js';
 import { listSessionEngines } from './session-engines.js';
 import { readSessionEngineQuotas } from './session-engine-quota.js';
 import { sessionIsEmpty } from './session-empty.js';
@@ -318,6 +318,8 @@ const METHODS: Record<string, MethodHandler> = {
   // 强制接管：抢一把被别端握着的会话锁。**用户显式点头才走这条**，见 `takeoverSession`。
   'session.takeover': (host, params) => host.takeoverSession(requiredString(params, 'sessionId')),
   'session.submit': (host, params) => submitFrom(host, params, sandboxOf(params)),
+  // 运行中插话：不收即 `accepted: false`，调用方改走 `session.submit` 排队（`run-steer.ts`）。
+  'session.steer': steerFrom,
   // 插件声明的整会话执行引擎贡献的模型行（宿主补拥有者与引擎标识）。
   'session.engines.list': listSessionEngines,
   // 同一批引擎的来源额度快照（只调声明了额度 control 的那些；宿主补拥有者与引擎标识）。

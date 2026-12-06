@@ -6,6 +6,7 @@ import {
 } from '@topos/core/protocol';
 
 import type { ToposHost } from './host.js';
+import { closeSteering, steerableOf } from './run-steer.js';
 import type { SessionRecord } from './session-table.js';
 import type { AgentEnvelope, SessionPhase } from './types.js';
 
@@ -37,6 +38,7 @@ export function publishStatus(
   const status = {
     ...statusEnvelope(sessionId, phase, reason, stopped, failedUserFrameId),
     statusRevision: record.statusRevision,
+    ...(steerableOf(host, sessionId, phase) ? { steerable: true as const } : {}),
   };
   const scoped = failedInputText === undefined ? status : { ...status, failedInputText };
   record.lastStatus = scoped;
@@ -44,6 +46,8 @@ export function publishStatus(
   if (scoped !== status) {
     host.deliverScoped(status.sessionId, scoped);
   }
+  // 离开在飞档：这一轮的插话登记作废，没取走的改成普通排队（先于收尾放行队列）。
+  closeSteering(host, sessionId, phase);
 }
 
 /** 向已订阅会话的 listener 逐一投递，并只返回真正接受成功的目标。 */

@@ -93,6 +93,14 @@ export interface PluginSessionSettlement {
   readonly status: 'ok' | 'error' | 'interrupted';
 }
 
+/** 运行进行中交给认领者的那一句插话。 */
+export interface PluginSessionSteerInput {
+  readonly id: string;
+  readonly text: string;
+  readonly at: number;
+  readonly inputId?: string;
+}
+
 export type PluginSessionInputClaim =
   | { readonly kind: 'unclaimed' }
   /**
@@ -112,6 +120,13 @@ export type PluginSessionInputClaim =
        * 平台随之发运行结束帧并记运行收场。
        */
       readonly holdSession?: true | undefined;
+      /**
+       * 这一轮收插话（可选）：用户在这一轮进行中交上来的一句，平台当场转交，由认领者并进正在
+       * 进行的这一轮（例如交给执行方在当前步骤结束后读入）。答 `true` 即已收下——认领者负责按
+       * 「模型可见即已记录」把它记进会话日志（`user.message`，`delivery: 'steer'`）；答 `false`
+       * （此刻接不住）或不给本字段，平台让用户改走排队。
+       */
+      readonly steer?: ((input: PluginSessionSteerInput) => Promise<boolean>) | undefined;
     }
   /** 交平台会话队列排队；放行时 fromQueue=true 再问一次，并带回 state。 */
   | { readonly kind: 'queued'; readonly state: Readonly<Record<string, unknown>> };
