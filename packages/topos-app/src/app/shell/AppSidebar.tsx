@@ -7,12 +7,12 @@ import { Settings } from '@topos/ui/icons.js';
 import { SidebarTaskFilter, type SidebarTaskView } from './SidebarTaskFilter.js';
 import { SidebarArchivedTasks } from './SidebarArchivedTasks.js';
 import type { ArchivedPort } from '@/features/archived/index.js';
+import { useSidebarRowControls } from './use-sidebar-row-controls.js';
 import {
   TaskRowControlsContext,
+  useTaskManagement,
   type TaskRowControls,
-} from '@/features/conversation/ui/task-row-controls.js';
-import { useSidebarRowControls } from './use-sidebar-row-controls.js';
-import { useTaskManagement } from '@/features/conversation/index.js';
+} from '@/features/conversation/index.js';
 import { taskViewSessions } from '@/features/conversation/model/index.js';
 import {
   ListChecks,

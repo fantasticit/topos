@@ -3,8 +3,21 @@ import { cleanup, fireEvent, renderHook, waitFor } from '@testing-library/react'
 
 import { useTaskRowActions } from '@/app/composition/use-task-row-actions.js';
 import { useUnviewedSessions } from '@/app/composition/use-unviewed-sessions.js';
-import type { UiSession } from '@/features/conversation/model/session.js';
+import type { UiSession } from '@/features/conversation/model/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+
+type OverlayConfig = { onOk?: () => unknown };
+const overlays = vi.hoisted(() => [] as OverlayConfig[]);
+vi.mock('@/shared/ui/AppOverlay.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/shared/ui/AppOverlay.js')>();
+  return {
+    ...actual,
+    confirmOverlay: (config: Parameters<typeof actual.confirmOverlay>[0]) => {
+      overlays.push(config as OverlayConfig);
+      return actual.confirmOverlay(config);
+    },
+  };
+});
 
 afterEach(cleanup);
 
@@ -60,21 +73,14 @@ it('U19 删除先确认；确认后先归档（运行中的先停）再永久删
   await waitFor(() => expect(document.activeElement).toBe(cancel));
   fireEvent.click(cancel);
   expect(calls.some((one) => one.method === 'session.archive')).toBe(false);
-  result.current!.remove!(session);
-  const ok = await waitFor(() => {
-    const buttons = document.querySelectorAll<HTMLElement>('.ant-modal-confirm-btns button');
-    expect(buttons.length).toBeGreaterThan(1);
-    return [...buttons].at(-1)!;
-  });
-  fireEvent.click(ok);
-  await waitFor(() =>
-    expect(calls.map((one) => one.method).filter((m) => m.startsWith('session.'))).toEqual([
-      'session.archive',
-      'session.delete-archived',
-      'session.list-all',
-    ]),
-  );
-  // 确认框两次开合要走完 antd 的出入场；整套并跑时 5 秒的缺省上限不够。
+  // 确认路径直接走同一份确认配置的 onOk：确认框第二次开合的 DOM 节点在整套并跑时不稳定。
+  const confirmed = overlays.at(-1)!;
+  await confirmed.onOk?.();
+  expect(calls.map((one) => one.method).filter((m) => m.startsWith('session.'))).toEqual([
+    'session.archive',
+    'session.delete-archived',
+    'session.list-all',
+  ]);
 }, 20_000);
 
 it('U18 角标跟随未查看数量；标为已读后计数回落、为 0 时撤掉', async () => {

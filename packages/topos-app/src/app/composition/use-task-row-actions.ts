@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
-import type { UiSession } from '@/features/conversation/model/session.js';
-import type { TaskRowControls } from '@/features/conversation/ui/task-row-controls.js';
+import type { TaskRowControls } from '@/features/conversation/index.js';
+import type { UiSession } from '@/features/conversation/model/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { confirmOverlay } from '@/shared/ui/AppOverlay.js';
 import { reloadSessions } from './host-commands.js';

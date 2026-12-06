@@ -1,14 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import type { TaskShortcutCommands } from '@/app/routing/use-app-shortcuts.js';
-import type { UiSession } from '@/features/conversation/model/session.js';
-import { nextAttentionSessionId } from '@/features/conversation/model/unviewed.js';
-import type {
-  TaskRowControls,
-  TaskRowShortcut,
-} from '@/features/conversation/ui/task-row-controls.js';
+import type { TaskRowControls, TaskRowShortcut } from '@/features/conversation/index.js';
+import { nextAttentionSessionId, type UiSession } from '@/features/conversation/model/index.js';
+import { shortcutLabel } from '@/features/preferences/index.js';
 import type { AppShortcuts } from '@/features/preferences/model/index.js';
-import { shortcutLabel } from '@/features/preferences/ui/shortcut-label.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { byRecency } from '@/shared/lib/recency.js';
 import { sidebarHandlers } from './app-flows.js';

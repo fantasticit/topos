@@ -13,10 +13,8 @@ import { Dropdown } from 'antd';
 import { useMemo, useState } from 'react';
 import { SidebarTaskGroups } from './SidebarTaskGroups.js';
 
-import { SidebarSessionRow } from '@/features/conversation/index.js';
-import type { UiSession } from '@/features/conversation/model/index.js';
-import { splitPinnedSessions } from '@/features/conversation/model/pinned-sessions.js';
-import { useTaskRowControls } from '@/features/conversation/ui/task-row-controls.js';
+import { SidebarSessionRow, useTaskRowControls } from '@/features/conversation/index.js';
+import { splitPinnedSessions, type UiSession } from '@/features/conversation/model/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { messageOf } from '@/shared/lib/report-error.js';
 import { useMinuteNow } from '@/shared/lib/use-minute-now.js';

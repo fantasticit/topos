@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 
-import type { TaskViewFact } from '@/features/conversation/model/task-view.js';
-import type { UiSession } from '@/features/conversation/model/session.js';
-import type { TaskRowControls } from '@/features/conversation/ui/task-row-controls.js';
+import type { TaskRowControls } from '@/features/conversation/index.js';
+import type { TaskViewFact, UiSession } from '@/features/conversation/model/index.js';
 
 const keyOf = (workspaceId: string, sessionId: string) => JSON.stringify([workspaceId, sessionId]);
 

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { UiSession } from '@/features/conversation/model/session.js';
-import { trackUnviewed, type PhaseSnapshot } from '@/features/conversation/model/unviewed.js';
+import {
+  trackUnviewed,
+  type PhaseSnapshot,
+  type UiSession,
+} from '@/features/conversation/model/index.js';
 import { setAppBadge } from '@/platform/desktop/app-badge.js';
 
 /**

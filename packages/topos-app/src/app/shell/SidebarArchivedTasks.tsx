@@ -1,8 +1,12 @@
 import { Button } from '@topos/ui/controls.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { ArchivedPort, ArchivedTaskPage, ArchivedTaskRow } from '@/features/archived/index.js';
-import { ArchivedTaskRows } from '@/features/archived/ui/ArchivedTaskRows.js';
+import {
+  ArchivedTaskRows,
+  type ArchivedPort,
+  type ArchivedTaskPage,
+  type ArchivedTaskRow,
+} from '@/features/archived/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import styles from '@/shared/ui/sidebar.module.css';
 

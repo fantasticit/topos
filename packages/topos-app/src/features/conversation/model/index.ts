@@ -66,3 +66,5 @@ export { composerActivityOf } from './composer/composer-activity.js';
 
 export type { RuntimeTaskControl, RuntimeTaskControlPort } from './task-runtime-controls.js';
 export { taskViewSessions, type TaskViewFact, type TaskViewPreference } from './task-view.js';
+export { nextAttentionSessionId, trackUnviewed, type PhaseSnapshot } from './unviewed.js';
+export { splitPinnedSessions } from './pinned-sessions.js';
