@@ -67,6 +67,7 @@ import {
   type TranscriptVirtualItem,
   useTranscriptVirtualizer,
 } from '@/features/conversation/ui/transcript/use-transcript-virtualizer.js';
+import { useStreamingReveal } from '@/features/conversation/ui/transcript/use-streaming-reveal.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 import { FileTruncationNotice } from '@/shared/ui/FileTruncationNotice.js';
 import { type RetrievedPayload } from '@/features/file-preview/index.js';
@@ -1014,6 +1015,8 @@ function AssistantText(props: { row: GuiRow; replying: boolean }) {
    * 仍等整轮收场才画。光标只跟着真正还在写的那一段。
    */
   const streaming = live || props.replying;
+  // 成批到达的正文按帧匀速放出（`use-streaming-reveal.ts`）；复制读的是行上的全文。
+  const shown = useStreamingReveal(row.text ?? '', live);
   return (
     <div
       className={styles.md}
@@ -1026,7 +1029,7 @@ function AssistantText(props: { row: GuiRow; replying: boolean }) {
       data-selectable
       data-stream={live ? 'live' : 'static'}
     >
-      <MarkdownBody text={row.text ?? ''} live={streaming} animating={live && Boolean(row.text)} />
+      <MarkdownBody text={shown} live={streaming} animating={live && Boolean(shown)} />
     </div>
   );
 }
