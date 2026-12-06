@@ -11,6 +11,7 @@ import {
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
 
 import { createMcpElicitationHandler } from './elicitation.js';
+import { createStoredMcpOAuthProvider } from './oauth-provider.js';
 import {
   boundedMcpFetch,
   MAX_MCP_TRANSPORT_RESPONSE_BYTES,
@@ -55,7 +56,7 @@ async function connectSdkMcpClient(
     'elicitation/create',
     createMcpElicitationHandler(options.input, options.signal),
   );
-  const transport = transportOf(server, options);
+  const transport = await transportOf(server, options);
   try {
     await client.connect(transport, {
       timeout: server.connectTimeoutMs ?? 30_000,
@@ -88,7 +89,10 @@ function isLegacyProbeServerError(error: unknown): boolean {
   );
 }
 
-function transportOf(server: McpServerConfig, options: McpClientFactoryOptions): Transport {
+async function transportOf(
+  server: McpServerConfig,
+  options: McpClientFactoryOptions,
+): Promise<Transport> {
   if (server.transport === 'stdio') {
     const explicit = resolveSecretMap(server.env, options.environment);
     return new StdioClientTransport({
@@ -106,7 +110,16 @@ function transportOf(server: McpServerConfig, options: McpClientFactoryOptions):
     headers.Authorization = `Bearer ${resolveSecret(server.bearer, options.environment)}`;
   }
   const credentialed = Object.keys(headers).length > 0;
-  const http = { requestInit: { headers }, fetch: boundedMcpFetch(url.origin, credentialed) };
+  // 没配固定凭据的远程服务器接 OAuth：带存好的令牌，401 时由 SDK 刷新；没有令牌则记为需要授权。
+  const authProvider =
+    options.oauth === undefined
+      ? undefined
+      : await createStoredMcpOAuthProvider(options.oauth, server);
+  const http = {
+    requestInit: { headers },
+    fetch: boundedMcpFetch(url.origin, credentialed || authProvider !== undefined),
+    ...(authProvider === undefined ? {} : { authProvider }),
+  };
   // SSE 传输的事件流与每条消息都经同一个受限 fetch，请求头两处都带。
   return server.legacySse === true
     ? new SSEClientTransport(url, http)
@@ -144,7 +157,7 @@ function resolveSecret(
   return resolved;
 }
 
-function checkedHttpUrl(raw: string, allowInsecure: boolean): URL {
+export function checkedHttpUrl(raw: string, allowInsecure: boolean): URL {
   const url = new URL(raw);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new Error('MCP URL 只支持 http 或 https。');

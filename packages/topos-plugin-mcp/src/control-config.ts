@@ -13,6 +13,7 @@ import {
 import { closeManagedSessions } from './managed-session.js';
 import { connectorRegistryOf } from './managed-client.js';
 import { managedControl } from './managed-control.js';
+import { deleteMcpOAuthRecord, readMcpOAuthStatuses } from './oauth-store.js';
 import { redactMcpConfig } from './redact.js';
 import { readMcpServerStatuses } from './server-status.js';
 import { stableJson } from './result.js';
@@ -43,6 +44,7 @@ export async function handleMcpConfigControl(
     return {
       ...redactMcpConfig(config),
       statuses: await readMcpServerStatuses(runtime.docs, root, config),
+      oauth: await readMcpOAuthStatuses({ docs: runtime.docs, root }, config),
     };
   }
   return managedControl(runtime.docs, () => mutateMcpConfigControl(context, method, params));
@@ -82,6 +84,10 @@ async function mutateMcpConfigControl(
           ? connectorRegistryOf(context).byCommand(before.command)
           : undefined;
       await provider?.cleanup?.(mcpControlIntegrationRoot(context), before);
+      await deleteMcpOAuthRecord(
+        { docs: runtime.docs, root: mcpControlIntegrationRoot(context) },
+        id,
+      );
     }
     return mutate(runtime.docs, (current) => removeMcpServer(current, id), mcpUserIdOf(context));
   }

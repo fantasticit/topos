@@ -37,6 +37,10 @@
         "mcp.connector-status",
         "mcp.connector-cancel",
         "mcp.configure-managed",
+        "mcp.oauth-authorize",
+        "mcp.oauth-status",
+        "mcp.oauth-cancel",
+        "mcp.oauth-revoke",
         "mcp.readiness",
         "mcp.connector-read"
       ],
