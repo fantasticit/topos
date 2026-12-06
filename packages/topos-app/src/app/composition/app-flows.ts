@@ -399,6 +399,9 @@ function modelDialogHandles(method: string, error: unknown): boolean {
     method === 'model.catalog.local-providers' ||
     // 连接探测只更新来源状态，它自己失败时保存已完成，不该升级成全局错误。
     method === 'model.channel.verify' ||
+    // 添加向导的保存前探测与地址识别：失败就地显示在向导里。
+    method === 'model.channel.probe' ||
+    method === 'model.endpoint.detect' ||
     (method === 'model.profile.update' && codeOf(error) === 'MODEL_REFERENCES_INCOMPATIBLE')
   );
 }

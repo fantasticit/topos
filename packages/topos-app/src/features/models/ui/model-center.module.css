@@ -340,6 +340,16 @@ section:first-of-type > .groupHead {
   min-width: 160px;
 }
 
+.stepTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.stepTools > :first-child {
+  flex: 1 1 200px;
+}
+
 .connectForm {
   display: flex;
   flex-direction: column;

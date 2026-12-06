@@ -77,15 +77,24 @@ function actionWith(entries: readonly unknown[], extra: Record<string, unknown> 
     if (method === 'model.catalog.probe' || method === 'model.catalog.list') {
       return { entries, catalogVersion: '2026-10-30', ...extra };
     }
+    if (method === 'model.channel.probe') {
+      return { status: 'connected' };
+    }
     return method === 'model.channel.upsert' ? { id: 'new-channel' } : {};
   });
 }
+
+/** 只读的探测与识别不算写入。 */
+const READ_ONLY = new Set(['model.channel.probe', 'model.endpoint.detect']);
 
 function writes(action: { mock: { calls: unknown[][] } }): readonly string[] {
   return (action.mock.calls as Call[])
     .map(([method]) => method)
     .filter(
-      (method) => !method.startsWith('model.catalog.') && !method.startsWith('model.knowledge.'),
+      (method) =>
+        !method.startsWith('model.catalog.') &&
+        !method.startsWith('model.knowledge.') &&
+        !READ_ONLY.has(method),
     );
 }
 
@@ -589,7 +598,7 @@ describe('添加模型', () => {
     await user.type(document.querySelector('[data-model-channel-name]')!, 'OpenAI');
     await user.type(document.querySelector('[data-model-channel-base-url]')!, '127.0.0.1:9');
     await user.type(document.querySelector('[data-model-api-key]')!, 'sk');
-    const connect = screen.getByRole('button', { name: '连接并读取模型' }) as HTMLButtonElement;
+    const connect = document.querySelector<HTMLButtonElement>('[data-model-connect]')!;
     expect(connect.disabled).toBe(true);
 
     await user.clear(document.querySelector('[data-model-channel-name]')!);
