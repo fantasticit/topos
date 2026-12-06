@@ -119,7 +119,8 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 12：assistant.message 可带传输层不透明的推理续传状态 reasoningReplay。
     // 13：权限请求可带操作说明 action、单次放行标记 userOnce 与工具展示名 toolTitle；审计事件可带 action。
     // 14：结构化错误 ToposError 可带模型失败的分级类别 category。
-    expect(PROTOCOL_MINOR_VERSION).toBe(14);
+    // 15：ToposError 可带尝试次数 attempts 与失败出处 origin；run.settled 可带完整 error。
+    expect(PROTOCOL_MINOR_VERSION).toBe(15);
     // 主版本一个字不许随增补动：加字段、加事件类型都属"多了些什么"。
     expect(PROTOCOL_MAJOR_VERSION).toBe(2);
   });

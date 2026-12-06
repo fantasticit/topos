@@ -70,8 +70,11 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  *   增加可选 `action`。老端忽略即按普通审批卡呈现（标题仍取 `toolName`，没有操作说明一行）。
  * - **14**：结构化错误 `ToposError` 增加可选 `category`（模型失败的分级类别，含新增的
  *   `quota-exhausted`）。老端忽略即按 `code` 与 `retryable` 呈现。
+ * - **15**：`ToposError` 增加可选 `attempts`（含首次的尝试次数）与 `origin`（失败出处：来源快照、
+ *   模型名、模型组换源耗尽时依次尝试过的来源与原因）；会话日志 `run.settled` 增加可选 `error`，
+ *   重放据它恢复失败块。老端忽略即按通用失败呈现。
  */
-export const PROTOCOL_MINOR_VERSION = 14;
+export const PROTOCOL_MINOR_VERSION = 15;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

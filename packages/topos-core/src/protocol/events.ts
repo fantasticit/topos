@@ -77,6 +77,25 @@ export interface ToposError {
    * `code` 保留端点原码、彼此不可比，类别才是宿主分流修复动作的稳定判据。老端忽略即可。
    */
   readonly category?: string;
+  /** 协议次版本 15 起：一共尝试了几次（含首次）。界面据它说出「已自动重试 n 次」。 */
+  readonly attempts?: number;
+  /**
+   * 协议次版本 15 起：失败发生在哪个模型来源（**调用时快照**，历史不拿当前档案反填）。
+   * 只有宿主知道来源；老端忽略即按通用失败呈现。
+   */
+  readonly origin?: FailureOrigin;
+}
+
+/** 模型失败的出处：来源标识与显示名、模型名，以及模型组换源耗尽时依次尝试过的来源。 */
+export interface FailureOrigin {
+  readonly sourceKey: string;
+  readonly sourceTitle: string;
+  readonly model?: string;
+  /** 只在模型组的候选全部失败时出现：组名与每个来源的失败原因（给人读的短语）。 */
+  readonly group?: {
+    readonly title: string;
+    readonly tried: readonly { readonly sourceTitle: string; readonly reason: string }[];
+  };
 }
 
 /**

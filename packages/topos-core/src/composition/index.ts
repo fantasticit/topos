@@ -123,6 +123,7 @@ export {
 } from './auxiliary-model-port.js';
 export {
   ENDPOINT_PROTOCOLS,
+  classifyFailure,
   createEndpointTransport,
   isEndpointProtocol,
   probeEndpointGeneration,

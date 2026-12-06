@@ -42,6 +42,7 @@ import { chatModelDefaultsOf } from './model-defaults.js';
 import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
 import { assertInputImageRoute, hasInputImages } from './input-images.js';
 import { userTurnFrame } from './session-frames.js';
+import { runTransportFor } from './run-transport.js';
 
 /**
  * 本宿主给一次运行定的**三份预算**。
@@ -514,8 +515,15 @@ const startRun: RunDriver = async (host, submit) => {
      * 在中止信号上完全同形，而界面对中止是静默的——后两种在屏幕上就成了"莫名结束"。
      */
     host.sessions.bindAbort(submit.sessionId, (reason) => run.abort(reason));
-    const transport = transportFor(host, parts);
     const journal = host.journalOf(submit.sessionId, runId);
+    // 失败贴出处、模型组按四类失败换源（U01）；换源那一行进过程记录。
+    const transport = await runTransportFor(
+      host,
+      submit,
+      parts,
+      (one) => transportFor(host, one),
+      (event) => host.emitFrame(submit.sessionId, journal.event(event)),
+    );
     /*
      * 提问通道**先拿出来**：安装类工具、桌面外观、插件交互与派生运行派发
      * 确认全都要用它，而这几处用的**必须是同一个**——另造一份，弹窗会走一条界面不

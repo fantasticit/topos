@@ -112,6 +112,11 @@ function projectRecord(
     case 'session.view-commit':
     case 'session.tool-output-receipts':
       return [];
+    case 'run.settled':
+      // 失败那一轮在重放里仍要有失败块（协议 15 起日志带完整错误）；其余收场照旧降级成提示。
+      return event.status === 'error' && event.error !== undefined
+        ? [{ type: 'error', error: event.error }]
+        : [replayFallbackNotice(event.type)];
     case 'session.forked':
       return [
         {
@@ -124,10 +129,12 @@ function projectRecord(
     default:
       // 系统提示词、上下文注入、压缩摘要：都是模型可见的输入，
       // 重放时降级成一条带码的提示——**不丢弃**，丢弃会让历史缺一块而毫无痕迹。
-      return [
-        { type: 'notice', level: 'info', code: `topos.replay.${event.type}`, message: event.type },
-      ];
+      return [replayFallbackNotice(event.type)];
   }
+}
+
+function replayFallbackNotice(type: string): AgentEvent {
+  return { type: 'notice', level: 'info', code: `topos.replay.${type}`, message: type };
 }
 
 /** 拒绝记录留在会话事实链中，中央详细审计被清理也不影响重放。 */
