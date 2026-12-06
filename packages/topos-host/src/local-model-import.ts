@@ -1,4 +1,5 @@
 import { isAbsolute, join } from 'node:path';
+import { parse as parseToml } from 'smol-toml';
 import { ModelExchange } from './model-exchange.js';
 import { digest, modelError, record } from './model-management-values.js';
 import { staticFile } from './local-model-import-files.js';
@@ -64,7 +65,7 @@ async function readSource(context: LocalModelSourceContext, source: LocalModelSo
     if (file.format === 'opaque' && primary && values[primary.id] !== null) {
       continue;
     }
-    if (file.format === 'json' && primary && values[primary.id] === null) {
+    if (file.format !== 'opaque' && primary && values[primary.id] === null) {
       continue;
     }
     values[file.id] = await staticFile(fileRoot(context, file), file.name, file.maxBytes);
@@ -109,8 +110,9 @@ async function scanSource(
     }
     const documents: Record<string, unknown> = {};
     for (const file of source.files) {
-      if (file.format === 'json' && raw[file.id] !== null) {
-        documents[file.id] = record(JSON.parse(raw[file.id]!));
+      if (file.format !== 'opaque' && raw[file.id] !== null) {
+        const text = raw[file.id]!;
+        documents[file.id] = record(file.format === 'toml' ? parseToml(text) : JSON.parse(text));
       }
     }
     const snapshot = digest(raw);

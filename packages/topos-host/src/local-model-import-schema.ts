@@ -5,7 +5,8 @@ export interface LocalSourceFile {
   readonly id: string;
   readonly root: { readonly env?: string; readonly home: FieldPath; readonly suffix?: FieldPath };
   readonly name: string;
-  readonly format: 'json' | 'opaque';
+  /** `json` / `toml` 解析为结构化文档；`opaque` 只判有无，不解释内容。 */
+  readonly format: 'json' | 'toml' | 'opaque';
   readonly maxBytes?: number;
 }
 interface SharedMapping {
@@ -93,7 +94,7 @@ function file(value: unknown): string {
   string(item.name);
   path([item.name]);
   limit(item.maxBytes, 4 * 1024 * 1024);
-  if (!['json', 'opaque'].includes(String(item.format))) {
+  if (!['json', 'toml', 'opaque'].includes(String(item.format))) {
     invalid();
   }
   const root = record(item.root);
