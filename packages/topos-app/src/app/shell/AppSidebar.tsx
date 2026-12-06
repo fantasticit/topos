@@ -7,6 +7,11 @@ import { Settings } from '@topos/ui/icons.js';
 import { SidebarTaskFilter, type SidebarTaskView } from './SidebarTaskFilter.js';
 import { SidebarArchivedTasks } from './SidebarArchivedTasks.js';
 import type { ArchivedPort } from '@/features/archived/index.js';
+import {
+  TaskRowControlsContext,
+  type TaskRowControls,
+} from '@/features/conversation/ui/task-row-controls.js';
+import { useSidebarRowControls } from './use-sidebar-row-controls.js';
 import { useTaskManagement } from '@/features/conversation/index.js';
 import { taskViewSessions } from '@/features/conversation/model/index.js';
 import {
@@ -99,6 +104,8 @@ export function AppSidebar(props: {
   readonly onRevealWorkspace?: (workspaceId: string) => void;
   /** 已归档任务的端口。**不给即筛选里没有「已归档」这一档**（没连上后台服务时）。 */
   readonly archivedPort?: ArchivedPort | undefined;
+  /** 任务行的整理动作（右键菜单、改名、置顶、未查看标记）。不给即行上没有这些。 */
+  readonly taskRowControls?: TaskRowControls | undefined;
 }) {
   const { state, dispatch } = props;
   const version = useAppVersion();
@@ -178,18 +185,27 @@ export function AppSidebar(props: {
       taskViewSessions(byRecency(matched), management?.view.value?.value, management?.facts ?? []),
     [matched, management?.view.value, management?.facts],
   );
+  const rowControls = useSidebarRowControls(
+    props.taskRowControls,
+    management?.facts,
+    props.onArchiveSession,
+  );
+  const { isPinned } = rowControls;
   const sessions = useMemo(
     () =>
       showAllSessions
         ? newestFirst
         : newestFirst.filter(
-            (session, index) => session.presentation?.pinned || index < SESSION_LIST_LIMIT,
+            (session, index) =>
+              session.presentation?.pinned ||
+              isPinned?.(session) === true ||
+              index < SESSION_LIST_LIMIT,
           ),
-    [showAllSessions, newestFirst],
+    [showAllSessions, newestFirst, isPinned],
   );
   return (
     <>
-      <>
+      <TaskRowControlsContext.Provider value={rowControls}>
         <nav data-sidebar="true" data-collapsed={String(collapsed)} className={styles.sider}>
           <div className={styles.nav}>
             <SidebarTooltip
@@ -434,7 +450,7 @@ export function AppSidebar(props: {
             </div>
           </div>
         </nav>
-      </>
+      </TaskRowControlsContext.Provider>
       <WorkspaceCreateDialog
         open={createWorkspaceOpen}
         onClose={() => setCreateWorkspaceOpen(false)}

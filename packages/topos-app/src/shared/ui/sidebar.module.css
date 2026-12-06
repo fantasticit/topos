@@ -563,6 +563,41 @@
   white-space: nowrap;
 }
 
+/*
+ * 未查看标记（U18）：**是形状不是换色**——整行不变色，行尾一个实心圆点，读屏念
+ * aria-label。颜色取主题的强调色 token，亮暗两档各自跟随。
+ */
+.unviewedDot {
+  flex: none;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: hsl(var(--tone-blue));
+}
+
+/* 就地改名（U19）：输入框占满行宽，失败那句贴在下面。 */
+.renameRow {
+  padding: 2px 6px;
+}
+
+.renameError {
+  margin: 2px 4px 4px;
+  color: hsl(var(--tone-rose));
+  font-size: var(--fs-xs);
+}
+
+/* 右键菜单右侧的快捷键提示。 */
+.menuKeys {
+  color: var(--sidebar-text-dim);
+  font-family: inherit;
+  font-size: var(--fs-xs);
+}
+
+/* 置顶组（U19）：与工作区组同一档的组头。 */
+.pinnedGroup {
+  margin-bottom: 6px;
+}
+
 .rowTime {
   /* 时间内容会随分钟刷新；固定列宽，避免字形度量反向挤动标题。 */
   flex: none;

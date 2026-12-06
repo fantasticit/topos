@@ -15,6 +15,8 @@ import { SidebarTaskGroups } from './SidebarTaskGroups.js';
 
 import { SidebarSessionRow } from '@/features/conversation/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
+import { splitPinnedSessions } from '@/features/conversation/model/pinned-sessions.js';
+import { useTaskRowControls } from '@/features/conversation/ui/task-row-controls.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { messageOf } from '@/shared/lib/report-error.js';
 import { useMinuteNow } from '@/shared/lib/use-minute-now.js';
@@ -63,9 +65,14 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
     props.onArchiveSession?.(sessionId),
   );
   const onArchiveSession = props.onArchiveSession === undefined ? undefined : archiveSession;
-  const visibleSessions = useMemo(
-    () => props.sessions.filter((one) => one.presentation?.hidden !== true),
-    [props.sessions],
+  const { isPinned } = useTaskRowControls();
+  const { pinned, rest: visibleSessions } = useMemo(
+    () =>
+      splitPinnedSessions(
+        props.sessions.filter((one) => one.presentation?.hidden !== true),
+        (session) => isPinned?.(session) === true,
+      ),
+    [props.sessions, isPinned],
   );
   const groups = useMemo(
     () =>
@@ -76,6 +83,21 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
   );
   return (
     <>
+      {pinned.length === 0 ? null : (
+        <section className={styles.pinnedGroup} data-pinned-group="true">
+          <h2 className={styles.archivedHead}>已置顶</h2>
+          {pinned.map((session) => (
+            <SidebarSessionRow
+              key={`${session.workspaceId}/${session.sessionId}`}
+              session={session}
+              current={session.sessionId === props.currentSessionId}
+              onSelect={onSelectSession}
+              now={now}
+              onArchive={onArchiveSession}
+            />
+          ))}
+        </section>
+      )}
       {props.view && props.view.groupBy !== 'workspace' ? (
         <SidebarTaskGroups
           sessions={visibleSessions}

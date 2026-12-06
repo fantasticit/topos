@@ -1,7 +1,7 @@
 import { WAIT_FEEDBACK_DELAY_MS } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
-import { useAppShortcuts } from '@/app/routing/use-app-shortcuts.js';
+import { useAppShortcuts, type TaskShortcutCommands } from '@/app/routing/use-app-shortcuts.js';
 import { latestSessionFileOf, runInFlight } from '@/features/conversation/model/index.js';
 import { visiblePagePreview, type PagePreviewState } from '@/features/conversation/index.js';
 import type { FileExplanation } from '@/features/file-preview/index.js';
@@ -24,6 +24,8 @@ interface WorkspaceNavigationInput {
   state: AppState;
   dispatch: (action: AppAction) => void;
   onNew: () => void;
+  /** 侧栏任务的快捷键（U22），由 `use-sidebar-tasks.ts` 给出。 */
+  taskCommands?: TaskShortcutCommands | undefined;
 }
 export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
   const { state, dispatch } = props;
@@ -107,7 +109,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     onStop: props.onStop,
   };
   const busy = runInFlight(props.current?.phase);
-  useAppShortcuts({ state, dispatch, ...commands, busy });
+  useAppShortcuts({ state, dispatch, ...commands, busy, taskCommands: props.taskCommands });
   useEffect(() => {
     if (!compactViewport) {
       setCompactSidebarOpen(false);

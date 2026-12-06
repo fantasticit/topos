@@ -49,6 +49,8 @@ mod system_preferences;
 mod file_dialogs;
 #[path = "open-task.rs"]
 mod open_task;
+#[path = "app-badge.rs"]
+mod app_badge;
 #[path = "deep-link.rs"]
 mod deep_link;
 #[path = "main-window-state.rs"]
@@ -112,6 +114,7 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "open_directory",
   "open_task_window",
   "desktop_navigation_ready",
+  "desktop_set_badge",
   "pick_path",
   "pick_file",
   "pick_upload_files",
@@ -592,6 +595,12 @@ async fn open_directory(app: AppHandle, path: String, parent: bool) -> Result<()
 #[tauri::command]
 fn open_task_window(app: AppHandle, workspace_id: String, session_id: String) -> Result<(), String> {
   open_task::open_task(&app, workspace_id, session_id)
+}
+
+/// 程序坞角标 / 任务栏覆盖图标：未查看任务的数量（0 即撤掉）。
+#[tauri::command]
+fn desktop_set_badge(app: AppHandle, count: u32) -> Result<(), String> {
+  app_badge::set(&app, count)
 }
 
 /// 主窗口页面已能执行导航（打开任务、打开设置）：取走就绪前记下的那一次请求。
@@ -1980,6 +1989,7 @@ pub fn run() {
       open_directory,
       open_task_window,
       desktop_navigation_ready,
+      desktop_set_badge,
       pick_path,
       pick_file,
       pick_upload_files,

@@ -1,5 +1,6 @@
 export {
   DEFAULT_APP_SHORTCUTS,
+  digitSlotOf,
   shortcutMatches,
   type AppShortcuts,
 } from '@/features/preferences/model/app-shortcuts.js';

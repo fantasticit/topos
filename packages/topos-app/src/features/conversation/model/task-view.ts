@@ -6,6 +6,8 @@ export interface TaskViewFact {
   tagIds: string[];
   section?: string;
   activityAt?: number;
+  /** 用户置顶（宿主 `task-organization.ts`）；未置顶时缺席。 */
+  pinned?: boolean;
 }
 export interface TaskViewPreference {
   style: 'list' | 'card';

@@ -26,7 +26,6 @@ import {
   conversationTaskHandlerOf,
   shouldFollowSession,
   submitErrorOf,
-  sidebarHandlers,
   workspaceRevealProps,
 } from '@/app/composition/app-flows.js';
 import { collaborationTaskHandlerOf } from '@/app/composition/collaboration-task-flow.js';
@@ -70,6 +69,7 @@ import { AppShell } from '@/app/shell/AppShell.js';
 import { useSessionAttach, useSessionQueue } from '@/features/conversation/application/index.js';
 import { sessionMaterializationPending } from '@/features/conversation/model/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
+import { useSidebarTasks } from '@/app/composition/use-sidebar-tasks.js';
 import { useSummon } from '@/features/launchpad/application/index.js';
 import { useMentionCandidates } from '@/features/mention-sources/index.js';
 import { avatarsByAgentOf } from '@/features/launchpad/model/index.js';
@@ -309,6 +309,14 @@ export function AppWorkspace(props: AppProps) {
   const conversationOverlays = useConversationOverlays(live, current, dispatch);
   // 安全、归档这几格与诊断一样由设置页按需读取。
   const settingsPorts = useSettingsPorts(bridge, state.workspaceId, liveDispatch, workspaces);
+  const sidebarTasks = useSidebarTasks({
+    bridge,
+    state,
+    sessions,
+    dispatchLive,
+    actions,
+    dispatch,
+  });
   // 插件目录与平台端口：设置弹窗的插件格与输入框工具条共用同一份。
   const pluginPlatform = { pluginCatalog: live.pluginCatalog, appearance, bridge };
 
@@ -359,9 +367,8 @@ export function AppWorkspace(props: AppProps) {
     pagePreview,
     fileActions: fileState.actions,
     onStop: handleStop,
-    current: current,
+    ...{ current, dispatch, taskCommands: sidebarTasks.taskCommands },
     state: { ...state, sessions },
-    dispatch: dispatch,
     onNew: handleNativeNew,
   });
   const fileColumn = useWorkspaceFileColumn(state, bridge);
@@ -433,9 +440,7 @@ export function AppWorkspace(props: AppProps) {
                 onSelectWorkspace={handleSelectWorkspace}
                 onCreateWorkspace={handleCreateWorkspace}
                 archivedPort={settingsPorts.archived}
-                {...sidebarHandlers(actions, (sessions) =>
-                  dispatch({ type: 'sessions', sessions }),
-                )}
+                {...sidebarTasks.sidebarProps}
               />
             }
             overlays={
