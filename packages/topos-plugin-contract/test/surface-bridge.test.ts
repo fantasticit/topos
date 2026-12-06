@@ -63,6 +63,7 @@ describe('插件界面平台能力契约', () => {
       'input-request.current',
       'input-request.answer',
       'external.open',
+      'system.openSettings',
       'network.authorize',
       'folder.pick',
       'notification.deliver',
@@ -308,6 +309,16 @@ describe('插件界面平台能力契约', () => {
       }),
     ).toBeNull();
     expect(parseSurfacePlatformRequest('external.open', { url: '' })).toBeNull();
+    expect(parseSurfacePlatformRequest('system.openSettings', { section: 'microphone' })).toEqual({
+      capability: 'system.openSettings',
+      input: { section: 'microphone' },
+    });
+    expect(
+      parseSurfacePlatformRequest('system.openSettings', { section: 'x-apple.systempreferences:' }),
+    ).toBeNull();
+    expect(
+      parseSurfacePlatformRequest('system.openSettings', { section: 'microphone', url: 'x' }),
+    ).toBeNull();
     expect(
       parseSurfacePlatformRequest('input-request.answer', {
         action: { kind: 'allow' },

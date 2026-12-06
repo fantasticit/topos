@@ -367,3 +367,34 @@ pub(super) fn open_notification_settings(app: &AppHandle) -> Result<(), String> 
     Err("请在系统设置中打开应用通知权限。".to_string())
   }
 }
+
+/// 系统隐私设置的固定几页；页面只能传节名，传不进任意系统协议。未知节名与不支持的平台都拒绝。
+pub(super) fn system_settings_target(section: &str) -> Option<&'static str> {
+  match section {
+    #[cfg(target_os = "macos")]
+    "microphone" => Some("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"),
+    #[cfg(target_os = "windows")]
+    "microphone" => Some("ms-settings:privacy-microphone"),
+    _ => None,
+  }
+}
+
+pub(super) fn open_system_settings(app: &AppHandle, section: &str) -> Result<(), String> {
+  let target = system_settings_target(section).ok_or("SYSTEM_SETTINGS_UNAVAILABLE")?;
+  tauri_plugin_opener::OpenerExt::opener(app)
+    .open_url(target, None::<&str>)
+    .map_err(|_| "SYSTEM_SETTINGS_UNAVAILABLE".to_string())
+}
+
+#[cfg(test)]
+mod system_settings_tests {
+  use super::system_settings_target;
+
+  #[test]
+  fn 只认固定节名() {
+    assert!(system_settings_target("x-apple.systempreferences:").is_none());
+    assert!(system_settings_target("").is_none());
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    assert!(system_settings_target("microphone").is_some());
+  }
+}
