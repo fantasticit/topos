@@ -1,4 +1,4 @@
-import { DEFAULT_UPLOADS_DIRNAME } from '@topos/core/protocol';
+import { DEFAULT_UPLOADS_DIRNAME, rankFileMatches } from '@topos/core/protocol';
 
 /**
  * 这一行候选打哪儿来。
@@ -22,16 +22,19 @@ export function fileNeedle(draft: string): string | undefined {
 }
 
 /**
- * 一行候选里**参与匹配**的那些字。
+ * 一行候选里**参与匹配**的名字与路径。
  *
- * **目录前缀不参与。** 工作区文件的标识全部以 `uploads/` 打头，把整条标识丢进去匹配的
- * 后果是：`@u`、`@l`、`@o`、`@s`、`@d`、`@p` 这六个字母里随便一个都命中**每一份**工作区
+ * **`uploads/` 前缀不参与。** 上传文件的标识全部以它打头，把整条标识丢进去匹配的
+ * 后果是：`@u`、`@l`、`@o`、`@s`、`@d`、`@p` 这六个字母里随便一个都命中**每一份**上传
  * 文件——而用户敲下第一个字母正是想把清单缩小。剩下的那一段（子目录 + 文件名）仍然参与，
  * 所以 `@照片` 照样找得到 `uploads/照片/封面.png`。
  */
-function haystackOf(file: ComposerFile): string {
-  return `${file.name} ${withoutUploadsPrefix(file.id)}`.toLocaleLowerCase();
+function subjectOf(file: ComposerFile): { name: string; path: string } {
+  return { name: file.name, path: withoutUploadsPrefix(file.id) };
 }
+
+/** 选择器按来源分组画（`FilePicker`），键盘上下走的次序必须与画出来的次序一致。 */
+const ORIGIN_ORDER: Readonly<Record<ComposerFileOrigin, number>> = { workspace: 0, session: 1 };
 
 /** 与 `DEFAULT_UPLOADS_DIRNAME` 对应的那一段前缀。宿主回的路径一律以它打头。 */
 const UPLOADS_PREFIX = `${DEFAULT_UPLOADS_DIRNAME}/`;
@@ -53,9 +56,12 @@ export function matchingFiles(
    * 只剥草堆不剥针的话，`@uploads/报告.md` 会**一行都匹配不到**，落进「没有匹配的
    * 文件」空态：屏幕上明明摆着那一行，照着它敲反而找不到。
    */
-  const query = withoutUploadsPrefix(needle.trim()).toLocaleLowerCase();
+  const query = withoutUploadsPrefix(needle.trim());
   if (query === '') {
     return files;
   }
-  return files.filter((file) => haystackOf(file).includes(query));
+  // 模糊匹配并按相关度排（判据与宿主检索同一份），再按来源稳定分组。
+  return rankFileMatches(files, query, subjectOf).sort(
+    (left, right) => ORIGIN_ORDER[left.origin] - ORIGIN_ORDER[right.origin],
+  );
 }

@@ -23,6 +23,7 @@ export * from './seq.js';
 export * from './summon.js';
 export * from './security.js';
 export * from './local-page.js';
+export * from './file-match.js';
 export {
   SUMMON_SESSION_HELD_CODE,
   sessionHolderNotice,

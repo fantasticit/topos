@@ -17,6 +17,7 @@ import {
 import { useContentActions } from './use-content-actions.js';
 import { ComposerWorkspace } from './ComposerWorkspace.js';
 import { useComposerDraft } from './use-composer-draft.js';
+import { cursorChangesRender, draftChangesRender } from './composer-render-gate.js';
 import { useWindowDraft } from '@/shared/ui/use-window-draft.js';
 import { ComposerBeam } from '@/features/conversation/ui/composer/ComposerBeam.js';
 import { canRestoreFailedPrompt, RestoreFailedPrompt } from './RestoreFailedPrompt.js';
@@ -177,6 +178,10 @@ function stopsRatherThanSends(busy: boolean | undefined, draft: string): boolean
  * **已经被别人处理掉的那一下不算**（`defaultPrevented`）：斜杠菜单与文件菜单开着时
  * `Esc` 是「关掉这个菜单」，那一下不该顺手把运行也停了。
  *
+ * **输入法组字中的那一下也不算**：拼音候选开着时 `Esc` 是「取消候选」，编辑器不拦它，
+ * 事件照样冒泡到这里。WebKit 在组字中报 `keyCode 229`，部分时序下 `isComposing` 为假，
+ * 所以两样都认（与全局快捷键层 `use-app-shortcuts.ts` 同一条排除）。
+ *
  * 摆在组件外是因为它是一句纯判断，进去只会占掉那份已经顶格的圈复杂度。
  */
 function stopOnShortcut(
@@ -190,13 +195,15 @@ function stopOnShortcut(
     | 'shiftKey'
     | 'defaultPrevented'
     | 'preventDefault'
-  >,
+  > & { readonly nativeEvent: Pick<KeyboardEvent, 'isComposing' | 'keyCode'> },
   busy: boolean,
   binding: string,
   onStop: (() => void) | undefined,
 ): void {
   if (
     event.defaultPrevented ||
+    event.nativeEvent.isComposing ||
+    event.nativeEvent.keyCode === 229 ||
     !busy ||
     !shortcutMatches(binding, {
       ...event,
@@ -356,6 +363,8 @@ export function AppComposer(props: {
    * （理由全文在 `use-workspace-files.ts`）。
    */
   onOpenFiles?: () => void;
+  /** `@` 的针变了（含刚打开时的空针）：去整个工作区检索，结果经 `files` 回来。 */
+  onSearchFiles?: (query: string) => void;
   dispatch: (action: ComposerAction) => void;
   onSend?: (payload: ReturnType<typeof buildPayload>) => void;
   onStop?: () => void;
@@ -432,7 +441,14 @@ export function AppComposer(props: {
   const submissions = useRef(0);
   const { replacing } = useComposerToolbar();
   const toolbarRef = useComposerToolbarFit();
-  const { draft, setDraft, attachments, setAttachments } = useComposerDraft(props.draftKey);
+  const {
+    draft,
+    setDraft,
+    attachments,
+    setAttachments,
+    addAttachment: attachToDraft,
+    readDraft,
+  } = useComposerDraft(props.draftKey);
   const draftWithAttachments = appendAttachments(draft, attachments);
   const restoreAttachments = useCallback(
     (text: string) => {
@@ -442,16 +458,28 @@ export function AppComposer(props: {
     },
     [setAttachments],
   );
+  // 上传完成时用户可能已切到别的会话：附件按发起时的会话键落下（见 `useComposerDraft`）。
   const addAttachment = (mention: Mention) => {
-    setAttachments((current) =>
-      current.some(({ id }) => id === mention.id) ? current : [...current, mention],
-    );
-    editorRef.current?.noteDraftEdit();
+    if (attachToDraft(mention)) {
+      editorRef.current?.noteDraftEdit();
+    }
   };
   const [cursorText, setCursorText] = useState('');
   const [attemptedSend, setAttemptedSend] = useState(false);
   useEffect(() => setAttemptedSend(false), [props.draftKey]);
   const [dismissedAt, setDismissedAt] = useState<string>();
+  /*
+   * 光标前文本的最新值住在 ref 里；只有清单开合或针变了才写进状态、重渲染
+   * （判据在 `composer-render-gate.ts`）。
+   */
+  const cursorRef = useRef('');
+  const noteCursor = (text: string) => {
+    const previous = cursorRef.current;
+    cursorRef.current = text;
+    if (cursorChangesRender(previous, text, dismissedAt)) {
+      setCursorText(text);
+    }
+  };
   const blocked = props.sendBlockedReason;
   const locked = props.lock !== undefined;
   const address = useComposerAddress();
@@ -480,9 +508,7 @@ export function AppComposer(props: {
     useTaskModelScope()?.onChange,
     draftTaker({
       editor: editorRef,
-      serialized: draftWithAttachments,
-      body: draft,
-      attachments,
+      read: readDraft,
       setDraft,
       setAttachments,
     }),
@@ -544,6 +570,13 @@ export function AppComposer(props: {
   useEffect(() => {
     askForWorkspaceFiles(atListing, onOpenFiles);
   }, [atListing, onOpenFiles]);
+  /* 针每变一次就交给工作区检索（合并连续按键与丢弃过期应答在检索那一侧）。 */
+  const onSearchFiles = props.onSearchFiles;
+  useEffect(() => {
+    if (atNeedle !== undefined) {
+      onSearchFiles?.(atNeedle);
+    }
+  }, [atNeedle, onSearchFiles]);
   /*
    * 清单要露面之前先把召唤目录取回来：模型可以在会话中途装上一个新的专家包，而一份开场
    * 缓存里没有它——用户刚让它装完，`/` 里却找不到。用 ref 拿它是因为它每次渲染都是新函数，
@@ -783,7 +816,7 @@ export function AppComposer(props: {
     }
     if (event.key === 'Escape') {
       event.preventDefault();
-      setDismissedAt(cursorText);
+      setDismissedAt(cursorRef.current);
       return true;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -987,11 +1020,11 @@ export function AppComposer(props: {
                       identityPlaceholder(identity, props.history) ??
                       composerPlaceholder(mentionHintOf(props.mentions?.sections ?? []))
                     }
+                    // 键入只在输入框长相会变时重渲染（`composer-render-gate.ts`）。
                     onChange={(text) => {
-                      setDraft(text);
-                      setCursorText(text);
+                      setDraft(text, draftChangesRender);
                     }}
-                    onCursorText={setCursorText}
+                    onCursorText={noteCursor}
                     onReady={() => {
                       setEditorReady(true);
                     }}

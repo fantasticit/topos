@@ -354,6 +354,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                     // **传的是那个稳定的回调本身**，不是整个 port：port 每次状态更新都换身份，
                     // 而输入框那侧拿它当依赖去决定"要不要再问一次"。
                     onOpenFiles: props.workspaceFiles.onOpen,
+                    onSearchFiles: props.workspaceFiles.onSearch,
                   })}
               workspaces={props.workspaces}
               dispatch={props.dispatch}
