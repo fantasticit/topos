@@ -29,6 +29,26 @@ function profile(model: string) {
 }
 
 describe('本机模型的桌面宿主接线', () => {
+  it('本机客户端清单带上登录探测：读宿主环境指向的认证文件', async () => {
+    await withHost(async (host, home) => {
+      const codexHome = join(home, 'codex-home');
+      Object.assign(host.env, { PATH: '', HOME: home, CODEX_HOME: codexHome });
+      const call = async () =>
+        (
+          (await dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'model.catalog.local-providers',
+            params: {},
+          })) as { result: { id: string; signedIn?: boolean; installed: boolean }[] }
+        ).result.find((one) => one.id === 'codex');
+      expect(await call()).toMatchObject({ signedIn: false, installed: expect.any(Boolean) });
+      await mkdir(codexHome, { recursive: true });
+      await writeFile(join(codexHome, 'auth.json'), '{}');
+      expect(await call()).toMatchObject({ signedIn: true });
+    });
+  });
+
   it('原子添加渠道和模型，按会话选择调用子进程并回放前文', async () => {
     const env = { PATH: '', CLAUDE_CONFIG_DIR: '' };
     await withHost(

@@ -403,7 +403,7 @@ export async function handleModel(
     return catalogFor(host, requiredString(params, 'channelId'));
   }
   if (method === 'model.catalog.local-providers') {
-    return localModelProviders();
+    return localModelProviders(host);
   }
   if (method === 'model.catalog.probe') {
     return probeCatalog(host, params);

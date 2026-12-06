@@ -25,4 +25,5 @@ export type {
 } from './types.js';
 
 export { LOCAL_CLIENTS, runLocalClient, type LocalClient } from './local-model-process.js';
+export { detectLocalClient, type LocalClientDetection } from './local-client-detect.js';
 export { createLocalModelTransport } from './local-model-transport.js';
