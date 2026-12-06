@@ -310,6 +310,7 @@ describe('原生请求按 thread 路由（P3-C 的接口），P3 前按协议拒
   const port: NonNullable<ProviderTurn['permission']> = {
     owned: () => true,
     ask: async () => ({ outcome: 'rejected' }) as never,
+    question: async () => ({ outcome: 'unavailable' }),
   };
 
   async function active() {

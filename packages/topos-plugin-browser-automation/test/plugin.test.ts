@@ -12,6 +12,7 @@ import type {
 import { sensitiveRefs } from '@/authority/sensitive-refs.js';
 import { sessionSites } from '@/authority/session-sites.js';
 import { HANDOFF_SURFACE_ID, PLUGIN_ID } from '@/handoff-methods.js';
+import { LIVE_SURFACE_ID } from '@/live-methods.js';
 import { handoffBrake } from '@/tool/handoff.js';
 import { browserKernels } from '@/kernel-registry.js';
 import { createBrowserKernel } from '@/kernel/kernel.js';
@@ -64,9 +65,9 @@ function toolsOf(contribution: unknown): readonly Tool[] {
 }
 
 describe('插件清单与注册', () => {
-  it('清单通过平台的清单校验，缺省不启用，数据只落在自己的命名空间', async () => {
+  it('清单通过平台的清单校验，缺省启用，数据只落在自己的命名空间', async () => {
     const { manifest } = await activated();
-    expect(manifest.capability).toMatchObject({ key: 'browser-automation', defaultEnabled: false });
+    expect(manifest.capability).toMatchObject({ key: 'browser-automation', defaultEnabled: true });
     expect(manifest.declares.storage).toEqual([
       expect.objectContaining({ scope: 'user', dataDir: 'browser-automation' }),
     ]);
@@ -106,6 +107,20 @@ describe('插件清单与注册', () => {
       settingsPlacement: 'pane',
       settingsGroup: 'data-security',
     });
+    expect(registered.entry).toBe(declared?.entry);
+    expect(Object.keys(await import('@/surface/embedded.js'))).toContain(registered.export);
+  });
+
+  it('实时画面页签声明在对话页签槽，与设置页同一个嵌入产物、另一个导出', async () => {
+    const { manifest, of } = await activated();
+    const declared = manifest.declares.surfaces.find((one) => one.id === LIVE_SURFACE_ID);
+    const registered = of('surface').find((one) => one[1] === LIVE_SURFACE_ID)?.[2] as {
+      definition: Record<string, unknown>;
+      entry: string;
+      export: string;
+    };
+    expect(registered.definition).toEqual(declared);
+    expect(declared).toMatchObject({ slot: 'conversation-tab', execution: 'embedded' });
     expect(registered.entry).toBe(declared?.entry);
     expect(Object.keys(await import('@/surface/embedded.js'))).toContain(registered.export);
   });

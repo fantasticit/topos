@@ -1,7 +1,9 @@
 /**
  * 浏览器自动化设置页（本 change 初稿 v1 的 S1、S2、S6、S7）：
  * 第一组「本机浏览器」是状态行与路径行；第二组是一张卡，第一行说明独立资料并提供「打开浏览器」，
- * 第二行是「清除浏览数据」（见 `ClearDataRow.tsx`），清除失败的提示在页面顶部。
+ * 其后是「从日常浏览器导入登录状态」（U29，见 `ImportRow.tsx`；本机没有可导入的浏览器时不出现），
+ * 最后一行是「清除浏览数据」（见 `ClearDataRow.tsx`），清除失败的提示在页面顶部。
+ * 「已授权的网站」上方是「网站访问审批」一行（U33，见 `SitePolicyRow.tsx`），同样始终出现。
  * 第三组「已授权的网站」（见 `SiteGrants.tsx`）：读不到并进本页的读取失败提示，撤销失败的提示
  * 在页面顶部、带「重新读取」；它与浏览器可不可用无关，始终出现。
  * 状态与路径都以后端答复为准，前端不判可用性；浏览器不可用时第二组整组不出现。
@@ -16,7 +18,9 @@ import {
   SETTINGS_READ,
   SETTINGS_REDETECT,
   SETTINGS_SAVE,
+  SETTINGS_SITE_POLICY,
 } from '../settings-methods.js';
+import type { SitePolicy } from '../site-policy.js';
 import {
   CLEAR_FAILED,
   GROUP_TITLE,
@@ -32,7 +36,9 @@ import {
 import { BrowserPathField } from './BrowserPathField.js';
 import { BrowserStatusRow } from './BrowserStatusRow.js';
 import { ClearDataRow } from './ClearDataRow.js';
+import { ImportRow } from './ImportRow.js';
 import { SiteGrants } from './SiteGrants.js';
+import { SitePolicyRow } from './SitePolicyRow.js';
 
 type LoadMethod = typeof SETTINGS_READ | typeof SETTINGS_REDETECT;
 
@@ -105,6 +111,23 @@ export function BrowserSettings({ client }: { client: PluginSurfaceClient }) {
       throw failure;
     }
   };
+  const saveSitePolicy = async (sitePolicy: SitePolicy) => {
+    if (!view) {
+      throw new Error('BROWSER_SETTINGS_NOT_LOADED');
+    }
+    setError('');
+    try {
+      setView(
+        (await client.callControl(SETTINGS_SITE_POLICY, {
+          expectedRevision: view.revision,
+          sitePolicy,
+        })) as BrowserSettingsView,
+      );
+    } catch (failure) {
+      setError(SAVE_FAILED);
+      throw failure;
+    }
+  };
   const open = () => {
     if (opening) {
       return;
@@ -159,9 +182,11 @@ export function BrowserSettings({ client }: { client: PluginSurfaceClient }) {
           </SettingsGroup>
           {view.status.available ? (
             <ProfileGroup opening={opening} onOpen={open}>
+              <ImportRow client={client} />
               <ClearDataRow client={client} onFailed={setClearFailed} />
             </ProfileGroup>
           ) : null}
+          <SitePolicyRow policy={view.sitePolicy} onSave={saveSitePolicy} />
           <SiteGrants
             client={client}
             reads={siteReads}

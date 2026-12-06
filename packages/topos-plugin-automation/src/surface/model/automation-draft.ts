@@ -373,6 +373,9 @@ export function automationIssuesOf(draft: AutomationDraft): readonly AutomationI
 type AddIssue = (field: AutomationIssueField, message: string) => void;
 
 function collectTriggerIssues(draft: AutomationDraft, add: AddIssue): void {
+  if (draft.triggerKind === 'webhook') {
+    return;
+  }
   if (draft.triggerKind === 'interval') {
     if (integerWithin(draft.intervalEvery, 1, MAX_INTERVAL_EVERY) === null) {
       add('intervalEvery', `请填写 1 到 ${MAX_INTERVAL_EVERY} 之间的整数。`);
@@ -457,6 +460,9 @@ export type AutomationTaskFields = Omit<AutomationTask, 'taskId'>;
 const intOf = (text: string): number => Number(text.trim());
 
 function triggerOf(draft: AutomationDraft, nowEpochMs: number): AutomationTriggerFields {
+  if (draft.triggerKind === 'webhook') {
+    return { kind: 'webhook' };
+  }
   if (draft.triggerKind === 'interval') {
     const every = intOf(draft.intervalEvery);
     return {
@@ -579,6 +585,9 @@ function triggerDraftOf(
   trigger: AutomationTriggerFields,
   timeZone: string,
 ): Partial<AutomationDraft> {
+  if (trigger.kind === 'webhook') {
+    return { triggerKind: 'webhook' };
+  }
   if (trigger.kind === 'interval') {
     return {
       triggerKind: 'interval',

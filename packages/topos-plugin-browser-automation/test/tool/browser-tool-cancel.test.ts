@@ -9,6 +9,7 @@ import { createKernelRegistry } from '@/kernel-registry.js';
 import { createBrowserKernel } from '@/kernel/kernel.js';
 import { browserToolExtension } from '@/runtime.js';
 import { deferred, fakeLauncher } from '@test/kernel/support/fake-driver.js';
+import { fixedSitePolicies } from '@test/support/site-policies.js';
 import { startToolHarness, tabIdOf, type ToolHarness } from '@test/support/tool-harness.js';
 
 const SITE = 'http://127.0.0.1:8001';
@@ -26,6 +27,7 @@ afterEach(async () => {
 function world() {
   const launcher = fakeLauncher();
   const extension = browserToolExtension({
+    policies: fixedSitePolicies('every-site'),
     detector: createBrowserDetector({
       facts: () => ({
         platform: 'linux',

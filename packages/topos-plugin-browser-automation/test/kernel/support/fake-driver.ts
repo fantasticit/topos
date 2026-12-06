@@ -3,7 +3,9 @@
  * 页面自己跳转、弹出新标签页、浏览器意外退出。
  */
 import {
+  cookieKeyOf,
   DriverTimeoutError,
+  type BrowserCookie,
   type DriverBrowser,
   type DriverLocator,
   type DriverPage,
@@ -133,6 +135,15 @@ export class FakePage implements DriverPage {
   async scrollBy(deltaY: number) {
     this.calls.push(`scrollBy ${deltaY}`);
   }
+  /** 截图返回的字节：缺省是一段 JPEG 文件头。 */
+  screenshotBytes: Uint8Array = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 1, 2, 3);
+  /** 截图的过程中要发生的事（模拟截到一半页面跳走）。 */
+  duringScreenshot: (() => void) | undefined;
+  async screenshot() {
+    this.calls.push('screenshot');
+    this.duringScreenshot?.();
+    return this.screenshotBytes;
+  }
   /** 设了之后带到前台失败。 */
   bringFailure: Error | undefined;
   async bringToFront() {
@@ -204,6 +215,21 @@ export class FakeBrowser implements DriverBrowser {
       throw this.showFailure;
     }
     this.showCalls += 1;
+  }
+  /** 这份资料里的 Cookie。 */
+  readonly cookies: BrowserCookie[] = [];
+  /** 浏览器不接受的 Cookie 名：整批里有它就整批拒绝。 */
+  readonly rejectedCookieNames = new Set<string>();
+  setCookieCalls = 0;
+  async cookieKeys() {
+    return new Set(this.cookies.map(cookieKeyOf));
+  }
+  async setCookies(cookies: readonly BrowserCookie[]) {
+    this.setCookieCalls += 1;
+    if (cookies.some((cookie) => this.rejectedCookieNames.has(cookie.name))) {
+      throw new Error('Invalid cookie fields');
+    }
+    this.cookies.push(...cookies);
   }
   /** 设了之后关闭会停在这里，直到测试放行（模拟进程还没退完）。 */
   closeGate: Promise<void> | undefined;

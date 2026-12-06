@@ -28,6 +28,30 @@ export interface SubmitFacts {
   readonly loose: readonly FieldFacts[];
 }
 
+/**
+ * 一条要写入的 Cookie（导入登录状态用）。`domain` 以点开头的是域 Cookie，否则只属于这一个
+ * 主机；`expires` 是 Unix 秒，会话 Cookie 为 -1。
+ */
+export interface BrowserCookie {
+  readonly name: string;
+  readonly value: string;
+  readonly domain: string;
+  readonly path: string;
+  readonly expires: number;
+  readonly secure: boolean;
+  readonly httpOnly: boolean;
+  readonly sameSite: 'Strict' | 'Lax' | 'None';
+}
+
+/** 同名、同域、同路径即同一条 Cookie。 */
+export function cookieKeyOf(cookie: {
+  readonly name: string;
+  readonly domain: string;
+  readonly path: string;
+}): string {
+  return JSON.stringify([cookie.name, cookie.domain, cookie.path]);
+}
+
 export interface DriverLocator {
   click(timeoutMs: number): Promise<void>;
   /** 整体替换输入框内容。 */
@@ -73,6 +97,11 @@ export interface DriverPage {
   /** 各级框架（含主框架）累计的导航次数，用来发现「取快照途中有框架换了文档」。 */
   frameNavigations(): number;
   onClosed(listener: () => void): void;
+  /**
+   * 当前视口的 JPEG 截图。内嵌框架一律遮住：闸门放行的只是顶层页面的站点，框架里可能是别的
+   * 站点的内容（与快照拿掉外站框架同一条规矩，见 `frame-filter.ts`）。
+   */
+  screenshot(timeoutMs: number): Promise<Uint8Array>;
 }
 
 export interface DriverBrowser {
@@ -94,6 +123,10 @@ export interface DriverBrowser {
   onClosed(listener: () => void): void;
   /** 形如 `Chrome/131.0.6778.86` 的产品串。 */
   product(): Promise<string>;
+  /** 这份资料里已有的 Cookie 的键（见 `cookieKeyOf`）。 */
+  cookieKeys(): Promise<ReadonlySet<string>>;
+  /** 写入一批 Cookie；其中任何一条不被接受时整批拒绝。 */
+  setCookies(cookies: readonly BrowserCookie[]): Promise<void>;
   /** 正常关闭并等进程真正退出。 */
   close(): Promise<void>;
 }

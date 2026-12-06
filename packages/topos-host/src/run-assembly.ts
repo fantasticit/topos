@@ -95,6 +95,7 @@ export async function activateScopedPluginRun(
     return {
       config: completed.config,
       ready: (agent, config) => completed.ready(agent, config),
+      runToolOwnerOf: (tool) => completed.runToolOwnerOf(tool),
       async close() {
         await settleCleanup([() => attached?.close(), () => dataRun?.close()], {
           message: 'Host 插件运行层未能完整释放。',

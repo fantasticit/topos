@@ -7,7 +7,10 @@ export interface ProviderChoice {
   readonly id: string;
   readonly name: string;
   readonly subtitle: string;
+  /** 归入「本机程序」组的本机客户端。本机地址上的 API 服务仍属「API 服务」。 */
   readonly local: boolean;
+  /** 本机程序已就绪：副标题前加 ✓ 字形，不只靠颜色区分。 */
+  readonly ready?: boolean;
   readonly icon?: ReactNode;
 }
 
@@ -82,8 +85,8 @@ export function ProviderSelectionGrid(props: {
   return (
     <div ref={root} className={styles.groups} role="group" aria-label="选择供应商">
       {[
-        { local: true, title: '本机' },
-        { local: false, title: '云端服务' },
+        { local: true, title: '本机程序' },
+        { local: false, title: 'API 服务' },
       ].map((group) => {
         const choices = props.choices.filter((one) => one.local === group.local);
         return choices.length === 0 ? null : (
@@ -113,7 +116,14 @@ export function ProviderSelectionGrid(props: {
                   )}
                   <span className={styles.copy}>
                     <strong>{one.name}</strong>
-                    <small title={one.subtitle}>{one.subtitle}</small>
+                    <small
+                      title={one.subtitle}
+                      className={one.ready ? styles.ready : undefined}
+                      data-provider-ready={one.ready ? 'true' : undefined}
+                    >
+                      {one.ready ? <Check size={12} aria-hidden="true" /> : null}
+                      {one.subtitle}
+                    </small>
                   </span>
                   <span className={styles.check}>
                     {props.selectedId === one.id ? <Check size={16} aria-hidden="true" /> : null}

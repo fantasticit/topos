@@ -1,4 +1,8 @@
-import { shortcutMatches, type AppShortcuts } from '@/features/preferences/model/index.js';
+import {
+  digitSlotOf,
+  shortcutMatches,
+  type AppShortcuts,
+} from '@/features/preferences/model/index.js';
 import { byRecency } from '@/shared/lib/recency.js';
 import { appMessage } from '@/shared/ui/app-statics.js';
 import { openOverlayCount } from '@/shared/ui/overlay-registry.js';
@@ -67,6 +71,8 @@ export function useAppShortcuts(props: {
   onArtifacts: () => void;
   onStop: () => void;
   busy: boolean;
+  /** 侧栏任务那几条（U22）。缺省即不响应。 */
+  taskCommands?: TaskShortcutCommands | undefined;
 }) {
   const { state } = props;
   useEffect(() => {
@@ -91,11 +97,21 @@ export function useAppShortcuts(props: {
   }, []);
 }
 
+export interface TaskShortcutCommands {
+  readonly nextAttention?: (() => void) | undefined;
+  readonly renameTask?: (() => void) | undefined;
+  readonly archiveTask?: (() => void) | undefined;
+  /** 第 `slot` 个（1 起）。 */
+  readonly switchTask?: ((slot: number) => void) | undefined;
+  /** 当前任务在新窗口打开（U20）。 */
+  readonly openInWindow?: (() => void) | undefined;
+}
+
 type ShortcutProps = Parameters<typeof useAppShortcuts>[0];
 
 function handleShortcut(event: KeyboardEvent, props: ShortcutProps): void {
   const { state, dispatch } = props;
-  const actions: Partial<Record<keyof AppShortcuts, () => void>> = {
+  const actions: Partial<Record<keyof AppShortcuts, (() => void) | undefined>> = {
     toggleSidebar: props.toggleSidebar,
     newTask: () => {
       props.onNew();
@@ -123,6 +139,10 @@ function handleShortcut(event: KeyboardEvent, props: ShortcutProps): void {
         void appMessage().error('无法切换全屏，请使用窗口菜单重试。');
       });
     },
+    nextAttention: props.taskCommands?.nextAttention,
+    renameTask: props.taskCommands?.renameTask,
+    archiveTask: props.taskCommands?.archiveTask,
+    openInWindow: props.taskCommands?.openInWindow,
   };
   const select = (delta: number) => {
     const sessionId = adjacentSessionId(state, delta);
@@ -139,7 +159,7 @@ function handleShortcut(event: KeyboardEvent, props: ShortcutProps): void {
   ) {
     return;
   }
-  if (resizeType(event, state, dispatch)) {
+  if (resizeType(event, state, dispatch) || switchTask(event, props)) {
     return;
   }
   const field = (Object.keys(actions) as (keyof AppShortcuts)[]).find((id) =>
@@ -156,6 +176,19 @@ function handleShortcut(event: KeyboardEvent, props: ShortcutProps): void {
   }
   event.preventDefault();
   actions[field]?.();
+}
+
+/** 「切换到侧栏第 n 个任务」：一条绑定管 1–9 九个键，单独匹配（`digitSlotOf`）。 */
+function switchTask(event: KeyboardEvent, props: ShortcutProps): boolean {
+  const run = props.taskCommands?.switchTask;
+  const slot =
+    run === undefined ? undefined : digitSlotOf(props.state.appShortcuts.switchTask, event);
+  if (slot === undefined) {
+    return false;
+  }
+  event.preventDefault();
+  run?.(slot);
+  return true;
 }
 
 /**

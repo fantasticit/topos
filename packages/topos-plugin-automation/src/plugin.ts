@@ -6,6 +6,7 @@ import {
 
 import {
   AUTOMATION_DIAGNOSTICS_SURFACE,
+  AUTOMATION_FAILURE_NOTICES_SURFACE,
   AUTOMATION_SURFACE,
   AUTOMATION_SETTINGS_SURFACE,
 } from './browser.js';
@@ -50,6 +51,15 @@ const plugin: ToposPluginModule = Object.freeze({
         definition: AUTOMATION_SETTINGS_SURFACE,
         entry: 'dist/surface-app/settings-embedded.js',
         export: 'mountPluginSurface',
+      }),
+    );
+    registrar.register(
+      'surface',
+      AUTOMATION_FAILURE_NOTICES_SURFACE.id,
+      Object.freeze({
+        definition: AUTOMATION_FAILURE_NOTICES_SURFACE,
+        entry: 'dist/surface-app/embedded.js',
+        export: 'mountAutomationFailureNoticesSurface',
       }),
     );
     registrar.register('background-service', 'automation-scheduler', automationBackgroundService);

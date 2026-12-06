@@ -163,12 +163,14 @@ export function GeneralCenter(props: GeneralCenterProps) {
     <div className={styles.center}>
       <SettingsGroup title="通知" id="notifications">
         <SettingsRow
+          searchId="system-notifications"
           title="系统通知"
           description="任务完成、失败或需要确认时提醒。窗口在前台时保留页内反馈。"
         >
           {permissionAction}
         </SettingsRow>
         <SettingsRow
+          searchId="task-notifications"
           title="任务通知"
           description="窗口在后台时发送任务状态通知。关闭后仍可在任务列表查看进度。"
         >
@@ -183,6 +185,7 @@ export function GeneralCenter(props: GeneralCenterProps) {
       </SettingsGroup>
       <SettingsGroup title="应用行为" id="behavior">
         <SettingsRow
+          searchId="autostart"
           title="登录后自动启动"
           description={
             system.available
@@ -198,7 +201,7 @@ export function GeneralCenter(props: GeneralCenterProps) {
             onChange={(value) => void changeAutostart(value)}
           />
         </SettingsRow>
-        <SettingsRow title={KEEP_AWAKE_TITLE} description={KEEP_AWAKE_DETAIL}>
+        <SettingsRow searchId="keep-awake" title={KEEP_AWAKE_TITLE} description={KEEP_AWAKE_DETAIL}>
           <Switch
             aria-label={KEEP_AWAKE_TITLE}
             checked={props.keepAwake}

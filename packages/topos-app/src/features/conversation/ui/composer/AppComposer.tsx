@@ -17,11 +17,15 @@ import {
 import { useContentActions } from './use-content-actions.js';
 import { ComposerWorkspace } from './ComposerWorkspace.js';
 import { useComposerDraft } from './use-composer-draft.js';
+import { cursorChangesRender, draftChangesRender } from './composer-render-gate.js';
 import { useWindowDraft } from '@/shared/ui/use-window-draft.js';
 import { ComposerBeam } from '@/features/conversation/ui/composer/ComposerBeam.js';
 import { canRestoreFailedPrompt, RestoreFailedPrompt } from './RestoreFailedPrompt.js';
 import { AttachmentUploadStatus } from './AttachmentUploadStatus.js';
 import { useAttachmentUploads } from './use-attachment-uploads.js';
+import { FailedUploads, SendOrWait, useUploadSendGate } from './ComposerUploadGate.js';
+import { useComposerDrop } from './use-composer-drop.js';
+import { ComposerDropOverlay, FolderRefusal } from './ComposerDrop.js';
 import {
   ComposerRequest,
   useRequestInteraction,
@@ -41,7 +45,6 @@ import {
 import { AttachmentCards } from '@/features/conversation/ui/attachments/AttachmentCards.js';
 import { uploadAsMention } from '@/features/conversation/application/composer/attachment-upload.js';
 import {
-  settleAttach,
   type UploadFile,
   type UploadFilePath,
 } from '@/features/conversation/model/composer/attachments.js';
@@ -69,6 +72,12 @@ import {
   type ComposerActivity,
 } from '@/features/conversation/ui/composer/ComposerSendButton.js';
 import { SlashPicker } from '@/features/conversation/ui/composer/SlashPicker.js';
+import { ComposerDeliveryMenu } from '@/features/conversation/ui/composer/ComposerDeliveryMenu.js';
+import {
+  deliveryField,
+  deliveryOfKey,
+  type ComposerDelivery,
+} from '@/features/conversation/model/composer/composer-delivery.js';
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
 import { useComposerToolbarFit } from '@/features/conversation/ui/composer/use-composer-toolbar-fit.js';
 import { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer.js';
@@ -167,6 +176,36 @@ function stopsRatherThanSends(busy: boolean | undefined, draft: string): boolean
 }
 
 /**
+ * 输入框里按下回车时记下这一次的发送方式（U08）：带 `⌥` 即排队。只记不拦——发不发仍由
+ * 编辑器的发送键判据决定，所以永远交回 `false`。
+ */
+function noteDeliveryKey(
+  event: KeyboardEvent,
+  steerable: boolean,
+  delivery: { current: ComposerDelivery | undefined },
+): boolean {
+  if (event.key === 'Enter') {
+    delivery.current = deliveryOfKey(steerable, event.altKey);
+  }
+  return false;
+}
+
+/** 提交时取走这一次定下的方式（没定即默认那一种），并清掉以免带到下一次。 */
+function takeDelivery(
+  delivery: { current: ComposerDelivery | undefined },
+  steerable: boolean,
+): ComposerDelivery {
+  const taken = delivery.current ?? deliveryOfKey(steerable, false);
+  delivery.current = undefined;
+  return taken;
+}
+
+/** 发送方式菜单只在运行中、有草稿且没收起输入时出现。 */
+function offersDelivery(busy: boolean | undefined, stops: boolean, locked: boolean): boolean {
+  return busy === true && !stops && !locked;
+}
+
+/**
  * **有草稿时的停止入口。**
  *
  * 圆钮此刻是发送钮（见上），于是想停掉正在跑的那一轮就只剩「先把自己写的字全删干净」
@@ -176,6 +215,10 @@ function stopsRatherThanSends(busy: boolean | undefined, draft: string): boolean
  *
  * **已经被别人处理掉的那一下不算**（`defaultPrevented`）：斜杠菜单与文件菜单开着时
  * `Esc` 是「关掉这个菜单」，那一下不该顺手把运行也停了。
+ *
+ * **输入法组字中的那一下也不算**：拼音候选开着时 `Esc` 是「取消候选」，编辑器不拦它，
+ * 事件照样冒泡到这里。WebKit 在组字中报 `keyCode 229`，部分时序下 `isComposing` 为假，
+ * 所以两样都认（与全局快捷键层 `use-app-shortcuts.ts` 同一条排除）。
  *
  * 摆在组件外是因为它是一句纯判断，进去只会占掉那份已经顶格的圈复杂度。
  */
@@ -190,13 +233,15 @@ function stopOnShortcut(
     | 'shiftKey'
     | 'defaultPrevented'
     | 'preventDefault'
-  >,
+  > & { readonly nativeEvent: Pick<KeyboardEvent, 'isComposing' | 'keyCode'> },
   busy: boolean,
   binding: string,
   onStop: (() => void) | undefined,
 ): void {
   if (
     event.defaultPrevented ||
+    event.nativeEvent.isComposing ||
+    event.nativeEvent.keyCode === 229 ||
     !busy ||
     !shortcutMatches(binding, {
       ...event,
@@ -356,6 +401,8 @@ export function AppComposer(props: {
    * （理由全文在 `use-workspace-files.ts`）。
    */
   onOpenFiles?: () => void;
+  /** `@` 的针变了（含刚打开时的空针）：去整个工作区检索，结果经 `files` 回来。 */
+  onSearchFiles?: (query: string) => void;
   dispatch: (action: ComposerAction) => void;
   onSend?: (payload: ReturnType<typeof buildPayload>) => void;
   onStop?: () => void;
@@ -381,6 +428,8 @@ export function AppComposer(props: {
    */
   onUploadPath?: UploadFilePath;
   busy?: boolean;
+  /** 这一轮收插话（U08）：运行中送出的这一句默认并入本轮；不收即默认排队。 */
+  steerable?: boolean;
   activity?: ComposerActivity | undefined;
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
@@ -430,9 +479,19 @@ export function AppComposer(props: {
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
   const submissions = useRef(0);
+  // 这一次送出用哪种方式（U08）：按键或菜单定下，提交时取走；没定即默认那一种。
+  const deliveryRef = useRef<ComposerDelivery | undefined>(undefined);
+  const steerable = Boolean(props.steerable);
   const { replacing } = useComposerToolbar();
   const toolbarRef = useComposerToolbarFit();
-  const { draft, setDraft, attachments, setAttachments } = useComposerDraft(props.draftKey);
+  const {
+    draft,
+    setDraft,
+    attachments,
+    setAttachments,
+    addAttachment: attachToDraft,
+    readDraft,
+  } = useComposerDraft(props.draftKey);
   const draftWithAttachments = appendAttachments(draft, attachments);
   const restoreAttachments = useCallback(
     (text: string) => {
@@ -442,16 +501,28 @@ export function AppComposer(props: {
     },
     [setAttachments],
   );
+  // 上传完成时用户可能已切到别的会话：附件按发起时的会话键落下（见 `useComposerDraft`）。
   const addAttachment = (mention: Mention) => {
-    setAttachments((current) =>
-      current.some(({ id }) => id === mention.id) ? current : [...current, mention],
-    );
-    editorRef.current?.noteDraftEdit();
+    if (attachToDraft(mention)) {
+      editorRef.current?.noteDraftEdit();
+    }
   };
   const [cursorText, setCursorText] = useState('');
   const [attemptedSend, setAttemptedSend] = useState(false);
   useEffect(() => setAttemptedSend(false), [props.draftKey]);
   const [dismissedAt, setDismissedAt] = useState<string>();
+  /*
+   * 光标前文本的最新值住在 ref 里；只有清单开合或针变了才写进状态、重渲染
+   * （判据在 `composer-render-gate.ts`）。
+   */
+  const cursorRef = useRef('');
+  const noteCursor = (text: string) => {
+    const previous = cursorRef.current;
+    cursorRef.current = text;
+    if (cursorChangesRender(previous, text, dismissedAt)) {
+      setCursorText(text);
+    }
+  };
   const blocked = props.sendBlockedReason;
   const locked = props.lock !== undefined;
   const address = useComposerAddress();
@@ -480,9 +551,7 @@ export function AppComposer(props: {
     useTaskModelScope()?.onChange,
     draftTaker({
       editor: editorRef,
-      serialized: draftWithAttachments,
-      body: draft,
-      attachments,
+      read: readDraft,
       setDraft,
       setAttachments,
     }),
@@ -498,7 +567,12 @@ export function AppComposer(props: {
    */
   const [attachRefusal, setAttachRefusal] = useState('');
   const contentActions = useContentActions(editorRef, props.onOpenFiles, setAttachRefusal);
-  const { uploads, track: trackUpload } = useAttachmentUploads(props.draftKey);
+  const { uploads, failures, run: runUpload } = useAttachmentUploads(props.draftKey);
+  const sendGate = useUploadSendGate({
+    uploading: uploads.length,
+    failed: failures.length,
+    submit: () => formRef.current?.requestSubmit(),
+  });
   useWindowDraft(
     draftWithAttachments,
     uploads.length,
@@ -544,6 +618,13 @@ export function AppComposer(props: {
   useEffect(() => {
     askForWorkspaceFiles(atListing, onOpenFiles);
   }, [atListing, onOpenFiles]);
+  /* 针每变一次就交给工作区检索（合并连续按键与丢弃过期应答在检索那一侧）。 */
+  const onSearchFiles = props.onSearchFiles;
+  useEffect(() => {
+    if (atNeedle !== undefined) {
+      onSearchFiles?.(atNeedle);
+    }
+  }, [atNeedle, onSearchFiles]);
   /*
    * 清单要露面之前先把召唤目录取回来：模型可以在会话中途装上一个新的专家包，而一份开场
    * 缓存里没有它——用户刚让它装完，`/` 里却找不到。用 ref 拿它是因为它每次渲染都是新函数，
@@ -633,19 +714,24 @@ export function AppComposer(props: {
     }
     void (async () => {
       for (const file of files) {
-        const tracked = trackUpload(file.name, file.size);
-        try {
-          settleAttach(
-            await uploadAsMention(file, upload, tracked.feedback),
-            addAttachment,
-            setAttachRefusal,
-          );
-        } finally {
-          tracked.finish();
-        }
+        await runUpload(
+          {
+            name: file.name,
+            total: file.size,
+            start: (feedback) => uploadAsMention(file, upload, feedback),
+          },
+          addAttachment,
+        );
       }
     })();
   };
+  const [folderRefused, setFolderRefused] = useState(false);
+  const drop = useComposerDrop({
+    form: formRef,
+    canUpload: props.onUpload !== undefined,
+    onFiles: takePastedFiles,
+    onFolder: () => setFolderRefused(true),
+  });
   const placeMention = (mention: Mention) => {
     const editor = editorRef.current;
     if (editor === null) {
@@ -783,7 +869,7 @@ export function AppComposer(props: {
     }
     if (event.key === 'Escape') {
       event.preventDefault();
-      setDismissedAt(cursorText);
+      setDismissedAt(cursorRef.current);
       return true;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -845,7 +931,8 @@ export function AppComposer(props: {
             const fromEditor = editorRef.current?.serialized() ?? '';
             const fromForm = String(new FormData(form).get('text') ?? '');
             const text = fromEditor.trim() === '' ? fromForm : fromEditor;
-            if (attachments.length === 0 && text.trim() === '') {
+            // 只有在传的附件也算有内容：点发送进「等待附件」（U14）。
+            if (attachments.length + uploads.length === 0 && text.trim() === '') {
               return;
             }
             /*
@@ -864,11 +951,16 @@ export function AppComposer(props: {
               editorRef.current?.setText(submission.text);
               return;
             }
-            if (sendDisabled(false, modelGate.reason, uploads.length > 0, locked)) {
+            if (sendDisabled(false, modelGate.reason, false, locked)) {
               setAttemptedSend(true);
               return;
             }
+            // 附件还在传：先等它们就绪再投递；有没传上的：这次不发（U14）。
+            if (sendGate.hold()) {
+              return;
+            }
             const imagePaths = imageAttachmentPaths(attachments);
+            const delivery = takeDelivery(deliveryRef, steerable);
             props.onSend?.(
               buildPayload({
                 workspaceId: props.workspaceId,
@@ -881,6 +973,7 @@ export function AppComposer(props: {
                 ...(props.thinkingValue === undefined
                   ? {}
                   : { thinkingValue: props.thinkingValue }),
+                ...deliveryField(Boolean(props.busy), delivery),
               }),
             );
             setAttemptedSend(false);
@@ -959,8 +1052,11 @@ export function AppComposer(props: {
                     setAttachRefusal('');
                   }}
                 />
+                <FolderRefusal shown={folderRefused} onDismiss={() => setFolderRefused(false)} />
+                <ComposerDropOverlay dragging={drop.dragging} />
                 {props.addonsTop}
                 <div className={styles.field}>
+                  <FailedUploads failures={failures} blocked={sendGate.blocked} />
                   <AttachmentCards
                     attachments={attachments}
                     onRemove={(id) => {
@@ -987,18 +1083,22 @@ export function AppComposer(props: {
                       identityPlaceholder(identity, props.history) ??
                       composerPlaceholder(mentionHintOf(props.mentions?.sections ?? []))
                     }
+                    // 键入只在输入框长相会变时重渲染（`composer-render-gate.ts`）。
                     onChange={(text) => {
-                      setDraft(text);
-                      setCursorText(text);
+                      setDraft(text, draftChangesRender);
                     }}
-                    onCursorText={setCursorText}
+                    onCursorText={noteCursor}
                     onReady={() => {
                       setEditorReady(true);
                     }}
                     {...(props.onUpload === undefined ? {} : { onFiles: takePastedFiles })}
+                    foldLongPaste
+                    // 已点发送、在等附件：草稿只读，「取消」恢复（U14）。
+                    editable={!sendGate.waiting}
                     submitOnEnter={!listing && !atListing && !plusOpen}
                     sendShortcut={composerSendShortcut}
                     onKey={(event) =>
+                      noteDeliveryKey(event, steerable, deliveryRef) ||
                       handleFileKey(event) ||
                       recommendation.onKey(event) ||
                       handleSlashKey(event, listing, picks, slashActive, setSlashActive, pickSlash)
@@ -1032,8 +1132,7 @@ export function AppComposer(props: {
                                 upload={props.onUpload}
                                 uploadPath={props.onUploadPath}
                                 uploading={uploads.length > 0}
-                                onRefused={setAttachRefusal}
-                                onUploadStatus={trackUpload}
+                                run={runUpload}
                                 onAttached={(mention) => {
                                   addAttachment(mention);
                                   close();
@@ -1087,8 +1186,6 @@ export function AppComposer(props: {
                         <ComposerModel
                           bindOpen={address.bindModelMenu}
                           onChange={chooseModel}
-                          configuration={props.thinkingControl}
-                          thinkingValue={props.thinkingValue}
                           models={props.models ?? []}
                           currentModelId={props.currentModelId ?? null}
                           onSelect={(profileId) => {
@@ -1098,38 +1195,53 @@ export function AppComposer(props: {
                             props.dispatch({ type: 'open-settings', pane: 'model' });
                           }}
                         />
+                        {/* 思考档位常驻在模型按钮右侧（U12），不再藏进模型菜单。 */}
+                        {props.thinkingControl}
                       </NativeControls>
                       <ComposerToolbarSlot />
                       <ComposerActionSlot />
-                      <SendButton
-                        /*
-                         * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
-                         * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
-                         */
-                        busy={stopsInsteadOfSends}
-                        activity={props.activity}
-                        // 模型缺失交由提交校验反馈，按钮仍能触发提示并保留草稿。
-                        disabled={sendDisabled(
-                          stopsInsteadOfSends,
-                          blocked,
-                          uploads.length > 0,
-                          locked,
-                        )}
-                        unavailable={composerSendUnavailable(
-                          stopsInsteadOfSends,
-                          attachments.length,
-                          draft,
-                          modelGate.reason,
-                        )}
+                      {/* 运行中且有草稿才有这道选择（U08）；空闲或草稿为空时与现状一致。 */}
+                      <ComposerDeliveryMenu
+                        offered={offersDelivery(props.busy, stopsInsteadOfSends, locked)}
+                        steerable={steerable}
                         sendShortcut={composerSendShortcut}
-                        onStop={() => {
-                          props.onStop?.();
-                        }}
-                        onSend={() => {
+                        onPick={(delivery) => {
+                          deliveryRef.current = delivery;
                           setAttemptedSend(true);
                           formRef.current?.requestSubmit();
                         }}
+                        onReturnFocus={() => {
+                          editorRef.current?.focus('selection');
+                        }}
                       />
+                      <SendOrWait gate={sendGate}>
+                        <SendButton
+                          /*
+                           * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
+                           * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
+                           */
+                          busy={stopsInsteadOfSends}
+                          activity={props.activity}
+                          // 模型缺失交由提交校验反馈，按钮仍能触发提示并保留草稿。
+                          // 上传中不再禁用：点下去进「等待附件」（U14）。
+                          disabled={sendDisabled(stopsInsteadOfSends, blocked, false, locked)}
+                          unavailable={composerSendUnavailable(
+                            stopsInsteadOfSends,
+                            attachments.length + uploads.length,
+                            draft,
+                            modelGate.reason,
+                          )}
+                          sendShortcut={composerSendShortcut}
+                          onStop={() => {
+                            props.onStop?.();
+                          }}
+                          onSend={() => {
+                            deliveryRef.current = undefined;
+                            setAttemptedSend(true);
+                            formRef.current?.requestSubmit();
+                          }}
+                        />
+                      </SendOrWait>
                     </>
                   }
                 />
@@ -1235,8 +1347,6 @@ function AnsweringComposer(props: {
                     <ComposerModel
                       bindOpen={address.bindModelMenu}
                       onChange={props.onModelChange}
-                      configuration={props.thinkingControl}
-                      thinkingValue={props.thinkingValue}
                       models={props.models}
                       currentModelId={props.currentModelId}
                       onSelect={(profileId) => {
@@ -1246,6 +1356,7 @@ function AnsweringComposer(props: {
                         props.dispatch({ type: 'open-settings', pane: 'model' });
                       }}
                     />
+                    {props.thinkingControl}
                     {/*
                      * **不在跑就不摆**：这一摆没有编辑器，圆钮既没得停也没得发，
                      * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——

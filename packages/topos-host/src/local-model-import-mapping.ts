@@ -1,3 +1,5 @@
+import { isEndpointProtocol } from '@topos/core';
+
 import type { EntriesMapping, LocalModelSource } from './local-model-import-schema.js';
 import { record, safeEndpoint, text } from './model-management-values.js';
 
@@ -38,6 +40,59 @@ export function summary(source: LocalModelSource, documents: Record<string, unkn
   const hasCredential = staticCredential(first(value, mapping.credential), mapping.dynamic);
   return { protocol: mapping.protocol, endpoint, models: [...new Set(models)], hasCredential };
 }
+
+/**
+ * 摘要型来源在协议受支持、且端点与静态凭据都齐时，直接落成一份可导入的配置。
+ * 端点缺省取声明里的 `defaultEndpoint`（客户端不写地址时自己用的那个）。
+ * 凭据只取静态值：含动态标记的引用不当密钥。
+ */
+export function summaryConfig(source: LocalModelSource, documents: Record<string, unknown>) {
+  const mapping = source.mapping;
+  if (mapping?.kind !== 'summary' || !isEndpointProtocol(mapping.protocol)) {
+    return undefined;
+  }
+  const value = documents[mapping.file];
+  const index = mapping.credential.findIndex((path) => {
+    const item = field(value, path);
+    return item !== undefined && item !== null;
+  });
+  const key = index < 0 ? undefined : field(value, mapping.credential[index]!);
+  const header = index < 0 ? undefined : mapping.credentialHeaders?.[index];
+  const rawEndpoint = first(value, mapping.endpoint) ?? mapping.defaultEndpoint;
+  if (!staticCredential(key, mapping.dynamic) || rawEndpoint === undefined) {
+    return undefined;
+  }
+  const models = summary(source, documents)?.models ?? [];
+  return {
+    format: 'topos-model-config',
+    version: { major: 1, minor: 0 },
+    channels: [
+      {
+        exportId: source.id,
+        displayName: source.label,
+        protocol: mapping.protocol,
+        baseUrl: safeEndpoint(rawEndpoint),
+        auth: 'bearer',
+        ...(header === undefined ? {} : { credentialHeader: header }),
+      },
+    ],
+    profiles: models.map((modelId) => chatProfile(source.id, modelId, modelId)),
+    credentials: { [source.id]: key },
+  };
+}
+
+function chatProfile(channelRef: string, modelId: string, displayName: string) {
+  return {
+    exportId: modelId,
+    channelRef,
+    displayName,
+    remoteModelId: modelId,
+    purpose: 'chat',
+    inputModalities: ['text'],
+    outputModalities: ['text'],
+    defaults: { purpose: 'chat' },
+  };
+}
 export function entryConfig(
   id: string,
   raw: unknown,
@@ -74,16 +129,7 @@ export function entryConfig(
       ],
       profiles: Object.entries(models).map(([modelId, value]) => {
         const label = field(record(value), mapping.modelName);
-        return {
-          exportId: modelId,
-          channelRef: id,
-          displayName: typeof label === 'string' ? label : modelId,
-          remoteModelId: modelId,
-          purpose: 'chat',
-          inputModalities: ['text'],
-          outputModalities: ['text'],
-          defaults: { purpose: 'chat' },
-        };
+        return chatProfile(id, modelId, typeof label === 'string' ? label : modelId);
       }),
       credentials: { [id]: key },
     },

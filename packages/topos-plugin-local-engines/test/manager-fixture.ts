@@ -122,7 +122,7 @@ export function managerFixture() {
       async materialize(directory) {
         materialized.push(directory.cwd);
       },
-      async exclusive(_directory, _signal, action) {
+      async exclusive(_taskId, _signal, action) {
         return action();
       },
     },

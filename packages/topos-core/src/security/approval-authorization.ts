@@ -234,6 +234,17 @@ async function policyOutcome(
   });
 }
 
+/**
+ * 请求帧的 `userOnce` 是「这张卡只能允许一次」：只认人工放行、且卡上确实没有会话级候选时才带。
+ * 带了本次任务期间候选的卡不再标它，否则界面那句「每次都需要确认」就与卡上的选项自相矛盾。
+ */
+function onlyOnce(subject: ApprovalSubject, policy: PreparedApprovalPolicy | undefined): boolean {
+  return (
+    subject.userOnce === true &&
+    !(policy?.candidates.some((candidate) => candidate.scope === 'session') ?? false)
+  );
+}
+
 function requestOf(
   subject: ApprovalSubject,
   violation: BoundaryViolation,
@@ -250,7 +261,7 @@ function requestOf(
     toolName: subject.toolName,
     ...(subject.toolTitle === undefined ? {} : { toolTitle: subject.toolTitle }),
     ...(subject.action === undefined ? {} : { action: subject.action }),
-    ...(subject.userOnce === true ? { userOnce: true } : {}),
+    ...(onlyOnce(subject, policy) ? { userOnce: true } : {}),
     ...(policy === undefined
       ? {}
       : {

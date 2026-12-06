@@ -33,12 +33,17 @@ function capabilitiesOf(value: unknown) {
         MODALITIES.includes(one as ModelModality),
       )
     : undefined;
+  // 思考档名原样显示；只收短串，空表即不摆。
+  const levels = Array.isArray(source.thinkingLevels)
+    ? source.thinkingLevels.filter((one): one is string => text(one, 64) !== undefined)
+    : [];
   return {
     ...(typeof window === 'number' && Number.isInteger(window) && window > 0
       ? { contextWindow: window }
       : {}),
     ...(modalities === undefined ? {} : { inputModalities: modalities }),
     ...(typeof source.thinking === 'boolean' ? { thinking: source.thinking } : {}),
+    ...(levels.length === 0 ? {} : { thinkingLevels: [...new Set(levels)] }),
   };
 }
 
@@ -66,6 +71,11 @@ function rowOf(value: unknown): ComposerEngineModel | undefined {
   }
   const brandIcon = text(source.brandIcon, 256);
   const sourceKind = text(source.sourceKind, 256);
+  // 新任务默认档只认该行可用档之一；不在其中即当没声明。
+  const defaultPermission =
+    typeof source.defaultPermission === 'string' && levels.includes(source.defaultPermission)
+      ? source.defaultPermission
+      : undefined;
   return {
     ...(fields as { [K in keyof typeof fields]: string }),
     ...(brandIcon === undefined ? {} : { brandIcon }),
@@ -73,6 +83,7 @@ function rowOf(value: unknown): ComposerEngineModel | undefined {
     ...capabilitiesOf(source.capabilities),
     ready: source.ready,
     permissionLevels: [...new Set(levels)],
+    ...(defaultPermission === undefined ? {} : { defaultPermission }),
   };
 }
 

@@ -1,0 +1,45 @@
+/* 发送钮旁的发送方式触发器：比圆钮小一号，安静地待着。 */
+.trigger {
+  flex: none;
+  color: hsl(var(--foreground) / 0.62);
+}
+
+.trigger:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.panel {
+  width: min(320px, 80vw);
+}
+
+.row {
+  align-items: flex-start;
+}
+
+/* 勾号占固定宽度：默认项与另一项的名字对齐，默认态不只靠底色。 */
+.check {
+  display: inline-flex;
+  width: 14px;
+  flex: none;
+  padding-top: 2px;
+}
+
+/* 说明允许折行：窄窗下不截断成看不懂的半句。 */
+.summary {
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: hsl(var(--foreground) / 0.55);
+  white-space: normal;
+}
+
+.key {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-chip);
+  padding: 0 6px;
+  font-family: inherit;
+  font-size: var(--fs-2xs);
+  line-height: 18px;
+  color: hsl(var(--foreground) / 0.62);
+  white-space: nowrap;
+}

@@ -5,6 +5,7 @@ import { sidecarNoticeOf, subscribeSidecar } from '../../platform/desktop/sideca
 import { openHostBridge, type HostBridge } from '../../platform/host/host-bridge.js';
 import { discoverHostEndpoint } from '../../platform/host/host-endpoint.js';
 import { watchHostBridge } from '../../platform/host/host-watch.js';
+import { hostConnection } from '../../platform/host/host-connection.js';
 import { RpcError } from '../../platform/host/rpc-client.js';
 import { bootstrapHost } from '../composition/host-commands.js';
 import { bootstrapConnectedBridge } from './bootstrap-recovery.js';
@@ -22,11 +23,13 @@ function bootstrapFailureAction(error: unknown): LiveAction {
 export function useHostRuntime(
   injected: HostBridge | undefined,
   liveDispatch: (action: LiveAction) => void,
+  /** 登记给宿主的窗口种类：主窗口，或只放一条任务的任务窗口（U20）。 */
+  kind: 'main' | 'task' = 'main',
 ): HostBridge | undefined {
   const [bridge, setBridge] = useState<HostBridge | undefined>(injected);
   useWindowLifecycle(
     bridge,
-    'main',
+    kind,
     () =>
       liveDispatch({
         type: 'error',
@@ -54,6 +57,7 @@ export function useHostRuntime(
   useEffect(() => {
     if (injected !== undefined) {
       setBridge(injected);
+      hostConnection.report({ type: 'up' });
       const stop = injected.subscribe((envelope) => {
         dispatchEnvelope(envelope, liveDispatch);
       });
@@ -80,6 +84,7 @@ export function useHostRuntime(
       connect: (endpoint) => openHostBridge(endpoint),
       onBridge: (next) => {
         setBridge(next);
+        hostConnection.report({ type: next === undefined ? 'down' : 'up' });
         if (next === undefined) {
           liveDispatch({ type: 'connected', connected: false });
           return;
@@ -98,12 +103,22 @@ export function useHostRuntime(
        * 壳先注端口、再派就绪（`lib.rs` 的 `connect_and_report`）。收到就立刻去连，
        * 不再等退避表的下一格——后台服务起得越慢，那一格白等得越久（最多 4 s）。
        */
-      wake: (listener) =>
-        subscribeSidecar(window, (notice) => {
+      wake: (listener) => {
+        const stopSidecar = subscribeSidecar(window, (notice) => {
           if (notice.state === 'ready') {
             listener();
+          } else if (notice.state === 'failed') {
+            hostConnection.report({ type: 'start-failed' });
           }
-        }),
+        });
+        // 断连横幅上的「重试」：立刻再试一轮，不等退避表的下一格。
+        const stopRetry = hostConnection.onRetry(listener);
+        return () => {
+          stopSidecar();
+          stopRetry();
+        };
+      },
+      onAttemptFailed: () => hostConnection.report({ type: 'attempt-failed' }),
     });
     return () => {
       ac.abort();

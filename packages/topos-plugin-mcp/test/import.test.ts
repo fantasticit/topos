@@ -29,7 +29,7 @@ describe('常见 MCP 配置导入', () => {
     });
   });
 
-  it('遇到 SSE 或冲突时整批拒绝，不产生半份配置', () => {
+  it('遇到冲突或无法识别的传输时整批拒绝，不产生半份配置', () => {
     const current = {
       version: 1 as const,
       servers: [
@@ -46,11 +46,11 @@ describe('常见 MCP 配置导入', () => {
     const result = importMcpServers(current, {
       mcpServers: {
         kept: { command: 'node' },
-        legacy: { type: 'sse', url: 'https://localhost/sse' },
+        unknown: { type: 'websocket', url: 'https://localhost/ws' },
       },
     });
 
-    expect(result.errors.map((error) => error.id).sort()).toEqual(['kept', 'legacy']);
+    expect(result.errors.map((error) => error.id).sort()).toEqual(['kept', 'unknown']);
     expect(result.config).toBe(current);
   });
 

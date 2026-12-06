@@ -4,9 +4,16 @@ import { OnlineUpdateNotice } from '@/features/diagnostics/index.js';
 import { useAppVersion } from '@/shared/lib/use-app-version.js';
 import { Tooltip } from 'antd';
 import { Settings } from '@topos/ui/icons.js';
-import { SidebarTaskFilter } from './SidebarTaskFilter.js';
-import { useTaskManagement } from '@/features/conversation/index.js';
-import { taskViewSessions } from '@/features/conversation/model/index.js';
+import { SidebarTaskFilter, type SidebarTaskView } from './SidebarTaskFilter.js';
+import { SidebarArchivedTasks } from './SidebarArchivedTasks.js';
+import type { ArchivedPort } from '@/features/archived/index.js';
+import { useSidebarRowControls } from './use-sidebar-row-controls.js';
+import {
+  TaskRowControlsContext,
+  useTaskManagement,
+  type TaskRowControls,
+} from '@/features/conversation/index.js';
+import { taskViewSessions, type TaskViewFact } from '@/features/conversation/model/index.js';
 import {
   ListChecks,
   Search as MagnifyingGlass,
@@ -95,6 +102,12 @@ export function AppSidebar(props: {
    * 放着什么时，那两件事都得做得到。
    */
   readonly onRevealWorkspace?: (workspaceId: string) => void;
+  /** 已归档任务的端口。**不给即筛选里没有「已归档」这一档**（没连上后台服务时）。 */
+  readonly archivedPort?: ArchivedPort | undefined;
+  /** 任务行的整理动作（右键菜单、改名、置顶、未查看标记）。不给即行上没有这些。 */
+  readonly taskRowControls?: TaskRowControls | undefined;
+  /** 任务事实（最近活动、置顶）每读到一份就报上去：「跳到下一个需要处理的任务」按它排。 */
+  readonly onTaskFacts?: ((facts: readonly TaskViewFact[]) => void) | undefined;
 }) {
   const { state, dispatch } = props;
   const version = useAppVersion();
@@ -106,10 +119,20 @@ export function AppSidebar(props: {
   useEffect(() => {
     setEntries?.((props.additionalNav ?? []).map((item) => ({ id: item.id, title: item.title })));
   }, [props.additionalNav, setEntries]);
+  const { onTaskFacts } = props;
+  const facts = management?.facts;
+  useEffect(() => {
+    if (facts !== undefined) {
+      onTaskFacts?.(facts);
+    }
+  }, [facts, onTaskFacts]);
   const [moreOpen, setMoreOpen] = useState(false);
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [collapsedTasksOpen, setCollapsedTasksOpen] = useState(false);
-  const [phaseFilter, setPhaseFilter] = useState<'all' | UiSession['phase']>('all');
+  const [taskView, setTaskView] = useState<SidebarTaskView>('all');
+  // 端口没了（断连）就退回全部任务：那一档的数据来源已经不在了。
+  const archivedView = taskView === 'archived' && props.archivedPort !== undefined;
+  const phaseFilter: 'all' | UiSession['phase'] = taskView === 'archived' ? 'all' : taskView;
   const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
   const collapsed = state.sidebarCollapsed;
   const loading = props.loading === true;
@@ -171,18 +194,27 @@ export function AppSidebar(props: {
       taskViewSessions(byRecency(matched), management?.view.value?.value, management?.facts ?? []),
     [matched, management?.view.value, management?.facts],
   );
+  const rowControls = useSidebarRowControls(
+    props.taskRowControls,
+    management?.facts,
+    props.onArchiveSession,
+  );
+  const { isPinned } = rowControls;
   const sessions = useMemo(
     () =>
       showAllSessions
         ? newestFirst
         : newestFirst.filter(
-            (session, index) => session.presentation?.pinned || index < SESSION_LIST_LIMIT,
+            (session, index) =>
+              session.presentation?.pinned ||
+              isPinned?.(session) === true ||
+              index < SESSION_LIST_LIMIT,
           ),
-    [showAllSessions, newestFirst],
+    [showAllSessions, newestFirst, isPinned],
   );
   return (
     <>
-      <>
+      <TaskRowControlsContext.Provider value={rowControls}>
         <nav data-sidebar="true" data-collapsed={String(collapsed)} className={styles.sider}>
           <div className={styles.nav}>
             <SidebarTooltip
@@ -341,10 +373,11 @@ export function AppSidebar(props: {
                  */}
                 <div className={styles.sectionTitle} data-task-section-head="true">
                   <SidebarTaskFilter
-                    phase={phaseFilter}
+                    phase={archivedView ? 'archived' : phaseFilter}
                     loading={loading}
+                    archivedAvailable={props.archivedPort !== undefined}
                     onPhase={(phase) => {
-                      setPhaseFilter(phase);
+                      setTaskView(phase);
                       setShowAllSessions(false);
                     }}
                   />
@@ -356,42 +389,46 @@ export function AppSidebar(props: {
                 {/* **只有这一层滚**，节头在它外面，所以行盖不到节头。 */}
                 <div className={styles.scroll} data-sidebar-scroll="true">
                   {contributions.taskContent}
-                  <div className={styles.taskSectionBody}>
-                    {phaseFilter !== 'all' && sessions.length === 0 ? (
-                      <div className={styles.searchEmpty}>当前筛选条件下没有任务</div>
-                    ) : null}
-                    <SidebarWorkspaceGroups
-                      view={management?.view.value?.value}
-                      workspaces={props.workspaces}
-                      sessions={sessions}
-                      currentWorkspaceId={state.workspaceId}
-                      currentSessionId={state.currentSessionId}
-                      hideEmpty={isTaskFilterActive(phaseFilter)}
-                      onSelectWorkspace={props.onSelectWorkspace}
-                      onSelectSession={(session) => {
-                        selectWorkspaceSession(props, state, dispatch, session);
-                      }}
-                      onNewTask={props.onNewInWorkspace}
-                      onArchiveSession={props.onArchiveSession}
-                      onRevealWorkspace={props.onRevealWorkspace}
-                      onRenameWorkspace={props.onRenameWorkspace}
-                      onRemoveWorkspace={props.onRemoveWorkspace}
-                    />
-                    {matched.length > SESSION_LIST_LIMIT && !showAllSessions ? (
-                      <Button
-                        type="text"
-                        htmlType="button"
-                        block
-                        className={styles.row ?? ''}
-                        data-session-more="true"
-                        onClick={() => {
-                          setShowAllSessions(true);
+                  {archivedView && props.archivedPort !== undefined ? (
+                    <SidebarArchivedTasks port={props.archivedPort} workspaces={props.workspaces} />
+                  ) : (
+                    <div className={styles.taskSectionBody}>
+                      {phaseFilter !== 'all' && sessions.length === 0 ? (
+                        <div className={styles.searchEmpty}>当前筛选条件下没有任务</div>
+                      ) : null}
+                      <SidebarWorkspaceGroups
+                        view={management?.view.value?.value}
+                        workspaces={props.workspaces}
+                        sessions={sessions}
+                        currentWorkspaceId={state.workspaceId}
+                        currentSessionId={state.currentSessionId}
+                        hideEmpty={isTaskFilterActive(phaseFilter)}
+                        onSelectWorkspace={props.onSelectWorkspace}
+                        onSelectSession={(session) => {
+                          selectWorkspaceSession(props, state, dispatch, session);
                         }}
-                      >
-                        查看更多
-                      </Button>
-                    ) : null}
-                  </div>
+                        onNewTask={props.onNewInWorkspace}
+                        onArchiveSession={props.onArchiveSession}
+                        onRevealWorkspace={props.onRevealWorkspace}
+                        onRenameWorkspace={props.onRenameWorkspace}
+                        onRemoveWorkspace={props.onRemoveWorkspace}
+                      />
+                      {matched.length > SESSION_LIST_LIMIT && !showAllSessions ? (
+                        <Button
+                          type="text"
+                          htmlType="button"
+                          block
+                          className={styles.row ?? ''}
+                          data-session-more="true"
+                          onClick={() => {
+                            setShowAllSessions(true);
+                          }}
+                        >
+                          查看更多
+                        </Button>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -422,7 +459,7 @@ export function AppSidebar(props: {
             </div>
           </div>
         </nav>
-      </>
+      </TaskRowControlsContext.Provider>
       <WorkspaceCreateDialog
         open={createWorkspaceOpen}
         onClose={() => setCreateWorkspaceOpen(false)}

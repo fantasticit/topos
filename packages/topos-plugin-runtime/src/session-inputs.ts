@@ -86,6 +86,8 @@ export type PluginSessionInputClaimResult =
       readonly plugin: PluginIdentity;
       readonly start: () => void;
       readonly holdSession: boolean;
+      /** 认领者交回的插话入口；不给即这一轮不收插话。 */
+      readonly steer?: NonNullable<Extract<PluginSessionInputClaim, { kind: 'claimed' }>['steer']>;
     }
   | { readonly kind: 'queued'; readonly plugin: PluginIdentity; readonly state: JsonRecord };
 
@@ -230,6 +232,7 @@ export async function claimPluginSessionInput(
         plugin: only.plugin,
         start: only.claim.start,
         holdSession: only.claim.holdSession === true,
+        ...(typeof only.claim.steer === 'function' ? { steer: only.claim.steer } : {}),
       })
     : Object.freeze({
         kind: 'queued',

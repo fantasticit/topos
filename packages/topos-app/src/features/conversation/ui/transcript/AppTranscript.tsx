@@ -3,10 +3,21 @@ import { useSessionIdentity } from '../session-presentation-context.js';
 import { IdentityAvatar } from '@topos/ui/v6.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { ImageRevealContext } from '@topos/ui/shared/ui/ProgressiveImage.js';
+import { ImageZoomGroup } from '@topos/ui/shared/ui/ImageZoomGroup.js';
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
-import { Alert } from 'antd';
+import { FailureBlock } from './FailureBlock.js';
+import { TurnChangesCard } from './TurnChangesCard.js';
+import { TurnChangesProvider } from './turn-changes-context.js';
 import { Terminal, TriangleAlert as Warning } from '@topos/ui/icons.js';
-import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
@@ -18,14 +29,15 @@ import { ProductAvatar } from '@/shared/ui/ProductAvatar.js';
 import { cx } from '@/shared/lib/cx.js';
 
 import {
-  collapseTurnFiles,
-  dedupeIdsByRunOf,
   fileKeyOf,
-  recordKeyOf,
   shelfFiles,
   type TranscriptFileRecord,
 } from '@/features/conversation/model/transcript/transcript-files.js';
-import { historicalFilesByBlockOf } from '@/features/conversation/model/transcript/transcript-history-files.js';
+import {
+  nextTranscriptLayout,
+  type TranscriptLayout,
+  type TranscriptLayoutInput,
+} from '@/features/conversation/model/transcript/transcript-layout.js';
 import {
   groupInstances,
   isInstanceGroup,
@@ -34,11 +46,7 @@ import {
   mergeNotices,
   turnRunClosed,
 } from '@/features/conversation/model/transcript/transcript-groups.js';
-import {
-  groupTurns,
-  projectRequestRow,
-  surfaceRows,
-} from '@/features/conversation/model/transcript/transcript-model.js';
+import { projectRequestRow } from '@/features/conversation/model/transcript/transcript-model.js';
 import {
   type GuiRow,
   type TranscriptBlock,
@@ -54,6 +62,9 @@ import {
 } from '@/features/conversation/ui/transcript/plugin-card-context.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
 import { TurnProcessSummary } from '@/features/conversation/ui/transcript/TurnProcessSummary.js';
+import { railPhaseOf } from '@/features/conversation/model/transcript/process-rail.js';
+import { ConversationOutline } from '@/features/conversation/ui/transcript/ConversationOutline.js';
+import { useOutlineJump } from '@/features/conversation/ui/transcript/use-outline-jump.js';
 import { FileRow, FileShelf } from '@/features/conversation/ui/transcript/FileShelf.js';
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
 import { MessageCopyButton } from '@/features/conversation/ui/transcript/MessageCopyButton.js';
@@ -62,6 +73,7 @@ import {
   type TranscriptVirtualItem,
   useTranscriptVirtualizer,
 } from '@/features/conversation/ui/transcript/use-transcript-virtualizer.js';
+import { useStreamingReveal } from '@/features/conversation/ui/transcript/use-streaming-reveal.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 import { FileTruncationNotice } from '@/shared/ui/FileTruncationNotice.js';
 import { type RetrievedPayload } from '@/features/file-preview/index.js';
@@ -159,6 +171,11 @@ function TranscriptPaneView(props: {
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
   scrollPaneRef?: ((node: HTMLDivElement | null) => void) | undefined;
   /**
+   * 交出「跳到某一行所在轮次」的入口（对话内搜索用），卸载时交回 `null`。转录是虚拟化
+   * 的，屏幕外的轮次不在 DOM 里，只有虚拟器知道它在哪、怎么把它挂出来。
+   */
+  onNavigator?: ((reveal: ((rowId: string) => void) | null) => void) | undefined;
+  /**
    * 历史日志 `run.settled.usage.wallMs` 按运行顺序折出的真实墙钟。
    * 不能用回放帧末尾那个现编的 0，也不能用帧时刻相减伪造。
    */
@@ -203,29 +220,40 @@ function TranscriptPaneView(props: {
   const pendingRequests = props.session?.pendingRequests;
   /*
    * **整条派生链按它真正的输入记住。** 它是对全部行的十来遍遍历；输入没变（别的会话来帧、
-   * 本地预览开关）就不必重走。当前会话每来一个 delta 行数组都会换，那时照常重算。
+   * 本地预览开关）就不必重走。当前会话每来一个 delta 只换那一行所在的轮次，其余轮次的块
+   * 原样沿用（`nextTranscriptLayout`），下面各轮的 `memo` 因此命中。
    */
-  const layout = useMemo(
-    () =>
-      transcriptLayoutOf({
-        rows: props.transcript.rows,
-        durations: props.historicalDurations ?? NO_VALUES,
-        statuses: props.historicalStatuses ?? NO_VALUES,
-        finishedAts: props.historicalFinishedAts ?? NO_VALUES,
-        runIds: props.historicalRunIds ?? NO_VALUES,
-        sessionFiles,
-      }),
-    [
-      props.transcript.rows,
-      props.historicalDurations,
-      props.historicalStatuses,
-      props.historicalFinishedAts,
-      props.historicalRunIds,
-      sessionFiles,
-    ],
+  const previousLayout = useRef<{ input: TranscriptLayoutInput; layout: TranscriptLayout }>(
+    undefined,
   );
-  const { blocks, durationByRowId, statusByRowId, finishedAtByRowId, historicalFilesByBlock } =
-    layout;
+  const layout = useMemo(() => {
+    const input = {
+      rows: props.transcript.rows,
+      durations: props.historicalDurations ?? NO_VALUES,
+      statuses: props.historicalStatuses ?? NO_VALUES,
+      finishedAts: props.historicalFinishedAts ?? NO_VALUES,
+      runIds: props.historicalRunIds ?? NO_VALUES,
+      sessionFiles,
+    };
+    const next = nextTranscriptLayout(previousLayout.current, input);
+    previousLayout.current = { input, layout: next };
+    return next;
+  }, [
+    props.transcript.rows,
+    props.historicalDurations,
+    props.historicalStatuses,
+    props.historicalFinishedAts,
+    props.historicalRunIds,
+    sessionFiles,
+  ]);
+  const {
+    blocks,
+    durationByRowId,
+    statusByRowId,
+    finishedAtByRowId,
+    runIdByRowId,
+    historicalFilesByBlock,
+  } = layout;
   const phase = props.session?.phase ?? SETTLED;
   const pendingIds = useMemo(
     () => pendingRequests?.map((item) => item.id) ?? NO_VALUES,
@@ -247,110 +275,169 @@ function TranscriptPaneView(props: {
     estimateSize: estimateTurnSize,
     followKey: props.transcript.lastSeq,
   });
-  const { setPane } = virtual;
+  const { setPane, scrollToKey } = virtual;
+  const onNavigator = props.onNavigator;
+  const transcriptRows = props.transcript.rows;
+  useLayoutEffect(() => {
+    if (onNavigator === undefined) {
+      return undefined;
+    }
+    onNavigator((rowId) => {
+      const key = blockKeyForRow(blocks, transcriptRows, rowId);
+      if (key !== undefined) {
+        scrollToKey(key);
+      }
+    });
+    return () => onNavigator(null);
+  }, [blocks, onNavigator, scrollToKey, transcriptRows]);
   const scrollPaneRef = props.scrollPaneRef;
+  const [paneNode, setPaneNode] = useState<HTMLDivElement | null>(null);
   const setScrollPane = useCallback(
     (node: HTMLDivElement | null) => {
       setPane(node);
+      setPaneNode(node);
       scrollPaneRef?.(node);
     },
     [scrollPaneRef, setPane],
   );
+  const jumpToTurn = useOutlineJump(paneNode, scrollToKey, virtual.visibleItems);
   return (
-    <ImageRevealContext.Provider value>
-      <LatestCardsProvider latest={latestCards}>
-        <section data-view="transcript" className={styles.transcriptLayout}>
-          <div
-            className={styles.conversationPane}
-            data-scroll-pane="true"
-            data-primary-scroll-region="true"
-            ref={setScrollPane}
-          >
-            <div className={styles.list}>
-              {/*
-               * **少显示了就得说出来，且要说在正文之前。**
-               *
-               * 这一份文件表是带上限拉回来的（组合根的会话查询）。不说的话，
-               * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
-               * 任何办法分辨那是被截断了还是根本没生成。
-               */}
-              <FileTruncationNotice
-                surface="transcript"
-                shown={sessionFiles.length}
-                omitted={props.filesOmitted ?? 0}
-              />
-              <div
-                className={styles.virtualCanvas}
-                data-transcript-virtual-canvas="true"
-                ref={virtual.setCanvas}
-                style={{ height: virtual.totalSize }}
-              >
-                {virtual.visibleItems.map((item) => {
-                  const block = blocks[item.index];
-                  if (block === undefined) {
-                    return null;
-                  }
-                  const historicalStatus =
-                    block.kind === 'assistant'
-                      ? firstDefined(block.rows, statusByRowId)
-                      : undefined;
-                  return (
-                    <VirtualTurn
-                      key={item.key}
-                      item={item}
-                      last={item.index === blocks.length - 1}
-                      measure={virtual.measureElement}
-                    >
-                      <MessageTimeSeparator blocks={blocks} index={item.index} />
-                      {block.kind === 'user' ? (
-                        <UserTurn
-                          row={block.row}
-                          today={today}
-                          {...(onOpenFile === undefined ? {} : { onOpenFile })}
-                        />
-                      ) : (
-                        <AssistantTurn
-                          rows={block.rows}
-                          allowComment={blocks
-                            .slice(0, item.index)
-                            .some((one) => one.kind === 'user')}
-                          today={today}
-                          phase={turnPhaseOf(
-                            block.rows,
-                            item.index === blocks.length - 1,
-                            phase,
-                            historicalStatus,
-                          )}
-                          pendingIds={pendingIds}
-                          outcomes={outcomes}
-                          historicalDurationMs={firstDefined(block.rows, durationByRowId)}
-                          historicalStatus={historicalStatus}
-                          historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
-                          historicalFiles={
-                            historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? []
-                          }
-                          onOpenLibrary={onOpenLibrary}
-                          {...(onOpenFile === undefined ? {} : { onOpenFile: onOpenFile })}
-                          {...(onRetrieve === undefined ? {} : { onRetrieve })}
-                          {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
-                          onCloseSidePreview={closeSidePreview}
-                        />
-                      )}
-                    </VirtualTurn>
-                  );
-                })}
+    <TurnChangesProvider>
+      <ImageRevealContext.Provider value>
+        <LatestCardsProvider latest={latestCards}>
+          <section data-view="transcript" className={styles.transcriptLayout}>
+            <ConversationOutline
+              blocks={blocks}
+              activeId={virtual.activeKey}
+              container={paneNode}
+              onNavigate={jumpToTurn}
+            />
+            <div
+              className={styles.conversationPane}
+              data-scroll-pane="true"
+              data-primary-scroll-region="true"
+              ref={setScrollPane}
+            >
+              <div className={styles.list}>
+                {/*
+                 * **少显示了就得说出来，且要说在正文之前。**
+                 *
+                 * 这一份文件表是带上限拉回来的（组合根的会话查询）。不说的话，
+                 * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
+                 * 任何办法分辨那是被截断了还是根本没生成。
+                 */}
+                <FileTruncationNotice
+                  surface="transcript"
+                  shown={sessionFiles.length}
+                  omitted={props.filesOmitted ?? 0}
+                />
+                <div
+                  className={styles.virtualCanvas}
+                  data-transcript-virtual-canvas="true"
+                  ref={virtual.setCanvas}
+                  style={{ height: virtual.totalSize }}
+                >
+                  {virtual.visibleItems.map((item) => {
+                    const block = blocks[item.index];
+                    if (block === undefined) {
+                      return null;
+                    }
+                    const historicalStatus =
+                      block.kind === 'assistant'
+                        ? firstDefined(block.rows, statusByRowId)
+                        : undefined;
+                    return (
+                      <VirtualTurn
+                        key={item.key}
+                        item={item}
+                        last={item.index === blocks.length - 1}
+                        measure={virtual.measureElement}
+                      >
+                        <MessageTimeSeparator blocks={blocks} index={item.index} />
+                        {block.kind === 'user' ? (
+                          <UserTurn
+                            row={block.row}
+                            today={today}
+                            {...(onOpenFile === undefined ? {} : { onOpenFile })}
+                          />
+                        ) : (
+                          <AssistantTurn
+                            rows={block.rows}
+                            allowComment={blocks
+                              .slice(0, item.index)
+                              .some((one) => one.kind === 'user')}
+                            today={today}
+                            phase={turnPhaseOf(
+                              block.rows,
+                              item.index === blocks.length - 1,
+                              phase,
+                              historicalStatus,
+                            )}
+                            pendingIds={pendingIds}
+                            outcomes={outcomes}
+                            historicalDurationMs={firstDefined(block.rows, durationByRowId)}
+                            historicalStatus={historicalStatus}
+                            historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
+                            turnRunId={turnRunIdOf(block.rows, runIdByRowId)}
+                            historicalFiles={
+                              historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? NO_VALUES
+                            }
+                            onOpenLibrary={onOpenLibrary}
+                            {...(onOpenFile === undefined ? {} : { onOpenFile: onOpenFile })}
+                            {...(onRetrieve === undefined ? {} : { onRetrieve })}
+                            {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
+                            onCloseSidePreview={closeSidePreview}
+                          />
+                        )}
+                      </VirtualTurn>
+                    );
+                  })}
+                </div>
+                {props.footer}
               </div>
-              {props.footer}
             </div>
-          </div>
-        </section>
-      </LatestCardsProvider>
-    </ImageRevealContext.Provider>
+          </section>
+        </LatestCardsProvider>
+      </ImageRevealContext.Provider>
+    </TurnChangesProvider>
   );
 }
 
 function blockKeyOf(block: TranscriptBlock): string {
   return block.kind === 'user' ? block.row.id : (block.rows[0]?.id ?? 'assistant');
+}
+
+/** 一行落在哪一轮。被折叠或不上屏的行往前找最近一条上屏的行，以它的轮次为准。 */
+function blockKeyForRow(
+  blocks: readonly TranscriptBlock[],
+  rows: readonly GuiRow[],
+  rowId: string,
+): string | undefined {
+  const owner = new Map<string, string>();
+  for (const block of blocks) {
+    const key = blockKeyOf(block);
+    for (const row of block.kind === 'user' ? [block.row] : block.rows) {
+      owner.set(row.id, key);
+    }
+  }
+  for (let index = rows.findIndex((row) => row.id === rowId); index >= 0; index -= 1) {
+    const key = owner.get(rows[index]?.id ?? '');
+    if (key !== undefined) {
+      return key;
+    }
+  }
+  return undefined;
+}
+
+/** 这一轮的原运行标识：回放的轮按历史对齐取，实时的轮取帧头上的标识（回放现编的不算）。 */
+function turnRunIdOf(
+  rows: readonly GuiRow[],
+  historical: ReadonlyMap<string, string>,
+): string | undefined {
+  return (
+    firstDefined(rows, historical) ??
+    rows.find((row) => row.runId !== undefined && !row.runId.startsWith('replay-'))?.runId
+  );
 }
 
 function firstDefined<T>(rows: readonly GuiRow[], values: ReadonlyMap<string, T>): T | undefined {
@@ -384,116 +471,6 @@ function VirtualTurn(props: {
 const NO_VALUES: readonly never[] = [];
 const NO_OUTCOMES: NonNullable<UiSession['requestOutcomes']> = {};
 
-/** 转录从行到块的那条派生链。纯函数，由 `TranscriptPaneView` 按输入记忆。 */
-function transcriptLayoutOf(input: {
-  rows: TranscriptState['rows'];
-  durations: readonly (number | undefined)[];
-  statuses: readonly (string | undefined)[];
-  finishedAts: readonly (number | undefined)[];
-  runIds: readonly (string | undefined)[];
-  sessionFiles: readonly TranscriptFileRecord[];
-}) {
-  // 完整轮次同时供目录、历史归属和虚拟器使用。视口只限制正文挂载，不裁剪历史。
-  const collapsed = collapseTurnFiles(surfaceRows(input.rows));
-  const blocks = groupTurns(collapsed.rows);
-  const historicalIndexes = historicalIndexesOf(blocks, input.runIds);
-  const durationByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.durations);
-  const statusByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.statuses);
-  const finishedAtByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.finishedAts);
-  const dedupeIdsByRun = dedupeIdsByRunOf(collapsed.rows, collapsed.folded);
-  /*
-   * 实时那一路已经标成旧版的文件，回放补行里也不该再出现：两路说的是同一份文件。
-   */
-  const superseded = new Set(
-    input.rows.filter((row) => row.kind === 'file' && row.status === 'superseded').map(fileKeyOf),
-  );
-  const files = input.sessionFiles.filter((item) => !superseded.has(recordKeyOf(item)));
-  const historicalFilesByBlock = historicalFilesByBlockOf(
-    blocks,
-    historicalIndexes,
-    input.runIds,
-    files,
-    dedupeIdsByRun,
-  );
-  return { blocks, durationByRowId, statusByRowId, finishedAtByRowId, historicalFilesByBlock };
-}
-
-/** 有真实标识时只按标识匹配；旧回放缺少原始标识时保留位置匹配。 */
-function historicalIndexesOf(
-  blocks: ReturnType<typeof groupTurns>,
-  runIds: readonly (string | undefined)[],
-): ReadonlyMap<string, number> {
-  const byRun = new Map(
-    runIds.flatMap((id, index) => (id === undefined ? [] : [[id, index] as const])),
-  );
-  const ownedRunIds = new Set(
-    blocks.flatMap((block) =>
-      block.kind === 'assistant' ? block.rows.map((row) => row.runId) : [],
-    ),
-  );
-  // 无归属的回放提示不能通过位置回退抢走已由真实运行标识认领的结算或产物。
-  ownedRunIds.delete(undefined);
-  const indexes = new Map<string, number>();
-  let runIndex = -1;
-  let nextHostStartsRun = true;
-  let seenUser = false;
-  const hasUser = blocks.some((block) => block.kind === 'user');
-  for (const block of blocks) {
-    if (block.kind === 'user') {
-      seenUser = true;
-      nextHostStartsRun = true;
-      continue;
-    }
-    if (block.rows[0]?.speaker !== undefined) {
-      continue;
-    }
-    // 回放时首句前的准备过程可能包含插件卡、提示或工具行，并被合并成一个块。
-    // 它不单独占运行序号，也不该凭历史结局生成重复的完成摘要。
-    // 已有正文答复的块仍按独立运行处理。
-    if (hasUser && !seenUser && block.rows.every((row) => row.kind !== 'text')) {
-      continue;
-    }
-    if (nextHostStartsRun) {
-      runIndex += 1;
-      nextHostStartsRun = false;
-    }
-    const blockId = block.rows[0]?.id;
-    if (blockId !== undefined) {
-      const runId = block.rows.find((row) => row.runId !== undefined)?.runId;
-      const fallbackIndex = ownedRunIds.has(runIds[runIndex]) ? undefined : runIndex;
-      const index =
-        runId === undefined || runId.startsWith('replay-') || byRun.size === 0
-          ? fallbackIndex
-          : byRun.get(runId);
-      if (index !== undefined) {
-        indexes.set(blockId, index);
-      }
-    }
-  }
-  return indexes;
-}
-
-function assistantValuesByRowIdOf<T>(
-  blocks: ReturnType<typeof groupTurns>,
-  indexes: ReadonlyMap<string, number>,
-  values: readonly (T | undefined)[],
-): ReadonlyMap<string, T> {
-  const byRow = new Map<string, T>();
-  for (const block of blocks) {
-    if (block.kind !== 'assistant') {
-      continue;
-    }
-    const index = indexes.get(block.rows[0]?.id ?? '');
-    const value = index === undefined ? undefined : values[index];
-    if (value !== undefined) {
-      for (const row of block.rows) {
-        byRow.set(row.id, value);
-      }
-    }
-  }
-  return byRow;
-}
-
 /** `memo` 过：行对象在 reducer 里只在自己变了时才换，打开文件的口子在上层钉住了身份。 */
 const UserTurn = memo(function UserTurn(props: {
   row: GuiRow;
@@ -508,8 +485,11 @@ const UserTurn = memo(function UserTurn(props: {
       data-row={row.kind}
       data-role="user"
       data-outline-target={row.id}
+      // 对话目录跳转后焦点落在这里（U03）；不进 Tab 序列。
+      tabIndex={-1}
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
+      data-delivery={row.delivery}
     >
       {/*
        * **`data-selectable` 是这条气泡能被划选复制的唯一原因。** 桌面壳把整页
@@ -517,6 +497,8 @@ const UserTurn = memo(function UserTurn(props: {
        * 用户自己打的这几句话正是他最想原样复制走的内容之一。
        */}
       <div data-wallpaper-surface className={styles.userBubble} data-selectable>
+        {/* 运行中插进这一轮的那一句（U08）：并入后标签留着，状态句不再出现。 */}
+        {row.delivery === 'steer' ? <span className={styles.steerTag}>插话</span> : null}
         <UserMessage
           text={text}
           {...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile })}
@@ -657,7 +639,11 @@ function compactMessage(
     : undefined;
 }
 
-function AssistantTurn(props: {
+/**
+ * `memo` 过：流式时只有正在写的那一轮换了行数组（`nextTranscriptLayout`），其余各轮的
+ * 入参身份都不变，整轮跳过重渲。
+ */
+const AssistantTurn = memo(function AssistantTurn(props: {
   allowComment: boolean;
   rows: readonly GuiRow[];
   today: number;
@@ -673,6 +659,8 @@ function AssistantTurn(props: {
   historicalStatus?: string | undefined;
   historicalFinishedAt?: number | undefined;
   historicalFiles?: readonly GuiRow[] | undefined;
+  /** 这一轮的原运行标识：本轮改动卡（U07）按它取记录。 */
+  turnRunId?: string | undefined;
 }) {
   const identity = useSessionIdentity();
   const textRows = props.rows.filter((row) => row.kind === 'text');
@@ -696,11 +684,17 @@ function AssistantTurn(props: {
   const meta = props.rows.find((row) => row.speaker !== undefined);
   /* **这一段的主人**：本产品自己的 agent，或另一个进程（`speaker` 有值）。 */
   const owner = speaker === undefined ? 'host' : 'speaker';
-  const processRows = completedProcessRowsOf(props.rows, state, runStatus, props.pendingIds);
-  const summarized = processRows.length > 0;
+  const summarized =
+    completedProcessRowsOf(props.rows, state, runStatus, props.pendingIds).length > 0;
+  /*
+   * **处理记录在运行中与完成后是同一条导轨**（U02，用户裁决 Q1=A）：只要这一轮有过程行就
+   * 画它，过程行不再逐张卡片铺在正文里、完成时也不再整体塌缩——那一刻只换头部摘要。
+   */
+  const processRows = props.rows.filter(isProcessRow);
+  const railed = processRows.length > 0;
   const footerRows = props.rows.filter((row) => row.view?.placement === 'footer');
   const contentRows = props.rows.filter(
-    (row) => row.view?.placement !== 'footer' && (!summarized || !isProcessRow(row)),
+    (row) => row.view?.placement !== 'footer' && !isProcessRow(row),
   );
   const surfaceView: SurfaceView = {
     replying: REPLYING_STATES.has(state),
@@ -710,95 +704,110 @@ function AssistantTurn(props: {
     ...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile }),
   };
   return (
-    <article
-      className={cx(styles.assistant, speaker !== undefined && styles.speakerTurn)}
-      data-role="assistant"
-      data-agent-identity={Boolean(identity)}
-      data-compact-message={compactMessage(identity, text, props.rows)}
-      data-outline-target={props.rows[0]?.id}
-      data-turn-owner={owner}
-      data-turn-state={state}
-      {...(speaker === undefined ? {} : { 'data-speaker-turn': speaker })}
-      {...(meta?.speakerLabel === undefined ? {} : { 'data-turn-label': meta.speakerLabel })}
-      {...(state === 'settled' ? {} : { 'data-speaker-state': state })}
-    >
-      <TurnHead
-        state={state}
-        speaker={speaker}
-        whose={meta?.speakerLabel}
-        product={meta?.speakerProduct}
-        project={meta?.speakerWhere}
-        {...(state === 'settled' ? {} : { label: turnLabelOf(state, props.rows) })}
-        showState={!summarized}
-        waitingForText={
-          state === 'thinking' &&
-          props.phase === 'running' &&
-          textRows.length === 0 &&
-          !props.rows.some(isProcessRow)
-        }
-      />
-      <div
-        className={styles.body}
-        data-assistant-body="true"
-        data-wallpaper-surface={compactMessage(identity, text, props.rows)}
+    // 正文图片点开放大，同一轮的多张图在放大层里可切换（U06）。
+    <ImageZoomGroup>
+      <article
+        className={cx(styles.assistant, speaker !== undefined && styles.speakerTurn)}
+        data-image-zoom-group="true"
+        data-role="assistant"
+        data-agent-identity={Boolean(identity)}
+        data-compact-message={compactMessage(identity, text, props.rows)}
+        data-outline-target={props.rows[0]?.id}
+        data-turn-owner={owner}
+        data-turn-state={state}
+        {...(speaker === undefined ? {} : { 'data-speaker-turn': speaker })}
+        {...(meta?.speakerLabel === undefined ? {} : { 'data-turn-label': meta.speakerLabel })}
+        {...(state === 'settled' ? {} : { 'data-speaker-state': state })}
       >
-        {summarized ? (
-          <TurnProcessSummary count={processRows.length} durationMs={durationMs}>
-            {assistantSurface(processRows, surfaceView)}
-          </TurnProcessSummary>
-        ) : null}
-        {assistantSurface(contentRows, surfaceView)}
-        {assistantSurface(footerRows, surfaceView)}
-        {/*
-         * **等了多久。** 取的是 `run.finished` 的 `usage.wallMs`——**整次运行的墙钟**，
-         * 从 agent 开跑到收场，**含工具执行时间**；那正是用户实际等的那段。改成
-         * "模型请求的墙钟"会让一次跑了两分钟工具的运行显示成三秒，而屏幕上毫无破绽。
-         *
-         * 没有就不摆：历史回放的收场帧带的是投影现编的 0（`session/replay.ts`），
-         * 投影那一层已经把它拦下了。
-         */}
-        {files.length === 0 ? null : (
-          <section
-            className={styles.turnArtifacts}
-            data-turn-session-files="true"
-            data-turn-session-file-count={String(
-              files.filter((row) => row.overflow === undefined).length,
-            )}
-            aria-label="本轮产物"
-          >
-            <FileShelf
-              rows={files}
+        <TurnHead
+          state={state}
+          speaker={speaker}
+          whose={meta?.speakerLabel}
+          product={meta?.speakerProduct}
+          project={meta?.speakerWhere}
+          {...(state === 'settled' ? {} : { label: turnLabelOf(state, props.rows) })}
+          showState={!summarized}
+          waitingForText={
+            state === 'thinking' &&
+            props.phase === 'running' &&
+            textRows.length === 0 &&
+            !props.rows.some(isProcessRow)
+          }
+        />
+        <div
+          className={styles.body}
+          data-assistant-body="true"
+          data-wallpaper-surface={compactMessage(identity, text, props.rows)}
+        >
+          {railed ? (
+            <TurnProcessSummary
+              turnKey={props.rows[0]?.id ?? ''}
+              rows={processRows}
+              phase={railPhaseOf({
+                replying: surfaceView.replying,
+                cancelled: state === 'cancelled',
+                runStatus,
+              })}
+              durationMs={durationMs}
+              renderOther={(rows) => assistantSurface(rows, surfaceView)}
               onOpenLibrary={props.onOpenLibrary}
-              onOpenFile={props.onOpenFile}
-              onRetrieve={props.onRetrieve}
-              sidePreviewId={props.sidePreviewId}
-              onCloseSidePreview={props.onCloseSidePreview}
             />
-          </section>
-        )}
-      </div>
-      {copyId === undefined && durationMs === undefined ? null : (
-        <div className={styles.actions} data-row-actions="true">
-          {copyId === undefined ? null : (
-            <MessageCopyButton
-              text={text}
-              messageId={copyId}
-              allowComment={props.allowComment}
-              label="复制这条回复"
-              copiedLabel="已复制这条回复"
-              marker={{ 'data-copy-row': copyId }}
-            />
+          ) : null}
+          {assistantSurface(contentRows, surfaceView)}
+          {assistantSurface(footerRows, surfaceView)}
+          {/*
+           * **等了多久。** 取的是 `run.finished` 的 `usage.wallMs`——**整次运行的墙钟**，
+           * 从 agent 开跑到收场，**含工具执行时间**；那正是用户实际等的那段。改成
+           * "模型请求的墙钟"会让一次跑了两分钟工具的运行显示成三秒，而屏幕上毫无破绽。
+           *
+           * 没有就不摆：历史回放的收场帧带的是投影现编的 0（`session/replay.ts`），
+           * 投影那一层已经把它拦下了。
+           */}
+          {files.length === 0 ? null : (
+            <section
+              className={styles.turnArtifacts}
+              data-turn-session-files="true"
+              data-turn-session-file-count={String(
+                files.filter((row) => row.overflow === undefined).length,
+              )}
+              aria-label="本轮产物"
+            >
+              <FileShelf
+                rows={files}
+                onOpenLibrary={props.onOpenLibrary}
+                onOpenFile={props.onOpenFile}
+                onRetrieve={props.onRetrieve}
+                sidePreviewId={props.sidePreviewId}
+                onCloseSidePreview={props.onCloseSidePreview}
+              />
+            </section>
           )}
-          {durationMs === undefined || summarized ? null : (
-            <span className={styles.duration} data-assistant-duration={String(durationMs)}>
-              {durationTextOf(durationMs)}
-            </span>
-          )}
+          {props.turnRunId === undefined ? null : <TurnChangesCard runId={props.turnRunId} />}
         </div>
-      )}
-    </article>
+        {copyId === undefined && durationMs === undefined ? null : (
+          <div className={styles.actions} data-row-actions="true">
+            {copyId === undefined ? null : (
+              <MessageCopyButton
+                text={text}
+                messageId={copyId}
+                allowComment={props.allowComment}
+                label="复制这条回复"
+                copiedLabel="已复制这条回复"
+                marker={{ 'data-copy-row': copyId }}
+              />
+            )}
+            {/* 有处理记录时耗时已在它的头部（「已工作 {t}」），同一份内容只出现一次。 */}
+            {durationMs === undefined || railed ? null : (
+              <span className={styles.duration} data-assistant-duration={String(durationMs)}>
+                {durationTextOf(durationMs)}
+              </span>
+            )}
+          </div>
+        )}
+      </article>
+    </ImageZoomGroup>
   );
-}
+});
 
 /**
  * 助手这一轮的表面。**一趟走完，顺序就是行到达的顺序。**
@@ -1031,17 +1040,8 @@ function NoticeRow(props: { row: GuiRow }) {
    * 而用户随即学会了一起无视——真出事那次也一并被无视。
    */
   if (props.row.status === 'error') {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        className={styles.notice ?? ''}
-        {...attrs}
-        // 次数在这一支也要写出来：连着炸了三次和炸了一次是两回事，
-        // 而合并之后只剩最后那一条正文。
-        title={`${text}${times}`}
-      />
-    );
+    // 三段式失败块（U01）。次数照旧写进标题：连着炸了三次和炸了一次是两回事。
+    return <FailureBlock row={props.row} times={times} />;
   }
   return (
     <div className={styles.noticeLine} {...attrs}>
@@ -1062,13 +1062,15 @@ function AssistantText(props: { row: GuiRow; replying: boolean }) {
   /*
    * **上色等整轮收场，不等这一段定稿。**
    *
-   * 一轮回复里正文常被工具调用切成几段。按段判的话，前一段一收到 `message.end` 就从
-   * 流式切到静态：整块代码卸载重挂，先以纯文本出现、一拍之后再上色——而模型此刻还在
-   * 往下说。用户原话：「模型还在回复消息的时候 codeblock 不要高亮，否则会闪烁。」
-   * 整轮收场时各段一起上色一次，跳在用户本来就在等的那个节点上（`MarkdownBody` 上
-   * 那条裁决说的正是这个节点）。光标只跟着真正还在写的那一段。
+   * 一轮回复里正文常被工具调用切成几段。按段判的话，前一段一收到 `message.end` 就
+   * 上色，而模型此刻还在往下说。用户原话：「模型还在回复消息的时候 codeblock 不要
+   * 高亮，否则会闪烁。」整轮收场时各段一起上色一次，跳在用户本来就在等的那个节点上；
+   * 上色是在已挂着的节点上原地换内容，不卸载重挂（`MarkdownBody` 上那条裁决）。
+   * 光标只跟着真正还在写的那一段。
    */
   const streaming = live || props.replying;
+  // 成批到达的正文按帧匀速放出（`use-streaming-reveal.ts`）；复制读的是行上的全文。
+  const shown = useStreamingReveal(row.text ?? '', live);
   return (
     <div
       className={styles.md}
@@ -1083,7 +1085,7 @@ function AssistantText(props: { row: GuiRow; replying: boolean }) {
       // 上色推迟到整轮收场（见上）。机检钩子：判据落在这一层，不必等高亮真的发生。
       data-md-highlight={streaming ? 'deferred' : 'ready'}
     >
-      <MarkdownBody text={row.text ?? ''} live={streaming} animating={live && Boolean(row.text)} />
+      <MarkdownBody text={shown} live={streaming} animating={live && Boolean(shown)} />
     </div>
   );
 }

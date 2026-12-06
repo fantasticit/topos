@@ -3,9 +3,7 @@ import { recoverHubTransactions } from './hub-install.js';
 import path from 'node:path';
 import { ControlError, requiredString } from '@topos/core/plugin-control';
 import { COPY_MARKER, readResourceBytes } from './document-files.js';
-import { createPresetSkills } from './assets.js';
-import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
-import { createUserSkills } from './user-skills.js';
+import { userSkillLayers, workspaceSkillLayers } from './skill-layers.js';
 import { readSkillState } from './state.js';
 import {
   workspaceOf,
@@ -73,10 +71,6 @@ export async function listLocalSkills(access: LibraryAccess, params: Record<stri
     return { status: 'unconnected', items: [], reason: 'provider-unavailable' };
   }
   await listCopyStatuses(access, params);
-  const layers = [
-    { origin: 'builtin' as const, source: createPresetSkills() },
-    { origin: 'user' as const, source: createUserSkills(access.runtime, access.userId) },
-  ];
   const workspaceId =
     params.scope === 'workspace' ? requiredString(params, 'workspaceId') : undefined;
   const workspace = workspaceId === undefined ? undefined : await workspaceOf(access, workspaceId);
@@ -86,16 +80,12 @@ export async function listLocalSkills(access: LibraryAccess, params: Record<stri
       await recoverHubTransactions(path.join(workspace.scope.dir, 'skills'));
     }
   });
-  const allLayers: {
-    origin: 'builtin' | 'user' | 'workspace';
-    source: ReturnType<typeof createPresetSkills>;
-  }[] = [...layers];
-  if (workspace !== undefined) {
-    allLayers.push({
-      origin: 'workspace',
-      source: createNodeSkillSource({ dir: path.join(workspace.scope.dir, USER_SKILLS_DIRNAME) }),
-    });
-  }
+  // 由低到高逐层登记，同名的后者覆盖前者：生效的那一份与模型取到的是同一份（`skill-layers.ts`）。
+  const allLayers = [
+    ...(workspace === undefined
+      ? userSkillLayers(access.runtime, access.userId)
+      : workspaceSkillLayers(workspace)),
+  ].reverse();
   const { disabled, error } = await readSkillState(access.runtime.docs, access.userId);
   const indexed = new Map<
     string,

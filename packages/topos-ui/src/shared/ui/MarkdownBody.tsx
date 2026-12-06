@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
+import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
 import {
   Streamdown,
@@ -17,6 +18,8 @@ import { createLazyCodePlugin } from './lazy-code-plugin.js';
 import { createLazyMermaidPlugin } from './lazy-mermaid-plugin.js';
 import { isFigureParagraph } from './markdown-figure.js';
 import { liveSegmentsOf } from './markdown-live-segments.js';
+import { BlockMath, InlineMath, isInlineMath } from './markdown-math.js';
+import { remarkCurrencyDollar } from './markdown-math-remark.js';
 import { LOCAL_REFERENCE_TAG, rehypeLocalReferences } from './markdown-local-references.js';
 import {
   remarkAgentLineBreaks,
@@ -67,8 +70,21 @@ const LIVE_PLUGINS = {};
  * 的比较器不看 `mermaid` 配置，只看 `plugins` 的身份——只留一份的话，切换深浅色时它
  * 跳过重渲，已经画出来的图停在旧主题（`markdown-mermaid-scheme.test.tsx`）。
  */
-const STATIC_PLUGINS_LIGHT = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
-const STATIC_PLUGINS_DARK = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
+/*
+ * 块级公式（`$$…$$`，U04）经代码块的自定义渲染器画：只挂在定稿表上，流式中与代码块一样
+ * 先显示源码，整轮收场时才渲染——与「流式中代码块不上色」同一条裁决。
+ */
+const MATH_RENDERERS = [{ language: 'math', component: BlockMath }];
+const STATIC_PLUGINS_LIGHT = {
+  code: CODE_PLUGIN,
+  mermaid: MERMAID_PLUGIN,
+  renderers: MATH_RENDERERS,
+};
+const STATIC_PLUGINS_DARK = {
+  code: CODE_PLUGIN,
+  mermaid: MERMAID_PLUGIN,
+  renderers: MATH_RENDERERS,
+};
 
 /**
  * **默认那两条要自己带上。**
@@ -83,6 +99,9 @@ const STATIC_PLUGINS_DARK = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
 const REMARK_PLUGINS = [
   remarkCjkFriendly,
   ...Object.values(defaultRemarkPlugins),
+  // 公式语法（U04）；紧接着把被误认成公式的金额退回文字，再交给软换行那一条。
+  remarkMath,
+  remarkCurrencyDollar,
   remarkAgentLineBreaks,
   remarkDropEmptyCode,
   /*
@@ -315,7 +334,7 @@ const DIAGRAM_FONT = 'var(--font), ui-sans-serif, system-ui, sans-serif';
 const COMPONENTS = {
   p: MarkdownParagraph,
   li: MentionListItem,
-  inlineCode: MentionInlineCode,
+  inlineCode: MarkdownInlineCode,
   /*
    * **链接必须自己接管。** Streamdown 默认把它渲染成一个带 Tailwind 类的
    * `<button>`——本仓没有 Tailwind，那串类不生效；而按钮的点击会
@@ -346,27 +365,25 @@ interface MarkdownBodyProps {
  *
  * 段与段之间的边距由两个修饰类接上（`markdown.css`）：各段根节点的首尾子元素原本被
  * 清零边距，分段处不清，排出来与整段一样。
+ *
+ * **流式与定稿是同一棵树**：不论几段，一律是一组按序号带键的 `MarkdownFlow`，没有外包
+ * 的那层 `<div>`。从前分段时包一层 `<div>`、定稿时直接返回 `MarkdownFlow`，根节点类型
+ * 一换，React 就把整段卸载重挂——代码块先退回纯文本再上色，选区丢失、高度跳动。现在
+ * 定稿时第一段原地并入后文，已经挂着的节点不动（`markdown-live-settle.test.tsx`）。
  */
 export function MarkdownBody(props: MarkdownBodyProps): ReactNode {
   const segments = props.live ? liveSegmentsOf(props.text) : [props.text];
-  if (segments.length === 1) {
-    return <MarkdownFlow {...props} className="markdown-flow" />;
-  }
   const last = segments.length - 1;
-  return (
-    <div>
-      {segments.map((segment, index) => (
-        <MarkdownFlow
-          // 边界稳定（`liveSegmentsOf`），第几段就是这一段的身份。
-          key={index}
-          {...props}
-          text={segment}
-          animating={index === last && props.animating === true}
-          className={segmentClassOf(index, last)}
-        />
-      ))}
-    </div>
-  );
+  return segments.map((segment, index) => (
+    <MarkdownFlow
+      // 边界稳定（`liveSegmentsOf`），第几段就是这一段的身份。
+      key={index}
+      {...props}
+      text={segment}
+      animating={index === last && props.animating === true}
+      className={segmentClassOf(index, last)}
+    />
+  ));
 }
 
 function segmentClassOf(index: number, last: number): string {
@@ -380,10 +397,17 @@ function segmentClassOf(index: number, last: number): string {
 function MarkdownFlow(props: MarkdownBodyProps & { className: string }): ReactNode {
   const dark = useColorScheme() === 'dark';
   const staticPlugins = dark ? STATIC_PLUGINS_DARK : STATIC_PLUGINS_LIGHT;
+  /*
+   * **流式里长出来的那一份，定稿后仍按分块模式渲染。** Streamdown 的 `static` 与
+   * `streaming` 是两棵不同的树（整份一棵 vs 按块各一棵），切模式就整段重挂。定稿只关掉
+   * 未闭合语法的补全；重新挂载（重开会话、滚出视口再滚回）时才走整份的 `static`。
+   */
+  const grewLive = useRef(props.live);
+  grewLive.current ||= props.live;
   return (
     <Streamdown
       className={props.className}
-      mode={props.live ? 'streaming' : 'static'}
+      mode={grewLive.current ? 'streaming' : 'static'}
       parseIncompleteMarkdown={props.live}
       {...(props.live ? streamingOptions(props.text) : DEFAULT_STREAMING_OPTIONS)}
       isAnimating={props.animating === true}
@@ -426,7 +450,8 @@ function MarkdownFlow(props: MarkdownBodyProps & { className: string }): ReactNo
        * 都是全新内容"——这条在插件那一侧改不了，只能不在那个阶段用它。
        *
        * 代价是流式时代码没有颜色。换来的是它**稳定**：定稿那一刻一次上色，
-       * 只跳一次，且跳在用户本来就在等的那个节点上。
+       * 只跳一次，且跳在用户本来就在等的那个节点上——上色是在已挂着的节点上原地
+       * 换内容，不重挂（`markdown-live-settle.test.tsx`）。
        *
        * **Mermaid 一起关，而且它更该关**：那个插件（`@streamdown/mermaid`）连缓存
        * 都没有，每一帧都真跑一次 `mermaid.render()`——而流式中途的图定义大多是
@@ -478,6 +503,15 @@ function MarkdownParagraph(props: ParagraphProps): ReactNode {
   }
   const marked = { ...props, 'data-md-figure': '' } as ParagraphProps;
   return <MentionParagraph {...marked} />;
+}
+
+/** 行内代码：`remark-math` 产出的行内公式（`code.language-math`）交给公式渲染，其余照旧。 */
+function MarkdownInlineCode(props: React.ComponentProps<typeof MentionInlineCode>): ReactNode {
+  return isInlineMath(props.className) ? (
+    <InlineMath>{props.children}</InlineMath>
+  ) : (
+    <MentionInlineCode {...props} />
+  );
 }
 
 function PlainEmailLink(props: React.ComponentProps<typeof MarkdownLink>) {

@@ -5,7 +5,6 @@ import type {
   ListedModel,
   ModelBindingRequirements,
 } from '../../../platform/host/contracts/model-listings.js';
-import { composerCapabilityLabel } from '../model/model-capability.js';
 import { isListedModelCompatible, MAIN_MODEL_REQUIREMENTS } from '../model/model-compatibility.js';
 import type { ComposerEngineModel } from '../../../platform/host/contracts/session-engine-listings.js';
 import {
@@ -14,8 +13,15 @@ import {
   engineRowsMatching,
   selectedEngineRow,
 } from './ComposerEngineRows.js';
+import {
+  ModelChoiceRow,
+  PinnedModelSections,
+  favoriteShortcut,
+  type ComposerModelPins,
+} from './ComposerModelRows.js';
 import styles from './composer-model.module.css';
 
+export type { ComposerModelPins } from './ComposerModelRows.js';
 export type ComposerModelPlacement = 'up-end' | 'up-start' | 'down-start';
 import type { ModelSelection } from '../model/model-selection.js';
 export type { ModelSelection } from '../model/model-selection.js';
@@ -57,6 +63,8 @@ export interface ComposerModelProps {
   readonly renderEngineSourceIcon?: ((row: ComposerEngineModel) => ReactNode) | undefined;
   /** 引擎来源组头右侧的额度（Q01）。不给即组头与今天一致。 */
   readonly renderEngineSourceQuota?: ((row: ComposerEngineModel) => ReactNode) | undefined;
+  /** 已收藏与最近使用（U11）。不给即两组不出、行尾不摆星标。 */
+  readonly pins?: ComposerModelPins | undefined;
 }
 // 只滚动列表；scrollIntoView 会连同尚未对齐的浮层及文档祖先一起滚动。
 function revealModelChoice(node: HTMLElement | null) {
@@ -136,6 +144,13 @@ export function ComposerModel(props: ComposerModelProps) {
     setOpen(false);
     trigger.current?.focus();
   };
+  const isSelected = (model: ListedModel) => profileSelected && model.id === props.currentModelId;
+  const rowsDisabled = props.loading === true || Boolean(props.error);
+  const pickModel = (model: ListedModel) => {
+    props.onChange?.({ kind: 'profile', profileId: model.id });
+    props.onSelect(model.id);
+    close();
+  };
   if (!menu) {
     return (
       <ActionButton
@@ -183,6 +198,9 @@ export function ComposerModel(props: ComposerModelProps) {
             if (event.key === 'Escape') {
               event.stopPropagation();
               close();
+            }
+            if (favoriteShortcut(event, props.pins)) {
+              return;
             }
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
               const buttons = Array.from(
@@ -245,6 +263,14 @@ export function ComposerModel(props: ComposerModelProps) {
                 </p>
               </div>
             ) : null}
+            <PinnedModelSections
+              models={models}
+              pins={props.pins}
+              searching={needle !== ''}
+              isSelected={isSelected}
+              disabled={rowsDisabled}
+              onPick={pickModel}
+            />
             {category === 'all' && groups.length > 0 ? (
               <section>
                 <h3>模型组</h3>
@@ -279,35 +305,19 @@ export function ComposerModel(props: ComposerModelProps) {
                     {props.renderSourceIcon?.(channelId)} {entries[0]?.channelDisplayName}
                   </h3>
                   {entries.map((model) => (
-                    <ActionButton
+                    <ModelChoiceRow
                       key={model.id}
-                      emphasis="tool"
-                      block
-                      className={styles.row ?? ''}
-                      data-model-choice
-                      data-model-option={model.id}
-                      aria-pressed={profileSelected && model.id === props.currentModelId}
-                      title={model.displayName}
-                      ref={(node) => {
-                        if (open && profileSelected && model.id === props.currentModelId) {
+                      model={model}
+                      pins={props.pins}
+                      selected={isSelected(model)}
+                      reveal={(node) => {
+                        if (open && isSelected(model)) {
                           revealModelChoice(node);
                         }
                       }}
-                      disabled={props.loading === true || Boolean(props.error)}
-                      onClick={() => {
-                        props.onChange?.({ kind: 'profile', profileId: model.id });
-                        props.onSelect(model.id);
-                        close();
-                      }}
-                    >
-                      <span>
-                        <span className={styles.name}>{model.displayName}</span>
-                        <small>{composerCapabilityLabel(model)}</small>
-                      </span>
-                      {profileSelected && model.id === props.currentModelId ? (
-                        <Check size={14} />
-                      ) : null}
-                    </ActionButton>
+                      disabled={rowsDisabled}
+                      onPick={pickModel}
+                    />
                   ))}
                 </section>
               );

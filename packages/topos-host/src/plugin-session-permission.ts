@@ -3,8 +3,9 @@
  *
  * 被认领会话的执行方申请一次越界权限时，宿主不另造审批服务：交给 core 现成的审批闸门，接上
  * 与主循环同一份 `policyFor`（审批模式、拒绝规则、强制保护、超时、两本审计账）与同一个应答通道
- * （`permission-responder.ts`）。这一类请求在闸门上标 `userOnce`：宿主长期允许规则、自主模式与
- * 完全访问都不代放行，候选只有「允许一次」，只读执行方的申请直接拒绝并入账。
+ * （`permission-responder.ts`）。这一类请求在闸门上标 `userOnce` 与 `userSessionGrant`：宿主长期
+ * 允许规则、自主模式与完全访问都不代放行，候选是「允许一次」与（目标稳定时）同一目标的「本次任务
+ * 期间」；用户在本会话选过的会话级授权命中即放行。只读执行方的申请直接拒绝并入账。
  *
  * 宿主在这里只补四件中性的事：请求方身份（插件标识由端口身份盖章）、按请求撤回、同一会话
  * 队头串行、放行落定后复核归属 / 工作区 / 插件这一代。平台不认识请求方是谁。
@@ -113,6 +114,8 @@ function answerOf(
   let reported = false;
   return Object.freeze({
     decision: outcome.decision,
+    scope:
+      outcome.decision === 'allowed-once' && outcome.actualScope === 'session' ? 'session' : 'call',
     cause: outcome.cause,
     modelText: outcome.modelText,
     input: outcome.input,
@@ -170,6 +173,7 @@ async function authorize(
       requester,
       category: request.category,
       userOnce: true,
+      userSessionGrant: true,
     });
     claim.asks.delete(outcome.approvalId);
     return answerOf(outcome, async (approved, result) =>

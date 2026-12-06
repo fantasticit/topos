@@ -55,6 +55,8 @@ export function AppWorkbar(props: {
   readonly inspectorOpen?: boolean;
   readonly onToggleInspector?: () => void;
   readonly overlayActions?: readonly WorkbarOverlayAction[] | undefined;
+  /** 右侧动作组最前面的一格（任务窗口的「在主窗口中显示」）。 */
+  readonly trailing?: ReactNode;
 }) {
   /*
    * **页标题只有一个主人，就是这条栏。**
@@ -78,6 +80,7 @@ export function AppWorkbar(props: {
   const inspectorLabel = props.inspectorOpen ? '收起侧边栏' : '打开侧边栏';
   const hasActions =
     props.threadId !== undefined ||
+    props.trailing !== undefined ||
     (props.overlayActions?.length ?? 0) > 0 ||
     props.onToggleInspector !== undefined;
   return (
@@ -160,6 +163,7 @@ export function AppWorkbar(props: {
         )}
         {hasActions ? (
           <div className={styles.actions} data-workbar-actions="true">
+            {props.trailing}
             {props.hideTaskTools ? null : <TaskHeaderTools />}
             <div ref={header.attach} className={styles.actions} />
             {(props.hideTaskTools ? [] : props.overlayActions)?.map((action) => {

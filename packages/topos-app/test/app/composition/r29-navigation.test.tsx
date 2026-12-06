@@ -33,4 +33,13 @@ it('会话导航打开自己声明的设置，拒绝其他 owner 的句柄', () 
   own.open('platform-route:plugin-config:@fixture/two');
   expect(config).toHaveBeenCalledTimes(1);
   expect(route).not.toHaveBeenCalled();
+  expect(own.targets.configureModel).toBeUndefined();
+});
+
+it('会话页插件界面拿得到「设置 → 模型」句柄，打开即交给组合根', () => {
+  const models = vi.fn();
+  const own = ownRoutesOf([], '@fixture/one', vi.fn(), vi.fn(), models);
+  expect(own.targets.configureModel).toBeTypeOf('string');
+  own.open(own.targets.configureModel!);
+  expect(models).toHaveBeenCalledTimes(1);
 });

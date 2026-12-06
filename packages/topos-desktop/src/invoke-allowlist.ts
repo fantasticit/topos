@@ -20,6 +20,10 @@
  * `desktop_system_state` / `set_autostart` / `set_keep_awake` /
  * `request_notification_permission` 同样属于壳的职责：它们只接操作系统登录项、休眠与
  * 通知权限，不认识工作区、会话或外部接入。
+ *
+ * `open_with_default_app` 与 `open_external` 同类：把页面交来的一份文件内容写成缓存
+ * 目录里的只读副本，交给系统默认应用。壳不知道那份内容从哪来；名字只取最后一段、
+ * 扩展名过白名单、写入点不得逃出副本目录，三道闸都在 Rust 侧（`default-app.rs`）。
  */
 export const INVOKE_ALLOWLIST = [
   'desktop_summary_ready',
@@ -38,7 +42,12 @@ export const INVOKE_ALLOWLIST = [
   'read_json_file',
   'save_text_file',
   'open_directory',
+  'open_with_default_app',
   'open_task_window',
+  'desktop_navigation_ready',
+  'desktop_set_badge',
+  'desktop_task_window_open',
+  'desktop_task_window_title',
   'pick_path',
   'pick_file',
   'pick_upload_files',
@@ -52,6 +61,7 @@ export const INVOKE_ALLOWLIST = [
   'set_keep_awake',
   'request_notification_permission',
   'open_notification_settings',
+  'open_system_settings',
   'set_window_shortcut',
   'toggle_fullscreen',
   'native_material_status',

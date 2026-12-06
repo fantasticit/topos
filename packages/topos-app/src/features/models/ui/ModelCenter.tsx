@@ -61,6 +61,8 @@ export function ModelCenter(props: {
   currentModelId?: string | null | undefined;
   purposeOptions?: readonly ModelPurposeOption[] | undefined;
   onModelAction?: ModelAction | undefined;
+  /** 外部请求直接打开当前来源的编辑（失败块「修改密钥」）；值变一次开一次。 */
+  editRequest?: string | undefined;
 }) {
   const { onModelAction } = props;
   const currentModelId = props.currentModelId ?? null;
@@ -69,6 +71,17 @@ export function ModelCenter(props: {
   const defaultSelection = useDefaultModelSelection(onModelAction);
   const [adding, setAdding] = useState<AddTarget>();
   const [editingChannel, setEditingChannel] = useState<ListedModelChannel>();
+  const [seenEdit, setSeenEdit] = useState<string>();
+  if (props.editRequest !== seenEdit) {
+    const requested = props.channels.find((one) => one.id === props.channelId);
+    // 来源列表还没读到时先不记账，读到后再开；本机程序来源没有可编辑的密钥。
+    if (props.editRequest === undefined || requested !== undefined) {
+      setSeenEdit(props.editRequest);
+      if (requested !== undefined && !disabled && requested.protocol !== 'local-client') {
+        setEditingChannel(requested);
+      }
+    }
+  }
   const [profileEditor, setProfileEditor] = useState<ProfileEditorTarget>();
   const [openModelId, setOpenModelId] = useState<string>();
   const [removing, setRemoving] = useState<ModelRemovalTarget>();
@@ -204,21 +217,38 @@ export function ModelCenter(props: {
             )}
           </p>
         </div>
-        <Button
-          type="default"
-          icon={<Plus size={14} aria-hidden="true" />}
-          data-model-add="true"
-          disabled={disabled}
-          onClick={() => setAdding(currentChannel === undefined ? {} : { channel: currentChannel })}
-        >
-          刷新模型
-        </Button>
+        {/* 「刷新模型」只在已有来源时出现；没有来源时由空态的主按钮打开添加向导。 */}
+        {props.channels.length === 0 ? null : (
+          <Button
+            type="default"
+            icon={<Plus size={14} aria-hidden="true" />}
+            data-model-add="true"
+            disabled={disabled}
+            onClick={() =>
+              setAdding(currentChannel === undefined ? {} : { channel: currentChannel })
+            }
+          >
+            刷新模型
+          </Button>
+        )}
       </header>
       <div className={styles.tabBody}>
         {props.models.length === 0 ? (
           <EmptyState
             title="添加第一个模型"
             description={`选择提供商并填写 API 密钥，${BRAND_NAME}会自动读取可用模型及其能力。`}
+            action={
+              props.channels.length === 0 ? (
+                <Button
+                  type="primary"
+                  data-model-add-source="true"
+                  disabled={disabled}
+                  onClick={() => setAdding({})}
+                >
+                  添加模型来源
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
           <ModelLibrary

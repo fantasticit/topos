@@ -1,0 +1,95 @@
+/* 输入框「附加目录」（E8）：工具条按钮与弹层。颜色只用主题 token，亮暗主题随平台。 */
+.trigger {
+  color: var(--text-readable-secondary);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(360px, calc(100vw - 32px));
+}
+
+.title {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+}
+
+.empty,
+.note,
+.missingNote,
+.error {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rowMain {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row[data-missing='true'] .path {
+  color: var(--text-readable-secondary);
+}
+
+.missingIcon {
+  flex: none;
+  color: var(--tone-amber);
+}
+
+.divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--surface-border);
+}
+
+.add {
+  justify-content: flex-start;
+}
+
+/* 减少动态效果：弹层不做缩放淡入，直接出现。 */
+@media (prefers-reduced-motion: reduce) {
+  .popover,
+  .popover * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -14,6 +14,19 @@ const FORMATS: Readonly<Record<string, string>> = {
   'audio/ogg': 'ogg',
 };
 
+/** 服务返回的原文上限：只作证据层展示，不进持久化。 */
+const DETAIL_LIMIT = 2000;
+
+/** 服务拒绝时带上对方原文，界面在「查看原始信息」里原样展示。 */
+export class VoiceServiceError extends Error {
+  constructor(
+    code: string,
+    readonly detail: string,
+  ) {
+    super(code);
+  }
+}
+
 /** 仅做一次文件转写；取消与失败均不自动重发可能计费的请求。 */
 export async function transcribeAudio(
   binding: PluginResolvedModelBinding,
@@ -52,7 +65,13 @@ export async function transcribeAudio(
   });
   signal?.throwIfAborted();
   if (!response.ok) {
-    throw new Error(`VOICE_HTTP_${String(response.status)}`);
+    const echoed = await response.text().catch(() => '');
+    // 有的网关会把收到的凭据原样回显；原文进证据层之前先抹掉。
+    const body = binding.apiKey === '' ? echoed : echoed.split(binding.apiKey).join('***');
+    throw new VoiceServiceError(
+      `VOICE_HTTP_${String(response.status)}`,
+      `HTTP ${String(response.status)} ${body}`.trim().slice(0, DETAIL_LIMIT),
+    );
   }
   const raw = await response.text();
   signal?.throwIfAborted();

@@ -1,5 +1,5 @@
 /**
- * P3-D：Claude Code 的 `canUseTool` 归一成中性权限申请，答复只回单次范围。
+ * P3-D：Claude Code 的 `canUseTool` 归一成中性权限申请；答复按平台给的范围回单次或本会话（E1）。
  *
  * 回调签名与答复形状出自已装 SDK 0.3.333 的 `sdk.d.ts`：`CanUseTool`（246 行起）、
  * `PermissionResult`（2723 行）。这里只核对归一与答复两张表；经真实 SDK 的回放契约在
@@ -65,6 +65,7 @@ function port(
   return {
     owned: () => owned,
     ask: vi.fn(async (_request, signal: AbortSignal) => reply(signal)),
+    question: vi.fn(async () => ({ outcome: 'unavailable' as const })),
   };
 }
 
@@ -142,6 +143,40 @@ describe('宿主结局 → PermissionResult（只回单次范围）', () => {
     });
   });
 
+  it('本会话授权的命令：allow + 同一整条命令的会话级规则', () => {
+    const frozen = { command: 'pnpm test' };
+    const result = claudePermissionResult(
+      { ...answer('allowed-once', frozen), scope: 'session' },
+      'Bash',
+    );
+    expect(result).toEqual({
+      behavior: 'allow',
+      updatedInput: frozen,
+      updatedPermissions: [
+        {
+          type: 'addRules',
+          rules: [{ toolName: 'Bash', ruleContent: 'pnpm test' }],
+          behavior: 'allow',
+          destination: 'session',
+        },
+      ],
+      decisionClassification: 'user_permanent',
+    });
+  });
+
+  it('本会话授权的非命令类：allow，不回原生规则（由平台的会话级授权放行后续申请）', () => {
+    const frozen = { file_path: outside, content: 'x' };
+    const result = claudePermissionResult(
+      { ...answer('allowed-once', frozen), scope: 'session' },
+      'Write',
+    );
+    expect(result).toEqual({
+      behavior: 'allow',
+      updatedInput: frozen,
+      decisionClassification: 'user_permanent',
+    });
+  });
+
   it.each(['rejected', 'cancelled', 'unavailable'] as const)(
     '%s：deny 且不中断本轮（取消审批 = 拒绝本步）',
     (decision) => {
@@ -163,11 +198,19 @@ describe('askClaudePermission：任何路径都给出答复，不返回 null', (
     expect(host.ask.mock.calls[0]![1]).toBe(native.options.signal);
   });
 
-  it('提问类工具直接拒绝，不出卡', async () => {
+  it.each(['ExitPlanMode', 'EnterPlanMode'])('流程类工具 %s 直接拒绝，不出卡', async (tool) => {
+    const host = port(async () => answer('allowed-once', {}));
+    const result = await askClaudePermission(host, call(tool, {}));
+    expect(result.behavior).toBe('deny');
+    expect(host.ask).not.toHaveBeenCalled();
+    expect(host.question).not.toHaveBeenCalled();
+  });
+
+  it('提问工具形状不对：deny，不出卡', async () => {
     const host = port(async () => answer('allowed-once', {}));
     const result = await askClaudePermission(host, call('AskUserQuestion', {}));
     expect(result.behavior).toBe('deny');
-    expect(host.ask).not.toHaveBeenCalled();
+    expect(host.question).not.toHaveBeenCalled();
   });
 
   it('会话归属不符或没有申请端口：拒绝，不出卡', async () => {

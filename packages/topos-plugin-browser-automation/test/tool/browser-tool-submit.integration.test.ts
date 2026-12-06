@@ -16,6 +16,7 @@ import { listProfileProcesses } from '@/kernel/process-exit.js';
 import { locateBrowser } from '@/locate.js';
 import { browserToolExtension, DATA_DIR_NAME } from '@/runtime.js';
 import { startStaticSite, type StaticSite } from '@test/kernel/support/static-site.js';
+import { fixedSitePolicies } from '@test/support/site-policies.js';
 import {
   refOf,
   startToolHarness,
@@ -66,6 +67,7 @@ describe.skipIf(located.kind !== 'found')('真实浏览器上的敏感提交', {
     const kernels = createKernelRegistry();
     const harness = await startToolHarness({
       extension: browserToolExtension({
+        policies: fixedSitePolicies('every-site'),
         kernels,
         sites: createSessionSites(),
         sensitive: createSensitiveRefs(),

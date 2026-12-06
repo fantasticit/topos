@@ -6,15 +6,21 @@
  *  - 回调 `CanUseTool(toolName, input, options)`（246–344 行）：`options.signal`、`blockedPath`、
  *    `mcpServer`、`toolUseID`、`requestId`。注释明言返回 `null` 会让工具**永久挂起**（240–244 行），
  *    所以这里每条路都给出答复。
- *  - 答复 `PermissionResult`（2723 行）：放行只回 `{ behavior: 'allow', updatedInput }`，`updatedInput`
- *    是宿主冻结的那份入参；不回 `updatedPermissions`，忽略 `suggestions`（那是更大范围）；
- *    `decisionClassification: 'user_temporary'`（2679 行）表明这是一次性允许。
+ *  - 答复 `PermissionResult`（2723 行）：放行回 `{ behavior: 'allow', updatedInput }`，`updatedInput`
+ *    是宿主冻结的那份入参；忽略 `suggestions`（命令前缀、整目录一类，比平台卡上写的范围更大）。
+ *    `decisionClassification`（2679 行）：允许一次记 `user_temporary`，本会话授权记 `user_permanent`。
+ *  - 平台答复范围是本会话（E1，用户选了「本次任务期间」或此前选过）时：命令类再回一条会话级的
+ *    精确命令规则（`updatedPermissions`，`addRules` + `destination: 'session'`，`ruleContent` 是整条
+ *    命令，与平台那条会话级授权同一目标），引擎在本会话里不再为同一命令来问；其余类别不回规则，
+ *    原生侧仍会来问，由平台按会话级授权直接放行、不出卡——平台的路径、网络、服务目标与 Claude 的
+ *    规则语法对不齐，硬翻译只会放大或缩小范围。
  *  - 其余结局一律 `deny` 且**不带 `interrupt`**：「取消审批」= 拒绝本步、模型继续本轮（P3 取舍），
  *    中断本轮用现有「停止」。
  *
  * 类别按已批标题映射（`copy-drafts-p1-p3.md` B 节）：Bash/PowerShell → 执行命令，Write/Edit/
  * NotebookEdit → 写入文件，WebFetch/WebSearch → 访问网络，`mcp__*` 与其余 → 调用工具。提问与流程类
- * 工具（AskUserQuestion、ExitPlanMode、EnterPlanMode）不是权限请求，P3 先拒绝、不出卡。
+ * 工具不是权限请求：AskUserQuestion 经平台提问卡作答（E5，`claude-questions.ts`）；ExitPlanMode、
+ * EnterPlanMode 需要新文字（B 期），仍拒绝、不出卡。
  *
  * 已知且已接受的缺口（P3 取舍）：本机 Claude Code 的用户、项目配置里的预授权规则会让工具**不经**
  * `canUseTool` 直接执行（录制 `claude-preallowed-1796131894132.jsonl:188`），宿主卡因此不是总闸。
@@ -26,6 +32,7 @@ import type { CanUseTool, PermissionResult } from '@anthropic-ai/claude-agent-sd
 import type { PluginPermissionAnswer } from '@topos/plugin-node-api';
 
 import type { ProviderPermissionPort, ProviderPermissionRequest, ProviderTurn } from '../ports.js';
+import { CLAUDE_QUESTION_TOOL, askClaudeQuestions } from './claude-questions.js';
 import { APPROVED_PERMISSION_TITLES as APPROVED_TITLES } from './permission-titles.js';
 
 type Category = ProviderPermissionRequest['category'];
@@ -173,15 +180,44 @@ function deny(message: string): PermissionResult {
   return { behavior: 'deny', message };
 }
 
-export function claudePermissionResult(answer: PluginPermissionAnswer): PermissionResult {
-  if (answer.decision === 'allowed-once') {
+/** 本会话授权的命令：回一条同一整条命令的会话级规则；其余类别不回（理由见文件头）。 */
+function sessionRules(
+  toolName: string,
+  input: Record<string, unknown>,
+): Pick<Extract<PermissionResult, { behavior: 'allow' }>, 'updatedPermissions'> {
+  const command = text(input.command);
+  if (!COMMAND_TOOLS.has(toolName) || command === undefined) {
+    return {};
+  }
+  return {
+    updatedPermissions: [
+      {
+        type: 'addRules',
+        rules: [{ toolName, ruleContent: command }],
+        behavior: 'allow',
+        destination: 'session',
+      },
+    ],
+  };
+}
+
+export function claudePermissionResult(
+  answer: PluginPermissionAnswer,
+  toolName = '',
+): PermissionResult {
+  if (answer.decision !== 'allowed-once') {
+    return deny(answer.modelText);
+  }
+  const input = answer.input as Record<string, unknown>;
+  if (answer.scope === 'session') {
     return {
       behavior: 'allow',
-      updatedInput: answer.input as Record<string, unknown>,
-      decisionClassification: 'user_temporary',
+      updatedInput: input,
+      ...sessionRules(toolName, input),
+      decisionClassification: 'user_permanent',
     };
   }
-  return deny(answer.modelText);
+  return { behavior: 'allow', updatedInput: input, decisionClassification: 'user_temporary' };
 }
 
 /** 放行后的执行结果：把对应 `toolUseID` 的工具结果回报进平台执行记录，只报一次。 */
@@ -212,14 +248,18 @@ export class ClaudeExecutions {
 }
 
 /**
- * 一次原生询问的全程：提问类直接拒绝；没有端口或会话已不归本插件也拒绝、不出卡；其余交宿主，
- * 宿主抛错（端口失效、归属已失、形状不合法）同样拒绝。SDK 撤回（`options.signal`）原样交给宿主。
+ * 一次原生询问的全程：AskUserQuestion 经平台提问卡作答（`claude-questions.ts`）；流程类直接拒绝；
+ * 没有端口或会话已不归本插件也拒绝、不出卡；其余交宿主，宿主抛错（端口失效、归属已失、形状不合法）
+ * 同样拒绝。SDK 撤回（`options.signal`）原样交给宿主。
  */
 export async function askClaudePermission(
   port: ProviderPermissionPort | undefined,
   call: ClaudePermissionCall,
   executions?: ClaudeExecutions,
 ): Promise<PermissionResult> {
+  if (call.toolName === CLAUDE_QUESTION_TOOL) {
+    return askClaudeQuestions(port, call.input, call.options.signal);
+  }
   const request = claudePermissionRequest(call);
   if (request === undefined) {
     return deny(REFUSED_QUESTION);
@@ -230,7 +270,7 @@ export async function askClaudePermission(
   try {
     const answer = await port.ask(request, call.options.signal);
     executions?.remember(call.options.toolUseID, answer);
-    return claudePermissionResult(answer);
+    return claudePermissionResult(answer, call.toolName);
   } catch {
     return deny(REFUSED_UNOWNED);
   }

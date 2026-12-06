@@ -1,0 +1,164 @@
+/*
+ * 处理记录的动作档导轨（U02）。一行一个动作：标题 · 成员摘要 · 偏离缺省时的行尾标记。
+ * 点一行，证据从行下沿长出来；同时只开一条。颜色只用主题 token。
+ */
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.line {
+  min-width: 0;
+}
+
+.head {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 12px;
+  min-height: 28px;
+  padding: 3px 6px;
+  border-radius: var(--radius-control);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.head[role='button'] {
+  cursor: pointer;
+  transition: background-color var(--motion);
+}
+
+.head[role='button']:hover {
+  background: var(--surface-row-hover);
+}
+
+.head[role='button']:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.title {
+  color: var(--conversation-secondary);
+  white-space: nowrap;
+}
+
+.members {
+  min-width: 0;
+  overflow: hidden;
+  color: hsl(var(--foreground) / 0.86);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mark {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--conversation-secondary);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+/* 失败：形状（✕）与文字先说，色调最后说一遍。 */
+.mark[data-rail-mark='failed'] {
+  color: hsl(var(--tone-rose));
+}
+
+.other {
+  padding: 2px 0;
+}
+
+/*
+ * 证据：从行下沿往下长出来（高度 200ms 减速曲线），内容延迟 50ms 淡入 120ms；
+ * 收起 160ms 加速曲线收回同一条边。左侧 2px 竖线把它绑在所属的那一行上。
+ */
+.evidence {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin: 2px 0 6px 6px;
+  padding-left: 12px;
+  border-left: 2px solid hsl(var(--border));
+  animation: rail-open 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.evidence[data-rail-evidence='leaving'] {
+  grid-template-rows: 0fr;
+  animation: rail-close 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.evidenceInner {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+  animation: rail-fade 120ms 50ms both;
+}
+
+.evidence[data-rail-evidence='leaving'] .evidenceInner {
+  animation: none;
+}
+
+.evidenceItem {
+  min-width: 0;
+}
+
+.evidenceLabel {
+  margin: 0 0 4px;
+  color: var(--conversation-secondary);
+  font-size: var(--fs-xs);
+}
+
+@keyframes rail-open {
+  from {
+    grid-template-rows: 0fr;
+  }
+
+  to {
+    grid-template-rows: 1fr;
+  }
+}
+
+@keyframes rail-close {
+  from {
+    grid-template-rows: 1fr;
+  }
+
+  to {
+    grid-template-rows: 0fr;
+  }
+}
+
+@keyframes rail-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/*
+ * 减少动态效果：补间由全局规则压到 0.01ms（`tokens.css`，动画结束事件照常触发，收起的
+ * 那一条照常卸载）；这里再撤掉内容淡入的延迟，展开即到位。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .evidenceInner {
+    animation-delay: 0s;
+  }
+}
+
+:global(html[data-motion='reduce']) .evidenceInner {
+  animation-delay: 0s;
+}
+
+@media (max-width: 520px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .title {
+    grid-column: 1 / -1;
+  }
+}

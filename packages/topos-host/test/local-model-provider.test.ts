@@ -29,6 +29,31 @@ function profile(model: string) {
 }
 
 describe('本机模型的桌面宿主接线', () => {
+  it('本机客户端清单带上登录探测：读宿主环境指向的配置', async () => {
+    await withHost(async (host, home) => {
+      const configDir = join(home, 'client-config');
+      Object.assign(host.env, { PATH: '', HOME: home, CLAUDE_CONFIG_DIR: configDir });
+      const call = async () =>
+        (
+          (await dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'model.catalog.local-providers',
+            params: {},
+          })) as { result: { id: string; signedIn?: boolean; installed: boolean }[] }
+        ).result.find((one) => one.id === localChannel.providerId);
+      const before = await call();
+      expect(before).toMatchObject({ installed: expect.any(Boolean) });
+      expect(before?.signedIn).not.toBe(true);
+      await mkdir(configDir, { recursive: true });
+      await writeFile(
+        join(configDir, 'settings.json'),
+        JSON.stringify({ env: { ANTHROPIC_API_KEY: 'static' } }),
+      );
+      expect(await call()).toMatchObject({ signedIn: true });
+    });
+  });
+
   it('原子添加渠道和模型，按会话选择调用子进程并回放前文', async () => {
     const env = { PATH: '', CLAUDE_CONFIG_DIR: '' };
     await withHost(

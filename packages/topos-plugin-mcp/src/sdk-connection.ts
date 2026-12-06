@@ -3,6 +3,7 @@ import {
   SdkErrorCode,
   SdkHttpError,
   SUPPORTED_PROTOCOL_VERSIONS,
+  SSEClientTransport,
   StreamableHTTPClientTransport,
   type Tool as RemoteTool,
   type Transport,
@@ -10,6 +11,7 @@ import {
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
 
 import { createMcpElicitationHandler } from './elicitation.js';
+import { createStoredMcpOAuthProvider } from './oauth-provider.js';
 import {
   boundedMcpFetch,
   MAX_MCP_TRANSPORT_RESPONSE_BYTES,
@@ -22,6 +24,10 @@ export async function connectWithLegacyFallback(
   server: McpServerConfig,
   options: McpClientFactoryOptions,
 ): Promise<McpClientSession> {
+  if (server.transport === 'streamable-http' && server.legacySse === true) {
+    // 只提供 HTTP+SSE 的都是旧时代的服务器：不做新协议探测，直接按旧协议协商。
+    return connectSdkMcpClient(server, options, 'legacy');
+  }
   try {
     return await connectSdkMcpClient(server, options, 'auto');
   } catch (error) {
@@ -50,7 +56,7 @@ async function connectSdkMcpClient(
     'elicitation/create',
     createMcpElicitationHandler(options.input, options.signal),
   );
-  const transport = transportOf(server, options);
+  const transport = await transportOf(server, options);
   try {
     await client.connect(transport, {
       timeout: server.connectTimeoutMs ?? 30_000,
@@ -83,7 +89,10 @@ function isLegacyProbeServerError(error: unknown): boolean {
   );
 }
 
-function transportOf(server: McpServerConfig, options: McpClientFactoryOptions): Transport {
+async function transportOf(
+  server: McpServerConfig,
+  options: McpClientFactoryOptions,
+): Promise<Transport> {
   if (server.transport === 'stdio') {
     const explicit = resolveSecretMap(server.env, options.environment);
     return new StdioClientTransport({
@@ -101,10 +110,20 @@ function transportOf(server: McpServerConfig, options: McpClientFactoryOptions):
     headers.Authorization = `Bearer ${resolveSecret(server.bearer, options.environment)}`;
   }
   const credentialed = Object.keys(headers).length > 0;
-  return new StreamableHTTPClientTransport(url, {
+  // 没配固定凭据的远程服务器接 OAuth：带存好的令牌，401 时由 SDK 刷新；没有令牌则记为需要授权。
+  const authProvider =
+    options.oauth === undefined
+      ? undefined
+      : await createStoredMcpOAuthProvider(options.oauth, server);
+  const http = {
     requestInit: { headers },
-    fetch: boundedMcpFetch(url.origin, credentialed),
-  });
+    fetch: boundedMcpFetch(url.origin, credentialed || authProvider !== undefined),
+    ...(authProvider === undefined ? {} : { authProvider }),
+  };
+  // SSE 传输的事件流与每条消息都经同一个受限 fetch，请求头两处都带。
+  return server.legacySse === true
+    ? new SSEClientTransport(url, http)
+    : new StreamableHTTPClientTransport(url, http);
 }
 
 function requestOptions(server: McpServerConfig, signal: AbortSignal | undefined) {
@@ -138,7 +157,7 @@ function resolveSecret(
   return resolved;
 }
 
-function checkedHttpUrl(raw: string, allowInsecure: boolean): URL {
+export function checkedHttpUrl(raw: string, allowInsecure: boolean): URL {
   const url = new URL(raw);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new Error('MCP URL 只支持 http 或 https。');

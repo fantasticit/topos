@@ -1,4 +1,5 @@
 import type { AppState } from '@/app/composition/app-state.js';
+import type { TaskWindowTarget } from '@/app/composition/task-window.js';
 import type { RuntimeTaskControlPort } from '@/features/conversation/model/index.js';
 import { type TranscriptState } from '@/features/conversation/model/index.js';
 import type { FileEntry } from '@/features/file-sources/index.js';
@@ -21,4 +22,6 @@ export interface AppProps {
   readonly onSend?: (payload: ReturnType<typeof buildPayload>) => void;
   readonly initial?: AppState;
   readonly bridge?: HostBridge;
+  /** 这扇窗口只放这一条任务（U20 任务窗口）；缺省即主窗口。 */
+  readonly taskWindow?: TaskWindowTarget | undefined;
 }

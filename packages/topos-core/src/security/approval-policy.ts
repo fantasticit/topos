@@ -58,6 +58,8 @@ export interface ApprovalPolicyInput {
   readonly boundaryRequired?: boolean | undefined;
   /** 只认人工当场的单次放行（`ApprovalSubject.userOnce`）。 */
   readonly userOnce?: boolean | undefined;
+  /** 人工放行时可选本次任务期间（`ApprovalSubject.userSessionGrant`），本会话允许规则因此生效。 */
+  readonly userSessionGrant?: boolean | undefined;
 }
 
 export interface ApprovalPolicyDecision {
@@ -334,7 +336,7 @@ export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPoli
     };
   }
   if (input.userOnce === true) {
-    return userOnceDecision(input);
+    return userOnceDecision(input, matchingRules);
   }
   const exactAllowed = matchingRules.find((rule) => rule.effect === 'allow');
   const allowed = exactAllowed ?? commandRules.allowed[0];
@@ -366,11 +368,33 @@ export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPoli
  * **只认人工当场的单次放行**：强制保护与拒绝规则已在前面裁决；允许规则、任务预批准、审批模式
  * 与完全访问一律不代放行。只读执行方申请越界直接拒（来源记模式策略），没人可问判 `no-channel`，
  * 其余一律询问。
+ *
+ * 带 `userSessionGrant` 时多一条：用户在本会话当场选过的会话级允许规则（精确匹配目标，不含命令模式
+ * 与按工具的放行）命中即放行——那是同一个人对同一个目标、在同一条会话里已经做过的决定。
  */
-function userOnceDecision(input: ApprovalPolicyInput): ApprovalPolicyDecision {
+function userOnceDecision(
+  input: ApprovalPolicyInput,
+  matchingRules: readonly ApprovalRule[],
+): ApprovalPolicyDecision {
   const verdict = { mode: input.mode, modeSource: input.modeSource };
   if (input.sandboxMode === 'read-only') {
     return { action: 'deny', source: 'mode-policy', ...verdict };
+  }
+  const sessionGrant =
+    input.userSessionGrant === true
+      ? matchingRules.find(
+          (rule) =>
+            rule.effect === 'allow' && rule.scope === 'session' && rule.matcher.kind !== 'tool',
+        )
+      : undefined;
+  if (sessionGrant !== undefined) {
+    return {
+      action: 'allow',
+      source: 'allow-rule',
+      matchedRuleId: sessionGrant.id,
+      matchedRuleScope: 'session',
+      ...verdict,
+    };
   }
   if (input.unattended) {
     return { action: 'deny', source: 'no-channel', ...verdict };

@@ -7,13 +7,14 @@ import { thinkingForRun } from './thinking-snapshot.js';
 import {
   beginRun,
   createAgent,
-  createOpenAITransport,
+  createEndpointTransport,
   openSessionContext,
   settleCleanup,
   UNRESTRICTED_SANDBOX_MODE,
   type AgentConfig,
   type AgentEvent,
   type InputResponder,
+  type ModelTransport,
   type SandboxMode,
   type UsageField,
 } from '@topos/core';
@@ -26,6 +27,7 @@ import { rateLimiterFor } from './rate-limit-registry.js';
 import { createRunRemedy } from './run-remedy.js';
 import { runFailureReason, runWasStopped } from './run-outcome.js';
 import { drainAfterRun } from './run-queue.js';
+import { openSteering, takeSteers } from './run-steer.js';
 import { hostPermissionResponder } from './permission-responder.js';
 import { runApprovalPolicy } from './run-approval-policy.js';
 
@@ -41,6 +43,8 @@ import { chatModelDefaultsOf } from './model-defaults.js';
 import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
 import { assertInputImageRoute, hasInputImages } from './input-images.js';
 import { userTurnFrame } from './session-frames.js';
+import { runTransportFor } from './run-transport.js';
+import { beginTurnChanges, type TurnChangesHandle } from './turn-changes/turn-recorder.js';
 
 /**
  * 本宿主给一次运行定的**三份预算**。
@@ -359,21 +363,23 @@ export function runtimeAccessOf(
 /**
  * 这一轮用哪个传输层。
  *
- * **宿主注入的那一份优先**：用例靠它换掉真端点。没有就按档案现造一份 OpenAI 形状的
- * ——那不是"某个端点"，是一种线上形状，绝大多数端点都提供兼容层。
+ * **宿主注入的那一份优先**：用例靠它换掉真端点。没有就按渠道协议现造一份对应线上形状的
+ * ——那不是"某个端点"，是一种线上形状。
  */
 function transportFor(
   host: ToposHost,
   parts: Awaited<ReturnType<ToposHost['requireModel']>>,
-): ReturnType<typeof createOpenAITransport> {
+): ModelTransport {
   return (
     host.transport ??
     (parts.profile.protocol === 'local-client'
       ? localTransportOf(host, localClientOf(parts.profile.providerId))
-      : createOpenAITransport({
+      : createEndpointTransport({
+          protocol: parts.profile.protocol,
           baseUrl: parts.profile.baseUrl,
           apiKey: parts.apiKey,
           auth: parts.profile.auth,
+          credentialHeader: parts.profile.credentialHeader,
           fillUsage: parts.profile.fillUsage as readonly UsageField[],
         }))
   );
@@ -388,6 +394,7 @@ async function startPreparedAgent(
   pluginRun: ActivePluginRunContributions,
   run: ReturnType<typeof beginRun>,
   sessionCtx: ReturnType<typeof openSessionContext>,
+  changes: TurnChangesHandle,
 ): Promise<void> {
   await assertInputImageRoute(submit, agent);
   const frame = hasInputImages(submit) ? userTurnFrame(submit.text, submit.at) : undefined;
@@ -411,6 +418,8 @@ async function startPreparedAgent(
             : {}),
         },
       ],
+      // 插话：每次模型调用之前取走排着的那几句（`run-steer.ts`）。
+      steer: () => takeSteers(host, submit.sessionId),
     })
     .then((result) => {
       failure = runFailureReason(result);
@@ -437,6 +446,8 @@ async function startPreparedAgent(
             () => host.dropJournal(submit.sessionId),
             () => run.dispose(),
             () => sessionCtx.dispose(),
+            // 本轮改动先落盘再报空闲：界面在回到空闲时去取改动卡（U07）。
+            () => changes.finish(),
             () =>
               host.emitStatus(
                 submit.sessionId,
@@ -500,20 +511,36 @@ const startRun: RunDriver = async (host, submit) => {
   const session = host.sessions.require(submit.sessionId);
   const workspace = await host.workspaceOf(session.workspaceId);
   const runId = randomUUID();
-  host.journalOf(submit.sessionId, runId);
+  // 自带 agent 每一轮都收插话：插话经平台队列交给 core 的插话源（`run-steer.ts`）。
+  openSteering(host, submit.sessionId, {
+    kind: 'loop',
+    base: submit,
+    journal: host.journalOf(submit.sessionId, runId),
+  });
   host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
   host.emitStatus(submit.sessionId, 'running');
   const sessionCtx = openSessionContext(workspace, { sessionId: submit.sessionId });
   const run = beginRun(sessionCtx, { runId });
   let pluginRun: ActivePluginRunContributions | undefined;
+  let changes: TurnChangesHandle | undefined;
   try {
+    // 写前观察者按轮留下改前内容（U07）；派生运行从这份配置展开，写入同样记在这一轮上。
+    const sessionId = submit.sessionId;
+    changes = await beginTurnChanges(host, { workspace, sessionId, runId, mode: 'observed' });
     /*
      * **把原因原样传下去**。`run.abort()` 不带原因的话，用户按停、会话归档、宿主收场
      * 在中止信号上完全同形，而界面对中止是静默的——后两种在屏幕上就成了"莫名结束"。
      */
     host.sessions.bindAbort(submit.sessionId, (reason) => run.abort(reason));
-    const transport = transportFor(host, parts);
     const journal = host.journalOf(submit.sessionId, runId);
+    // 失败贴出处、模型组按四类失败换源（U01）；换源那一行进过程记录。
+    const transport = await runTransportFor(
+      host,
+      submit,
+      parts,
+      (one) => transportFor(host, one),
+      (event) => host.emitFrame(submit.sessionId, journal.event(event)),
+    );
     /*
      * 提问通道**先拿出来**：安装类工具、桌面外观、插件交互与派生运行派发
      * 确认全都要用它，而这几处用的**必须是同一个**——另造一份，弹窗会走一条界面不
@@ -600,6 +627,7 @@ const startRun: RunDriver = async (host, submit) => {
       ...permissionSlotOf(host, submit, journal),
       ask,
       events,
+      workspaceWriteObserver: changes.observer,
     };
     pluginRun = await activateScopedPluginRun(
       host,
@@ -624,21 +652,37 @@ const startRun: RunDriver = async (host, submit) => {
     const agent = createAgent(run, attachedConfig);
     await pluginRun.ready(agent, attachedConfig);
     pluginGeneration.assertCurrent();
-    await startPreparedAgent(host, submit, agent, journal, pluginRun, run, sessionCtx);
+    await startPreparedAgent(host, submit, agent, journal, pluginRun, run, sessionCtx, changes);
   } catch (error) {
-    await settleCleanup(
-      [
-        () => pluginRun?.close(),
-        () => host.requests.dropSession(submit.sessionId),
-        () => host.dropJournal(submit.sessionId),
-        () => run.dispose(),
-        () => sessionCtx.dispose(),
-      ],
-      { primary: error, message: 'Host 运行装配失败，且运行层未能完整释放。' },
-    );
+    await releaseAssembly(host, submit.sessionId, error, { pluginRun, changes, run, sessionCtx });
     throw error;
   }
 };
+
+/** 这一轮装配失败：已经拿到手的运行层资源逐件放掉，本轮改动快照不落盘。 */
+function releaseAssembly(
+  host: ToposHost,
+  sessionId: string,
+  error: unknown,
+  held: {
+    readonly pluginRun: ActivePluginRunContributions | undefined;
+    readonly changes: TurnChangesHandle | undefined;
+    readonly run: ReturnType<typeof beginRun>;
+    readonly sessionCtx: ReturnType<typeof openSessionContext>;
+  },
+): Promise<void> {
+  return settleCleanup(
+    [
+      () => held.pluginRun?.close(),
+      () => held.changes?.discard(),
+      () => host.requests.dropSession(sessionId),
+      () => host.dropJournal(sessionId),
+      () => held.run.dispose(),
+      () => held.sessionCtx.dispose(),
+    ],
+    { primary: error, message: 'Host 运行装配失败，且运行层未能完整释放。' },
+  );
+}
 
 /**
  * 真模型循环。覆盖率不计：需要活的传输，测试用注入的 driver。

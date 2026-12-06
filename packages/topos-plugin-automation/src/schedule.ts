@@ -118,7 +118,17 @@ export interface OnceTrigger {
   readonly atEpochMs: number;
 }
 
-export type ScheduleTrigger = CalendarTrigger | IntervalTrigger | OnceTrigger;
+/**
+ * Webhook：没有时间窗口，只由本机请求地址上一次鉴权通过的调用触发。
+ *
+ * 调度判定对它**永不到点、也永不耗尽**——耗尽会让调用方把任务停用，而一条等调用的任务
+ * 不该因为"没有下一个时间窗口"就被关掉。
+ */
+export interface WebhookTrigger {
+  readonly kind: 'webhook';
+}
+
+export type ScheduleTrigger = CalendarTrigger | IntervalTrigger | OnceTrigger | WebhookTrigger;
 
 /** 可选的生效日期区间。两端都按**本地日**解释，且都是闭区间；留空即始终生效。 */
 export interface EffectiveRange {
@@ -469,6 +479,9 @@ function rawWindowAtOrBefore(
   at: number,
   timeZone: string,
 ): number | null {
+  if (trigger.kind === 'webhook') {
+    return null;
+  }
   if (trigger.kind === 'once') {
     return trigger.atEpochMs <= at ? trigger.atEpochMs : null;
   }
@@ -483,6 +496,9 @@ function rawWindowAtOrBefore(
 }
 
 function rawWindowAfter(trigger: ScheduleTrigger, at: number, timeZone: string): number | null {
+  if (trigger.kind === 'webhook') {
+    return null;
+  }
   if (trigger.kind === 'once') {
     return trigger.atEpochMs > at ? trigger.atEpochMs : null;
   }
@@ -637,7 +653,8 @@ export function evaluateSchedule(
     missedTruncated: elapsed.truncated,
     next: nextStart === null ? null : windowAt(task.taskId, nextStart),
     // 到点的那个窗口还没跑，这一拍不算耗尽——否则调用方会在运行之前就把任务停用。
-    exhausted: dueStart === null && nextStart === null,
+    // Webhook 没有时间窗口，等的是调用，同样不算耗尽。
+    exhausted: task.trigger.kind !== 'webhook' && dueStart === null && nextStart === null,
     cursor: { lastEvaluatedEpochMs: now.epochMs },
   };
 }
@@ -665,6 +682,9 @@ function assertValidTask(task: ScheduledTask): void {
 }
 
 function assertValidTrigger(trigger: ScheduleTrigger): void {
+  if (trigger.kind === 'webhook') {
+    return;
+  }
   if (trigger.kind === 'once') {
     if (!Number.isFinite(trigger.atEpochMs)) {
       throw new Error('单次触发的时刻必须是一个有效的时间点。');

@@ -15,6 +15,11 @@ export interface TaskOrganization {
   revision: number;
   notificationsMuted: boolean;
   tagIds: string[];
+  /**
+   * 用户在侧栏上把它置顶了。与插件经会话呈现下发的 `pinned` 是两件事：那一份由插件说了算，
+   * 这一份是用户自己的整理，只有用户改得动。旧文档里没有这一格，读入时按未置顶处理。
+   */
+  pinned: boolean;
 }
 export interface TaskTag {
   id: string;
@@ -34,7 +39,10 @@ export const emptyOrganization = (): TaskOrganization => ({
   revision: 0,
   notificationsMuted: false,
   tagIds: [],
+  pinned: false,
 });
+/** 可经 `task.organize.patch` 改写的布尔格。其余字段各有专门的入口（标签走 `task.tags.*`）。 */
+const PATCHABLE_FLAGS = new Set(['notificationsMuted', 'pinned']);
 export const refEquals = (a: TaskRef, b: TaskRef) =>
   a.workspaceId === b.workspaceId && a.sessionId === b.sessionId;
 function decode(raw: unknown): OrganizationDocument {
@@ -81,8 +89,9 @@ export async function mutateOrganization<T>(
     return result;
   });
 }
-export function taskOrganizationOf(doc: OrganizationDocument, ref: TaskRef) {
-  return doc.tasks.find((row) => refEquals(row.ref, ref))?.value ?? emptyOrganization();
+export function taskOrganizationOf(doc: OrganizationDocument, ref: TaskRef): TaskOrganization {
+  const value = doc.tasks.find((row) => refEquals(row.ref, ref))?.value;
+  return value === undefined ? emptyOrganization() : { ...value, pinned: value.pinned === true };
 }
 export function writableOrganization(doc: OrganizationDocument, ref: TaskRef) {
   let row = doc.tasks.find((row) => refEquals(row.ref, ref));
@@ -104,8 +113,9 @@ export async function patchTaskOrganization(
 ) {
   await requireTaskWorkspace(host, ref);
   if (
-    Object.keys(patch).some((k) => k !== 'notificationsMuted') ||
-    (patch.notificationsMuted !== undefined && typeof patch.notificationsMuted !== 'boolean')
+    Object.entries(patch).some(
+      ([key, value]) => !PATCHABLE_FLAGS.has(key) || typeof value !== 'boolean',
+    )
   ) {
     throw preferenceError('INVALID_PARAMS');
   }
@@ -116,7 +126,7 @@ export async function patchTaskOrganization(
     }
     Object.assign(current, patch);
     current.revision++;
-    return current;
+    return { ...current, pinned: current.pinned === true };
   });
 }
 /** 静音只控制通知投递；未读和审批事实保持不变。 */

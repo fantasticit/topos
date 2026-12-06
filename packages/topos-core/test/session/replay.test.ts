@@ -251,3 +251,63 @@ describe('认不出的会话事件', () => {
     ).toBe(true);
   });
 });
+
+describe('失败收场的重放（U01）', () => {
+  const usage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    turns: 0,
+    wallMs: 1,
+  };
+  const error = {
+    code: 'MODEL_UNAUTHORIZED',
+    message: '密钥无效',
+    category: 'auth',
+    origin: { sourceKey: 'src-a', sourceTitle: '来源甲' },
+  };
+
+  it('带完整错误的失败收场重放成一条 error 事件，原样带回类别与出处', () => {
+    const events = replayEvents(
+      recorded([{ type: 'run.settled', runId: 'r1', status: 'error', usage, steps: 0, error }]),
+    );
+    expect(events.filter((event) => event.type === 'error')).toEqual([{ type: 'error', error }]);
+  });
+
+  it('成功收场与老日志（无完整错误）不凭空编出失败块', () => {
+    const events = replayEvents(
+      recorded([
+        { type: 'run.settled', runId: 'r1', status: 'ok', usage, steps: 1 },
+        {
+          type: 'run.settled',
+          runId: 'r2',
+          status: 'error',
+          usage,
+          steps: 0,
+          errorCode: 'MODEL_UNAUTHORIZED',
+        },
+      ]),
+    );
+    expect(events.some((event) => event.type === 'error')).toBe(false);
+  });
+});
+
+describe('插话的重放', () => {
+  it('插话那一句投影出的用户提示带投递方式，普通的一句不带', () => {
+    const events = replayEvents(
+      recorded([
+        { type: 'user.message', text: '开始' },
+        { type: 'user.message', text: '换个方向', delivery: 'steer' },
+      ]),
+    );
+    const users = events.filter(
+      (event) => event.type === 'notice' && event.code === 'topos.replay.user',
+    );
+
+    expect(users.map((event) => (event as { delivery?: string }).delivery)).toEqual([
+      undefined,
+      'steer',
+    ]);
+  });
+});

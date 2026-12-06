@@ -41,10 +41,15 @@ import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { cx } from '@/shared/lib/cx.js';
 import type { SlashCommand } from '@/shared/lib/slash.js';
-import { buildPayload } from '@/shared/lib/slash.js';
+import { buildPayload, modelChoice, type ComposerPayload } from '@/shared/lib/slash.js';
+import { usePublishFailureRecovery } from '@/features/conversation/ui/transcript/failure-recovery-context.js';
+import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
+
+const NO_ROWS: readonly GuiRow[] = [];
 import styles from '@/shared/ui/layout.module.css';
 import type { ComposerActivity } from './ComposerSendButton.js';
 import { ComposerThinking } from './ComposerThinking.js';
+import { submittedSelection, useEngineThinking } from './engine-thinking.js';
 import { HolderNotice, type HolderNoticeActions } from './HolderNotice.js';
 import {
   annotationsFor,
@@ -91,6 +96,17 @@ export interface ComposerDockProps {
    */
   readonly commands?: readonly SlashCommand[] | undefined;
   readonly onSend: (payload: ReturnType<typeof buildPayload>) => void;
+  /** 后台服务是否在线；失败块据它禁用「重试」（U01）。缺省视为在线。 */
+  readonly connected?: boolean | undefined;
+  /** 本会话的转录行；失败块「重试」据它找回失败那一轮的原指令。 */
+  readonly recoveryRows?: readonly GuiRow[] | undefined;
+  /** 与后台服务的连接断了：发送键停用，草稿留在原处（说明在正文区顶部横幅里，这里不重复）。 */
+  readonly sendOffline?: boolean | undefined;
+  /**
+   * 输入整块停用（任务在别处被归档或删除，U20）：给出说明那段文字的 id，读屏经它读到原因。
+   * 草稿留在原处。
+   */
+  readonly inputLockedBy?: string | undefined;
   readonly onStop: () => void;
   readonly onAnswer: (payload: RequestAnswer) => void;
   readonly onSelectWorkspace: (workspaceId: string) => void;
@@ -273,6 +289,54 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
     : undefined;
   // 选中引擎行时底栏换成四档、提交带 `permission`；没选即 `undefined`，两处都照旧。
   const enginePermission = useEngineComposerPermission(composerKey, address.engine);
+  // 引擎行自报思考档名时，工具条上同一个思考档位控件改用它们（U12）。
+  const engineThinking = useEngineThinking(composerKey, address.engine);
+  const send = (payload: ComposerPayload) => {
+    const images =
+      payload.imageAttachmentPaths ??
+      (props.queue?.editing?.hasImageAttachments === true ? [] : undefined);
+    if (props.queue?.onCommitEdit(payload.text, images) === true) {
+      return;
+    }
+    const annotations = annotationsFor(address, notes.current);
+    const modelSelection = submittedSelection(
+      choice.selection,
+      payload.thinkingValue,
+      engineThinking,
+    );
+    props.onSend({
+      ...withEnginePermission(payload, enginePermission),
+      ...(annotations === undefined ? {} : { annotations }),
+      ...(modelSelection === undefined ? {} : { modelSelection }),
+      inputId: crypto.randomUUID(),
+    });
+    notes.current = new Map();
+  };
+  // 失败块的「重试」走同一条提交路径，带上此刻的模型选择与权限档（U01）。
+  usePublishFailureRecovery({
+    connected: props.connected !== false,
+    rows: props.recoveryRows ?? NO_ROWS,
+    openSettings: (section) =>
+      props.dispatch({
+        type: 'open-settings',
+        pane: 'model',
+        ...(section === undefined ? {} : { section }),
+      }),
+    send: async (text) => {
+      await Promise.resolve(
+        send(
+          buildPayload({
+            workspaceId: state.workspaceId,
+            sandboxMode: state.sandboxMode,
+            text,
+            ...modelChoice(props.currentModelId),
+            ...(thinking.value === undefined ? {} : { thinkingValue: thinking.value }),
+          }),
+        ),
+      );
+    },
+    openModelMenu: () => address.openModelMenu?.() === true,
+  });
   if (placement === 'hidden') {
     return null;
   }
@@ -318,7 +382,9 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
               retryPrompt={canRestoreRun(props.current) ? props.retryPrompt : undefined}
               draftKey={JSON.stringify([state.workspaceId, state.currentSessionId])}
               history={props.inputHistory}
-              {...lockProps(props.holder?.gate, sendHeld)}
+              {...(props.inputLockedBy === undefined
+                ? lockProps(props.holder?.gate, sendHeld || props.sendOffline === true)
+                : { lock: 'input' as const, lockDescription: props.inputLockedBy })}
               workspaceId={state.workspaceId}
               sandboxMode={state.sandboxMode}
               placement={placement}
@@ -354,38 +420,15 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                     // **传的是那个稳定的回调本身**，不是整个 port：port 每次状态更新都换身份，
                     // 而输入框那侧拿它当依赖去决定"要不要再问一次"。
                     onOpenFiles: props.workspaceFiles.onOpen,
+                    onSearchFiles: props.workspaceFiles.onSearch,
                   })}
               workspaces={props.workspaces}
               dispatch={props.dispatch}
-              onSend={(payload) => {
-                const images =
-                  payload.imageAttachmentPaths ??
-                  (props.queue?.editing?.hasImageAttachments === true ? [] : undefined);
-                if (props.queue?.onCommitEdit(payload.text, images) === true) {
-                  return;
-                }
-                const annotations = annotationsFor(address, notes.current);
-                const selected = choice.selection;
-                const modelSelection =
-                  selected?.kind === 'profile'
-                    ? {
-                        ...selected,
-                        ...(payload.thinkingValue === undefined
-                          ? {}
-                          : { thinkingValue: payload.thinkingValue }),
-                      }
-                    : selected;
-                props.onSend({
-                  ...withEnginePermission(payload, enginePermission),
-                  ...(annotations === undefined ? {} : { annotations }),
-                  ...(modelSelection === undefined ? {} : { modelSelection }),
-                  inputId: crypto.randomUUID(),
-                });
-                notes.current = new Map();
-              }}
+              onSend={send}
               addonsTop={props.addonsTop}
               addonsBottom={props.addonsBottom}
               busy={runInFlight(props.current?.phase)}
+              steerable={props.current?.steerable === true}
               activity={props.activity}
               onStop={props.onStop}
               onSelectWorkspace={props.onSelectWorkspace}
@@ -410,7 +453,14 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                     {...thinking}
                     onConfigure={() => props.dispatch({ type: 'open-settings', pane: 'model' })}
                   />
-                ) : null
+                ) : (
+                  engineThinking && (
+                    <ComposerThinking
+                      {...engineThinking}
+                      onConfigure={() => props.dispatch({ type: 'open-settings', pane: 'model' })}
+                    />
+                  )
+                )
               }
               onSelectModel={props.onSelectModel}
               {

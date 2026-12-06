@@ -7,24 +7,28 @@ import { conversationOf, type SurfaceConversation } from './platform.js';
 /** 轮询当前会话的间隔：与平台其余会话内界面同一档（一次本地调用，不出进程）。 */
 const PULSE_INTERVAL_MS = 750;
 
+/** 当前会话：`undefined` 是还没问到，`null` 是平台答「没有会话」（新任务的输入框）。 */
 export function useConversation(
   client: Pick<PluginSurfaceClient, 'call'>,
-): SurfaceConversation | undefined {
-  const [conversation, setConversation] = useState<SurfaceConversation | undefined>(undefined);
+): SurfaceConversation | null | undefined {
+  const [conversation, setConversation] = useState<SurfaceConversation | null>();
   useEffect(() => {
     let live = true;
     const read = () => {
       void client
         .call('conversation.current')
-        .then((value) => {
-          const next = conversationOf(value);
+        .then(
+          (value) => conversationOf(value) ?? null,
+          () => null,
+        )
+        .then((next) => {
+          // 没有会话也要落下来，不留着上一条会话。
           if (live) {
             setConversation((previous) =>
               JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
             );
           }
-        })
-        .catch(() => undefined);
+        });
     };
     read();
     const timer = window.setInterval(read, PULSE_INTERVAL_MS);

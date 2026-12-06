@@ -69,6 +69,9 @@ export function describeTrigger(trigger: AutomationTrigger, timeZone: string): s
   if (trigger.kind === 'interval') {
     return `每 ${trigger.every} ${trigger.unit === 'hours' ? '小时' : '分钟'}`;
   }
+  if (trigger.kind === 'webhook') {
+    return '由 Webhook 触发';
+  }
   const at = timeOfDayOf(trigger.at.hour, trigger.at.minute);
   const cadence = trigger.cadence;
   if (cadence.unit === 'weekly') {
@@ -107,9 +110,16 @@ export function taskLinesOf(task: AutomationTask, nextEpochMs: number | null): r
   return [
     `- ${task.taskId}｜${task.name}｜${task.enabled ? '已启用' : '已停用'}`,
     `  触发：${describeTrigger(task.trigger, task.timeZone)}（${task.timeZone}）`,
-    `  下一次：${
-      nextEpochMs === null ? noMoreTextOf(task.trigger) : localStampOf(nextEpochMs, task.timeZone)
-    }`,
+    // Webhook 没有"下一次"，等的是调用；这一行整行缺席。
+    ...(task.trigger.kind === 'webhook'
+      ? []
+      : [
+          `  下一次：${
+            nextEpochMs === null
+              ? noMoreTextOf(task.trigger)
+              : localStampOf(nextEpochMs, task.timeZone)
+          }`,
+        ]),
     `  工作区：${task.workspaceId ?? '未指定'}｜执行权限：${executionScopeTextOf(task)}`,
   ];
 }

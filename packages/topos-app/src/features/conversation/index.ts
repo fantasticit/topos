@@ -4,6 +4,12 @@ export {
 } from '@/features/conversation/model/composer/composer-files.js';
 export { ActiveDock, type DockPluginInfo } from '@/features/conversation/ui/activity/ActiveDock.js';
 export {
+  TaskRowControlsContext,
+  useTaskRowControls,
+  type TaskRowControls,
+  type TaskRowShortcut,
+} from '@/features/conversation/ui/task-row-controls.js';
+export {
   AttachmentPreviewContext,
   type AttachmentPreviewPort,
 } from '@/features/conversation/ui/attachments/attachment-preview.js';
@@ -21,6 +27,10 @@ export {
 export { SidebarSessionRow } from '@/features/conversation/ui/SidebarSessionRow.js';
 export { SubmitError, type SubmitErrorProps } from '@/features/conversation/ui/SubmitError.js';
 export { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
+export {
+  PendingSteers,
+  pendingSteersOf,
+} from '@/features/conversation/ui/transcript/PendingSteers.js';
 export { ConversationSearch } from '@/features/conversation/ui/transcript/ConversationSearch.js';
 export { DerivedSessionLogProvider } from '@/features/conversation/ui/transcript/DerivedSessionLogView.js';
 export {
@@ -31,6 +41,7 @@ export {
 export { PluginPresenceProvider } from '@/features/conversation/ui/transcript/plugin-card-context.js';
 export { revealPluginCard } from '@/features/conversation/ui/transcript/reveal-card.js';
 export { ScrollToLatest } from '@/features/conversation/ui/transcript/ScrollToLatest.js';
+export { latestReplyKeyOf } from '@/features/conversation/ui/transcript/unread-replies.js';
 
 export { RequestInteractionProvider } from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
 

@@ -1,7 +1,7 @@
 import { WAIT_FEEDBACK_DELAY_MS } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
-import { useAppShortcuts } from '@/app/routing/use-app-shortcuts.js';
+import { useAppShortcuts, type TaskShortcutCommands } from '@/app/routing/use-app-shortcuts.js';
 import { latestSessionFileOf, runInFlight } from '@/features/conversation/model/index.js';
 import { visiblePagePreview, type PagePreviewState } from '@/features/conversation/index.js';
 import type { FileExplanation } from '@/features/file-preview/index.js';
@@ -9,7 +9,7 @@ import { openFileTarget, type FileEntry, type OpenedFile } from '@/features/file
 import type { ConversationFilePorts } from '@/app/composition/use-conversation-files.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import { appMessage } from '@/shared/ui/app-statics.js';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 /** 按键已经被 preventDefault 吃掉，没有产物时不出声就等于快捷键坏了。 */
 const NO_ARTIFACT_NOTICE = '还没有可查看的产物文件。任务生成文件后，用这个快捷键即可在此打开。';
 
@@ -24,6 +24,8 @@ interface WorkspaceNavigationInput {
   state: AppState;
   dispatch: (action: AppAction) => void;
   onNew: () => void;
+  /** 侧栏任务的快捷键（U22），由 `use-sidebar-tasks.ts` 给出。 */
+  taskCommands?: TaskShortcutCommands | undefined;
 }
 export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
   const { state, dispatch } = props;
@@ -69,7 +71,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     setPendingPreview,
     previewRequest,
   );
-  const [searchOpen, setSearchOpen] = useState(false);
+  const search = useTranscriptSearch();
   /*
    * **这几条动作有两个消费者**：快捷键那一层，与命令面板里同名的那几条命令。
    * 提出来给两边共用，而不是各写一份——同一条命令在两处做的事不一样是迟早的，
@@ -89,7 +91,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     },
     onFind: () => {
       if (state.route === 'transcript') {
-        setSearchOpen(true);
+        search.setSearchOpen(true);
       }
     },
     onArtifacts: () => {
@@ -107,7 +109,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     onStop: props.onStop,
   };
   const busy = runInFlight(props.current?.phase);
-  useAppShortcuts({ state, dispatch, ...commands, busy });
+  useAppShortcuts({ state, dispatch, ...commands, busy, taskCommands: props.taskCommands });
   useEffect(() => {
     if (!compactViewport) {
       setCompactSidebarOpen(false);
@@ -131,8 +133,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     openFileEntry,
     commands,
     busy,
-    searchOpen,
-    setSearchOpen,
+    ...search,
     setTranscriptPreview: (value: typeof transcriptPreview) =>
       dismissPreview(previewRequest, setPendingPreview, setTranscriptPreview, value),
     setTranscriptExplanation,
@@ -167,6 +168,23 @@ function usePagePreview(page: PagePreviewState | null, sessionId: string | null,
     /** 把宿主推来的这次打开记为已处理；固定浏览器自己的历史不会因此清空。 */
     dismiss: () => setDismissed(page?.opened ?? 0),
   };
+}
+
+/**
+ * 对话内搜索的开关，以及它与转录之间的那根线：转录挂载时交出跳转入口
+ * （`setTranscriptNavigator`），搜索结果据行标识调用（`revealTranscriptRow`）。
+ * 入口钉成稳定身份，转录的 `memo` 不因它失效。
+ */
+function useTranscriptSearch() {
+  const [searchOpen, setSearchOpen] = useState(false);
+  const navigatorRef = useRef<((rowId: string) => void) | null>(null);
+  const setTranscriptNavigator = useCallback((reveal: ((rowId: string) => void) | null) => {
+    navigatorRef.current = reveal;
+  }, []);
+  const revealTranscriptRow = useCallback((rowId: string) => {
+    navigatorRef.current?.(rowId);
+  }, []);
+  return { searchOpen, setSearchOpen, setTranscriptNavigator, revealTranscriptRow };
 }
 
 function visibleTranscriptPreview(

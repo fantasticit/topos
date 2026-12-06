@@ -5,7 +5,7 @@ import { Button, Input } from '@topos/ui/controls.js';
 import { ArrowRight, Check, Cpu, FolderOpen, Bot as Robot } from '@topos/ui/icons.js';
 import { useState } from 'react';
 
-import { ModelCenter } from '@/features/models/index.js';
+import { ModelCenter, ModelSourcePicker } from '@/features/models/index.js';
 import { workspaceIdFromName, workspaceIdFromPath } from '@/features/workspaces/model/index.js';
 import {
   type ListedModel,
@@ -228,9 +228,23 @@ function StepBody(props: {
     return <WorkspaceStep onCreate={props.onCreateWorkspace} />;
   }
   /*
-   * 模型这一步直接摆**产品里那套模型中心**，不另做一个简化表单：两份表单意味着
+   * 模型这一步直接摆**产品里那套添加向导**，不另做一个简化表单：两份表单意味着
    * 两处校验、两种字段名，而配错一个字段的代价是"发出去才报错"。
+   * 还没有任何来源时先给向导第 1 步的服务商网格；已有来源（但还没有可用默认模型）时给模型中心。
    */
+  if (props.modelChannels.length === 0) {
+    return (
+      <div className={styles.embed} data-onboarding-model="true">
+        <ModelSourcePicker
+          run={props.onModelAction}
+          channels={props.modelChannels}
+          models={props.models}
+          currentModelId={props.currentModelId}
+          purposeOptions={props.modelPurposeOptions}
+        />
+      </div>
+    );
+  }
   return (
     <div className={styles.embed} data-onboarding-model="true">
       <ModelCenter

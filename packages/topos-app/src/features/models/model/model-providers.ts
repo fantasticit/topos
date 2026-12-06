@@ -1,20 +1,13 @@
-export interface ModelProvider {
-  readonly id: string;
-  readonly name: string;
-  /** 添加流程卡片上的第二行。 */
-  readonly note?: string;
-  readonly group: 'api' | 'other';
-  readonly local?: boolean;
-  readonly description?: string;
-  readonly baseUrl: string;
-  readonly docsUrl?: string;
-}
+import { ANTHROPIC_PRESETS, PROVIDER_KEY_URLS } from './model-provider-presets.js';
+import type { ModelProvider } from './model-provider.js';
+
+export type { ModelProvider } from './model-provider.js';
 
 /**
  * 界面侧的端点预设。**不是 core 的资产**：core 只认
  * `{ id, displayName, baseUrl, model, fillUsage }`，提供商只负责把表单填满。
  */
-export const MODEL_PROVIDERS: readonly ModelProvider[] = [
+const OPENAI_COMPATIBLE_PRESETS: readonly ModelProvider[] = [
   {
     id: 'ollama',
     name: 'Ollama 本地 / Ollama',
@@ -83,13 +76,30 @@ export const MODEL_PROVIDERS: readonly ModelProvider[] = [
     group: 'api',
     baseUrl: 'https://openrouter.ai/api/v1',
   },
-  {
-    id: 'custom',
-    name: '自定义 / Custom',
-    group: 'other',
-    baseUrl: '',
-  },
 ];
+
+const CUSTOM_PRESET: ModelProvider = {
+  id: 'custom',
+  name: '自定义 / Custom',
+  group: 'other',
+  baseUrl: '',
+};
+
+/** 自定义固定排在最后（`customProvider` 依赖这一点）。 */
+export const MODEL_PROVIDERS: readonly ModelProvider[] = [
+  ...OPENAI_COMPATIBLE_PRESETS.map((one) => {
+    const keyUrl = PROVIDER_KEY_URLS[one.id];
+    return keyUrl === undefined ? one : { ...one, keyUrl };
+  }),
+  ...ANTHROPIC_PRESETS,
+  CUSTOM_PRESET,
+];
+
+/** 来源图标用哪份资产；`null` 表示没有许可图标。未知 id（插件、旧来源）原样返回。 */
+export function logoIdOf(id: string): string | null {
+  const logo = MODEL_PROVIDERS.find((one) => one.id === id)?.logo;
+  return logo === undefined ? id : logo;
+}
 
 export const DEFAULT_PROVIDER_ID = 'ollama';
 
@@ -189,9 +199,47 @@ export function localProvidersOf(raw: unknown): readonly ModelProvider[] {
     if (typeof value !== 'object' || value === null) {
       return [];
     }
-    const { id, name, description } = value as Record<string, unknown>;
+    const { id, name, description, installed, signedIn } = value as Record<string, unknown>;
     return typeof id === 'string' && typeof name === 'string' && typeof description === 'string'
-      ? [{ id, name, description, note: '本机客户端', group: 'other', baseUrl: '', local: true }]
+      ? [
+          {
+            id,
+            name,
+            description,
+            note: '本机客户端',
+            group: 'other' as const,
+            baseUrl: '',
+            local: true,
+            ...(typeof installed === 'boolean' ? { installed } : {}),
+            ...(typeof signedIn === 'boolean' ? { signedIn } : {}),
+          },
+        ]
       : [];
   });
+}
+
+/** 本机客户端的就绪程度：已装且已登录 → 已装 → 未知 → 未装。排序与卡片状态共用这一处。 */
+export function localReadinessOf(
+  provider: ModelProvider,
+): 'ready' | 'signed-out' | 'unknown' | 'missing' {
+  if (provider.installed === false) {
+    return 'missing';
+  }
+  if (provider.installed === true && provider.signedIn === true) {
+    return 'ready';
+  }
+  if (provider.installed === true && provider.signedIn === false) {
+    return 'signed-out';
+  }
+  return 'unknown';
+}
+
+const READINESS_ORDER = ['ready', 'unknown', 'signed-out', 'missing'] as const;
+
+/** 本机客户端按检测结果排序：就绪的置前、未安装的排最后；同档保持原顺序。 */
+export function byLocalReadiness(providers: readonly ModelProvider[]): readonly ModelProvider[] {
+  return providers
+    .map((one, index) => ({ one, index, rank: READINESS_ORDER.indexOf(localReadinessOf(one)) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(({ one }) => one);
 }

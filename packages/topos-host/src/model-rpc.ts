@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import {
   clearModelChannelSecret,
   currentModelProfile,
+  isEndpointProtocol,
   removeModelChannel,
   removeModelProfileWithImpact,
   selectModelProfile,
@@ -19,12 +20,15 @@ import {
 } from '@topos/core';
 
 import { localClientOf, localModelProviders } from './local-model-provider.js';
+import { detectEndpoint } from './endpoint-detect.js';
+import { probeDraftChannel, verifyChannel } from './model-connection.js';
 import { HostError } from './errors.js';
 import { pluginModelSlots } from './plugin-model-slots.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
 import {
   applyKnowledge,
   catalogFor,
+  credentialHeaderOf,
   knowledgeStatus,
   resolveCatalog,
   listModelsWithKnowledge,
@@ -50,6 +54,9 @@ export const MODEL_METHODS = [
   'model.select',
   'model.channel.upsert',
   'model.channel.remove',
+  'model.channel.verify',
+  'model.channel.probe',
+  'model.endpoint.detect',
   'model.catalog.list',
   'model.catalog.probe',
   'model.catalog.local-providers',
@@ -173,8 +180,9 @@ function channelFrom(params: Record<string, unknown>, id: string): ModelChannel 
       auth: 'none',
     };
   }
-  if (params.protocol !== undefined && params.protocol !== 'openai-compatible') {
-    throw invalid('protocol 当前只支持 openai-compatible。');
+  const protocol = params.protocol ?? 'openai-compatible';
+  if (!isEndpointProtocol(protocol)) {
+    throw invalid('protocol 只能是 openai-compatible、anthropic-messages 或 local-client。');
   }
   const providerId = optionalString(params, 'providerId');
   let auth: ModelChannel['auth'];
@@ -183,13 +191,15 @@ function channelFrom(params: Record<string, unknown>, id: string): ModelChannel 
   } else {
     throw invalid('auth 只能是 bearer 或 none。');
   }
+  const credentialHeader = credentialHeaderOf(params);
   return {
     id,
     displayName: requiredString(params, 'displayName'),
     ...(providerId === undefined ? {} : { providerId }),
-    protocol: 'openai-compatible',
+    protocol,
     baseUrl: requiredString(params, 'baseUrl').trim().replace(/\/+$/, ''),
     auth,
+    ...(credentialHeader === undefined ? {} : { credentialHeader }),
   };
 }
 
@@ -369,6 +379,14 @@ async function removeProfile(host: ToposHost, profileId: string) {
   });
 }
 
+/** 只看表单里的连接信息、不读写模型配置的方法（添加向导保存前用）。 */
+const DRAFT_METHODS: Readonly<
+  Record<string, ((params: Record<string, unknown>) => Promise<unknown>) | undefined>
+> = {
+  'model.channel.probe': probeDraftChannel,
+  'model.endpoint.detect': (params) => detectEndpoint(params),
+};
+
 export async function handleModel(
   host: ToposHost,
   method: string,
@@ -379,6 +397,10 @@ export async function handleModel(
   }
   if ((MODEL_MANAGEMENT_METHODS as readonly string[]).includes(method)) {
     return handleModelManagement(host, method, params);
+  }
+  const draftOnly = DRAFT_METHODS[method];
+  if (draftOnly !== undefined) {
+    return draftOnly(params);
   }
   if (method === 'model.list') {
     return listModelsWithKnowledge(host);
@@ -392,11 +414,14 @@ export async function handleModel(
   if (method === 'model.channel.remove') {
     return removeChannel(host, requiredString(params, 'channelId'));
   }
+  if (method === 'model.channel.verify') {
+    return verifyChannel(host, params);
+  }
   if (method === 'model.catalog.list') {
     return catalogFor(host, requiredString(params, 'channelId'));
   }
   if (method === 'model.catalog.local-providers') {
-    return localModelProviders();
+    return localModelProviders(host);
   }
   if (method === 'model.catalog.probe') {
     return probeCatalog(host, params);

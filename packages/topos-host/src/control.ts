@@ -7,7 +7,7 @@ import {
   purgeArchivedTasks,
   unarchiveTask,
 } from './archived-tasks.js';
-import { submitFrom, updateQueuedFrom } from './session-submit-rpc.js';
+import { steerFrom, submitFrom, updateQueuedFrom } from './session-submit-rpc.js';
 import { listSessionEngines } from './session-engines.js';
 import { readSessionEngineQuotas } from './session-engine-quota.js';
 import { sessionIsEmpty } from './session-empty.js';
@@ -62,6 +62,7 @@ import {
 import { copyUploadFor, saveUploadFor } from './uploads.js';
 import { uploadStreamMethods } from './upload-stream.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
+import { searchWorkspaceFilesFor } from './workspace-file-search.js';
 import { workspaceBrowserMethods } from './workspace-browser-rpc.js';
 import { browseDirectoriesFor } from './directory-browse.js';
 import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-config.js';
@@ -75,6 +76,7 @@ import { SANDBOX_OPTIONS } from './types.js';
 import { SYSTEM_SERVICE_METHODS } from './system-services-rpc.js';
 import { q1TaskMethods } from './q1-task-rpc.js';
 import { taskMethods } from './task-rpc.js';
+import { turnChangeMethods } from './turn-changes-rpc.js';
 
 /**
  * `signal` 是**调用方**的中止信号（控制面连接断开即中止）；目前只有 `plugin.call` 把它
@@ -119,6 +121,7 @@ const METHODS: Record<string, MethodHandler> = {
   ...localCatalogMethods,
   ...SYSTEM_SERVICE_METHODS,
   ...taskMethods,
+  ...turnChangeMethods,
   ...q1TaskMethods,
   'storage.protection.publish': (host, params, signal) =>
     publishStorageProtection(host, signal, params),
@@ -215,6 +218,13 @@ const METHODS: Record<string, MethodHandler> = {
       host,
       optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
     ),
+  /* `@` 引用在整个工作区里按查询检索文件（遵守 .gitignore、有上限与时限）。 */
+  'workspace.files.search': (host, params) =>
+    searchWorkspaceFilesFor(
+      host,
+      optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
+      params.query === undefined ? '' : requiredText(params, 'query'),
+    ),
   ...workspaceBrowserMethods,
   /*
    * **本机目录的一层只读列举**，给浏览器里那条目录选择的降级路用。
@@ -296,20 +306,28 @@ const METHODS: Record<string, MethodHandler> = {
   'session.list-archived': (host, params) =>
     listArchivedTasks(host, optionalString(params, 'workspaceId')),
   'session.unarchive': (host, params) =>
-    unarchiveTask(host, {
-      sessionId: requiredString(params, 'sessionId'),
-      workspaceId: requiredString(params, 'workspaceId'),
-    }),
+    sessionsChanged(
+      host,
+      unarchiveTask(host, {
+        sessionId: requiredString(params, 'sessionId'),
+        workspaceId: requiredString(params, 'workspaceId'),
+      }),
+    ),
   'session.delete-archived': (host, params) =>
-    deleteArchivedTask(host, {
-      sessionId: requiredString(params, 'sessionId'),
-      workspaceId: requiredString(params, 'workspaceId'),
-    }),
+    sessionsChanged(
+      host,
+      deleteArchivedTask(host, {
+        sessionId: requiredString(params, 'sessionId'),
+        workspaceId: requiredString(params, 'workspaceId'),
+      }),
+    ),
   'session.purge-archived': (host, params) =>
-    purgeArchivedTasks(host, optionalString(params, 'workspaceId')),
+    sessionsChanged(host, purgeArchivedTasks(host, optionalString(params, 'workspaceId'))),
   // 强制接管：抢一把被别端握着的会话锁。**用户显式点头才走这条**，见 `takeoverSession`。
   'session.takeover': (host, params) => host.takeoverSession(requiredString(params, 'sessionId')),
   'session.submit': (host, params) => submitFrom(host, params, sandboxOf(params)),
+  // 运行中插话：不收即 `accepted: false`，调用方改走 `session.submit` 排队（`run-steer.ts`）。
+  'session.steer': steerFrom,
   // 插件声明的整会话执行引擎贡献的模型行（宿主补拥有者与引擎标识）。
   'session.engines.list': listSessionEngines,
   // 同一批引擎的来源额度快照（只调声明了额度 control 的那些；宿主补拥有者与引擎标识）。
@@ -478,8 +496,24 @@ async function archiveSessionFrom(
   host: ToposHost,
   params: Record<string, unknown>,
 ): Promise<{ archived: true }> {
-  await host.archiveSession(requiredString(params, 'sessionId'));
-  return { archived: true };
+  return sessionsChanged(
+    host,
+    host
+      .archiveSession(requiredString(params, 'sessionId'))
+      .then(() => ({ archived: true as const })),
+  );
+}
+
+/**
+ * 任务清单变了（归档、恢复、永久删除）：成功之后广播一次失效。
+ *
+ * 同一个后台服务可能同时连着好几扇窗口（主窗口与只放一条任务的任务窗口）；发起的那扇
+ * 自己会重读，别的窗口只能靠这一条才知道。失败的不广播——清单没变。
+ */
+async function sessionsChanged<T>(host: ToposHost, done: Promise<T>): Promise<T> {
+  const result = await done;
+  host.emitCatalog('sessions');
+  return result;
 }
 
 /**

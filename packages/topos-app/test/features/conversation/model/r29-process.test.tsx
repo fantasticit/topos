@@ -61,10 +61,14 @@ it('真实工具进入过程区，脚注不计入过程数量', () => {
   const view = mount(true);
   const summary = view.container.querySelector('[data-turn-process-summary]')!;
   expect(summary.getAttribute('data-process-count')).toBe('1');
+  // 缺省展开到动作档（U02）；头部开关收起整段，再点展开。
+  const toolInRail = () =>
+    view.container.querySelector('[data-turn-process-content] [data-row="tool"]');
+  expect(toolInRail()).not.toBeNull();
   fireEvent.click(summary);
-  expect(
-    view.container.querySelector('[data-turn-process-content] [data-row="tool"]'),
-  ).not.toBeNull();
+  expect(toolInRail()).toBeNull();
+  fireEvent.click(summary);
+  expect(toolInRail()).not.toBeNull();
 });
 
 it('旧封存脚注回放及随后同键纠正不留空过程，原轮次归属不改变', async () => {

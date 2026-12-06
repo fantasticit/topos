@@ -279,6 +279,37 @@ describe('session.engines.list', () => {
     );
   });
 
+  it('行上的新任务默认档：在收窄后的档位之内才转交，否则不带；不是档位词按不合规拒收', async () => {
+    const f = fixture();
+    f.install(A, unclaimed);
+    f.install(B, unclaimed);
+    const row = { displayName: '示例模型', sourceId: 's', sourceTitle: '来源', ready: true };
+    f.listed.set(A.id, [
+      { ...row, ref: 'a-1', defaultPermission: 'native-auto' },
+      // 「只读」不在甲的声明上限里：默认档也跟着不成立。
+      { ...row, ref: 'a-2', defaultPermission: 'read-only' },
+    ]);
+    f.listed.set(B.id, [{ ...row, ref: 'b-1', defaultPermission: 'unknown-level' }]);
+    await withHost(
+      async (host) => {
+        await prepared(host);
+        const result = await rpc(host, 'session.engines.list', { workspaceId: 'w1' });
+        const rows = result.models as readonly Record<string, unknown>[];
+        expect([
+          rows.map((one) => [one.ref, one.defaultPermission]),
+          (result.failures as readonly { owner: string }[]).map((one) => one.owner),
+        ]).toEqual([
+          [
+            ['a-1', 'native-auto'],
+            ['a-2', undefined],
+          ],
+          [B.id],
+        ]);
+      },
+      { pluginContributions: f.registry, pluginCatalog: CATALOG },
+    );
+  });
+
   it('一家列表抛错或回了不合规的行：只缺它自己并带回稳定错误码，另一家照常', async () => {
     for (const broken of [new Error('目录读取失败'), [{ ref: '', displayName: 'x' }]]) {
       const f = fixture();
@@ -302,6 +333,33 @@ describe('session.engines.list', () => {
         { pluginContributions: f.registry, pluginCatalog: CATALOG },
       );
     }
+  });
+
+  it('行上报的思考档名原样带出；档名重复或不是短串的那一家整家判不合规', async () => {
+    const row = { ref: 'a-1', displayName: '示例模型甲', sourceId: 's', sourceTitle: '来源' };
+    const f = fixture();
+    f.install(A, unclaimed);
+    f.install(B, unclaimed);
+    f.listed.set(A.id, [
+      { ...row, ready: true, capabilities: { thinking: true, thinkingLevels: ['low', 'xhigh'] } },
+    ]);
+    f.listed.set(B.id, [{ ...row, ready: true, capabilities: { thinkingLevels: ['low', 'low'] } }]);
+    await withHost(
+      async (host) => {
+        await prepared(host);
+        const result = await rpc(host, 'session.engines.list', { workspaceId: 'w1' });
+        const rows = result.models as readonly Record<string, unknown>[];
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+          owner: A.id,
+          capabilities: { thinking: true, thinkingLevels: ['low', 'xhigh'] },
+        });
+        expect(result.failures).toEqual([
+          { owner: B.id, engineId: 'engine-b', code: expect.any(String) },
+        ]);
+      },
+      { pluginContributions: f.registry, pluginCatalog: CATALOG },
+    );
   });
 
   it('没有任何插件声明引擎：列表为空，不调用任何 control', async () => {
@@ -341,6 +399,28 @@ describe('session.submit 带引擎选择', () => {
         expect(await holdersIn(host, 's1')).toEqual([A.id]);
       },
       { driver: model.driver, pluginContributions: f.registry, pluginCatalog: CATALOG },
+    );
+  });
+
+  it('选择里带思考档位：原样交给拥有者，宿主不解释档名', async () => {
+    const f = fixture();
+    f.install(A, claimed());
+    await withHost(
+      async (host) => {
+        await prepared(host);
+        const submit = engineSubmit('s1', A);
+        await rpc(host, 'session.submit', {
+          ...submit,
+          modelSelection: { ...(submit.modelSelection as object), thinking: 'xhigh' },
+        });
+        expect(f.seen.get(A.id)?.[0]?.input.engine).toEqual({
+          engineId: 'engine-a',
+          ref: 'row-1',
+          permission: 'ask-outside',
+          thinking: 'xhigh',
+        });
+      },
+      { pluginContributions: f.registry, pluginCatalog: CATALOG },
     );
   });
 

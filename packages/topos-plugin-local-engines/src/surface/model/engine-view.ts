@@ -66,6 +66,35 @@ const LOGIN_COMMANDS: Readonly<Record<string, string>> = {
   claude: 'claude auth login',
 };
 
+/**
+ * 命令块（E7b / U15，裁决 Q5=A：只给可复制的终端命令，不替用户执行全局安装）。只在设置页摆，
+ * 输入框恢复行只放按钮。
+ */
+export type EngineCommand = 'install' | 'update';
+
+/** T095 / T097（已批准）与 T096。 */
+export const COMMAND_LEADS: Readonly<Record<EngineCommand, string>> = {
+  install: '在终端中运行以下命令安装：',
+  update: '在终端中运行以下命令更新：',
+};
+export const COPY_COMMAND = '复制命令';
+/** 复制成功的读屏播报：沿用产品里既有的那一词。 */
+export const COPIED = '已复制';
+
+const PACKAGES: Readonly<Record<string, string>> = {
+  codex: '@openai/codex',
+  claude: '@anthropic-ai/claude-code',
+};
+
+/** 这款程序的安装 / 更新命令；不认识的程序没有命令。 */
+export function engineCommandOf(provider: string, kind: EngineCommand): string | undefined {
+  const name = PACKAGES[provider];
+  if (name === undefined) {
+    return undefined;
+  }
+  return kind === 'install' ? `npm install -g ${name}` : `npm install -g ${name}@latest`;
+}
+
 export interface EngineSubject {
   readonly name: string;
   readonly provider: string;
@@ -80,6 +109,8 @@ interface DisplayRow {
   readonly reason?: boolean;
   /** 是否摆安装说明链接（有地址时）。 */
   readonly guide?: boolean;
+  /** 设置页的命令块（安装或更新）；缺席即不摆。 */
+  readonly command?: EngineCommand;
   readonly actions: readonly EngineAction[];
   /** 输入框恢复行：说明句与动作；缺席即这一态不占输入框。 */
   readonly composer?: {
@@ -124,6 +155,7 @@ export const ENGINE_VIEWS: Readonly<Record<EngineDisplay, DisplayRow>> = {
     word: labels['not-installed'],
     message: (e) => `未在这台电脑上找到 ${e.name}。安装完成后，点击「重新检测」。`,
     guide: true,
+    command: 'install',
     actions: ['recheck'],
     composer: {
       message: (e) => `尚未安装 ${e.name}，请在终端安装后重新检测，或选择其他模型。`,
@@ -201,6 +233,7 @@ export const ENGINE_VIEWS: Readonly<Record<EngineDisplay, DisplayRow>> = {
     message: (e) => `当前版本的 ${e.name} 缺少梅莉需要的功能。请更新后点击「重新检测」。`,
     reason: true,
     guide: true,
+    command: 'update',
     actions: ['recheck'],
     composer: { message: () => labels.incompatible, actions: ['recheck', 'choose-model'] },
   },

@@ -8,17 +8,11 @@ import {
   type ProviderChoice,
 } from './ProviderSelectionGrid.js';
 
-export function ProviderChoices(props: {
-  providers: readonly ContributedProvider[];
-  onProvider(kind: string): void;
-  onApi(id: string): void;
-}) {
-  const contributed = props.providers.filter((one) => one.available);
-  const presets = presetProviders().filter(
-    (one) => !contributed.some((provider) => provider.kind === one.id),
-  );
-  const choices: ProviderChoice[] = [
-    ...contributed.map((one) => ({
+/** 插件贡献的可用来源，按选择卡片呈现。与内置预设同 id 时由插件接管。 */
+export function contributedChoices(providers: readonly ContributedProvider[]): ProviderChoice[] {
+  return providers
+    .filter((one) => one.available)
+    .map((one) => ({
       id: one.kind,
       name: one.displayName,
       subtitle: one.local ? '本机模型服务' : '模型服务',
@@ -26,7 +20,20 @@ export function ProviderChoices(props: {
       ...(/^data:image\//u.test(one.icon ?? '')
         ? { icon: <ProviderIcon icon={one.icon} size={24} /> }
         : {}),
-    })),
+    }));
+}
+
+export function ProviderChoices(props: {
+  providers: readonly ContributedProvider[];
+  onProvider(kind: string): void;
+  onApi(id: string): void;
+}) {
+  const contributed = contributedChoices(props.providers);
+  const presets = presetProviders().filter(
+    (one) => !contributed.some((provider) => provider.id === one.id),
+  );
+  const choices: ProviderChoice[] = [
+    ...contributed,
     ...presets.map((one) => ({
       id: one.id,
       name: providerShortName(one),
@@ -40,7 +47,7 @@ export function ProviderChoices(props: {
       <ProviderSelectionGrid
         choices={choices}
         onSelect={(id) => {
-          if (contributed.some((one) => one.kind === id)) {
+          if (contributed.some((one) => one.id === id)) {
             props.onProvider(id);
           } else {
             props.onApi(id);

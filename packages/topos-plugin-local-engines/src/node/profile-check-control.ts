@@ -1,4 +1,5 @@
 import { requiredString } from '@topos/core/plugin-control';
+import type { SessionEnginePermission } from '@topos/plugin-contract';
 import {
   createBackgroundLifecycle,
   backgroundServiceContribution,
@@ -23,9 +24,7 @@ import {
   type ExternalEngine,
 } from '../engine/engines.js';
 import { createExternalProfileQueries } from '../profile-queries.js';
-import { prepareCodexHome, withCodexHome } from './codex-home.js';
 import { createEngineLogins, type EngineLogins, type LoginStatus } from './engine-login.js';
-import { codexHomeOf } from './data-dirs.js';
 
 export const EXTERNAL_PROFILE_CHECK_SERVICE = 'local-engines.profile-check';
 export const EXTERNAL_PROFILE_CHECK_METHOD = 'local-engines.check';
@@ -104,15 +103,32 @@ const PROFILE_ENVIRONMENT_KEYS = [
   'XDG_DATA_HOME',
 ] as const;
 
+/**
+ * 用户自己指定的 Codex 配置目录。清单把它声明为 Codex 的字面量键（不在继承名单里），
+ * 所以单独取出、只交给 Codex，与用户运行时里起的 Codex 读同一份用户配置。
+ */
+const CODEX_CONFIG_KEY = 'CODEX_HOME';
+
 function environmentOf(
   environment: Readonly<Record<string, string | undefined>> | undefined,
 ): Readonly<Record<string, string>> {
   return Object.fromEntries(
-    PROFILE_ENVIRONMENT_KEYS.flatMap((key) => {
+    [...PROFILE_ENVIRONMENT_KEYS, CODEX_CONFIG_KEY].flatMap((key) => {
       const value = environment?.[key];
       return value === undefined ? [] : [[key, value] as const];
     }),
   );
+}
+
+/** 清单里只有 Codex 声明了这个字面量键；用户没设就不带，由 Codex 自己落到默认目录。 */
+function literalEnvOf(
+  executableId: string,
+  env: Readonly<Record<string, string>>,
+): { readonly literalEnv?: Readonly<Record<string, string>> } {
+  const value = env[CODEX_CONFIG_KEY];
+  return executableId === 'codex' && value !== undefined
+    ? { literalEnv: { [CODEX_CONFIG_KEY]: value } }
+    : {};
 }
 
 function executableIdOf(command: string): string {
@@ -155,10 +171,7 @@ export function createExternalProfileProcessSupervisor(
         executableId,
         args: options.args,
         inheritEnvKeys: PROFILE_ENVIRONMENT_KEYS.filter((key) => key in options.env),
-        // 私有 CODEX_HOME 只由 `withCodexHome` 写进来；清单里只有 Codex 声明了这个字面量键。
-        ...(options.env.CODEX_HOME === undefined
-          ? {}
-          : { literalEnv: { CODEX_HOME: options.env.CODEX_HOME } }),
+        ...literalEnvOf(executableId, options.env),
         cwdKind: 'user-home',
         network: false,
         gui: false,
@@ -193,17 +206,6 @@ export function createExternalProfileProcessSupervisor(
       return closing;
     },
   };
-}
-
-/** 检查与一次性列模型起的 Codex 用与用户运行时同一个私有目录；宿主没给用户时不隔离。 */
-async function checkCodexHome(context: RequiredContext): Promise<string | undefined> {
-  if (context.userId === undefined) {
-    return undefined;
-  }
-  return prepareCodexHome(
-    codexHomeOf(context.runtime.layout, context.userId),
-    context.environment ?? {},
-  );
 }
 
 function assertCurrent(
@@ -249,12 +251,9 @@ export function createExternalProfileCheckContributions(
         processes: context.processes,
         environment: context.environment ?? {},
       });
-      instance.supervisor = withCodexHome(
-        createExternalProfileProcessSupervisor(
-          context.processes,
-          () => active === instance && !instance.closed,
-        ),
-        () => checkCodexHome(context),
+      instance.supervisor = createExternalProfileProcessSupervisor(
+        context.processes,
+        () => active === instance && !instance.closed,
       );
     }
     active = instance;
@@ -368,7 +367,7 @@ async function engineModels(
     throw new Error(`不支持的外部 Agent 控制方法：${method}`);
   }
   // 撤销或未授权后不给模型行：常驻进程上的目录不经授权账本，只能看这款引擎落盘的结论。
-  const { checks } = await readExternalConfig(instance.context.runtime.docs);
+  const { checks, defaultPermission } = await readExternalConfig(instance.context.runtime.docs);
   const profileId = engineCheckProfile(engine).id;
   if (checks.find((check) => check.profileId === profileId)?.state === 'permission-required') {
     return { models: [] };
@@ -383,5 +382,17 @@ async function engineModels(
         instance.context.home,
       ),
   );
-  return { models: await instance.catalog.rows(engine) };
+  return { models: withDefaultPermission(await instance.catalog.rows(engine), defaultPermission) };
+}
+
+/** 新任务默认档（E9）只挂在支持它的行上；不支持的行不带，由平台按缺省档走。 */
+function withDefaultPermission(
+  rows: readonly EngineModelRow[],
+  level: SessionEnginePermission | undefined,
+): readonly EngineModelRow[] {
+  return level === undefined
+    ? rows
+    : rows.map((row) =>
+        row.permissionLevels.includes(level) ? { ...row, defaultPermission: level } : row,
+      );
 }

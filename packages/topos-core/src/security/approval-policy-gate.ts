@@ -403,6 +403,7 @@ export async function prepareApprovalPolicy(
       loaded.taskPreapproved ?? runtime.isTaskPreapproved?.(effectiveViolation) ?? false,
     boundaryRequired: violation !== undefined || subject.requiresApproval === true,
     userOnce: subject.userOnce === true,
+    userSessionGrant: subject.userSessionGrant === true,
   });
   return {
     ...decision,
@@ -420,6 +421,37 @@ export async function prepareApprovalPolicy(
   };
 }
 
+/**
+ * 只认人工放行的那一类：只出「允许一次」，带 `userSessionGrant` 时再加同一目标的本次任务期间
+ * （逐次入参摘要的目标除外，理由见 `ApprovalSubject.userSessionGrant`）。长期范围与拒绝候选在源头
+ * 就不产生，界面也就画不出对应的动作。会话级候选与别的候选一样先经宿主校验可保存性。
+ */
+function userOnceCandidates(
+  runtime: ApprovalPolicyRuntime,
+  subject: ApprovalSubject,
+  approvalId: string,
+  target: ApprovalMatcher,
+  independentBoundary: boolean,
+): Promise<readonly ApprovalCandidate[]> {
+  const once: ApprovalCandidate = {
+    id: `${approvalId}:allow:call`,
+    action: 'allow',
+    scope: 'call',
+    matcher: target,
+  };
+  if (subject.userSessionGrant !== true || target.kind === 'exact-call') {
+    return Promise.resolve([once]);
+  }
+  return validCandidates(
+    runtime,
+    [
+      once,
+      { id: `${approvalId}:allow:session`, action: 'allow', scope: 'session', matcher: target },
+    ],
+    independentBoundary,
+  );
+}
+
 async function promptCandidates(
   runtime: ApprovalPolicyRuntime,
   subject: ApprovalSubject,
@@ -434,8 +466,7 @@ async function promptCandidates(
 ): Promise<readonly ApprovalCandidate[]> {
   const { target, command, allowHighRisk } = facts;
   if (subject.userOnce === true) {
-    // 只出「允许一次」：更大范围与拒绝候选在源头就不产生，界面也就画不出对应的动作。
-    return [{ id: `${approvalId}:allow:call`, action: 'allow', scope: 'call', matcher: target }];
+    return userOnceCandidates(runtime, subject, approvalId, target, facts.independentBoundary);
   }
   return validCandidates(
     runtime,

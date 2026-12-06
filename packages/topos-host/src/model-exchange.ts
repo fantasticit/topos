@@ -176,6 +176,9 @@ function materialize(
           protocol: incoming.protocol,
           baseUrl: incoming.baseUrl,
           auth: incoming.auth,
+          ...(incoming.credentialHeader === undefined
+            ? {}
+            : { credentialHeader: incoming.credentialHeader }),
           ...(incoming.providerId === undefined ? {} : { providerId: incoming.providerId }),
         },
         secret,
@@ -258,7 +261,7 @@ export function exportModelConfig(doc: ModelProfileDoc, selection: Record<string
   }
   const channels = doc.channels.filter(
     (one) =>
-      one.protocol === 'openai-compatible' && (selected === undefined || selected.includes(one.id)),
+      one.protocol !== 'local-client' && (selected === undefined || selected.includes(one.id)),
   );
   const channelIds = new Set(channels.map((one) => one.id));
   const profiles =

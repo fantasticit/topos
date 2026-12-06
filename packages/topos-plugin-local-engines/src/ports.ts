@@ -109,14 +109,29 @@ export interface ProviderTurn {
    * 挂任何工具服务，行为与此前相同。
    */
   readonly tools?: ProviderToolsPort;
+  /**
+   * 插话入口（U08）。常驻会话的适配器在这一轮真正跑起来之后 `bind` 一个投递函数、收场时解绑；
+   * 用户在这一轮进行中插话即经它交给本机程序。没有它、或这一刻没绑上，插话由平台退回排队。
+   */
+  readonly steer?: ProviderSteerPort;
+}
+
+/** 见 {@link ProviderTurn.steer}。`deliver` 答 `true` 即本机程序已收下这一句。 */
+export interface ProviderSteerPort {
+  bind(deliver: (text: string) => Promise<boolean>): () => void;
 }
 
 /** 一件可桥接给本机程序的工具：字段取自平台端口给的那一份，原样。 */
 export type ProviderToolDescriptor = import('@topos/plugin-node-api').PluginSessionToolDescriptor;
 
+/** MCP 工具结果里本插件用到的两种内容：文字与图像（`data` 是 base64）。 */
+export type ProviderToolContent =
+  | { readonly type: 'text'; readonly text: string }
+  | { readonly type: 'image'; readonly data: string; readonly mimeType: string };
+
 /** MCP 工具结果的形状（`CallToolResult` 里本插件用到的两格）。 */
 export interface ProviderToolResult {
-  readonly content: readonly { readonly type: 'text'; readonly text: string }[];
+  readonly content: readonly ProviderToolContent[];
   readonly isError: boolean;
   /**
    * 端口给出的结局是取消（工具自报取消、或被撤回）。不交给程序：适配器据它把引擎会话里那一行
@@ -150,13 +165,22 @@ export interface ProviderPermissionPort {
   /** 平台此刻是否仍认这条会话归本插件；不归就不该再来问。 */
   owned(): boolean;
   /**
-   * 申请一次（只出「允许一次」与「取消审批」）。`signal` 中止即撤回卡片、以 cancelled 结算；
-   * 端口已失效、归属已失或形状不合法时抛错，调用方按拒绝处理。
+   * 申请一次（卡上是「允许一次」、目标稳定时加「本次任务期间」，与「取消审批」；答复的 `scope`
+   * 说明放行范围）。`signal` 中止即撤回卡片、以 cancelled 结算；端口已失效、归属已失或形状不合法时
+   * 抛错，调用方按拒绝处理。
    */
   ask(
     request: ProviderPermissionRequest,
     signal: AbortSignal,
   ): Promise<import('@topos/plugin-node-api').PluginPermissionAnswer>;
+  /**
+   * 执行方在本轮里向用户提问（E5），出平台现成的提问卡。`signal` 中止即收卡、以 cancelled 结算；
+   * 插件收场后同样以 cancelled 结算。端口失效或归属已失时抛错，调用方按「没有提问通道」处理。
+   */
+  question(
+    request: import('@topos/core').InputRequest,
+    signal: AbortSignal,
+  ): Promise<import('@topos/plugin-node-api').PluginSessionAnswer>;
 }
 
 export interface ProviderUsage {

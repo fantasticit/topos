@@ -13,7 +13,7 @@
  * "直接拼进请求"。把"模型可见"变成一个封闭的事件联合，绕过它就得先改类型，
  * 而改类型会立刻在投影表上留下缺口。
  */
-import type { RunStatus, Usage } from '../protocol/events.js';
+import type { RunStatus, ToposError, Usage } from '../protocol/events.js';
 import type { ApprovalDecision, ApprovalMatcher } from '../protocol/requests.js';
 import type {
   ApprovalDecisionSource,
@@ -98,7 +98,16 @@ export interface UserMessageEvent extends SessionEventBase {
    * 因此这不是一处该被“清死代码”顺手删掉的残留。真要收回，路径是抬**主**版本。
    */
   readonly collaborationMessageId?: string;
+  /**
+   * 投递方式（协议次版本 15 起）。`steer` 即**插话**：这句话是在一轮运行进行中交上来的，
+   * 由执行方在当前步骤结束后并进这一轮（而不是等这一轮结束再开新的一轮）。缺省即普通的
+   * 一句。只影响展示与留痕，不影响模型投影——模型看到的仍是一条普通用户消息。
+   */
+  readonly delivery?: UserMessageDelivery;
 }
+
+/** 用户消息的投递方式。目前只有插话一种需要标出来，缺省即普通投递。 */
+export type UserMessageDelivery = 'steer';
 
 export interface ToolCallRecord {
   readonly callId: string;
@@ -298,6 +307,11 @@ export interface RunSettledEvent extends SessionEventBase {
    * 仅 `status` 非 `ok` 时有意义，且**中止不算失败**——那一路由 `interruptedBy` 回答。
    */
   readonly errorCode?: string;
+  /**
+   * 协议次版本 15 起：失败的完整结构化错误（类别、出处、尝试次数）。重放据它恢复失败块，
+   * 重启后失败那一轮仍说得出「发生了什么、下一步做什么」。老日志没有它，重放即不出失败块。
+   */
+  readonly error?: ToposError;
   /**
    * **谁掐的**。仅 `status === 'interrupted'` 时有意义，与 `run.finished` 的同名字段同源。
    *

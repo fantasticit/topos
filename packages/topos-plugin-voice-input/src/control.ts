@@ -17,6 +17,9 @@ export const VOICE_METHODS = [
   'voice-input.transcription.cancel',
 ] as const;
 
+const NEEDS_SOURCE =
+  '语音输入需要一个支持语音转写的模型来源。请在「设置 → 模型」中添加此类来源后重试。';
+
 export function createVoiceControl() {
   const jobs = createTranscriptionJobs();
   const documents = new WeakMap<ProcessContext, Map<string, DocStore>>();
@@ -43,16 +46,17 @@ export function createVoiceControl() {
     params: Record<string, unknown>,
   ) {
     try {
-      const ready =
-        context.modelCalls !== undefined &&
-        (await context.models?.isBound?.(VOICE_MODEL_SLOT)) === true;
+      // 来源由宿主按裁决 Q11 自动挑选（当前对话的来源优先，其次排在最前的可转写来源）。
+      const source =
+        context.modelCalls?.invokeSelected === undefined
+          ? undefined
+          : (await context.modelCalls.selectSource?.(VOICE_MODEL_SLOT))?.sourceName;
+      const ready = source !== undefined;
       if (method === 'voice-input.readiness') {
         return {
           ready,
           transcriptionReady: ready,
-          ...(!ready
-            ? { needsConfig: '尚未绑定可用的转写模型。请配置语音输入模型，您仍可使用键盘输入。' }
-            : {}),
+          ...(ready ? { source } : { needsConfig: NEEDS_SOURCE }),
         };
       }
       const docs = docsOf(context);

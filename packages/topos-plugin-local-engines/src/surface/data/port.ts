@@ -6,6 +6,8 @@
  * **「使用本机账号」一次授权两份请求**（切片 B，裁决 D-B3）：检查请求（列模型与可用性检查，主目录、
  * 不联网）与登录请求（代跑登录，联网）。之后点「登录」时平台看到两份都已授权，不再弹窗。
  */
+import { SESSION_ENGINE_PERMISSIONS } from '@topos/plugin-contract';
+
 import { grantCommandsOf } from '../../codex-program.js';
 import type {
   Availability,
@@ -15,6 +17,7 @@ import type {
   ExternalProfile,
   LocalEnginesPort,
   LoginProgress,
+  SessionEnginePermission,
   UsageLimit,
 } from '../model/types.js';
 
@@ -59,6 +62,7 @@ export function createLocalEnginesPort(
     },
     usageLimit: async (engineId) =>
       usageLimitOf(await invoke('local-engines.usage-limit', { engineId }).catch(() => null)),
+    setDefaultPermission: (level) => writeDefaultPermission(client, level),
     ...(platformCall === undefined
       ? {}
       : {
@@ -162,12 +166,35 @@ async function readCatalog(client: SurfaceControlClient): Promise<ExternalAgentC
   const result = (await client.callControl('local-engines.list', {})) as {
     profiles?: unknown;
     checks?: unknown;
+    defaultPermission?: unknown;
   };
   if (!Array.isArray(result?.profiles)) {
     throw new Error('无法读取本机编程助手的状态。请重新打开设置；如仍失败，请重启梅莉。');
   }
+  const level = permissionOf(result.defaultPermission);
   return {
     profiles: result.profiles as ExternalProfile[],
     checks: Array.isArray(result.checks) ? (result.checks as ExternalCheck[]) : [],
+    ...(level === undefined ? {} : { defaultPermission: level }),
   };
+}
+
+function permissionOf(value: unknown): SessionEnginePermission | undefined {
+  return (SESSION_ENGINE_PERMISSIONS as readonly unknown[]).includes(value)
+    ? (value as SessionEnginePermission)
+    : undefined;
+}
+
+async function writeDefaultPermission(
+  client: SurfaceControlClient,
+  level: SessionEnginePermission,
+): Promise<SessionEnginePermission> {
+  const result = (await client.callControl('local-engines.default-permission.set', { level })) as {
+    defaultPermission?: unknown;
+  } | null;
+  const saved = permissionOf(result?.defaultPermission);
+  if (saved === undefined) {
+    throw new Error('默认权限未保存。');
+  }
+  return saved;
 }

@@ -9,6 +9,9 @@
  *
  * 夹具中性：示例认领插件只认领以「交给插件」开头的一句；断言落在帧与日志上，不断言文案。
  */
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import { openSessionLog } from '@topos/core';
@@ -169,6 +172,26 @@ describe('按轮认领的运行记账', () => {
         await createPluginSessionControl(host, CLAIMER).settled(SESSION);
         expect(lifecycle(frames)).toEqual([]);
         expect(await settledIn(host)).toEqual([]);
+      },
+      { pluginContributions: f.registry, pluginCatalog: CATALOG },
+    );
+  });
+
+  it('认领者这一轮改过工作区文件：收场时记成这一轮的改动（U07）', async () => {
+    const f = fixture();
+    await withHost(
+      async (host) => {
+        await prepared(host);
+        const root = (await host.workspaceOf('w1')).scope.root;
+        await rpc(host, 'session.submit', submit('交给插件：改个文件'));
+        const runId = f.seen[0]!.turn.runId;
+        writeFileSync(path.join(root, 'by-claimer.txt'), '认领者写的');
+
+        await createPluginSessionControl(host, CLAIMER).settled(SESSION);
+
+        const params = { workspaceId: 'w1', sessionId: 's1' };
+        const listed = await rpc(host, 'session.changes.list', params);
+        expect(listed.turns).toMatchObject([{ runId }]);
       },
       { pluginContributions: f.registry, pluginCatalog: CATALOG },
     );

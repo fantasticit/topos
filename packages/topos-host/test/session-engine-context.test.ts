@@ -27,6 +27,7 @@ import {
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
+import { saveTaskPreferences, taskPreferenceText } from '@/task-preferences.js';
 
 import { provisionModel, withHost } from './support.js';
 
@@ -205,6 +206,41 @@ describe('点名引擎的一句带上插件贡献的上下文', () => {
         await submitEngine(host);
         expect(f.asked).toEqual([]);
         expect(f.seen[0]?.input).not.toHaveProperty('context');
+      },
+      { pluginContributions: f.registry, pluginCatalog: CATALOG, onPluginNotice: () => undefined },
+    );
+  });
+});
+
+describe('点名引擎的一句带上个性化默认偏好（X3）', () => {
+  it('设了默认指令与回答语言：偏好正文排在插件贡献之前，与主模型注入的同一份文字', async () => {
+    const f = fixture();
+    await withHost(
+      async (host) => {
+        await prepared(host);
+        const saved = await saveTaskPreferences(host, 0, {
+          defaultInstructions: '示例默认指令',
+          answerLanguage: 'zh-CN',
+        });
+        await submitEngine(host);
+        const texts = f.seen[0]?.input.context?.map((fragment) => fragment.text);
+        expect(texts).toEqual([taskPreferenceText(saved), '示例上下文正文']);
+      },
+      { pluginContributions: f.registry, pluginCatalog: CATALOG, onPluginNotice: () => undefined },
+    );
+  });
+
+  it('没有任何上下文贡献者时偏好照样送到', async () => {
+    const f = fixture();
+    await withHost(
+      async (host) => {
+        await prepared(host);
+        await writeDisabledCapabilities(host.process.docs, new Set(['fixture-context-a']));
+        const saved = await saveTaskPreferences(host, 0, { answerLanguage: 'en' });
+        await submitEngine(host);
+        expect(f.seen[0]?.input.context?.map((fragment) => fragment.text)).toEqual([
+          taskPreferenceText(saved),
+        ]);
       },
       { pluginContributions: f.registry, pluginCatalog: CATALOG, onPluginNotice: () => undefined },
     );

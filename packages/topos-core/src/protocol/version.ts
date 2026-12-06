@@ -68,8 +68,17 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  * - **13**：`PermissionRequest` 增加可选操作说明 `action`（工具给出的一句话，单行、有长度上限）、
  *   单次放行标记 `userOnce`（这张卡只能允许一次）与工具展示名 `toolTitle`；`SecurityAuditEvent`
  *   增加可选 `action`。老端忽略即按普通审批卡呈现（标题仍取 `toolName`，没有操作说明一行）。
+ * - **14**：结构化错误 `ToposError` 增加可选 `category`（模型失败的分级类别，含新增的
+ *   `quota-exhausted`）。老端忽略即按 `code` 与 `retryable` 呈现。
+ * - **15**：`ToposError` 增加可选 `attempts`（含首次的尝试次数）与 `origin`（失败出处：来源快照、
+ *   模型名、模型组换源耗尽时依次尝试过的来源与原因）；会话日志 `run.settled` 增加可选 `error`，
+ *   重放据它恢复失败块。老端忽略即按通用失败呈现。
+ * - **16**：插话（运行中交上来、并入当前这一轮的一句）。`user.message` 与投影出的用户那条
+ *   `notice` 增加可选 `delivery: 'steer'`；宿主状态信封增加可选 `steerable`（这一轮的执行方收插话），
+ *   控制面新增 `session.steer`（答 `accepted`，不收即由调用方改走排队）；队列项增加可选
+ *   `delivery`（已交上来、尚未并入的插话）。老端忽略即按普通的一句与普通排队处理。
  */
-export const PROTOCOL_MINOR_VERSION = 13;
+export const PROTOCOL_MINOR_VERSION = 16;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

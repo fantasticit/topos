@@ -1,7 +1,9 @@
 /**
  * 内核对外的类型。接口说明见本 change 的 `research/kernel-interface.md`。
  */
-import type { LaunchBrowser } from './driver.js';
+import type { BrowserCookie, LaunchBrowser } from './driver.js';
+
+export type { BrowserCookie } from './driver.js';
 import type { KernelTimers } from './idle-recycle.js';
 
 /** 标签页的对外视图。`title` 属于页面内容，站点未放行时不给。 */
@@ -95,6 +97,17 @@ export interface ReadContent {
 
 export interface ReadResult extends TabResult {
   readonly content?: ReadContent;
+}
+
+/** 实时画面的一帧：标签页地址与视口截图（JPEG）。 */
+export interface TabFrame {
+  readonly url: string;
+  readonly image: Uint8Array;
+}
+
+/** 视口截图：JPEG 字节，内嵌框架已遮住。站点未放行时没有。 */
+export interface ScreenshotResult extends TabResult {
+  readonly image?: Uint8Array;
 }
 
 export type BrowserAction =
@@ -202,8 +215,21 @@ export interface BrowserKernel {
     options?: WaitOptions,
     signal?: AbortSignal,
   ): Promise<TabResult>;
+  /** 截当前视口；截图前后都过站点闸门，截到一半页面去了未放行的站点就不给图。 */
+  screenshot(sessionId: string, tabId: string, signal?: AbortSignal): Promise<ScreenshotResult>;
+  /**
+   * 给用户看的实时画面（U30）：该会话那个标签页此刻的视口截图（内嵌框架同样遮住）与地址。不排在
+   * 会话队列里、不过站点闸门（看的人是用户本人，不交给模型），不算一次使用（不推迟空闲回收），
+   * 浏览器没在运行时不启动。标签页不属于该会话或已不在报 `BROWSER_TAB_NOT_FOUND`。
+   */
+  peek(sessionId: string, tabId: string): Promise<TabFrame>;
   /** 关掉这个会话的全部标签页。 */
   endSession(sessionId: string): Promise<void>;
+  /**
+   * 导入登录状态（U29）：没启动就静默启动，把这批 Cookie 并进资料，不覆盖已有的同一条（见
+   * `cookie-merge.ts`），答写进去了的那些。不属于任何会话，不过站点闸门。
+   */
+  importCookies(cookies: readonly BrowserCookie[]): Promise<readonly BrowserCookie[]>;
   /**
    * 清除浏览数据：正常关闭浏览器并等进程退出，然后清空资料目录，使之回到全新状态。不是终态：
    * 各会话原来的标签页此后按 `BROWSER_TAB_NOT_FOUND` 处理，下一次 `open` 或 `show` 重新启动

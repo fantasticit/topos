@@ -7,6 +7,7 @@
 - **工具**：清单不声明固定工具。运行时按已启用服务器报告的工具动态生成：
   - `toolLoading: 'eager'` — 每件远程工具一件工具，名为 `mcp__<服务器 id>__<远程工具名>`；远程名含非常规字符或总长超过 64 时规整并附加摘要后缀（`src/tool-name.ts`）。
   - `toolLoading: 'deferred'`（缺省）— 整台服务器折成一件入口工具 `mcp_<服务器 id>`，入参 `action` 取 `describe`（取工具说明与入参，只读本地已取回的元数据）或 `call`（调用工具）（`src/gateway.ts`）。
+  - 清单声明了 `runToolSessionAccess: true`（协议 1.19）：上述运行期工具对认领会话的插件代会话执行方开放，调用仍走同一套审批与边界。
 - **控制方法（control）**：
   - 配置管理：`mcp.list`、`mcp.upsert`、`mcp.remove`、`mcp.set-enabled`、`mcp.import`
   - 连接：`mcp.test`（连接测试）、`mcp.activate`（测试通过后启用；测试期间配置若被改动则取消启用）
@@ -20,6 +21,7 @@
 - **运行贡献**：`mcp.runtime`
   - 准备阶段：所选专家包的 `extensions["@topos/plugin-mcp"].services` 声明了所需服务、且该服务未配置或工具不可用时，经 `setup-request` 请求用户配置，连接通过后继续原任务，也可跳过。同一会话只提示一次（`src/preparation.ts`、`src/requirements.ts`）。
   - 挂接阶段：打开已启用服务器的连接，把工具并入本次运行，并为它们装上审批边界；无法连接的服务器被隔离，并发出 `MCP_SERVER_UNAVAILABLE` 警告通知（`src/run.ts`）。
+  - 连接诊断落盘：连接测试结果、运行时连不上 / 发现失败 / 撞名隔离、工具调用在连接层失败（调用方取消的除外），都写进当前用户集成目录下的 `mcp-server-status.json`；运行时重新连上只清掉先前的未通过。记录带连接配置摘要，配置一改即不再采信；`mcp.list` 随清单返回 `statuses`，设置页打开时按连接测试结果同样展示（`src/server-status.ts`）。
   - 服务器发起的表单与 URL 两类信息征询（elicitation）转为平台的用户输入请求（`src/elicitation.ts`）。
 - **扩展槽（provided）**：`@topos/plugin-mcp.connectors`（`cardinality: many`，`scope: process`）— 供托管连接器提供方登记连接器定义（接入方式为 OAuth、分步流程或凭据表单三种之一）；设置页按通用视图渲染，不识别具体提供方标识（`src/connectors/types.ts`）。
 
@@ -72,7 +74,7 @@
 
 ## 限制与注意事项
 
-- 只支持 `stdio` 与 `streamable-http` 两种传输，其它取值视为配置无效。
+- 只支持 `stdio` 与 `streamable-http` 两种传输，其它取值视为配置无效。已弃用的 HTTP+SSE 传输仅经导入（`type: "sse"`）接入：存为 `streamable-http` 并带 `legacySse: true`，连接时改用官方 SDK 的 SSE 客户端传输、按旧协议协商；编辑时沿用该标记，界面不提供切换。SSE 事件流与其它 HTTP 响应同受 8 MiB 累计上限约束，一次连接内事件流累计超过上限即断开。
 - 配置版本号不是 `1`、服务器列表不是数组或 `id` 重复时，整份配置判为无效。
 
 ## 开发

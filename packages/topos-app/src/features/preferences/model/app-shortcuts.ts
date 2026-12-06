@@ -20,6 +20,12 @@ export interface AppShortcuts {
   readonly toggleWindow: AppShortcutBinding;
   readonly focusComposer: AppShortcutBinding;
   readonly stopGeneration: AppShortcutBinding;
+  readonly nextAttention: AppShortcutBinding;
+  /** 绑定写第 1 个（`…|Digit1`），同一组修饰键配 2–9 依次是第 2–9 个，见 {@link digitSlotOf}。 */
+  readonly switchTask: AppShortcutBinding;
+  readonly renameTask: AppShortcutBinding;
+  readonly archiveTask: AppShortcutBinding;
+  readonly openInWindow: AppShortcutBinding;
 }
 
 export const DEFAULT_APP_SHORTCUTS: AppShortcuts = {
@@ -40,7 +46,40 @@ export const DEFAULT_APP_SHORTCUTS: AppShortcuts = {
   toggleWindow: 'alt|shift|KeyW',
   focusComposer: 'modifier|KeyL',
   stopGeneration: 'Escape',
+  nextAttention: 'modifier|KeyJ',
+  switchTask: 'modifier|Digit1',
+  renameTask: 'modifier|shift|KeyR',
+  archiveTask: 'modifier|shift|Backspace',
+  openInWindow: 'modifier|shift|KeyO',
 };
+
+/**
+ * 「切换到侧栏第 n 个任务」：绑定只存第 1 个那一格（`modifier|Digit1`），按下同组修饰键加
+ * 1–9 中的任一个即第 n 个。绑定不是数字 1 时按普通绑定处理（只认那一个键，即第 1 个）。
+ * 答 1 起的序号；不匹配答 `undefined`。
+ */
+export function digitSlotOf(
+  binding: AppShortcutBinding,
+  event: ShortcutKeyState,
+): number | undefined {
+  const parts = binding.split('|');
+  if (parts.at(-1) !== 'Digit1') {
+    return shortcutMatches(binding, event) ? 1 : undefined;
+  }
+  const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
+  if (digit === undefined) {
+    return undefined;
+  }
+  // 逐项取而不是展开：真实的 KeyboardEvent 上这几项是原型上的访问器，展开拿不到。
+  const asFirst: ShortcutKeyState = {
+    code: 'Digit1',
+    altKey: event.altKey,
+    ctrlKey: event.ctrlKey,
+    metaKey: event.metaKey,
+    shiftKey: event.shiftKey,
+  };
+  return shortcutMatches(binding, asFirst) ? Number(digit) : undefined;
+}
 const LEGACY_BINDINGS: Readonly<Record<string, string>> = {
   'modifier-b': 'modifier|KeyB',
   'modifier-n': 'modifier|KeyN',

@@ -16,6 +16,7 @@ import { listProfileProcesses } from '@/kernel/process-exit.js';
 import { locateBrowser } from '@/locate.js';
 import { browserToolExtension, DATA_DIR_NAME } from '@/runtime.js';
 import { startStaticSite, type StaticSite } from '@test/kernel/support/static-site.js';
+import { fixedSitePolicies } from '@test/support/site-policies.js';
 import { refOf, startToolHarness, tabIdOf, type ToolHarness } from '@test/support/tool-harness.js';
 
 const located = locateBrowser({
@@ -62,6 +63,7 @@ describe.skipIf(located.kind !== 'found')('真实浏览器上的上传', { timeo
     const kernels = createKernelRegistry();
     const harness = await startToolHarness({
       extension: browserToolExtension({
+        policies: fixedSitePolicies('every-site'),
         kernels,
         sites: createSessionSites(),
         sensitive: createSensitiveRefs(),

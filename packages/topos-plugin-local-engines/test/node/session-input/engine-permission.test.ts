@@ -133,6 +133,41 @@ describe('引擎会话的权限申请端口', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('提问（E5）：经平台提问通道、撤回信号交给平台，停着时计入提问、答复后相位回到运行中', async () => {
+    const { inputs, control, phases } = rig();
+    const asked: { signal: AbortSignal | undefined }[] = [];
+    let reply!: (answer: { outcome: 'answered'; value: string }) => void;
+    (control as unknown as { ask: unknown }).ask = vi.fn((_session, _request, options) => {
+      asked.push({ signal: options?.signal });
+      return new Promise((resolve) => {
+        reply = resolve;
+      });
+    });
+    const port = inputs.permissionFor(task())!;
+    const withdraw = new AbortController();
+    const question = { type: 'input' as const, prompt: '用哪种格式？' };
+    const pending = port.question(question, withdraw.signal);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    expect(control.ask).toHaveBeenCalledWith(
+      { sessionId: 'engine-session', workspaceId: 'workspace' },
+      question,
+      expect.anything(),
+    );
+    inputs.observe(task({ status: 'running', queue: [] }));
+    expect(phases).toEqual([]);
+    withdraw.abort();
+    expect(asked[0]!.signal?.aborted).toBe(true);
+    reply({ outcome: 'answered', value: '甲' });
+    await expect(pending).resolves.toEqual({ outcome: 'answered', value: '甲' });
+    expect(phases).toEqual(['running']);
+
+    await inputs.quiesce();
+    await expect(port.question(question, new AbortController().signal)).resolves.toEqual({
+      outcome: 'cancelled',
+    });
+    expect(asked).toHaveLength(1);
+  });
+
   it('非引擎合成档案的任务没有这一端口', () => {
     const { inputs } = rig();
     expect(inputs.permissionFor(task({ profile: { ...task().profile, id: 'claude' } }))).toBe(

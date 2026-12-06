@@ -27,6 +27,17 @@ export interface PluginSessionToolAccessOptions {
   readonly requester: { readonly name: string; readonly product?: string | undefined };
   /** 无人值守（`PluginSessionInput.preapproved`）：不提供工具访问——清单为空，调用一律拒绝。 */
   readonly unattended?: boolean | undefined;
+  /**
+   * 执行方的模型收图。工具面按「主模型收图」装配（与平台循环同一个 `ToolContext.imageInput`），
+   * 结局随附工具交给模型看的图（{@link PluginSessionToolOutcome.images}）。缺省即不收图。
+   */
+  readonly imageInput?: boolean | undefined;
+}
+
+/** 一张随结局交给执行方模型的图：字节已按平台的单张上限与格式判据核过。 */
+export interface PluginSessionToolImage {
+  readonly mediaType: string;
+  readonly base64: string;
 }
 
 export interface PluginSessionToolCallOptions {
@@ -41,6 +52,11 @@ export interface PluginSessionToolOutcome {
   readonly status: 'ok' | 'error' | 'rejected' | 'cancelled';
   /** 交还执行方（模型）的结果；被拒与取消时正文是平台给的说明。 */
   readonly result: ToolResult;
+  /**
+   * 只在取访问时声明了 `imageInput` 才有：结果里标了模型可见的图像附件，按定位符取出、且能随
+   * 模型请求内联（格式与单张上限同平台循环）的那几张。取不到或超限的不在其中，正文照旧。
+   */
+  readonly images?: readonly PluginSessionToolImage[] | undefined;
 }
 
 /**

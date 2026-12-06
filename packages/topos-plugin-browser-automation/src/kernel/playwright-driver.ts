@@ -25,6 +25,7 @@ import {
   type FieldFacts,
   type SubmitFacts,
 } from './driver.js';
+import { cdpCookieKeys, cdpSetCookies, type CdpSend } from './cdp-cookies.js';
 import { browserLaunchArgs } from './launch-args.js';
 import { inspectInPage, type InspectMode } from './page-inspect.js';
 import { waitForProfileExit } from './process-exit.js';
@@ -41,6 +42,8 @@ export interface LaunchInput {
 const LAUNCH_TIMEOUT_MS = 20_000;
 const PAGE_ARRIVAL_MS = 10_000;
 const TEXT_TIMEOUT_MS = 5_000;
+/** 截图的 JPEG 质量：只截视口，这一档常见窗口下在几百 KB 以内，远低于随请求发送的上限。 */
+const SCREENSHOT_QUALITY = 70;
 /** 交给用户的那个标签页的起始页：浏览器自己的新标签页，地址栏已聚焦，用户直接输入网址。 */
 const USER_START_URL = 'chrome://newtab/';
 
@@ -154,7 +157,27 @@ function wrapPage(page: Page, id: string, openerId: string | undefined): DriverP
     onClosed: (listener) => {
       page.on('close', listener);
     },
+    screenshot: async (timeout) =>
+      new Uint8Array(
+        await guarded(
+          page.screenshot({
+            type: 'jpeg',
+            quality: SCREENSHOT_QUALITY,
+            mask: [page.locator('iframe, frame')],
+            timeout,
+          }),
+        ),
+      ),
   };
+}
+
+/** 浏览器级会话的收发，按协议方法名的宽类型交给 `cdp-cookies.ts`。 */
+function cdpSendOf(control: CDPSession): CdpSend {
+  return (method, params) =>
+    (control.send as (name: string, args?: Record<string, unknown>) => Promise<unknown>)(
+      method,
+      params,
+    );
 }
 
 interface TargetInfo {
@@ -229,6 +252,8 @@ function driverOf(
       context.on('close', listener);
     },
     product: async () => (await control.send('Browser.getVersion')).product,
+    cookieKeys: () => cdpCookieKeys(cdpSendOf(control)),
+    setCookies: (cookies) => cdpSetCookies(cdpSendOf(control), cookies),
     close: async () => {
       await context.close().catch(() => undefined);
       await waitForProfileExit({ profileDir });

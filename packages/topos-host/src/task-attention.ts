@@ -15,6 +15,8 @@ export interface TaskFact {
   readonly tagIds: string[];
   readonly activityRevision: number;
   readonly activityAt?: number;
+  /** 用户置顶（`task-organization.ts`）。未置顶时缺席，与 `activityAt` 同一种省略法。 */
+  readonly pinned?: true;
 }
 
 const ACTIVITY_TYPES = new Set(['user.message', 'assistant.message', 'run.settled']);
@@ -35,6 +37,7 @@ async function taskFact(host: ToposHost, ref: TaskRef): Promise<TaskFact | undef
     ref,
     tagIds: org.tagIds,
     activityRevision: lastActivity?.seq ?? 0,
+    ...(org.pinned ? { pinned: true as const } : {}),
     ...(lastActivity !== undefined &&
     'at' in lastActivity.value &&
     typeof lastActivity.value.at === 'number'

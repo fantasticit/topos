@@ -8,18 +8,23 @@
   overflow-y: auto;
 }
 .result {
+  display: block;
+  width: 100%;
   padding: 12px 0;
+  border: 0;
   border-top: 1px solid hsl(var(--border));
-  overflow-wrap: anywhere;
-}
-.result summary {
-  cursor: pointer;
+  background: none;
+  color: inherit;
+  font: inherit;
   line-height: 1.6;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.result > div {
-  white-space: pre-wrap;
-  padding: 12px;
-  margin-top: 8px;
-  background: var(--surface-card);
-  border-radius: var(--radius-control);
+.result:hover {
+  background: var(--surface-row-hover);
+}
+.result:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }

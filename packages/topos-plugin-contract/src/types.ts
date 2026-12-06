@@ -379,6 +379,11 @@ export interface PluginSessionEngineSelection {
   readonly engineId: string;
   readonly ref: string;
   readonly permission: SessionEnginePermission;
+  /**
+   * 这一句的思考档位：引擎行 `capabilities.thinkingLevels` 里的一个，原样交回声明方；缺省即
+   * 引擎自己的默认。平台不解释档名。
+   */
+  readonly thinking?: string | undefined;
 }
 
 /**
@@ -446,6 +451,13 @@ export interface PluginContributionDeclarations {
    * 平台不签发该端口。取值只有 `true` 或缺省。
    */
   readonly sessionToolAccess?: true | undefined;
+  /**
+   * 运行期工具对会话工具访问开放（协议 1.19 起）：本插件的运行附件在运行期装配的工具（名字随
+   * 运行而定，无法逐件写进 `tools[].sessionAccess`）可供认领了会话的插件代会话执行方列出并调用。
+   * 平台只认附件自己的工具扩展产出的工具，别处来的工具不因这条声明开放。默认不开放；取值只有
+   * `true` 或缺省。
+   */
+  readonly runToolSessionAccess?: true | undefined;
   /**
    * 工具审批规则访问（协议 1.17 起）：本插件要列出并撤销由自己清单所声明工具的审批卡产生的
    * 审批规则（工作区、用户级与任务范围）。没有这条声明，平台不签发该端口。取值只有 `true` 或缺省。

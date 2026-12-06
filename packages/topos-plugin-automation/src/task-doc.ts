@@ -401,6 +401,9 @@ function readTrigger(value: unknown, fail: Fail): AutomationTrigger {
     throw fail('trigger 缺失，或者它不是一个对象');
   }
   const kind = readOneOf(value.kind, 'trigger.kind', AUTOMATION_TRIGGER_KINDS, fail);
+  if (kind === 'webhook') {
+    return { kind };
+  }
   if (kind === 'calendar') {
     return { kind, cadence: readCadence(value.cadence, fail), at: readTimeOfDay(value.at, fail) };
   }

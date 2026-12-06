@@ -13,6 +13,8 @@ import { useLocalProviders } from './use-local-providers.js';
 import { ModelPickStep } from './model-pick-step.js';
 import type { ProfileDraft } from './model-profile-form.js';
 import type { ModelAction } from './model-profile-update.js';
+import type { ProviderChoice } from './ProviderSelectionGrid.js';
+import { ModelExchangeDialog } from './ModelExchangeDialog.js';
 import styles from './model-center.module.css';
 
 /** 这次添加读的是哪个连接。新连接在点「添加」之前不落盘，取消不留痕。 */
@@ -41,7 +43,15 @@ export function ModelAddDialog(props: {
   onClose: () => void;
   onReadFailed: (channelId: string, message: string) => void;
   onReadSucceeded: (channelId: string) => void;
+  /** 第 1 步预先选中的服务商（首次引导从网格进来时）。 */
+  initialProviderId?: string | undefined;
+  /** 插件贡献的来源卡片；选中后交给 `onContributed`，由它们自己的添加流程接手。 */
+  contributed?: readonly ProviderChoice[] | undefined;
+  onContributed?: ((kind: string) => void) | undefined;
+  /** 保存成功后告知新来源，设置页据此选中它。 */
+  onSaved?: ((channelId: string) => void) | undefined;
 }) {
+  const [importing, setImporting] = useState(false);
   const localProviders = useLocalProviders(props.run, props.channel === undefined);
   const [connection, setConnection] = useState<Connection | undefined>(() =>
     props.channel === undefined ? undefined : { kind: 'existing', channel: props.channel },
@@ -76,6 +86,9 @@ export function ModelAddDialog(props: {
             baseUrl: target.draft.baseUrl.trim(),
             auth: target.draft.auth,
             providerId: target.draft.providerId,
+            ...(target.draft.credentialHeader === undefined
+              ? {}
+              : { credentialHeader: target.draft.credentialHeader }),
             ...(target.draft.apiKey.trim() === '' ? {} : { apiKey: target.draft.apiKey.trim() }),
           });
     void call.then(
@@ -131,9 +144,12 @@ export function ModelAddDialog(props: {
       const result = (await props.run('model.channel.upsert', {
         displayName: draft.displayName.trim(),
         providerId: draft.providerId,
-        protocol: 'openai-compatible',
+        protocol: draft.protocol ?? 'openai-compatible',
         baseUrl: draft.baseUrl.trim(),
         auth: draft.auth,
+        ...(draft.credentialHeader === undefined
+          ? {}
+          : { credentialHeader: draft.credentialHeader }),
         ...(draft.apiKey.trim() === '' ? {} : { apiKey: draft.apiKey.trim() }),
       })) as { id?: unknown };
       if (typeof result?.id !== 'string') {
@@ -153,6 +169,18 @@ export function ModelAddDialog(props: {
       connection.kind === 'new' && connection.draft.protocol === 'local-client'
         ? connection.draft
         : undefined;
+    /*
+     * 保存后对默认模型做一次最小生成探测，结论由宿主记为来源的连接状态。
+     * 探测结果不拦保存：模型已经写进配置，失败只体现在来源状态上。
+     */
+    const verifyAfterSave = async (remoteModelId: string | undefined) => {
+      const channelId =
+        connection.kind === 'existing' ? connection.channel.id : savedChannelId.current;
+      if (local !== undefined || channelId === undefined || remoteModelId === undefined) {
+        return;
+      }
+      await props.run('model.channel.verify', { channelId, remoteModelId }).catch(() => undefined);
+    };
     void (local === undefined ? channelIdFor(connection) : Promise.resolve(''))
       .then((channelId) =>
         props.run('model.profile.create-many', {
@@ -171,7 +199,15 @@ export function ModelAddDialog(props: {
           ...(defaultProfileIndex === undefined ? {} : { defaultProfileIndex }),
         }),
       )
-      .then(close)
+      .then(() => verifyAfterSave(profiles[defaultProfileIndex ?? 0]?.remoteModelId))
+      .then(() => {
+        const saved =
+          connection.kind === 'existing' ? connection.channel.id : savedChannelId.current;
+        if (saved !== undefined) {
+          props.onSaved?.(saved);
+        }
+        close();
+      })
       .catch((error: unknown) => setSaveError(messageOf(error)))
       .finally(() => setSaving(false));
   };
@@ -206,8 +242,13 @@ export function ModelAddDialog(props: {
       >
         {connection === undefined ? (
           <ProviderStep
+            run={props.run}
             localProviders={localProviders}
             channels={props.channels}
+            contributed={props.contributed}
+            initialProviderId={props.initialProviderId}
+            onContributed={props.onContributed}
+            onImportLocal={() => setImporting(true)}
             onCancel={close}
             onExisting={(channel) => readFrom({ kind: 'existing', channel })}
             onConnect={(draft) => readFrom({ kind: 'new', draft })}
@@ -247,6 +288,14 @@ export function ModelAddDialog(props: {
           />
         )}
       </div>
+      {importing ? (
+        <ModelExchangeDialog
+          kind="local"
+          run={props.run}
+          onClose={() => setImporting(false)}
+          onImported={close}
+        />
+      ) : null}
     </AppModal>
   );
 }

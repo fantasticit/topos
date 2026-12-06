@@ -1,0 +1,70 @@
+.waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.status {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.failures {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.failure {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* 失败用 ! 形状 + 文字 + 描边表达，不只靠颜色。 */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 260px;
+  padding: 2px 10px;
+  border: 1px solid hsl(var(--tone-rose) / 0.6);
+  border-radius: var(--radius-chip);
+  font-size: var(--fs-sm);
+}
+
+.chip:focus-visible {
+  outline: 2px solid hsl(var(--focus-accent) / 0.8);
+  outline-offset: 1px;
+}
+
+.mark {
+  color: hsl(var(--tone-rose));
+  font-weight: 700;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.blocked {
+  margin: 0;
+  color: hsl(var(--danger));
+  font-size: var(--fs-sm);
+}

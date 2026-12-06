@@ -1,5 +1,6 @@
 import type { DocStore } from '@topos/core';
 
+import { usableExtraDirs } from './extra-dirs.js';
 import { sessionCacheKey, scopeKey, workspacePrefix } from './scope.js';
 import {
   engineDispatchFields,
@@ -69,8 +70,14 @@ export function createDirectSubmitter(manager: ExternalManager) {
             if (expectedBinding !== undefined && !sameSelection(binding, expectedBinding)) {
               throw new Error('会话绑定已变更；这条输入没有发送，请重新提交。');
             }
+            // 附加目录（E8）：每轮按会话清单取此刻可用的，失效的本轮跳过。
+            const extraDirs = await usableExtraDirs(
+              manager.options.docs,
+              { userId: manager.options.userId, workspaceId, sessionId },
+              binding.project,
+            );
             if (binding.taskId !== undefined) {
-              await retargetEngineAccess(manager, binding, binding.taskId);
+              await retargetEngineAccess(manager, binding, binding.taskId, extraDirs);
               if (binding.engineModel !== undefined) {
                 await retargetEnginePersona(manager, binding, binding.taskId, prepared.persona);
               }
@@ -88,7 +95,7 @@ export function createDirectSubmitter(manager: ExternalManager) {
               );
             }
             // 模型优先绑定不查档案：合成执行者、显式档位、直接在工作区执行。
-            const fields = engineDispatchFields(binding);
+            const fields = engineDispatchFields(binding, extraDirs);
             if (fields === undefined) {
               throw new Error('当前会话没有绑定外部执行引擎。');
             }

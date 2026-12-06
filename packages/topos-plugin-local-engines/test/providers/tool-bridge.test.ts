@@ -53,6 +53,18 @@ describe('平台工具结局翻成 MCP 工具结果', () => {
     });
   });
 
+  it('结局随附的图翻成 MCP 图像内容，排在正文之后；没有图时只有正文', () => {
+    const shot = { mediaType: 'image/jpeg', base64: 'AAEC' };
+    expect(mcpToolResult({ ...outcome('ok', '截图完成'), images: [shot] })).toEqual({
+      content: [
+        { type: 'text', text: '截图完成' },
+        { type: 'image', data: 'AAEC', mimeType: 'image/jpeg' },
+      ],
+      isError: false,
+    });
+    expect(mcpToolResult({ ...outcome('ok', '截图完成'), images: [] }).content).toHaveLength(1);
+  });
+
   it('cancelled：同样标成错误、正文原样，另外记下端口结局是取消', () => {
     expect(mcpToolResult(outcome('cancelled', '平台说明-cancelled'))).toEqual({
       content: [{ type: 'text', text: '平台说明-cancelled' }],

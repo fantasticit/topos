@@ -78,7 +78,7 @@ function rig(options: { owned?: boolean; unattended?: boolean } = {}) {
 }
 
 describe('引擎会话的工具端口', () => {
-  it('引擎档案且在认领中：带端口，工具清单与平台端口一致，沙箱档与请求方取自任务与引擎表', async () => {
+  it('引擎档案且在认领中：带端口，工具清单与平台端口一致，沙箱档与请求方取自任务与引擎表，声明收图', async () => {
     const { host, access, entry } = rig({ unattended: false });
     const port = engineToolsPort(host, task(), 'turn-1')!;
     expect(await port.descriptors()).toEqual(await access.list());
@@ -89,6 +89,7 @@ describe('引擎会话的工具端口', () => {
           sandboxMode: 'workspace-write',
           requester: { name: codex.title, product: codex.brandIcon },
           unattended: false,
+          imageInput: true,
         },
       },
     ]);

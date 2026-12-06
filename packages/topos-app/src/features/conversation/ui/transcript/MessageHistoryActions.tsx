@@ -15,7 +15,7 @@ import { useTaskRequest } from '../tasks/task-session-context.js';
 import {
   commitHistory,
   historyMessageFor,
-  type HistoryRead,
+  readHistoryFor,
   type HistoryPreview,
   type HistoryOperation,
   type MessageAnchor,
@@ -52,7 +52,7 @@ export function MessageHistoryActions({ role }: { role: 'user' | 'assistant' }) 
     try {
       const rowId =
         root.current?.closest<HTMLElement>('[data-outline-target]')?.dataset.outlineTarget ?? '';
-      const history = (await request.call('task.history.read', { ...session.ref })) as HistoryRead;
+      const history = await readHistoryFor(request.call, session.ref, session.rows);
       if (!request.active()) {
         return;
       }
@@ -159,6 +159,12 @@ export function MessageHistoryActions({ role }: { role: 'user' | 'assistant' }) 
       ) : null}
       <Dropdown
         trigger={['click']}
+        // 菜单一打开就预读历史，选中某一项时多半已经读好；失败留给选中时如实报告。
+        onOpenChange={(open) => {
+          if (open) {
+            readHistoryFor(request.call, session.ref, session.rows).catch(() => undefined);
+          }
+        }}
         menu={{
           items: [
             ...(role === 'assistant'

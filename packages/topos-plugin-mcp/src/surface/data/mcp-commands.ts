@@ -2,12 +2,15 @@ import {
   type McpActivationResult,
   type McpConfiguredSummary,
   type McpListing,
+  type McpOAuthPhase,
+  type McpOAuthView,
   type McpSecretSummary,
   type McpSequenceSummary,
   type McpServerRow,
   type McpTestResult,
   type McpTestTool,
 } from '@/surface/model/mcp-types.js';
+import type { McpOAuthCommand } from '@/surface/model/mcp-port.js';
 import type { McpServerBase } from '../model/mcp-types.js';
 
 export interface McpControlPort {
@@ -71,12 +74,57 @@ export async function importMcp(
   };
 }
 
+/** 授权四个动作同形：参数只有服务器标识，回来的是这台服务器当前的授权视图。 */
+export async function oauthMcp(
+  port: McpControlPort,
+  command: McpOAuthCommand,
+  id: string,
+): Promise<McpOAuthView> {
+  const value = recordOf(await port.callControl(`mcp.oauth-${command}`, { id }));
+  if (!isOAuthPhase(value.phase)) {
+    throw new Error('桌面服务返回的数据格式无效。请重新连接桌面服务后重试。');
+  }
+  return {
+    phase: value.phase,
+    ...(typeof value.url === 'string' ? { url: value.url } : {}),
+    ...(typeof value.detail === 'string' ? { detail: value.detail } : {}),
+  };
+}
+
+const OAUTH_PHASES: readonly string[] = [
+  'none',
+  'required',
+  'authorized',
+  'expired',
+  'waiting',
+  'failed',
+] satisfies readonly McpOAuthPhase[];
+
+function isOAuthPhase(raw: unknown): raw is McpOAuthPhase {
+  return typeof raw === 'string' && OAUTH_PHASES.includes(raw);
+}
+
 function listingOf(raw: unknown): McpListing {
   const value = recordOf(raw);
   if (value.version !== 1 || !Array.isArray(value.servers)) {
     throw new Error('桌面服务返回的 MCP 配置无法识别。请更新应用并重新打开「插件 → MCP 服务」。');
   }
-  return { version: 1, servers: value.servers.map(serverOf) };
+  const statuses = optionalRecordOf(value.statuses);
+  const oauth = Object.entries(optionalRecordOf(value.oauth) ?? {}).flatMap(([id, phase]) =>
+    isOAuthPhase(phase) ? [[id, { phase }] as const] : [],
+  );
+  return {
+    version: 1,
+    servers: value.servers.map(serverOf),
+    ...(oauth.length === 0 ? {} : { oauth: Object.fromEntries(oauth) }),
+    ...(statuses === undefined
+      ? {}
+      : {
+          statuses: Object.fromEntries(
+            Object.entries(statuses).map(([id, status]) => [id, testResultOf(status)]),
+          ),
+        }),
+  };
 }
 
 function serverOf(raw: unknown): McpServerRow {

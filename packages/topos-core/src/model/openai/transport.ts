@@ -214,6 +214,9 @@ async function completePromptWithClient(
         messages: [{ role: 'user', content: request.prompt }],
         temperature: request.temperature ?? 0,
         stream: false,
+        ...(request.maxOutputTokens === undefined
+          ? {}
+          : { [options.maxTokensField ?? 'max_tokens']: request.maxOutputTokens }),
       },
       requestOptionsOf(context),
     );

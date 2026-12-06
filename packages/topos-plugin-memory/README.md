@@ -9,6 +9,7 @@
   - `memory_search` — 按正文和标签检索当前可见的活动记忆，返回稳定标识与修订号；可选 `scope`、`limit`（缺省 10）。
   - `memory_update` — 按修订号（`expectedRevision`）原位更新自己写入的记忆；目标是用户维护的记录时须带 `reason`，调用变为提交待审核候选，正式记录不变。
   - `memory_remove` — 按修订号删除自己写入的活动记忆；对用户维护的记录同样只能提交候选删除。
+  - 四件都声明了 `sessionAccess: true`（协议 1.16），对认领会话的插件代会话执行方开放。
 - **提示词节**：`memory`（`prompts/52-memory.md`，标志 `memory`）。
 - **控制方法（control）**（19 个）
   - 记录：`memory.list`、`memory.create`、`memory.update`、`memory.remove`、`memory.history`、`memory.search`。

@@ -47,10 +47,20 @@ mod startup_diagnostics;
 mod system_preferences;
 #[path = "file-dialogs.rs"]
 mod file_dialogs;
+#[path = "default-app.rs"]
+mod default_app;
 #[path = "open-task.rs"]
 mod open_task;
+#[path = "app-badge.rs"]
+mod app_badge;
+#[path = "deep-link.rs"]
+mod deep_link;
+#[path = "main-window-state.rs"]
+mod main_window_state;
 #[path = "summary-window.rs"]
 mod summary_window;
+#[path = "task-window.rs"]
+mod task_window;
 #[cfg(target_os = "windows")]
 #[path = "windows-notifications.rs"]
 mod windows_notifications;
@@ -106,7 +116,12 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "read_json_file",
   "save_text_file",
   "open_directory",
+  "open_with_default_app",
   "open_task_window",
+  "desktop_navigation_ready",
+  "desktop_set_badge",
+  "desktop_task_window_open",
+  "desktop_task_window_title",
   "pick_path",
   "pick_file",
   "pick_upload_files",
@@ -120,6 +135,7 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "set_keep_awake",
   "request_notification_permission",
   "open_notification_settings",
+  "open_system_settings",
   "set_window_shortcut",
   "toggle_fullscreen",
   "native_material_status",
@@ -161,8 +177,9 @@ fn set_window_shortcut(app: AppHandle, binding: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn toggle_fullscreen(app: AppHandle) -> Result<(), String> {
-  shortcuts::toggle_fullscreen(&app)
+fn toggle_fullscreen(window: tauri::WebviewWindow) -> Result<(), String> {
+  // 切的是按下快捷键的那扇窗口：任务窗口（U20）里按，不该让主窗口全屏。
+  shortcuts::toggle_fullscreen(&window)
 }
 
 #[tauri::command]
@@ -309,6 +326,11 @@ async fn desktop_system_state(app: AppHandle) -> Result<DesktopSystemState, Stri
 #[tauri::command]
 fn open_notification_settings(app: AppHandle) -> Result<(), String> {
   system_preferences::open_notification_settings(&app)
+}
+
+#[tauri::command]
+fn open_system_settings(app: AppHandle, section: String) -> Result<(), String> {
+  system_preferences::open_system_settings(&app, &section)
 }
 
 #[tauri::command]
@@ -584,9 +606,65 @@ async fn open_directory(app: AppHandle, path: String, parent: bool) -> Result<()
   file_dialogs::open_directory(&app, path, parent)
 }
 
+/// 把页面交来的文件内容写成缓存目录里的只读副本，再交给系统默认应用。
+///
+/// 内容走原始字节（`InvokeBody::Raw`），不经 JSON 数组或 base64 膨胀；名字装在同一段
+/// 字节的开头（格式与三道闸见 `default-app.rs`）。系统找不到能打开的应用时返回错误。
+#[tauri::command]
+async fn open_with_default_app(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+  let tauri::ipc::InvokeBody::Raw(body) = request.body() else {
+    return Err("打开请求不完整。".into());
+  };
+  let (name, content) = default_app::split_payload(body)?;
+  let content = content.to_vec();
+  let cache = app.path().app_cache_dir().map_err(|error| error.to_string())?;
+  let target = tauri::async_runtime::spawn_blocking(move || default_app::write_copy(&cache, &name, &content))
+    .await
+    .map_err(|error| error.to_string())??;
+  tauri_plugin_opener::OpenerExt::opener(&app)
+    .open_path(target.to_string_lossy().into_owned(), None::<&str>)
+    .map_err(|error| format!("无法打开：{error}"))
+}
+
 #[tauri::command]
 fn open_task_window(app: AppHandle, workspace_id: String, session_id: String) -> Result<(), String> {
   open_task::open_task(&app, workspace_id, session_id)
+}
+
+/// 在新窗口打开任务（U20）：同一条任务已开着窗口时把它带到面前，不开第二扇。
+#[tauri::command]
+async fn desktop_task_window_open(app: AppHandle, workspace_id: String, session_id: String, title: String) -> Result<(), String> {
+  task_window::open(&app, workspace_id, session_id, title).await
+}
+
+/// 任务窗口的标题跟着任务名走。只认任务窗口自己。
+#[tauri::command]
+fn desktop_task_window_title(window: tauri::WebviewWindow, title: String) -> Result<(), String> {
+  task_window::retitle(&window, &title)
+}
+
+/// 程序坞角标 / 任务栏覆盖图标：未查看任务的数量（0 即撤掉）。
+#[tauri::command]
+fn desktop_set_badge(app: AppHandle, count: u32) -> Result<(), String> {
+  app_badge::set(&app, count)
+}
+
+/// 主窗口页面已能执行导航（打开任务、打开设置）：取走就绪前记下的那一次请求。
+#[tauri::command]
+fn desktop_navigation_ready() -> Option<open_task::Navigation> {
+  open_task::ready()
+}
+
+/// 深链接或命令行参数要求的去处；不认识的链接安静忽略，只把窗口叫回来。
+fn follow_link(app: &AppHandle, target: Option<open_task::Navigation>) {
+  match target {
+    Some(target) => {
+      if let Err(error) = open_task::navigate(app, target) {
+        log_line(app, &format!("[链接] 打开链接失败：{error}"));
+      }
+    }
+    None => show_main_window(app.clone()),
+  }
 }
 
 #[tauri::command]
@@ -1898,8 +1976,14 @@ pub fn run() {
      * **正在退出时这一次启动不能立即生效**：旧进程正在等后台服务收场，新进程被单实例插件
      * 转给了它。经 {@link show_main_window} 过门闩——记下来，收尾结束后重新打开。
      */
-    .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-      show_main_window(app.clone());
+    .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+      // 第二个进程若是被深链接拉起的（Windows / Linux），链接在它的参数里。
+      // 不带链接时照旧只经 show_main_window 叫回窗口（退出收尾期间由它记下、稍后重开）；
+      // 带链接时 navigate 同样经它。
+      match deep_link::from_args(argv) {
+        Some(target) => follow_link(app, Some(target)),
+        None => show_main_window(app.clone()),
+      }
     }))
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_autostart::init(
@@ -1949,7 +2033,12 @@ pub fn run() {
       read_json_file,
       save_text_file,
       open_directory,
+      open_with_default_app,
       open_task_window,
+      desktop_navigation_ready,
+      desktop_set_badge,
+      desktop_task_window_open,
+      desktop_task_window_title,
       pick_path,
       pick_file,
       pick_upload_files,
@@ -1963,6 +2052,7 @@ pub fn run() {
       set_keep_awake,
       request_notification_permission,
       open_notification_settings,
+      open_system_settings,
       set_window_shortcut,
       toggle_fullscreen,
       native_material_status,
@@ -1978,8 +2068,12 @@ pub fn run() {
       log_line(app.handle(), "[启动] 壳开始装配窗口");
       #[cfg(target_os = "windows")]
       windows_notifications::initialize(app.handle());
+      #[cfg(target_os = "windows")]
+      deep_link::register(app.handle());
       // 必须先于其后的任务栏图标、窗口拉回：它们都要拿 `main` 窗口（日志行不依赖窗口）。
       create_main_window(app)?;
+      #[cfg(target_os = "macos")]
+      macos_notifications::install(app.handle());
       shortcuts::initialize(app.handle());
       app.manage(NativeMaterialStatus(false));
       dock_icon::restore(app.handle());
@@ -2017,16 +2111,26 @@ pub fn run() {
        * 窗口位置由系统记着，而显示器会变：外接屏拔掉、分辨率调小、把窗口推到右侧
        * 屏幕之外再关掉——下次起来时那三颗自绘窗控就在可视区之外，够不着。
        */
+      // 先恢复上次的位置与大小，再走一遍拉回：上次的位置可能已在一块拔掉的屏上。
+      main_window_state::restore(&handle);
       rescue_main_window(&handle, window_rescue::STARTUP_MIN_VISIBLE);
       if std::env::args().any(|arg| arg == "--background") {
         if let Some(window) = app.get_webview_window("main") {
           let _ = window.hide();
         }
       }
+      // 冷启动由深链接拉起（Windows / Linux）：链接在本进程的参数里。macOS 走 `Opened` 事件。
+      if let Some(target) = deep_link::from_args(std::env::args().skip(1)) {
+        follow_link(&handle, Some(target));
+      }
       Ok(())
     })
     .on_window_event(|window, event| {
-      if matches!(event, WindowEvent::Destroyed) { window_lifecycle::forget(window.label()); content_placement::forget(window.label()); }
+      if matches!(event, WindowEvent::Destroyed) {
+        window_lifecycle::forget(window.label());
+        content_placement::forget(window.label());
+        task_window::forget(window.app_handle(), window.label());
+      }
       if window.label() == "desktop-summary" {
         if let WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); let _ = window.hide(); }
         if matches!(event, WindowEvent::Focused(false)) { let _ = window.hide(); }
@@ -2046,6 +2150,9 @@ pub fn run() {
       }
       #[cfg(target_os = "windows")]
       taskbar_icon::handle_window_event(window, event);
+      if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) {
+        main_window_state::changed(window.app_handle());
+      }
       if matches!(event, WindowEvent::Moved(_)) {
         /*
          * **只在完全看不见时才管**（阈值就是这么定的）：用户自己把窗口拖到只剩一条边
@@ -2086,6 +2193,13 @@ pub fn run() {
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => show_main_window(app.clone()),
+        // macOS 把深链接作为「打开 URL」事件送来（冷启动与已在运行都走这里）。
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } => {
+          for url in urls {
+            follow_link(app, deep_link::parse(url.as_str()));
+          }
+        }
         _ => {}
       }
     });

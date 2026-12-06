@@ -26,6 +26,11 @@ export interface NodeSkillSourceOptions {
   readonly dir: string;
   /** 正文文件名，缺省 `SKILL.md`。 */
   readonly fileName?: string | undefined;
+  /**
+   * 列举时也认指向目录的符号链接。只给只读的外部来源用（见 `external-skills.ts`）：
+   * 用户在别的工具的技能目录里常用链接挂技能；本插件自己管理、会删改的目录不认链接。
+   */
+  readonly followLinks?: boolean | undefined;
 }
 
 async function isFile(target: string): Promise<boolean> {
@@ -165,7 +170,7 @@ export function createNodeSkillSource(options: NodeSkillSourceOptions): SkillSou
       }
       const names = await Promise.all(
         entries.map(async (entry) =>
-          entry.isDirectory() &&
+          (entry.isDirectory() || (options.followLinks === true && entry.isSymbolicLink())) &&
           isSafePathSegment(entry.name) &&
           (await findSkillFile(path.join(options.dir, entry.name), fileName)) !== null
             ? [entry.name]

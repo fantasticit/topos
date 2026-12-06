@@ -28,7 +28,7 @@ import {
   taskFrom,
   type Fail,
 } from '../../task-doc.js';
-import { AUTOMATION_TRIGGER_KINDS, type AutomationTask } from '../../types.js';
+import { AUTOMATION_TOOL_TRIGGER_KINDS, type AutomationTask } from '../../types.js';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -207,10 +207,10 @@ function triggerDocOf(
     );
   }
   const record = value as Record<string, unknown>;
-  const kind = AUTOMATION_TRIGGER_KINDS.find((one) => one === record.kind);
+  const kind = AUTOMATION_TOOL_TRIGGER_KINDS.find((one) => one === record.kind);
   if (kind === undefined) {
     throw fail(
-      `trigger.kind 只能是 ${AUTOMATION_TRIGGER_KINDS.join(' / ')} 之一，` +
+      `trigger.kind 只能是 ${AUTOMATION_TOOL_TRIGGER_KINDS.join(' / ')} 之一，` +
         `收到的是 ${JSON.stringify(record.kind)}。` +
         '不接受 cron 表达式，请改用 calendar / interval / once 描述',
     );

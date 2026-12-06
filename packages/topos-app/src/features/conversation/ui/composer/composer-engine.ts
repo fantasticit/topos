@@ -69,12 +69,15 @@ export function composerEngineOf(
   );
   const permission =
     binding !== undefined && sameEngine(selection, binding) ? binding.permission : undefined;
+  const declared = levels?.find((one) => one === row?.defaultPermission);
   return {
     owner: selection.owner,
     engineId: selection.engineId,
     ref: selection.ref,
     ...(levels === undefined ? {} : { permissionLevels: levels }),
     ...(permission === undefined ? {} : { permission }),
+    ...(declared === undefined ? {} : { defaultPermission: declared }),
+    ...(row?.thinkingLevels === undefined ? {} : { thinkingLevels: row.thinkingLevels }),
   };
 }
 

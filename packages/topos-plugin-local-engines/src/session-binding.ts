@@ -19,6 +19,8 @@ export interface ExternalEngineModel {
   readonly ref: string;
   readonly model: string;
   readonly permission: SessionEnginePermission;
+  /** 这一句选的推理强度（程序自报的档名之一）；缺省即程序默认。与档位一样每句可变。 */
+  readonly effort?: string;
 }
 /** 按轮执行时暂时没在用的那个引擎：它的执行者、模型与任务（续接原生会话用）原样留着。 */
 export interface ExternalEngineSlot {
@@ -134,7 +136,8 @@ export async function bindExternalSession(
     if (
       existing === undefined ||
       existing.taskId !== merged.taskId ||
-      existing.engineModel?.permission !== merged.engineModel?.permission
+      existing.engineModel?.permission !== merged.engineModel?.permission ||
+      existing.engineModel?.effort !== merged.engineModel?.effort
     ) {
       await docs.write(key(binding.sessionId, binding), JSON.stringify(merged));
     }

@@ -1,5 +1,6 @@
 import { BRAND_NAME } from './brand.js';
 import {
+  isEndpointProtocol,
   validateModelChannel,
   validateModelProfile,
   type ModelChannel,
@@ -39,8 +40,16 @@ function exact(value: Record<string, unknown>, fields: readonly string[]) {
 
 function channelOf(raw: unknown): ExchangeChannel {
   const value = record(raw);
-  exact(value, ['exportId', 'displayName', 'protocol', 'providerId', 'baseUrl', 'auth']);
-  if (value.protocol !== 'openai-compatible' || !['none', 'bearer'].includes(String(value.auth))) {
+  exact(value, [
+    'exportId',
+    'displayName',
+    'protocol',
+    'providerId',
+    'baseUrl',
+    'auth',
+    'credentialHeader',
+  ]);
+  if (!isEndpointProtocol(value.protocol) || !['none', 'bearer'].includes(String(value.auth))) {
     return modelError(
       'MODEL_IMPORT_PROTOCOL',
       '该模型协议或认证方式暂不支持，请手动配置受支持的来源。',
@@ -55,6 +64,9 @@ function channelOf(raw: unknown): ExchangeChannel {
     auth: value.auth as ModelChannel['auth'],
     baseUrl: safeEndpoint(value.baseUrl),
     ...(value.providerId === undefined ? {} : { providerId: text(value.providerId) }),
+    ...(value.credentialHeader === undefined
+      ? {}
+      : { credentialHeader: value.credentialHeader as ModelChannel['credentialHeader'] }),
   };
   validateModelChannel(channel);
   return channel;

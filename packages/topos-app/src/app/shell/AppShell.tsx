@@ -1,5 +1,6 @@
 import { useModalViewport } from './use-modal-viewport.js';
 import { useShellContributions } from './shell-contributions.js';
+import { HostConnectionBanner } from './HostConnectionBanner.js';
 import styles from '@/shared/ui/layout.module.css';
 import { Layout } from 'antd';
 import { Button } from '@topos/ui/controls.js';
@@ -104,6 +105,7 @@ export function AppShell(props: AppShellProps) {
             !props.sidebarCollapsed && !props.compactViewport ? 'content' : undefined
           }
         >
+          <HostConnectionBanner />
           {props.children}
         </Layout>
       </Layout>

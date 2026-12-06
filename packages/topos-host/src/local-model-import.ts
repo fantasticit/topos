@@ -1,8 +1,10 @@
 import { isAbsolute, join } from 'node:path';
+import { parse as parseToml } from 'smol-toml';
 import { ModelExchange } from './model-exchange.js';
 import { digest, modelError, record } from './model-management-values.js';
 import { staticFile } from './local-model-import-files.js';
-import { entryConfig, field, summary } from './local-model-import-mapping.js';
+import { isEndpointProtocol } from '@topos/core';
+import { entryConfig, field, summary, summaryConfig } from './local-model-import-mapping.js';
 import {
   parseLocalModelSources,
   type LocalModelSource,
@@ -63,12 +65,24 @@ async function readSource(context: LocalModelSourceContext, source: LocalModelSo
     if (file.format === 'opaque' && primary && values[primary.id] !== null) {
       continue;
     }
-    if (file.format === 'json' && primary && values[primary.id] === null) {
+    if (file.format !== 'opaque' && primary && values[primary.id] === null) {
       continue;
     }
     values[file.id] = await staticFile(fileRoot(context, file), file.name, file.maxBytes);
   }
   return values;
+}
+/** 摘要型来源没能落成配置时：读到了东西但协议不支持，还是缺端点或静态凭据。 */
+function incompleteSummaryStatus(
+  configuration: NonNullable<LocalModelSourceResult['configuration']>,
+): LocalModelSourceResult['status'] {
+  const found =
+    configuration.endpoint !== null ||
+    configuration.models.length > 0 ||
+    configuration.hasCredential;
+  return found && !isEndpointProtocol(configuration.protocol)
+    ? 'unsupported-protocol'
+    : 'needs-input';
 }
 async function scanSource(
   context: LocalModelSourceContext,
@@ -96,20 +110,25 @@ async function scanSource(
     }
     const documents: Record<string, unknown> = {};
     for (const file of source.files) {
-      if (file.format === 'json' && raw[file.id] !== null) {
-        documents[file.id] = record(JSON.parse(raw[file.id]!));
+      if (file.format !== 'opaque' && raw[file.id] !== null) {
+        const text = raw[file.id]!;
+        documents[file.id] = record(file.format === 'toml' ? parseToml(text) : JSON.parse(text));
       }
     }
+    const snapshot = digest(raw);
+    const revalidate = async () => {
+      if (digest(await readSource(context, source)) !== snapshot) {
+        modelError('MODEL_IMPORT_SOURCE_CHANGED', '本机配置已变化，请重新扫描后确认。');
+      }
+    };
     const configuration = summary(source, documents);
     if (configuration) {
-      return result(
-        configuration.endpoint !== null ||
-          configuration.models.length > 0 ||
-          configuration.hasCredential
-          ? 'unsupported-protocol'
-          : 'needs-input',
-        configuration,
-      );
+      const config = summaryConfig(source, documents);
+      if (config) {
+        made.push(await exchange.preview(JSON.stringify(config), 'file', revalidate));
+        return result('ready', configuration);
+      }
+      return result(incompleteSummaryStatus(configuration), configuration);
     }
     if (mapping.kind !== 'entries') {
       return result('needs-input');
@@ -118,12 +137,6 @@ async function scanSource(
     if (Object.keys(entries).length > (mapping.maxEntries ?? 50)) {
       return result('invalid');
     }
-    const snapshot = digest(raw);
-    const revalidate = async () => {
-      if (digest(await readSource(context, source)) !== snapshot) {
-        modelError('MODEL_IMPORT_SOURCE_CHANGED', '本机配置已变化，请重新扫描后确认。');
-      }
-    };
     let status: LocalModelSourceResult['status'] = 'needs-input';
     for (const [id, value] of Object.entries(entries)) {
       const item = entryConfig(id, value, documents, mapping);

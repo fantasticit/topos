@@ -93,6 +93,14 @@ export interface PluginSessionSettlement {
   readonly status: 'ok' | 'error' | 'interrupted';
 }
 
+/** 运行进行中交给认领者的那一句插话。 */
+export interface PluginSessionSteerInput {
+  readonly id: string;
+  readonly text: string;
+  readonly at: number;
+  readonly inputId?: string;
+}
+
 export type PluginSessionInputClaim =
   | { readonly kind: 'unclaimed' }
   /**
@@ -112,6 +120,13 @@ export type PluginSessionInputClaim =
        * 平台随之发运行结束帧并记运行收场。
        */
       readonly holdSession?: true | undefined;
+      /**
+       * 这一轮收插话（可选）：用户在这一轮进行中交上来的一句，平台当场转交，由认领者并进正在
+       * 进行的这一轮（例如交给执行方在当前步骤结束后读入）。答 `true` 即已收下——认领者负责按
+       * 「模型可见即已记录」把它记进会话日志（`user.message`，`delivery: 'steer'`）；答 `false`
+       * （此刻接不住）或不给本字段，平台让用户改走排队。
+       */
+      readonly steer?: ((input: PluginSessionSteerInput) => Promise<boolean>) | undefined;
     }
   /** 交平台会话队列排队；放行时 fromQueue=true 再问一次，并带回 state。 */
   | { readonly kind: 'queued'; readonly state: Readonly<Record<string, unknown>> };
@@ -187,11 +202,20 @@ export interface PluginSessionAnswer {
   readonly outcome: InputOutcome;
   readonly value?: string;
   readonly choiceId?: string;
+  /** 多选题（`InputRequest.multiple`）选中的选项，按界面给出的顺序。 */
+  readonly choiceIds?: readonly string[];
+}
+
+export interface PluginSessionAskOptions {
+  /** 本插件撤回这次提问（原生侧已自行结算等）：平台收卡并以 cancelled 结算。 */
+  readonly signal?: AbortSignal | undefined;
 }
 
 /**
  * 被认领会话的执行方申请一次越界权限。平台按宿主同一套审批策略裁决并记两本账（中央审计与会话日志）；
- * 宿主的长期允许规则、自主模式与完全访问都不代放行，放行只能由用户当场点「允许一次」。
+ * 宿主的长期允许规则、自主模式与完全访问都不代放行，放行只能由用户当场决定：「允许一次」，或目标
+ * 稳定时（命令、路径、网络目标、外部服务）选「本次任务期间」——之后本会话里同一目标的申请由平台
+ * 按那条会话级授权直接放行、不再出卡（答复的 `scope` 为 `session`）。
  */
 export interface PluginPermissionRequest {
   /** 本插件对这次原生动作的不透明关联键；进审计与界面关联，平台不解释。 */
@@ -223,6 +247,12 @@ export interface PluginPermissionOptions {
 export interface PluginPermissionAnswer {
   /** 只有 `allowed-once` 可以执行，且只执行这一次。 */
   readonly decision: ApprovalDecision;
+  /**
+   * 放行的范围：`session` 表示这次放行出自本会话的会话级授权（用户当场选了「本次任务期间」，
+   * 或此前选过、这次由平台按它直接放行），执行方可把同一目标在原生会话里也记为本会话允许；
+   * 其余（含未放行）为 `call`。旧宿主不给即按 `call`。
+   */
+  readonly scope?: 'call' | 'session' | undefined;
   readonly cause: ApprovalCause;
   /** 交还执行方（模型）的说明。 */
   readonly modelText: string;
@@ -260,8 +290,15 @@ export interface PluginSessionControl {
     phase: Exclude<PluginSessionPhase, 'error'>,
     options?: PluginSessionPhaseOptions,
   ): void;
-  /** 平台停住一次提问、推请求帧并切 needs-input；停止或插件排空时以 cancelled 兑现。 */
-  ask(session: PluginSessionRef, request: InputRequest): Promise<PluginSessionAnswer>;
+  /**
+   * 平台停住一次提问、推请求帧并切 needs-input；停止、插件排空或 `options.signal` 撤回时以
+   * cancelled 兑现并收卡。
+   */
+  ask(
+    session: PluginSessionRef,
+    request: InputRequest,
+    options?: PluginSessionAskOptions,
+  ): Promise<PluginSessionAnswer>;
   /**
    * 申请一次越界权限（见 {@link PluginPermissionRequest}）。同一会话同一时刻只出一张卡，其余排队；
    * 超时按拒绝结算并收卡；停止、本插件排空或撤回时以 cancelled 结算。放行落定后平台再核对一次

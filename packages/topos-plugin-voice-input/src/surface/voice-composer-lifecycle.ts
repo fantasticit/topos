@@ -3,10 +3,24 @@ import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 import type { createTranscriptionFlow } from './transcription-flow.js';
 import type { createAudioRecorder } from './audio-recorder.js';
 
+export type FinishIntent = 'apply' | 'submit';
+
+/** 本次转写完成后插入草稿还是插入并发送；转写返回时才读取，`submitting` 供界面显示。 */
+export function useFinishIntent() {
+  const intent = useRef<FinishIntent>('apply');
+  const [submitting, setSubmitting] = useState(false);
+  const setIntent = useCallback((next: FinishIntent) => {
+    intent.current = next;
+    setSubmitting(next === 'submit');
+  }, []);
+  return { intent, submitting, setIntent };
+}
+
+/** 插入成功即收起；失败或待复制时撤销发送意图，重试不会再发送。 */
 export function useVoiceCompletion(
   phase: string,
   audio: RefObject<Blob | undefined>,
-  finish: RefObject<'apply' | 'submit'>,
+  setIntent: (next: FinishIntent) => void,
   close: () => void,
 ) {
   useEffect(() => {
@@ -15,48 +29,27 @@ export function useVoiceCompletion(
       close();
     }
     if (phase === 'failed' || phase === 'review') {
-      finish.current = 'apply';
+      setIntent('apply');
     }
-  }, [phase, audio, finish, close]);
+  }, [phase, audio, setIntent, close]);
 }
 
-export function useVoiceReadiness(client: PluginSurfaceClient) {
-  const [ready, setReady] = useState<boolean | null>(null);
-  const [language, setLanguage] = useState('auto');
-  const generation = useRef(0);
-  const refresh = useCallback(async () => {
-    const ticket = ++generation.current;
-    setReady(null);
-    try {
-      const [status, settings] = await Promise.all([
-        client.callControl('voice-input.readiness'),
-        client.callControl('voice-input.settings.read'),
-      ]);
-      if (ticket !== generation.current) {
-        return undefined;
-      }
-      const next = {
-        ready: (status as { transcriptionReady: boolean }).transcriptionReady,
-        language: (settings as { value: { language: string } }).value.language,
-      };
-      setReady(next.ready);
-      setLanguage(next.language);
-      return next;
-    } catch {
-      if (ticket === generation.current) {
-        setReady(false);
-        return { ready: false, language: 'auto' };
-      }
-      return undefined;
-    }
-  }, [client]);
-  useEffect(() => {
-    void refresh();
-    return () => {
-      generation.current += 1;
-    };
-  }, [refresh]);
-  return { ready, language, refresh };
+/** 现读就绪：`source` 是宿主此刻挑中的转写来源，缺席即没有可转写来源。读不到按缺席处理。 */
+export async function readVoiceReadiness(
+  client: PluginSurfaceClient,
+): Promise<{ source?: string; language: string }> {
+  try {
+    const [status, settings] = (await Promise.all([
+      client.callControl('voice-input.readiness'),
+      client.callControl('voice-input.settings.read'),
+    ])) as [{ transcriptionReady?: boolean; source?: string }, { value: { language: string } }];
+    const language = settings.value.language;
+    return status.transcriptionReady === true && typeof status.source === 'string'
+      ? { source: status.source, language }
+      : { language };
+  } catch {
+    return { language: 'auto' };
+  }
 }
 
 export function useRecordingClock(started: number | null) {

@@ -78,6 +78,12 @@
   flex: 0 0 16px;
   color: hsl(var(--accent));
 }
+.copy small.ready {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: hsl(var(--tone-green));
+}
 .identity {
   display: flex;
   align-items: center;

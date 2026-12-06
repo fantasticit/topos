@@ -7,6 +7,7 @@ import {
 
 import type { PluginCatalogSurface } from '@/features/capabilities/data/index.js';
 import { openExternalLink } from '@/platform/desktop/open-link.js';
+import { openSystemSettings } from '@/platform/desktop/desktop-system.js';
 
 import { performCatalogRead } from './plugin-surface-catalog.js';
 import {
@@ -76,6 +77,30 @@ function insertText(platform: SurfacePlatform, text: string): Promise<unknown> {
   return Promise.resolve({ accepted: true });
 }
 
+type LeaveAppRequest = Extract<
+  NonNullable<ReturnType<typeof parseSurfacePlatformRequest>>,
+  { readonly capability: 'external.open' | 'system.openSettings' }
+>;
+
+function isLeaveAppRequest(
+  parsed: NonNullable<ReturnType<typeof parseSurfacePlatformRequest>>,
+): parsed is LeaveAppRequest {
+  return parsed.capability === 'external.open' || parsed.capability === 'system.openSettings';
+}
+
+/** 交给应用之外的两类请求：系统浏览器打开网址、系统设置打开固定一页。 */
+function performLeaveApp(parsed: LeaveAppRequest): Promise<unknown> {
+  if (parsed.capability === 'system.openSettings') {
+    return openSystemSettings(window, parsed.input.section).then(() => ({ accepted: true }));
+  }
+  return openExternalLink(window, parsed.input.url).then((accepted) => {
+    if (!accepted) {
+      throw new Error('系统浏览器当前不可用。');
+    }
+    return { accepted: true };
+  });
+}
+
 export function performRequest(
   bridge: PluginSurfaceBridge,
   surface: PluginCatalogSurface,
@@ -129,13 +154,8 @@ export function performRequest(
       parsed as Parameters<typeof performAppearanceRequest>[1],
     );
   }
-  if (parsed.capability === 'external.open') {
-    return openExternalLink(window, parsed.input.url).then((accepted) => {
-      if (!accepted) {
-        throw new Error('系统浏览器当前不可用。');
-      }
-      return { accepted: true };
-    });
+  if (isLeaveAppRequest(parsed)) {
+    return performLeaveApp(parsed);
   }
   if (parsed.capability === 'folder.pick') {
     return platform.onPickFolder === undefined

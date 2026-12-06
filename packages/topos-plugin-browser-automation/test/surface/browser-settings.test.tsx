@@ -10,6 +10,7 @@ import {
   SETTINGS_READ,
   SETTINGS_REDETECT,
   SETTINGS_SAVE,
+  SETTINGS_SITE_POLICY,
   SITES_LIST,
 } from '@/settings-methods.js';
 import { BrowserSettings } from '@/surface/BrowserSettings.js';
@@ -28,6 +29,7 @@ const NOT_FOUND = { available: false, reason: 'not-found' };
 const view = (executable: string, status: unknown, extra: Record<string, unknown> = {}) => ({
   revision: 3,
   executable,
+  sitePolicy: 'interactions',
   status,
   ...extra,
 });
@@ -180,6 +182,7 @@ describe('浏览器路径', () => {
       return {
         revision: 4,
         executable: params?.executable,
+        sitePolicy: 'interactions',
         status:
           params?.executable === ''
             ? NOT_FOUND
@@ -258,5 +261,53 @@ describe('读取失败', () => {
     await waitFor(() => expect(statusOf()).toBe('available'));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(callsOf(callControl, SETTINGS_READ)).toHaveLength(2);
+  });
+});
+
+describe('网站访问审批', () => {
+  const policyOf = () =>
+    document.querySelector('[data-browser-site-policy]')?.getAttribute('data-browser-site-policy');
+  /** 打开下拉，点第 `index` 个选项（顺序：仅在操作网页时询问、访问每个新网站都询问）。 */
+  const pick = async (index: number) => {
+    fireEvent.mouseDown(
+      document.querySelector('[data-browser-site-policy] .ant-select-selector') ??
+        document.querySelector('[data-browser-site-policy] .ant-select')!,
+    );
+    await waitFor(() =>
+      expect(document.querySelectorAll('.ant-select-item-option').length).toBeGreaterThan(index),
+    );
+    fireEvent.click(document.querySelectorAll('.ant-select-item-option')[index]!);
+  };
+
+  it('浏览器不可用时也在；按后端答复显示，选另一项以当前版本保存', async () => {
+    const callControl = mount(async (method, params) =>
+      method === SETTINGS_SITE_POLICY
+        ? view('', NOT_FOUND, { revision: 4, sitePolicy: params?.sitePolicy })
+        : view('', NOT_FOUND),
+    );
+    await waitFor(() => expect(policyOf()).toBe('interactions'));
+    await pick(1);
+    await waitFor(() => expect(policyOf()).toBe('every-site'));
+    expect(callsOf(callControl, SETTINGS_SITE_POLICY)).toEqual([
+      [SETTINGS_SITE_POLICY, { expectedRevision: 3, sitePolicy: 'every-site' }],
+    ]);
+  });
+
+  it('保存失败时给出提示，选项回到后端的值；保存在途时下拉禁用', async () => {
+    const answer = pending<unknown>();
+    const callControl = mount(async (method) =>
+      method === SETTINGS_SITE_POLICY ? answer.promise : view('', AVAILABLE),
+    );
+    await waitFor(() => expect(policyOf()).toBe('interactions'));
+    await pick(1);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-browser-site-policy] .ant-select-disabled'),
+      ).not.toBeNull(),
+    );
+    answer.resolve(Promise.reject(new Error('conflict')));
+    await screen.findByRole('alert');
+    expect(policyOf()).toBe('interactions');
+    expect(callsOf(callControl, SETTINGS_SITE_POLICY)).toHaveLength(1);
   });
 });

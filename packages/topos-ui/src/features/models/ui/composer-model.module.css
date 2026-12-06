@@ -196,3 +196,45 @@
 :global(:root) .popup {
   transition-property: none;
 }
+
+/* 行尾星标：已收藏实心常显；未收藏的空心星只在悬停或键盘聚焦到该行时出现（形状区分，不只靠颜色）。 */
+.pinRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+:global(:root) .pinRow > .row:global(.ant-btn) {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline-end: 36px;
+}
+.star {
+  position: absolute;
+  inset-inline-end: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-readable-secondary);
+  cursor: pointer;
+  opacity: 0;
+}
+.pinRow:hover .star,
+.pinRow:focus-within .star,
+.pinRow[data-favorite='true'] .star {
+  opacity: 1;
+}
+.pinRow[data-favorite='true'] .star {
+  color: hsl(var(--tone-amber));
+}
+.star:hover {
+  background: var(--surface-row-hover);
+}
+.star:focus-visible {
+  outline: 2px solid hsl(var(--focus-accent) / 0.8);
+  outline-offset: 1px;
+}

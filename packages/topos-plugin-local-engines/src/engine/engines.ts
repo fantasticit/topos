@@ -139,7 +139,11 @@ const ENGINE_PROFILE_PREFIX = 'engine:';
  * 模型优先会话不需要用户配置档案（`p1-plan.md` §2.2 第 3 条）：按引擎与模型合成一份，名字即引擎
  * 显示名，于是会话头、回复头像与授权卡显示的都是引擎身份。
  */
-export function engineProfile(engine: ExternalEngine, model: string): AgentProfile {
+export function engineProfile(
+  engine: ExternalEngine,
+  model: string,
+  effort?: string,
+): AgentProfile {
   return {
     id: `${ENGINE_PROFILE_PREFIX}${engine.id}`,
     name: engine.title,
@@ -147,6 +151,8 @@ export function engineProfile(engine: ExternalEngine, model: string): AgentProfi
     enabled: true,
     command: engine.command,
     model,
+    // 推理强度随这一句的选择（U12）；缺省即程序默认，两款程序都按 `profile.effort` 传参。
+    ...(effort === undefined ? {} : { effort }),
   };
 }
 

@@ -1,0 +1,86 @@
+/* U01 失败块：三段式。色调只用主题 token；状态由「!」形状与文字表达，不只靠颜色。 */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--tone-rose) / 0.35);
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone-rose) / 0.06);
+  color: hsl(var(--foreground));
+}
+
+.block[data-tone='amber'] {
+  border-color: hsl(var(--tone-amber) / 0.35);
+  background: hsl(var(--tone-amber) / 0.06);
+}
+
+.title {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.glyph {
+  flex: none;
+  color: hsl(var(--tone-rose));
+  font-weight: 700;
+}
+
+.block[data-tone='amber'] .glyph {
+  color: hsl(var(--tone-amber));
+}
+
+.why,
+.hint {
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.tried {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+}
+
+.tried li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--surface-border);
+}
+
+.evidence[hidden] {
+  display: none;
+}
+
+.raw {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

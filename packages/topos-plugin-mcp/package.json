@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "MCP 客户端插件：发现并调用用户配置的外部工具",
   "toposPlugin": {
-    "protocol": "1.8",
+    "protocol": "1.19",
     "runtime": {
       "entry": "dist/plugin.js"
     },
@@ -22,6 +22,7 @@
     },
     "declares": {
       "tools": [],
+      "runToolSessionAccess": true,
       "prompts": [],
       "controls": [
         "mcp.list",
@@ -36,6 +37,10 @@
         "mcp.connector-status",
         "mcp.connector-cancel",
         "mcp.configure-managed",
+        "mcp.oauth-authorize",
+        "mcp.oauth-status",
+        "mcp.oauth-cancel",
+        "mcp.oauth-revoke",
         "mcp.readiness",
         "mcp.connector-read"
       ],

@@ -22,6 +22,7 @@ import {
   SETTINGS_OPEN,
   SETTINGS_REDETECT,
   SETTINGS_SAVE,
+  SETTINGS_SITE_POLICY,
   type BrowserClearResult,
   type BrowserSettingsView,
   type ExecutableProblem,
@@ -92,6 +93,18 @@ async function clear(scope: Scope, deps: BrowserRuntimeDeps): Promise<BrowserCle
   }
 }
 
+/** 保存网站访问审批，当场生效：之后装配的工具与已装配的工具都按新值判。 */
+async function saveSitePolicy(
+  scope: Scope,
+  params: Record<string, unknown>,
+  deps: BrowserRuntimeDeps,
+  signal: AbortSignal | undefined,
+): Promise<BrowserSettingsView> {
+  const saved = await browserSettingsOf(scope.runtime, scope.userId).saveSitePolicy(params, signal);
+  deps.policies.set(scope.userId, saved.sitePolicy);
+  return { ...saved, status: await deps.detector.status(saved.executable) };
+}
+
 export function createSettingsControl(overrides: Partial<BrowserRuntimeDeps> = {}) {
   const deps = runtimeDepsOf(overrides);
   return controlContribution(
@@ -105,6 +118,9 @@ export function createSettingsControl(overrides: Partial<BrowserRuntimeDeps> = {
       if (method === SETTINGS_SAVE) {
         return save(scope, params, deps, context.signal);
       }
+      if (method === SETTINGS_SITE_POLICY) {
+        return saveSitePolicy(scope, params, deps, context.signal);
+      }
       if (method === SETTINGS_OPEN) {
         return open(scope, deps);
       }
@@ -112,6 +128,7 @@ export function createSettingsControl(overrides: Partial<BrowserRuntimeDeps> = {
         return clear(scope, deps);
       }
       const current = await browserSettingsOf(scope.runtime, scope.userId).read();
+      deps.policies.set(scope.userId, current.sitePolicy);
       const status = await deps.detector.status(current.executable, method === SETTINGS_REDETECT);
       return { ...current, status };
     },

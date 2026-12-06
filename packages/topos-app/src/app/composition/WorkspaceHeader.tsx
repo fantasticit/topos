@@ -5,7 +5,7 @@ import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js'
 import { SessionIdentityHeader } from './SessionIdentityHeader.js';
 import { SessionExecutorHeader } from './SessionExecutorHeader.js';
 import { personaIdentityOf } from './session-persona.js';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import styles from './workspace-header.module.css';
 import { workbarThreadOf } from './app-flows.js';
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
@@ -35,6 +35,8 @@ export function WorkspaceHeader(props: {
   inspectorOpen: boolean;
   onToggleInspector: () => void;
   overlayActions?: readonly WorkbarOverlayAction[] | undefined;
+  /** 工作栏右侧最前面的一格（任务窗口用）。 */
+  trailing?: ReactNode;
 }) {
   const { state } = props.navigation;
   if (
@@ -56,6 +58,7 @@ export function WorkspaceHeader(props: {
       subpage={props.subpage}
       connected={props.connected}
       {...workbarThreadOf(state.route, props.current)}
+      trailing={props.trailing}
       {...(state.route === 'transcript' && state.currentSessionId
         ? {
             inspectorOpen: props.inspectorOpen,

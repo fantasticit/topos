@@ -152,7 +152,25 @@ export const AUTOMATION_TRIGGER_KINDS = [
   'calendar',
   'interval',
   'once',
+  'webhook',
 ] as const satisfies readonly ScheduleTrigger['kind'][];
+
+/**
+ * 模型经工具能写出的触发形态：只有时间三档。Webhook 的地址与密钥只在编辑页生成和查看，
+ * 模型新建一条它看不到密钥、也接不上调用方的任务没有意义。
+ */
+export const AUTOMATION_TOOL_TRIGGER_KINDS = [
+  'calendar',
+  'interval',
+  'once',
+] as const satisfies readonly AutomationTriggerKind[];
+
+/** 运行记录里 Webhook 触发那一次的幂等键前缀；运行记录据此标出来源。 */
+export const AUTOMATION_WEBHOOK_KEY_PREFIX = 'webhook:';
+
+export function isWebhookRunKey(windowKey: string): boolean {
+  return windowKey.startsWith(AUTOMATION_WEBHOOK_KEY_PREFIX);
+}
 
 /** 这张表里的一档。 */
 export type AutomationTriggerKind = (typeof AUTOMATION_TRIGGER_KINDS)[number];

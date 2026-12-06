@@ -3,12 +3,35 @@ import path from 'node:path';
 import type { PluginWorkspaceReader } from '@topos/plugin-node-api';
 
 import { createPresetSkills } from './assets.js';
+import { externalUserSkillsDir, externalWorkspaceSkillsDir } from './skill-layers.js';
 import { createNodeSkillSource, USER_SKILLS_DIRNAME } from './source.js';
 import { createUserSkills, type UserSkillsOwner } from './user-skills.js';
 
 /** 内置层是否带这个名字。 */
 export async function presetLayerOf(name: string): Promise<'builtin' | null> {
   return (await createPresetSkills().dirOf?.(name)) == null ? null : 'builtin';
+}
+
+/** 只读外部目录 `dir` 里是否有这个名字（认链接，与 `skill-layers.ts` 同一判据）。 */
+async function externalHas(dir: string, name: string): Promise<boolean> {
+  return (await createNodeSkillSource({ dir, followLinks: true }).dirOf?.(name)) != null;
+}
+
+/**
+ * 用户层的同名技能删掉之后顶上来的：只读的 `~/.claude/skills`（算用户层），其次内置。
+ * 不知道用户主目录时只看内置。
+ */
+export async function belowUserLayerOf(
+  owner: UserSkillsOwner,
+  name: string,
+): Promise<'user' | 'builtin' | null> {
+  if (
+    owner.homedir !== undefined &&
+    (await externalHas(externalUserSkillsDir(owner.homedir), name))
+  ) {
+    return 'user';
+  }
+  return presetLayerOf(name);
 }
 
 /**
@@ -25,7 +48,7 @@ export async function lowerLayerOf(
   if ((await createUserSkills(owner, owner.userId).dirOf?.(name)) != null) {
     return 'user';
   }
-  return presetLayerOf(name);
+  return belowUserLayerOf(owner, name);
 }
 
 /**
@@ -49,8 +72,12 @@ export async function skillSurvivesRemoval(
     return true;
   }
   for (const { id } of await list.call(workspaces)) {
-    const root = path.join((await contextOf.call(workspaces, id)).scope.dir, USER_SKILLS_DIRNAME);
+    const { scope } = await contextOf.call(workspaces, id);
+    const root = path.join(scope.dir, USER_SKILLS_DIRNAME);
     if ((await createNodeSkillSource({ dir: root }).dirOf?.(name)) != null) {
+      return true;
+    }
+    if (await externalHas(externalWorkspaceSkillsDir(scope.root), name)) {
       return true;
     }
   }

@@ -2,13 +2,20 @@
  * 把一次校验过的调用交给内核，并把内核看到的标签页站点记回 `SessionSites`、把快照带回的
  * 敏感提交预判记进 `SensitiveRefs`。
  */
-import type { ToolResult } from '@topos/core';
+import type { BlobStore, ToolResult } from '@topos/core';
 import type { SensitiveRefs } from '../authority/sensitive-refs.js';
 import type { SessionSites } from '../authority/session-sites.js';
 import { BrowserKernelError } from '../kernel/errors.js';
 import type { BrowserKernel, SnapshotResult } from '../kernel/types.js';
 import type { BrowserInput } from './input.js';
-import { readResult, snapshotResult, tabResult, tabsResult } from './result.js';
+import {
+  browserFailure,
+  readResult,
+  screenshotResult,
+  snapshotResult,
+  tabResult,
+  tabsResult,
+} from './result.js';
 
 export interface PerformContext {
   readonly kernel: BrowserKernel;
@@ -17,6 +24,10 @@ export interface PerformContext {
   readonly sessionId: string;
   /** 平台给这次调用的取消信号，原样交给内核。 */
   readonly signal?: AbortSignal | undefined;
+  /** 截图的字节写进这里，结果只带定位符。 */
+  readonly blobs: BlobStore;
+  /** 本次运行的主模型收图（平台的 `ToolContext.imageInput`）；不收时不截图。 */
+  readonly imageInput: boolean;
 }
 
 /** 交给内核执行的那些调用；接管在工具层等用户，见 `handoff.ts`。 */
@@ -116,6 +127,15 @@ const HANDLERS: Handlers = {
     const content = await kernel.read(sessionId, input.tabId, options, signal);
     sites.observe(sessionId, content.tab);
     return readResult(content);
+  },
+  async screenshot({ kernel, sites, sessionId, signal, blobs, imageInput }, input) {
+    // 主模型不收图时附件不会随请求发出，截了也看不到；明确拒绝，模型改用快照或读取。
+    if (!imageInput) {
+      return browserFailure('BROWSER_IMAGE_UNSUPPORTED');
+    }
+    const shot = await kernel.screenshot(sessionId, input.tabId, signal);
+    sites.observe(sessionId, shot.tab);
+    return screenshotResult(shot, blobs);
   },
   async wait({ kernel, sites, sessionId, signal }, input) {
     const options = input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs };

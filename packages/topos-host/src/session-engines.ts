@@ -11,6 +11,7 @@ import {
   SESSION_ENGINE_NEEDS_NEW_SESSION_CODE,
   SESSION_ENGINE_PERMISSION_UNAVAILABLE_CODE,
   SESSION_ENGINE_PERMISSIONS,
+  SESSION_ENGINE_THINKING_LIMIT,
   SESSION_ENGINE_UNCLAIMED_CODE,
   sessionEngineSelectionOf,
   type PluginSessionEngineDeclaration,
@@ -29,6 +30,7 @@ import type { SubmittedEngine } from './types.js';
 const NAME_LIMIT = 160;
 const REF_LIMIT = 1024;
 const ROW_LIMIT = 1000;
+const THINKING_LEVEL_LIMIT = 16;
 const MODALITIES = ['text', 'image', 'audio', 'video'] as const;
 const LIST_FAILED = 'SESSION_ENGINE_LIST_FAILED';
 const LIST_INVALID = 'SESSION_ENGINE_LIST_INVALID';
@@ -81,6 +83,8 @@ export async function submittedEngineOf(
     engineId: selection.engineId,
     ref: selection.ref,
     permission: params.permission,
+    // 思考档位随引擎选择走（`modelSelection.thinking`），宿主不解释档名，原样交给拥有者。
+    thinking: selection.thinking,
   });
   if (typeof owner !== 'string' || owner === '' || picked === undefined) {
     return modelError('INVALID_PARAMS', '模型选择类型无效，请重新选择。');
@@ -136,10 +140,28 @@ function capabilitiesOf(value: unknown): JsonRecord | undefined {
   if (value.thinking !== undefined && typeof value.thinking !== 'boolean') {
     return invalid();
   }
+  const levels = thinkingLevelsOf(value.thinkingLevels);
   return Object.freeze({
     ...(modalities === undefined ? {} : { inputModalities: Object.freeze([...modalities]) }),
     ...(value.thinking === undefined ? {} : { thinking: value.thinking }),
+    ...(levels === undefined ? {} : { thinkingLevels: levels }),
   });
+}
+
+/** 引擎自报的思考档名：短串、不重复、不超过上限条；宿主只校验结构，不解释档名。 */
+function thinkingLevelsOf(value: unknown): readonly string[] | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (
+    !Array.isArray(value) ||
+    value.length > THINKING_LEVEL_LIMIT ||
+    !value.every((one) => tokenOf(one, SESSION_ENGINE_THINKING_LIMIT) !== undefined) ||
+    new Set(value).size !== value.length
+  ) {
+    return invalid();
+  }
+  return Object.freeze([...(value as readonly string[])]);
 }
 
 /** 行上报的档位只能在声明上限之内收窄；没报即取上限。顺序按四档升序。 */
@@ -158,10 +180,32 @@ function permissionLevelsOf(
   );
 }
 
+/**
+ * 行上的新任务默认档（可选）：必须是四档之一，否则整行不合规；不在这一行收窄后的档位里即不转交
+ * （贡献方的设置可能早于档位收窄）。
+ */
+function defaultPermissionOf(
+  value: unknown,
+  levels: readonly SessionEnginePermission[],
+): SessionEnginePermission | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!(SESSION_ENGINE_PERMISSIONS as readonly unknown[]).includes(value)) {
+    return invalid();
+  }
+  return levels.find((level) => level === value);
+}
+
 function rowOf(raw: unknown, engine: OwnedEngine): JsonRecord {
   if (!isRecord(raw)) {
     return invalid();
   }
+  const permissionLevels = permissionLevelsOf(
+    raw.permissionLevels,
+    engine.declaration.permissionLevels,
+  );
+  const defaultPermission = defaultPermissionOf(raw.defaultPermission, permissionLevels);
   const ref = tokenOf(raw.ref, REF_LIMIT);
   const displayName = tokenOf(raw.displayName, NAME_LIMIT);
   const sourceId = tokenOf(raw.sourceId, NAME_LIMIT);
@@ -191,7 +235,8 @@ function rowOf(raw: unknown, engine: OwnedEngine): JsonRecord {
     ...(sourceKind === undefined ? {} : { sourceKind }),
     ...(capabilities === undefined ? {} : { capabilities }),
     ready: raw.ready,
-    permissionLevels: permissionLevelsOf(raw.permissionLevels, engine.declaration.permissionLevels),
+    permissionLevels,
+    ...(defaultPermission === undefined ? {} : { defaultPermission }),
   });
 }
 

@@ -23,6 +23,7 @@ import type { Mention } from '../lib/mention.js';
 import { composerDocument } from '../lib/composer-document.js';
 import { filesFromClipboard, filesFromDrop } from '../lib/paste-files.js';
 import { createMentionExtension } from './mention-extension.js';
+import { createPastedTextExtension } from './pasted-text-extension.js';
 import { useInputHistoryRecall, type HistoryDraft } from './composer-history.js';
 import { PLAIN_TEXT_BLOCK_SEPARATOR, plainTextClipboard } from './plain-text-clipboard.js';
 
@@ -86,6 +87,8 @@ export function ComposerEditor(props: {
    * 回形针」同一条纪律：拦下一次粘贴却什么都不做，比不拦更糟（用户会以为粘上了）。
    */
   onFiles?: (files: readonly File[]) => void;
+  /** 超过阈值的长粘贴折叠成文本块（`pasted-text-extension.tsx`）。不给即照常粘进正文。 */
+  foldLongPaste?: boolean;
   /**
    * 这条会话里用户说过的话，按时间先后（`inputHistoryOf`）。给了就能用上下键翻，
    * 规则见 `composer-history.ts`。
@@ -102,6 +105,7 @@ export function ComposerEditor(props: {
     onSubmit: props.onSubmit,
     onKey: props.onKey,
     onFiles: props.onFiles,
+    foldLongPaste: props.foldLongPaste === true,
     submitOnEnter: props.submitOnEnter !== false,
     sendShortcut: props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT,
   });
@@ -109,6 +113,7 @@ export function ComposerEditor(props: {
     onSubmit: props.onSubmit,
     onKey: props.onKey,
     onFiles: props.onFiles,
+    foldLongPaste: props.foldLongPaste === true,
     submitOnEnter: props.submitOnEnter !== false,
     sendShortcut: props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT,
   };
@@ -139,6 +144,7 @@ export function ComposerEditor(props: {
         placeholder: () => placeholderRef.current,
       }),
       createMentionExtension(),
+      createPastedTextExtension({ enabled: () => options.current.foldLongPaste }),
     ],
     [],
   );

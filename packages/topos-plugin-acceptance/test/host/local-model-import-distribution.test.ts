@@ -35,7 +35,10 @@ describe('发行静态模型来源接线', () => {
         }),
       );
       await mkdir(join(home, '.codex'));
-      await writeFile(join(home, '.codex/config.toml'), 'model = "remote"');
+      await writeFile(
+        join(home, '.codex/config.toml'),
+        'model = "remote"\n[model_providers.gw]\nbase_url = "http://127.0.0.1:9/v1"\nwire_api = "responses"\n',
+      );
       const config = join(home, 'custom-config');
       const data = join(home, 'custom-data');
       await mkdir(join(config, 'opencode'), { recursive: true });
@@ -64,7 +67,8 @@ describe('发行静态模型来源接线', () => {
       expect(scan).toMatchObject([
         {
           source: 'claude-code',
-          status: 'unsupported-protocol',
+          // 平台已有 Messages 传输层：静态端点与凭据齐全的摘要型来源直接可导入。
+          status: 'ready',
           configuration: {
             endpoint: 'http://127.0.0.1:9',
             models: ['summary-model'],
@@ -72,7 +76,7 @@ describe('发行静态模型来源接线', () => {
           },
         },
         { source: 'opencode', status: 'ready' },
-        { source: 'codex', status: 'unsupported-format' },
+        { source: 'codex', status: 'unsupported-protocol' },
       ]);
       expect(JSON.stringify(scan)).not.toContain('private-');
       await rpc(host, 'model.exchange.confirm', {

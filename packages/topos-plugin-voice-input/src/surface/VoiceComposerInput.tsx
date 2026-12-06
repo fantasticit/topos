@@ -1,63 +1,132 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input, Popover, Tooltip } from 'antd';
+import { Button, Popover, Tooltip } from 'antd';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
-import { ArrowUp, LoaderCircle, Mic, Square, X } from '@topos/ui/icons.js';
-import { useVoiceComposer } from './use-voice-composer.js';
+import { Mic } from '@topos/ui/icons.js';
+import { useVoiceComposer, type VoiceView } from './use-voice-composer.js';
+import { VoiceState, type VoiceActions } from './VoiceStates.js';
 import './voice-input.css';
 
-/** 原位动作只由插件绘制，编辑与发送交还公开输入契约。 */
+/** 这几屏里 Esc 等于「取消录音」；失败与待复制的两屏要用户明确放弃，Esc 不丢录音。 */
+const ESCAPABLE: ReadonlySet<VoiceView['kind']> = new Set([
+  'preparing',
+  'recording',
+  'transcribing',
+  'microphone',
+]);
+
+/** 平台给的「设置 → 模型」跳转句柄；宿主没给时不画对应按钮。 */
+function useModelSettings(client: PluginSurfaceClient): (() => void) | undefined {
+  const [handle, setHandle] = useState<string>();
+  useEffect(() => {
+    let alive = true;
+    void client.call('navigation.targets').then(
+      (value) => {
+        const target = (value as { targets?: Record<string, string> })?.targets?.configureModel;
+        if (alive && typeof target === 'string') {
+          setHandle(target);
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [client]);
+  return handle === undefined
+    ? undefined
+    : () => {
+        void client.call('navigation.open', { handle }).catch(() => undefined);
+      };
+}
+
+/** 系统麦克风权限页；平台打不开时收起按钮，只留文字指引。 */
+function useSystemSettings(client: PluginSurfaceClient): (() => void) | undefined {
+  const [unsupported, setUnsupported] = useState(false);
+  return unsupported
+    ? undefined
+    : () => {
+        void client
+          .call('system.openSettings', { section: 'microphone' })
+          .catch(() => setUnsupported(true));
+      };
+}
+
+function UnavailableNotice(props: {
+  onClose(): void;
+  openModelSettings?: (() => void) | undefined;
+}) {
+  const action = useRef<HTMLButtonElement>(null);
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    (action.current ?? container.current)?.focus();
+  }, []);
+  return (
+    <div
+      ref={container}
+      tabIndex={-1}
+      className="voice-unavailable"
+      role="dialog"
+      aria-labelledby="voice-unavailable-title"
+      data-voice-state="unavailable"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          props.onClose();
+        }
+      }}
+    >
+      <p id="voice-unavailable-title" className="voice-notice-title">
+        尚未配置语音转写
+      </p>
+      <p>语音输入需要一个支持语音转写的模型来源。请在「设置 → 模型」中添加此类来源后重试。</p>
+      {props.openModelSettings === undefined ? null : (
+        <Button
+          ref={action}
+          type="primary"
+          shape="round"
+          onClick={() => {
+            props.onClose();
+            props.openModelSettings?.();
+          }}
+        >
+          打开模型设置
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** 输入框动作位的麦克风：点开录音，转写结果插入草稿光标处；用户选「转写并发送任务」时才发送。 */
 export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) {
   const voice = useVoiceComposer(client);
-  const [consent, setConsent] = useState(false);
-  const [notice, setNotice] = useState(false);
+  const openModelSettings = useModelSettings(client);
+  const openSystemSettings = useSystemSettings(client);
   const mic = useRef<HTMLButtonElement>(null);
-  const cancel = useRef<HTMLButtonElement>(null);
-  const previous = useRef(false);
-  const stop = (submit: boolean) => {
-    voice.stop(submit);
-    cancel.current?.focus();
-  };
+  const wasActive = useRef(false);
+  const active = voice.view.kind !== 'idle';
   useEffect(() => {
-    if (voice.active) {
-      cancel.current?.focus();
-    } else if (previous.current && voice.state.phase !== 'applied') {
+    if (!active && wasActive.current) {
       mic.current?.focus();
     }
-    previous.current = voice.active;
-  }, [voice.active, voice.state.phase]);
-  if (!voice.active) {
+    wasActive.current = active;
+  }, [active]);
+  const closeUnavailable = () => {
+    voice.closeUnavailable();
+    mic.current?.focus();
+  };
+  if (!active) {
     return (
       <Popover
         trigger="click"
-        open={notice}
+        open={voice.unavailable}
         onOpenChange={(open) => {
-          if (!open || !consent || voice.ready !== true || !voice.canRecord) {
-            setNotice(open);
+          if (!open) {
+            voice.closeUnavailable();
           }
         }}
         content={
-          <div className="voice-composer-notice">
-            <p>
-              {voice.ready === false
-                ? '请在设置中的语音输入配置转写模型。'
-                : '音频将发送至当前配置的转写服务。开始录音后，请直接讲话。'}
-            </p>
-            {voice.error ? <p role="alert">{voice.error}</p> : null}
-            {!voice.canRecord ? (
-              <p role="status">当前环境无法使用麦克风，请检查系统权限与录音设备。</p>
-            ) : null}
-            <Button
-              size="small"
-              disabled={voice.ready !== true || !voice.canRecord}
-              onClick={() => {
-                setConsent(true);
-                setNotice(false);
-                void voice.start();
-              }}
-            >
-              {consent ? '开始录音' : '允许并开始录音'}
-            </Button>
-          </div>
+          <UnavailableNotice onClose={closeUnavailable} openModelSettings={openModelSettings} />
         }
       >
         <Tooltip title="语音输入">
@@ -66,118 +135,40 @@ export function VoiceTranscription({ client }: { client: PluginSurfaceClient }) 
             type="text"
             shape="circle"
             aria-label="语音输入"
+            aria-haspopup="dialog"
             icon={<Mic size={18} />}
             onClick={() => {
-              void voice.refresh().then((current) => {
-                if (current === undefined) {
-                  return;
-                }
-                if (consent && current?.ready && voice.canRecord) {
-                  setNotice(false);
-                  void voice.start();
-                } else {
-                  setNotice(true);
-                }
-              });
+              void voice.press();
             }}
           />
         </Tooltip>
       </Popover>
     );
   }
-  const failed = voice.state.phase === 'failed' || voice.state.phase === 'review';
-  let label = voice.submitting ? '正在转写，完成后发送' : '正在转写';
-  let actionLabel = voice.recording ? '转写并发送任务' : '正在处理音频';
-  if (voice.preparing) {
-    label = '正在请求麦克风权限';
-  }
-  if (failed) {
-    label = '语音输入未完成';
-    actionLabel = label;
-  }
-  if (voice.recording) {
-    label = `正在录音 ${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, '0')}`;
-  }
+  // 「打开模型设置」不放弃录音：修好来源回来还能重试。
+  const actions: VoiceActions = {
+    source: voice.source,
+    finish: voice.finish,
+    cancel: voice.cancel,
+    retry: () => {
+      void voice.retry();
+    },
+    openModelSettings,
+    openSystemSettings,
+  };
   return (
     <section
       className="voice-composer"
       aria-label="语音输入"
       onKeyDown={(event) => {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && ESCAPABLE.has(voice.view.kind)) {
           event.preventDefault();
           event.stopPropagation();
           voice.cancel();
         }
       }}
     >
-      <div className="voice-composer-bar">
-        <Tooltip title="取消本次语音输入">
-          <Button
-            ref={cancel}
-            shape="circle"
-            aria-label="取消语音输入"
-            icon={<X size={18} />}
-            onClick={voice.cancel}
-          />
-        </Tooltip>
-        <div className="voice-composer-wave" aria-hidden="true">
-          {voice.levels.map((level, i) => (
-            <i key={i} style={{ height: `${2 + level * 26}px` }} />
-          ))}
-        </div>
-        <span className="voice-composer-status" role={voice.recording ? 'timer' : 'status'}>
-          {label}
-        </span>
-        {voice.recording ? (
-          <Tooltip title="结束录音并转写到输入框">
-            <Button
-              shape="circle"
-              aria-label="结束录音并转写到输入框"
-              icon={<Square size={14} fill="currentColor" />}
-              onClick={() => stop(false)}
-            />
-          </Tooltip>
-        ) : null}
-        <Tooltip title={actionLabel}>
-          <Button
-            shape="circle"
-            type="primary"
-            aria-label={actionLabel}
-            disabled={!voice.recording}
-            icon={
-              voice.recording || failed ? (
-                <ArrowUp size={19} />
-              ) : (
-                <LoaderCircle size={17} className="voice-composer-loading" />
-              )
-            }
-            onClick={() => stop(true)}
-          />
-        </Tooltip>
-      </div>
-      {failed ? (
-        <div className="voice-composer-recovery">
-          <p role="alert">{voice.error}</p>
-          {voice.state.text ? (
-            <Input.TextArea
-              aria-label="保留的转写文字，可选择复制"
-              readOnly
-              value={voice.state.text}
-              autoSize={{ minRows: 2, maxRows: 6 }}
-            />
-          ) : null}
-          {voice.canRetry ? (
-            <Button
-              onClick={() => {
-                void voice.retry();
-              }}
-            >
-              重试转写到输入框
-            </Button>
-          ) : null}
-          <Button onClick={voice.cancel}>返回原草稿</Button>
-        </div>
-      ) : null}
+      <VoiceState view={voice.view} actions={actions} />
     </section>
   );
 }

@@ -60,18 +60,27 @@ export function ComposerQueue(props: ComposerQueueProps): ReactElement | null {
       </div>
     );
   }
-  if (props.items.length === 0) {
+  /*
+   * 插话（U08）不在排队条里：它画在转录末尾、等并入这一轮。改序时仍要交全量身份，
+   * 那几项原样接在后面（插话不按位置取，位置对它没有意义）。
+   */
+  const items = props.items.filter((item) => item.delivery !== 'steer');
+  const steers = props.items.filter((item) => item.delivery === 'steer').map((item) => item.id);
+  const reorder = (ids: readonly string[]) => {
+    props.onReorder([...ids, ...steers]);
+  };
+  if (items.length === 0) {
     return null;
   }
   return (
     <div className={styles.bar} data-queue-bar="" aria-label="排队中的任务">
       <ul className={styles.list}>
-        {props.items.map((item, index) => (
+        {items.map((item, index) => (
           <QueueRow
             key={item.id}
             item={item}
             index={index}
-            total={props.items.length}
+            total={items.length}
             dragging={dragging === item.id}
             onDragStart={(event) => {
               setDragging(item.id);
@@ -84,7 +93,7 @@ export function ComposerQueue(props: ComposerQueueProps): ReactElement | null {
             onDrop={(event) => {
               event.preventDefault();
               if (dragging !== null && dragging !== item.id) {
-                props.onReorder(movedTo(props.items, dragging, item.id));
+                reorder(movedTo(items, dragging, item.id));
               }
               setDragging(null);
             }}
@@ -92,7 +101,7 @@ export function ComposerQueue(props: ComposerQueueProps): ReactElement | null {
               props.onRecall(item);
             }}
             onMove={(delta) => {
-              props.onReorder(swapped(props.items, index, delta));
+              reorder(swapped(items, index, delta));
             }}
             onPromote={() => {
               props.onPromote(item.id);

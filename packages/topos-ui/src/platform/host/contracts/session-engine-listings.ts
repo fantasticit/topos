@@ -21,7 +21,14 @@ export interface ComposerEngineModel {
   readonly contextWindow?: number | undefined;
   readonly inputModalities?: readonly ModelModality[] | undefined;
   readonly thinking?: boolean | undefined;
+  /** 引擎自报的思考档名（原样显示）；缺省即这一行不摆思考档位。 */
+  readonly thinkingLevels?: readonly string[] | undefined;
   /** 此刻能否执行；不可执行的行仍列出，由贡献方给出恢复提示。 */
   readonly ready: boolean;
   readonly permissionLevels: readonly string[];
+  /**
+   * 贡献方为新任务给的默认档（用户在贡献方自己的设置里定的），只会是 `permissionLevels` 之一；
+   * 缺省即没定，按平台缺省档走。
+   */
+  readonly defaultPermission?: string | undefined;
 }

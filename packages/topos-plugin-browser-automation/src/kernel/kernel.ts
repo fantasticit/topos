@@ -9,7 +9,8 @@
  * - 内核不做授权判断，只在导航前与交出内容前问站点闸门（见 `types.ts` 的 `OriginGate`）。
  */
 import { createBrowserLifecycle } from './browser-lifecycle.js';
-import type { DriverPage } from './driver.js';
+import { mergeCookies } from './cookie-merge.js';
+import type { DriverBrowser, DriverPage } from './driver.js';
 import { BrowserKernelError, detailOf, throwIfCancelled } from './errors.js';
 import { createIdleRecycle, IDLE_RECYCLE_MS, SYSTEM_TIMERS } from './idle-recycle.js';
 import {
@@ -17,6 +18,7 @@ import {
   admitNavigation,
   navigateTab,
   readTab,
+  screenshotTab,
   snapshotTab,
   viewOf,
   waitOnTab,
@@ -25,7 +27,7 @@ import {
 import { createRefClock } from './refs.js';
 import { createSerialQueue } from './serial-queue.js';
 import { createTabRegistry, type Tab, type TabRegistry } from './tab-registry.js';
-import type { BrowserKernel, BrowserKernelOptions, TabResult, TabView } from './types.js';
+import type { BrowserKernel, BrowserKernelOptions, TabFrame, TabResult, TabView } from './types.js';
 
 const DEFAULTS = {
   actionTimeoutMs: 5_000,
@@ -58,6 +60,31 @@ async function revealTab(registry: TabRegistry, sessionId: string, tabId: string
   const tab = registry.get(sessionId, tabId);
   try {
     await tab.page.bringToFront();
+  } catch (error) {
+    throw new BrowserKernelError('BROWSER_OPEN_FAILED', detailOf(error));
+  }
+}
+
+/** 实时画面的一帧；登记里没有（含浏览器没在运行）即标签页不存在。 */
+async function peekTab(
+  registry: TabRegistry,
+  sessionId: string,
+  tabId: string,
+  timeoutMs: number,
+): Promise<TabFrame> {
+  const tab = registry.get(sessionId, tabId);
+  try {
+    return { url: tab.page.url(), image: await tab.page.screenshot(timeoutMs) };
+  } catch (error) {
+    throw new BrowserKernelError('BROWSER_ACTION_FAILED', detailOf(error));
+  }
+}
+
+/** 把浏览器交给用户：没启动就启动，然后在前台开一个新标签页。 */
+async function showBrowser(ensure: () => Promise<DriverBrowser>): Promise<void> {
+  const browser = await ensure();
+  try {
+    await browser.showWindow();
   } catch (error) {
     throw new BrowserKernelError('BROWSER_OPEN_FAILED', detailOf(error));
   }
@@ -150,15 +177,6 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
     return viewOf(context, tab);
   };
 
-  const show = async (): Promise<void> => {
-    const browser = await lifecycle.ensure();
-    try {
-      await browser.showWindow();
-    } catch (error) {
-      throw new BrowserKernelError('BROWSER_OPEN_FAILED', detailOf(error));
-    }
-  };
-
   /**
    * 排进会话队列，轮到时才取标签页：排队期间标签页可能已被关掉。`run` 拿到的操作上下文
    * 带着这一次调用的取消信号。
@@ -178,7 +196,7 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
   return {
     isRunning: lifecycle.isRunning,
     // 交给用户也算一次使用：结束后空闲时限重新起算。
-    show: () => idle.track(show),
+    show: () => idle.track(() => showBrowser(lifecycle.ensure)),
     // 不进会话队列：接管时会话里可能正有调用在途，用户点按钮不该等它。
     reveal: (sessionId, tabId) => idle.track(() => revealTab(registry, sessionId, tabId)),
     hold: (work) => idle.track(work),
@@ -199,12 +217,19 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
       onTab(sessionId, tabId, signal, (tab, scoped) =>
         waitOnTab(scoped, tab, condition, waitOptions),
       ),
+    screenshot: (sessionId, tabId, signal) =>
+      onTab(sessionId, tabId, signal, (tab, scoped) => screenshotTab(scoped, tab)),
+    // 不进会话队列、不经 `idle.track`：看画面不是使用，不该让浏览器常驻。
+    peek: (sessionId, tabId) => peekTab(registry, sessionId, tabId, context.actionTimeoutMs),
     endSession: (sessionId) =>
       queue.run(sessionId, async () => {
         for (const tab of registry.ofSession(sessionId)) {
           await closePage(tab);
         }
       }),
+    // 记为在途：期间不做空闲回收；结束后空闲时限重新起算，静默启动的浏览器到点照常回收。
+    importCookies: (cookies) =>
+      idle.track(async () => mergeCookies(await lifecycle.ensure(), cookies)),
     // 记为在途：期间不做空闲回收；结束时浏览器已不在运行，不再挂定时器。
     clearData: () => idle.track(() => lifecycle.clear(options.wipeProfile ?? (async () => {}))),
     close() {

@@ -13,6 +13,11 @@ import {
   resumeContentFollow,
   watchReadingExpansion,
 } from '@/features/conversation/ui/transcript/scroll-reading-anchor.js';
+import {
+  attachFollowIntent,
+  isFollowing,
+  setFollowing,
+} from '@/features/conversation/ui/transcript/scroll-follow.js';
 
 const FALLBACK_VIEWPORT_HEIGHT = 800;
 const OVERSCAN_PX = 800;
@@ -138,7 +143,6 @@ function useVirtualViewport(
   }));
   refs.viewport.current = viewport;
   const initializedRef = useRef(false);
-  const previousTotalRef = useRef(totalSize);
   const canvasMargin = useCallback(() => {
     const pane = refs.pane.current;
     const canvas = refs.canvas.current;
@@ -166,6 +170,7 @@ function useVirtualViewport(
       return undefined;
     }
     const stopReading = watchReadingExpansion(pane);
+    const stopIntent = attachFollowIntent(pane);
     let frame = 0;
     const update = (): void => {
       if (frame !== 0) {
@@ -179,6 +184,7 @@ function useVirtualViewport(
     resize?.observe(pane);
     return () => {
       stopReading();
+      stopIntent();
       pane.removeEventListener('scroll', update);
       resize?.disconnect();
       if (frame !== 0) {
@@ -200,11 +206,8 @@ function useVirtualViewport(
       return;
     }
     const height = pane.clientHeight || FALLBACK_VIEWPORT_HEIGHT;
-    const previousTotal = previousTotalRef.current;
-    const wasAtVirtualBottom =
-      refs.viewport.current.top + height >= previousTotal - POSITION_EPSILON_PX;
-    previousTotalRef.current = totalSize;
-    if (initializedRef.current && (!wasAtVirtualBottom || isReadingExpansion(pane))) {
+    // 是否跟随只问 `scroll-follow.ts` 那一个状态源，不在这里另按距离判一次。
+    if (initializedRef.current && (!isFollowing(pane) || isReadingExpansion(pane))) {
       readViewport();
       return;
     }
@@ -220,6 +223,53 @@ function useVirtualViewport(
   }, [canvasMargin, readViewport, refs.pane, refs.viewport, totalSize]);
 
   return { canvasMargin, setViewport, viewport };
+}
+
+/**
+ * Markdown 内部也会独立提交，不经过这里的 React 提交。**只量变了的那几轮，每帧一次**：
+ * 从前每条变动都在 `flushSync` 里把所有已挂载轮次 `getBoundingClientRect` 一遍，流式时
+ * 每个 token 一次同步布局。现在记下变动落在哪几轮，下一帧绘制前合并量一次；尺寸观察
+ * 那一路照常兜底图片解码一类不触发变动的变化。
+ */
+function watchTurnMutations(
+  canvas: HTMLElement,
+  nodes: ReadonlyMap<number, HTMLElement>,
+  updateSize: (index: number, size: number) => void,
+): () => void {
+  const dirty = new Set<HTMLElement>();
+  let frame = 0;
+  const measure = (): void => {
+    frame = 0;
+    const changed = [...dirty];
+    dirty.clear();
+    flushSync(() => {
+      for (const node of changed) {
+        const index = Number(node.dataset.virtualIndex);
+        if (nodes.get(index) === node) {
+          updateSize(index, node.getBoundingClientRect().height);
+        }
+      }
+    });
+  };
+  const mutations = new MutationObserver((records) => {
+    for (const record of records) {
+      const target = record.target instanceof Element ? record.target : record.target.parentElement;
+      const turn = target?.closest<HTMLElement>('[data-virtual-index]');
+      if (turn !== null && turn !== undefined) {
+        dirty.add(turn);
+      }
+    }
+    if (dirty.size > 0 && frame === 0) {
+      frame = requestAnimationFrame(measure);
+    }
+  });
+  mutations.observe(canvas, { childList: true, characterData: true, subtree: true });
+  return () => {
+    mutations.disconnect();
+    if (frame !== 0) {
+      cancelAnimationFrame(frame);
+    }
+  };
 }
 
 function useTurnMeasurements(keys: readonly string[], refs: VirtualRefs) {
@@ -264,19 +314,8 @@ function useTurnMeasurements(keys: readonly string[], refs: VirtualRefs) {
   );
 
   useLayoutEffect(() => {
-    // Markdown 内部也会独立提交；在 DOM 变更后的微任务同步测量，避免等到下一帧。
-    const mutations = new MutationObserver(() => {
-      flushSync(() => {
-        for (const [index, node] of nodesRef.current) {
-          updateSize(index, node.getBoundingClientRect().height);
-        }
-      });
-    });
     const canvas = refs.canvas.current;
-    if (canvas !== null) {
-      mutations.observe(canvas, { childList: true, characterData: true, subtree: true });
-    }
-    return () => mutations.disconnect();
+    return canvas === null ? undefined : watchTurnMutations(canvas, nodesRef.current, updateSize);
   }, [refs.canvas, updateSize]);
 
   useLayoutEffect(() => {
@@ -405,6 +444,8 @@ function useVirtualNavigation(
       if (pane === null || item === undefined) {
         return;
       }
+      // 跳到某一条就是「我要看这里」：解除跟随，流式内容不再把视图拽回底部。
+      setFollowing(pane, false);
       pendingRef.current = key;
       const top = Math.max(0, item.start - refs.viewport.current.height / 2 + item.size / 2);
       if (!setVirtualTop(top)) {

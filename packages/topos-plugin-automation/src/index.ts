@@ -24,10 +24,13 @@ export {
   AUTOMATION_INTERVAL_UNITS,
   AUTOMATION_RUN_STATUSES,
   AUTOMATION_TASK_SUFFIX,
+  AUTOMATION_TOOL_TRIGGER_KINDS,
   AUTOMATION_TRIGGER_KINDS,
+  AUTOMATION_WEBHOOK_KEY_PREFIX,
   DEFAULT_AUTOMATION_GRACE_SECONDS,
   MAX_AUTOMATION_GRACE_SECONDS,
   isSafeAutomationId,
+  isWebhookRunKey,
   type AutomationApprovedMode,
   type AutomationEffectiveRange,
   type AutomationRunInput,
@@ -60,6 +63,7 @@ export {
   type ScheduledTask,
   type WallClockReading,
   type WallClockSeam,
+  type WebhookTrigger,
   type Weekday,
 } from './schedule.js';
 export { deriveMissedRuns, type AutomationMissedRuns, type MissedRunsInput } from './missed.js';

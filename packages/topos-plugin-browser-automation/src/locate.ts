@@ -1,5 +1,5 @@
 /**
- * 找本机的 Chrome / Chromium。
+ * 找本机的 Chromium 系浏览器（Chrome、Chromium、Edge、Brave）。
  *
  * **只做「存在 + 普通文件 + 可执行」检查，不起登录 shell**：登录 shell 会跑用户的启动脚本，
  * 慢且副作用不可控。宿主事实全部经入参注入，判定是纯函数，三档优先级因此能逐条测。
@@ -7,8 +7,10 @@
  * 显式配置给了就只认它：它不可用时答「配置的路径不可用」，**不悄悄换一个**——用户以为在用 A、
  * 实际跑的是 B，比找不到更难排查。
  *
- * 候选只列有依据的安装位置（Google Chrome 与 Chromium 的标准落点，PATH 上的常见可执行名）；
- * Edge / Brave 等没有依据，不列入，需要时由用户在设置里填写路径。
+ * 候选只列各家安装器的标准落点（macOS 的 `/Applications` 与 `~/Applications`，Windows 的
+ * ProgramFiles 两处与用户级的 LOCALAPPDATA）与 PATH 上的常见可执行名。顺序固定为 Chrome →
+ * Chromium → Edge → Brave：已装 Chrome 的用户行为不变，只装了后两者的用户也能直接用。其余
+ * Chromium 系浏览器由用户在设置里填写路径。
  */
 import path from 'node:path';
 
@@ -35,7 +37,16 @@ const EXTRA_POSIX_DIRS = ['/opt/homebrew/bin', '/usr/local/bin'];
 const MAC_BUNDLES = [
   'Google Chrome.app/Contents/MacOS/Google Chrome',
   'Chromium.app/Contents/MacOS/Chromium',
+  'Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  'Brave Browser.app/Contents/MacOS/Brave Browser',
 ];
+
+/** Windows 安装目录下的相对位置，顺序与 macOS 一致。 */
+const WINDOWS_INSTALLS = [
+  ['Google', 'Chrome', 'Application', 'chrome.exe'],
+  ['Microsoft', 'Edge', 'Application', 'msedge.exe'],
+  ['BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'],
+] as const;
 
 function standardCandidates(input: LocateInput): readonly string[] {
   if (input.platform === 'darwin') {
@@ -45,11 +56,13 @@ function standardCandidates(input: LocateInput): readonly string[] {
     ]);
   }
   if (input.platform === 'win32') {
-    const roots = [input.env.ProgramFiles, input.env['ProgramFiles(x86)']].filter(
-      (one): one is string => one !== undefined && one.trim() !== '',
-    );
-    return roots.map((root) =>
-      path.win32.join(root, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    const roots = [
+      input.env.ProgramFiles,
+      input.env['ProgramFiles(x86)'],
+      input.env.LOCALAPPDATA,
+    ].filter((one): one is string => one !== undefined && one.trim() !== '');
+    return WINDOWS_INSTALLS.flatMap((parts) =>
+      roots.map((root) => path.win32.join(root, ...parts)),
     );
   }
   return ['/usr/bin/google-chrome', '/usr/bin/chromium'];
@@ -97,11 +110,17 @@ export function locateBrowser(input: LocateInput): LocateResult {
 }
 
 /**
- * 给用户看的浏览器名：按可执行文件路径认 Chromium / Google Chrome；都不像（用户手填了别的
- * Chromium 系浏览器）时用文件名本身，不替它冒认成 Chrome。
+ * 给用户看的浏览器名：按可执行文件路径认 Edge / Brave / Chromium / Google Chrome；都不像
+ * （用户手填了别的 Chromium 系浏览器）时用文件名本身，不替它冒认成 Chrome。
  */
 export function browserNameOf(executable: string): string {
   const lower = executable.toLowerCase();
+  if (lower.includes('microsoft edge') || lower.endsWith('msedge.exe')) {
+    return 'Microsoft Edge';
+  }
+  if (lower.includes('brave')) {
+    return 'Brave';
+  }
   if (lower.includes('chromium')) {
     return 'Chromium';
   }

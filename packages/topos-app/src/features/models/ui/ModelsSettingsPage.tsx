@@ -1,5 +1,8 @@
-import { ProviderChoices } from './ProviderChoices.js';
+import { contributedChoices } from './ProviderChoices.js';
 import { ProviderLogo } from './ProviderLogo.js';
+import { EmptyState } from '../../../shared/ui/EmptyState.js';
+import { ModelAddDialog } from './model-add-dialog.js';
+import { CORE_MODEL_PURPOSE_OPTIONS } from '../model/model-purpose-options.js';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Dropdown } from 'antd';
 import {
@@ -10,9 +13,11 @@ import {
 } from '@topos/ui/icons.js';
 import { ActionButton } from '@topos/ui/v6.js';
 import type { SettingsPageContext } from '@/shared/lib/settings-page.js';
+import type { ListedModelChannel } from '@/platform/host/contracts/model-listings.js';
 import { useModelSettingsPort } from '../application/model-settings-context.js';
 import { useModelSettings } from '../application/use-model-settings.js';
 import { errorMessage, orderedChannels } from '../model/model-management.js';
+import { modelSourceOfSection } from '../model/model-source-section.js';
 import { ModelCenter } from './ModelCenter.js';
 import { ModelExchangeDialog } from './ModelExchangeDialog.js';
 import { ModelExportDialog } from './ModelExportDialog.js';
@@ -25,13 +30,31 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
   const state = useModelSettings(port.run, props.visible);
   const contributions = useContributedProviders(port.run, props.visible);
   const [initialKind, setInitialKind] = useState<string>();
-  const [initialApi, setInitialApi] = useState<string>();
+  /** 统一添加向导：API 服务与本机程序都从这里加，先验证再保存。 */
+  const [wizard, setWizard] = useState<{ readonly initialProviderId?: string }>();
+  const openContributed = (kind: string) => {
+    setWizard(undefined);
+    setInitialKind(kind);
+    setCreating(true);
+  };
   const [connections, setConnections] = useState<Record<string, string>>({});
   const reportConnection = useCallback(
     (id: string, status: string) => setConnections((current) => ({ ...current, [id]: status })),
     [],
   );
-  const [sourceChoice, setSource] = useState<string>();
+  // 插件来源由详情页实时上报；API 来源读宿主持久化的探测结论。
+  const connectionOf = (channel: ListedModelChannel): string | undefined =>
+    connections[channel.id] ?? channel.connection?.status;
+  // 失败块直达某个来源（U01）：分节标识变一次就定位一次，之后用户自己点别的来源不被拽回。
+  const target = modelSourceOfSection(props.section);
+  const [sourceChoice, setSource] = useState<string | undefined>(target?.sourceKey);
+  const [seenSection, setSeenSection] = useState(props.section);
+  if (props.section !== seenSection) {
+    setSeenSection(props.section);
+    if (target !== undefined) {
+      setSource(target.sourceKey);
+    }
+  }
   const [sorting, setSorting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
@@ -92,9 +115,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
           ],
           onClick: ({ key }) => {
             if (key === 'add') {
-              setInitialKind(undefined);
-              setInitialApi(undefined);
-              setCreating(true);
+              setWizard({});
             } else {
               setDialog(key as 'file' | 'local' | 'link' | 'export' | 'share');
             }
@@ -179,8 +200,8 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
                     channel.provider?.catalog?.length ??
                     port.models.filter((one) => one.channelId === channel.id).length
                   }
-                  status={sourceStatus(channel, connections[channel.id])}
-                  connected={connections[channel.id] === 'connected'}
+                  status={sourceStatus(channel, connectionOf(channel))}
+                  connected={connectionOf(channel) === 'connected'}
                   warning={
                     channel.providerAvailable === false ||
                     (channel.auth === 'bearer' && !channel.apiKeySet)
@@ -214,20 +235,19 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
         <div className={styles.body}>
           {source === undefined ? (
             <div className={styles.empty}>
-              <strong>尚未添加供应商</strong>
-              <p className={styles.muted}>选择供应商并填写连接信息，即可使用模型。</p>
-              <ProviderChoices
-                providers={contributions.providers}
-                onProvider={(kind) => {
-                  setInitialKind(kind);
-                  setInitialApi(undefined);
-                  setCreating(true);
-                }}
-                onApi={(id) => {
-                  setInitialKind(undefined);
-                  setInitialApi(id);
-                  setCreating(true);
-                }}
+              <EmptyState
+                title="添加第一个模型"
+                description="选择供应商并填写连接信息，即可使用模型。"
+                action={
+                  <ActionButton
+                    emphasis="primary"
+                    data-model-add-source="true"
+                    disabled={port.run === undefined}
+                    onClick={() => setWizard({})}
+                  >
+                    添加模型来源
+                  </ActionButton>
+                }
               />
               {management}
             </div>
@@ -254,6 +274,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
                   onModelAction={port.run}
                   purposeOptions={port.purposeOptions}
                   channelId={source.id}
+                  editRequest={target?.edit === true ? props.section : undefined}
                   presentation={state.settings}
                   onPresentation={(patch) => void update(patch)}
                 />
@@ -275,14 +296,32 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
         <ProviderAddDialog
           providers={contributions.providers}
           initialKind={initialKind}
-          initialApi={initialApi}
           run={port.run}
-          channels={port.channels}
           onClose={() => setCreating(false)}
           onSaved={(id) => {
             setCreating(false);
             setSource(id);
           }}
+          onApi={(id) => {
+            setCreating(false);
+            setWizard({ initialProviderId: id });
+          }}
+        />
+      ) : null}
+      {wizard !== undefined && port.run !== undefined ? (
+        <ModelAddDialog
+          channels={port.channels}
+          models={port.models}
+          currentModelId={port.currentModelId}
+          purposeOptions={port.purposeOptions ?? CORE_MODEL_PURPOSE_OPTIONS}
+          run={port.run}
+          initialProviderId={wizard.initialProviderId}
+          contributed={contributedChoices(contributions.providers)}
+          onContributed={openContributed}
+          onClose={() => setWizard(undefined)}
+          onReadFailed={() => undefined}
+          onReadSucceeded={() => undefined}
+          onSaved={setSource}
         />
       ) : null}
       {(dialog === 'file' || dialog === 'link' || dialog === 'local') && port.run !== undefined ? (

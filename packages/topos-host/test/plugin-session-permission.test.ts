@@ -3,7 +3,8 @@
  *
  * 夹具是两个中性示例插件（甲、乙），平台不认识它们：断言落在待答名单、闸门结局与两本审计账上。
  *
- * - 出卡只给「允许一次」，请求方的插件标识由端口身份盖章，命令目标的 shell 按系统填写；
+ * - 出卡给「允许一次」与（目标稳定时）「本次任务期间」，选过后同一目标的申请直接放行；请求方的
+ *   插件标识由端口身份盖章，命令目标的 shell 按系统填写；
  * - 宿主长期允许规则与自主模式不代放行；只读执行方与无人值守不出卡，照样入账；
  * - 超时、撤回、收回认领都把卡片收掉，迟到的点击回 false；
  * - 放行落定后归属或插件这一代不再成立，改判取消并追加更正。
@@ -108,7 +109,7 @@ afterEach(() => {
 });
 
 describe('出卡与放行', () => {
-  it('只出允许一次，请求方由端口盖章，放行后两本账与执行记录都在', async () => {
+  it('出允许一次与本次任务期间，请求方由端口盖章，放行后两本账与执行记录都在', async () => {
     await withHost(async (host) => {
       const mine = await prepared(host);
       const spoofed = { ...requestOf().requester, owner: '@fixture/spoofed' };
@@ -119,7 +120,9 @@ describe('出卡与放行', () => {
 
       expect(card.candidates?.map(({ action, scope }) => ({ action, scope }))).toEqual([
         { action: 'allow', scope: 'call' },
+        { action: 'allow', scope: 'session' },
       ]);
+      expect(card.userOnce).toBeUndefined();
       expect(card.requester).toEqual({
         name: '示例执行方甲',
         product: 'seed-a',
@@ -133,7 +136,11 @@ describe('出卡与放行', () => {
       expect(allowOnce(host, slot!.id)).toBe(true);
       const reply = await answer;
 
-      expect(reply).toMatchObject({ decision: 'allowed-once', input: { command: COMMAND } });
+      expect(reply).toMatchObject({
+        decision: 'allowed-once',
+        scope: 'call',
+        input: { command: COMMAND },
+      });
       await expect(reply.recordExecution({ ok: true, exitCode: 0 })).resolves.toBe('recorded');
       await expect(reply.recordExecution({ ok: true })).resolves.toBe('not-required');
       const audit = await auditOf(host);
@@ -162,7 +169,65 @@ describe('出卡与放行', () => {
     });
   });
 
-  it('选会话或工作区范围一律判串台', async () => {
+  it('选本次任务期间：答复范围为本会话；同一命令的下一次申请直接放行、不出卡', async () => {
+    await withHost(async (host) => {
+      const mine = await prepared(host);
+      const first = mine.askPermission(SESSION, requestOf());
+      const [slot] = await parked(host);
+      const session = pending(host)[0]!.candidates!.find(({ scope }) => scope === 'session')!;
+      host.answerRequest('s1', slot!.id, {
+        type: 'permission',
+        decision: 'allowed-once',
+        candidateId: session.id,
+      });
+      await expect(first).resolves.toMatchObject({ decision: 'allowed-once', scope: 'session' });
+
+      const again = await mine.askPermission(SESSION, requestOf({ callId: 'native-2' }));
+
+      expect(again).toMatchObject({ decision: 'allowed-once', scope: 'session' });
+      expect(host.requests.list('s1')).toEqual([]);
+      // 换一条命令不在授权范围内，照常出卡。
+      const changed = 'rm -rf ../outside';
+      const other = mine.askPermission(
+        SESSION,
+        requestOf({
+          callId: 'native-3',
+          input: { command: changed },
+          violation: {
+            kind: 'command.exact',
+            shell: SYSTEM_SHELL,
+            command: changed,
+            cwd: '/ws',
+            sandboxMode: 'workspace-write',
+          },
+        }),
+      );
+      const [next] = await parked(host);
+      host.answerRequest('s1', next!.id, { type: 'permission', decision: 'cancelled' });
+      await expect(other).resolves.toMatchObject({ decision: 'cancelled' });
+    });
+  });
+
+  it('写入类目标（逐次入参摘要）只出允许一次', async () => {
+    await withHost(async (host) => {
+      const mine = await prepared(host);
+      const answer = mine.askPermission(
+        SESSION,
+        requestOf({
+          input: { itemId: 'item-1' },
+          category: 'file-write',
+          toolName: '写入文件',
+          violation: { kind: 'tool.side-effect', tool: '写入文件', effect: 'write' },
+        }),
+      );
+      const [slot] = await parked(host);
+      expect(pending(host)[0]!.candidates!.map(({ scope }) => scope)).toEqual(['call']);
+      host.answerRequest('s1', slot!.id, { type: 'permission', decision: 'cancelled' });
+      await answer;
+    });
+  });
+
+  it('选工作区范围判串台', async () => {
     await withHost(async (host) => {
       const mine = await prepared(host);
       const answer = mine.askPermission(SESSION, requestOf());

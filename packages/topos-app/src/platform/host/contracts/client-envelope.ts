@@ -79,6 +79,8 @@ export type AgentEnvelope =
        * 空表是"我确认一个都没有"，那时清干净。
        */
       readonly pending?: readonly PendingRequest[];
+      /** 这一轮在跑且收插话（U08）；缺席即不收，界面把「插话」置灰、排队成为默认。 */
+      readonly steerable?: true;
     }
   /**
    * **后台服务那边多了一条会话。**
@@ -312,6 +314,7 @@ function statusEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undefi
       : {}),
     ...(typeof body.failedInputText === 'string' ? { failedInputText: body.failedInputText } : {}),
     ...(body.pending === undefined ? {} : { pending: pendingRequestsOf(body.pending) }),
+    ...(body.steerable === true ? { steerable: true as const } : {}),
   };
 }
 

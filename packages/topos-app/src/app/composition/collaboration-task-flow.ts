@@ -6,7 +6,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { codeOf, messageOf } from '@/shared/lib/report-error.js';
 import { buildPayload, modelChoice } from '@/shared/lib/slash.js';
 
-import { createLiveSession, sendLive } from './app-flows.js';
+import { conversationTaskHandlerOf, createLiveSession, sendLive } from './app-flows.js';
 
 type CollaborationTaskInput = {
   readonly bridge: HostBridge | undefined;
@@ -75,5 +75,33 @@ export function collaborationTaskHandlerOf(
 
   return (ref, prompt) => {
     void submitCollaborationInNewTask({ ...input, ref, prompt, onSummonInSession });
+  };
+}
+
+/**
+ * 目录页上「从这一位开始一件新的事」的两个入口（召唤一位、召集一队）：同一组输入，一处装配。
+ * 各自的判据与缺席条件仍在 {@link conversationTaskHandlerOf} 与 {@link collaborationTaskHandlerOf}。
+ */
+export function launchHandlersOf(
+  input: Omit<CollaborationTaskInput, 'onSummonInSession'> & {
+    readonly summon: {
+      readonly onSummon?: ((ref: SummonRef) => void) | undefined;
+      readonly onSummonInSession?: CollaborationTaskInput['onSummonInSession'];
+    };
+  },
+) {
+  return {
+    createConversation: conversationTaskHandlerOf({
+      bridge: input.bridge,
+      workspaceId: input.state.workspaceId,
+      workspaces: input.workspaces,
+      dispatch: input.dispatch,
+      dispatchLive: input.dispatchLive,
+      onSummon: input.summon.onSummon,
+    }),
+    collaborationTask: collaborationTaskHandlerOf({
+      ...input,
+      onSummonInSession: input.summon.onSummonInSession,
+    }),
   };
 }

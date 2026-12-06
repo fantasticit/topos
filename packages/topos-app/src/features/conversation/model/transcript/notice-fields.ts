@@ -5,7 +5,7 @@
  * 输入是一个事件，输出是行上的 `status` / `text` / `name`，与"行怎么归组、
  * 哪些行看得见"无关。
  */
-import { type GuiRow } from './transcript-types.js';
+import { type GuiRow, type RunFailureFacts } from './transcript-types.js';
 
 /**
  * **不给人看的那几个提示码。**
@@ -86,6 +86,7 @@ export function noticeFields(event: Record<string, unknown>): Partial<GuiRow> {
       runError: true,
       ...(typeof message === 'string' ? { text: message, preview: message } : {}),
       ...(typeof code === 'string' ? { name: code } : {}),
+      ...failureFields(error),
     };
   }
   if (event.type === 'notice') {
@@ -148,6 +149,27 @@ function interruptedFields(event: Record<string, unknown>): Partial<GuiRow> {
   return { status: 'warn', text, preview: text };
 }
 
+/**
+ * 失败的结构化事实（类别、尝试次数、出处）。只认形状对的字段：出处缺了来源标识或名字就
+ * 不要整份——半份出处会让失败块写出「undefined 拒绝了请求」。
+ */
+function failureFields(error: object): Partial<GuiRow> {
+  const { category, attempts, origin } = error as Record<string, unknown>;
+  const source =
+    typeof origin === 'object' &&
+    origin !== null &&
+    typeof (origin as Record<string, unknown>).sourceKey === 'string' &&
+    typeof (origin as Record<string, unknown>).sourceTitle === 'string'
+      ? (origin as NonNullable<RunFailureFacts['origin']>)
+      : undefined;
+  const facts: RunFailureFacts = {
+    ...(typeof category === 'string' ? { category } : {}),
+    ...(typeof attempts === 'number' && Number.isInteger(attempts) ? { attempts } : {}),
+    ...(source === undefined ? {} : { origin: source }),
+  };
+  return Object.keys(facts).length === 0 ? {} : { failure: facts };
+}
+
 function runFinishedFields(event: Record<string, unknown>): Partial<GuiRow> {
   const status = typeof event.status === 'string' ? event.status : 'unknown';
   if (status === 'ok') {
@@ -163,6 +185,7 @@ function runFinishedFields(event: Record<string, unknown>): Partial<GuiRow> {
       text,
       preview: text,
       ...(typeof code === 'string' ? { name: code } : {}),
+      ...failureFields(error),
     };
   }
   if (status === 'interrupted') {

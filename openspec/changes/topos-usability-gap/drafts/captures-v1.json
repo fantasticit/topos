@@ -1,0 +1,494 @@
+{
+  "version": "v1",
+  "date": "2026-12-05",
+  "status": "初稿",
+  "shots": [
+    {
+      "id": "U08",
+      "variant": "light",
+      "file": "assets/u08-v1-light.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U09",
+      "variant": "light",
+      "file": "assets/u09-v1-light.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U10",
+      "variant": "light",
+      "file": "assets/u10-v1-light.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U11",
+      "variant": "light",
+      "file": "assets/u11-v1-light.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U12",
+      "variant": "light",
+      "file": "assets/u12-v1-light.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U13",
+      "variant": "light",
+      "file": "assets/u13-v1-light.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U14",
+      "variant": "light",
+      "file": "assets/u14-v1-light.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U08",
+      "variant": "dark",
+      "file": "assets/u08-v1-dark.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U09",
+      "variant": "dark",
+      "file": "assets/u09-v1-dark.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U10",
+      "variant": "dark",
+      "file": "assets/u10-v1-dark.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U11",
+      "variant": "dark",
+      "file": "assets/u11-v1-dark.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U12",
+      "variant": "dark",
+      "file": "assets/u12-v1-dark.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U13",
+      "variant": "dark",
+      "file": "assets/u13-v1-dark.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U14",
+      "variant": "dark",
+      "file": "assets/u14-v1-dark.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U08",
+      "variant": "narrow",
+      "file": "assets/u08-v1-narrow.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U01",
+      "variant": "light",
+      "file": "assets/u01-v1-light.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U02",
+      "variant": "light",
+      "file": "assets/u02-v1-light.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U03",
+      "variant": "light",
+      "file": "assets/u03-v1-light.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U04",
+      "variant": "light",
+      "file": "assets/u04-v1-light.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U05",
+      "variant": "light",
+      "file": "assets/u05-v1-light.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U06",
+      "variant": "light",
+      "file": "assets/u06-v1-light.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U07",
+      "variant": "light",
+      "file": "assets/u07-v1-light.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U01",
+      "variant": "dark",
+      "file": "assets/u01-v1-dark.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U02",
+      "variant": "dark",
+      "file": "assets/u02-v1-dark.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U03",
+      "variant": "dark",
+      "file": "assets/u03-v1-dark.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U04",
+      "variant": "dark",
+      "file": "assets/u04-v1-dark.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U05",
+      "variant": "dark",
+      "file": "assets/u05-v1-dark.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U06",
+      "variant": "dark",
+      "file": "assets/u06-v1-dark.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U07",
+      "variant": "dark",
+      "file": "assets/u07-v1-dark.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U01",
+      "variant": "narrow",
+      "file": "assets/u01-v1-narrow.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U02",
+      "variant": "narrow",
+      "file": "assets/u02-v1-narrow.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U03",
+      "variant": "narrow",
+      "file": "assets/u03-v1-narrow.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U07",
+      "variant": "narrow",
+      "file": "assets/u07-v1-narrow.png",
+      "source": "drafts/conversation.html"
+    },
+    {
+      "id": "U15",
+      "variant": "light",
+      "file": "assets/u15-v1-light.png",
+      "source": "drafts/engines.html"
+    },
+    {
+      "id": "U16",
+      "variant": "light",
+      "file": "assets/u16-v1-light.png",
+      "source": "drafts/engines.html"
+    },
+    {
+      "id": "U17",
+      "variant": "light",
+      "file": "assets/u17-v1-light.png",
+      "source": "drafts/engines.html"
+    },
+    {
+      "id": "U15",
+      "variant": "dark",
+      "file": "assets/u15-v1-dark.png",
+      "source": "drafts/engines.html"
+    },
+    {
+      "id": "U16",
+      "variant": "dark",
+      "file": "assets/u16-v1-dark.png",
+      "source": "drafts/engines.html"
+    },
+    {
+      "id": "U17",
+      "variant": "dark",
+      "file": "assets/u17-v1-dark.png",
+      "source": "drafts/engines.html"
+    },
+    {
+      "id": "U15",
+      "variant": "narrow",
+      "file": "assets/u15-v1-narrow.png",
+      "source": "drafts/engines.html"
+    },
+    {
+      "id": "U16",
+      "variant": "narrow",
+      "file": "assets/u16-v1-narrow.png",
+      "source": "drafts/engines.html"
+    },
+    {
+      "id": "U29",
+      "variant": "light",
+      "file": "assets/u29-v1-light.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U30",
+      "variant": "light",
+      "file": "assets/u30-v1-light.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U31",
+      "variant": "light",
+      "file": "assets/u31-v1-light.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U32",
+      "variant": "light",
+      "file": "assets/u32-v1-light.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U33",
+      "variant": "light",
+      "file": "assets/u33-v1-light.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U34",
+      "variant": "light",
+      "file": "assets/u34-v1-light.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U29",
+      "variant": "dark",
+      "file": "assets/u29-v1-dark.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U30",
+      "variant": "dark",
+      "file": "assets/u30-v1-dark.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U31",
+      "variant": "dark",
+      "file": "assets/u31-v1-dark.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U32",
+      "variant": "dark",
+      "file": "assets/u32-v1-dark.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U33",
+      "variant": "dark",
+      "file": "assets/u33-v1-dark.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U34",
+      "variant": "dark",
+      "file": "assets/u34-v1-dark.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U30",
+      "variant": "narrow",
+      "file": "assets/u30-v1-narrow.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U32",
+      "variant": "narrow",
+      "file": "assets/u32-v1-narrow.png",
+      "source": "drafts/extensions.html"
+    },
+    {
+      "id": "U18",
+      "variant": "light",
+      "file": "assets/u18-v1-light.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U19",
+      "variant": "light",
+      "file": "assets/u19-v1-light.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U20",
+      "variant": "light",
+      "file": "assets/u20-v1-light.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U21",
+      "variant": "light",
+      "file": "assets/u21-v1-light.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U22",
+      "variant": "light",
+      "file": "assets/u22-v1-light.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U23",
+      "variant": "light",
+      "file": "assets/u23-v1-light.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U18",
+      "variant": "dark",
+      "file": "assets/u18-v1-dark.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U19",
+      "variant": "dark",
+      "file": "assets/u19-v1-dark.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U20",
+      "variant": "dark",
+      "file": "assets/u20-v1-dark.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U21",
+      "variant": "dark",
+      "file": "assets/u21-v1-dark.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U22",
+      "variant": "dark",
+      "file": "assets/u22-v1-dark.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U23",
+      "variant": "dark",
+      "file": "assets/u23-v1-dark.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U19",
+      "variant": "narrow",
+      "file": "assets/u19-v1-narrow.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U21",
+      "variant": "narrow",
+      "file": "assets/u21-v1-narrow.png",
+      "source": "drafts/navigation.html"
+    },
+    {
+      "id": "U24",
+      "variant": "light",
+      "file": "assets/u24-v1-light.png",
+      "source": "drafts/settings.html"
+    },
+    {
+      "id": "U25",
+      "variant": "light",
+      "file": "assets/u25-v1-light.png",
+      "source": "drafts/settings.html"
+    },
+    {
+      "id": "U26",
+      "variant": "light",
+      "file": "assets/u26-v1-light.png",
+      "source": "drafts/settings.html"
+    },
+    {
+      "id": "U27",
+      "variant": "light",
+      "file": "assets/u27-v1-light.png",
+      "source": "drafts/settings.html"
+    },
+    {
+      "id": "U28",
+      "variant": "light",
+      "file": "assets/u28-v1-light.png",
+      "source": "drafts/settings.html"
+    },
+    {
+      "id": "U24",
+      "variant": "dark",
+      "file": "assets/u24-v1-dark.png",
+      "source": "drafts/settings.html"
+    },
+    {
+      "id": "U25",
+      "variant": "dark",
+      "file": "assets/u25-v1-dark.png",
+      "source": "drafts/settings.html"
+    },
+    {
+      "id": "U26",
+      "variant": "dark",
+      "file": "assets/u26-v1-dark.png",
+      "source": "drafts/settings.html"
+    },
+    {
+      "id": "U27",
+      "variant": "dark",
+      "file": "assets/u27-v1-dark.png",
+      "source": "drafts/settings.html"
+    },
+    {
+      "id": "U28",
+      "variant": "dark",
+      "file": "assets/u28-v1-dark.png",
+      "source": "drafts/settings.html"
+    },
+    {
+      "id": "U24",
+      "variant": "narrow",
+      "file": "assets/u24-v1-narrow.png",
+      "source": "drafts/settings.html"
+    },
+    {
+      "id": "U27",
+      "variant": "narrow",
+      "file": "assets/u27-v1-narrow.png",
+      "source": "drafts/settings.html"
+    }
+  ],
+  "issues": []
+}

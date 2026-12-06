@@ -214,7 +214,13 @@
         "automation.webhook-draft.read",
         "automation.webhook-draft.save",
         "automation.execution.read",
-        "automation.execution.cancel"
+        "automation.execution.cancel",
+        "automation.webhook.read",
+        "automation.webhook.secret",
+        "automation.webhook.reset-secret",
+        "automation.webhook.settings.save",
+        "automation.failure-notices.list",
+        "automation.failure-notices.ack"
       ],
       "surfaces": [
         {
@@ -251,6 +257,16 @@
           "execution": "embedded",
           "lifecycle": "runtime",
           "settingsPlacement": "diagnostics"
+        },
+        {
+          "id": "automation-failure-notices",
+          "title": "自动化",
+          "icon": "timer",
+          "slot": "app-feedback",
+          "layout": "inline",
+          "entry": "dist/surface-app/embedded.js",
+          "execution": "embedded",
+          "lifecycle": "runtime"
         }
       ],
       "appActions": [],

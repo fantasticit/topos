@@ -64,6 +64,7 @@ export function WorkspaceOverlays(props: {
         <ConversationSearch
           rows={props.transcriptRows}
           onClose={() => navigation.setSearchOpen(false)}
+          onReveal={navigation.revealTranscriptRow}
         />
       ) : null}
       <WorkspacePalette

@@ -14,6 +14,12 @@ import type {
   PluginProcessLaunch,
 } from '@topos/plugin-node-api';
 
+import {
+  DEFAULT_PERMISSION_METHOD,
+  LOCAL_ENGINES_CATALOG_METHOD,
+  defaultPermissionControl,
+  localEnginesCatalogControl,
+} from '@/catalog-control.js';
 import { EXTERNAL_ENGINES } from '@/engine/engines.js';
 import { createExternalProfileCheckContributions } from '@/node/profile-check-control.js';
 
@@ -146,6 +152,60 @@ describe('列模型 control', () => {
         }),
       ).rejects.toThrow();
       expect(launches).toHaveLength(1);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it('新任务的默认权限：设置后经目录读回，列出的行带上它（只在该行可用档内）', async () => {
+    const docs = memoryDocs();
+    const contributions = createExternalProfileCheckContributions();
+    const context: PluginBackgroundServiceContext = {
+      home: '/tmp/topos-engine-models',
+      environment: { PATH: '/usr/bin' },
+      runtime: { docs } as NonNullable<PluginBackgroundServiceContext['runtime']>,
+      processes: { launch: async (options) => claudeProcess(options) },
+    };
+    const control = { runtime: { docs } } as never;
+    const handle = await contributions.background.start(context);
+    const rows = async () =>
+      (
+        (await contributions.control.handle(
+          { home: '/tmp' },
+          'local-engines.engines.claude.models',
+          { engineId: 'claude-cli' },
+        )) as { models: { defaultPermission?: string }[] }
+      ).models.map((row) => row.defaultPermission);
+    try {
+      const untouched = [
+        (await localEnginesCatalogControl.handle(control, LOCAL_ENGINES_CATALOG_METHOD, {})) as {
+          defaultPermission?: string;
+        },
+        await rows(),
+      ] as const;
+      await defaultPermissionControl.handle(control, DEFAULT_PERMISSION_METHOD, {
+        level: 'full',
+      });
+      const fullRows = await rows();
+      // Claude Code 没有「只读」：设成只读时它的行不带默认档，由平台按缺省档走。
+      await defaultPermissionControl.handle(control, DEFAULT_PERMISSION_METHOD, {
+        level: 'read-only',
+      });
+      const catalog = (await localEnginesCatalogControl.handle(
+        control,
+        LOCAL_ENGINES_CATALOG_METHOD,
+        {},
+      )) as { defaultPermission?: string };
+      expect([
+        untouched[0].defaultPermission,
+        untouched[1],
+        fullRows,
+        await rows(),
+        catalog.defaultPermission,
+      ]).toEqual([undefined, [undefined], ['full'], [undefined], 'read-only']);
+      await expect(
+        defaultPermissionControl.handle(control, DEFAULT_PERMISSION_METHOD, { level: 'bogus' }),
+      ).rejects.toThrow();
     } finally {
       await handle.close();
     }

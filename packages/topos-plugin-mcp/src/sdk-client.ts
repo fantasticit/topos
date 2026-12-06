@@ -1,6 +1,7 @@
 import type { CallToolResult, Tool as RemoteTool } from '@modelcontextprotocol/client';
 import type { InputResponder } from '@topos/core';
 
+import type { McpOAuthBinding } from './oauth-store.js';
 import type { McpServerConfig } from './types.js';
 
 export interface McpClientSession {
@@ -16,6 +17,8 @@ export interface McpClientFactoryOptions {
   readonly environment?: Readonly<Record<string, string | undefined>> | undefined;
   readonly input?: InputResponder | undefined;
   readonly signal?: AbortSignal | undefined;
+  /** 远程服务器的 OAuth 凭据落点；缺席时连接不接 OAuth（与改动之前一致）。 */
+  readonly oauth?: McpOAuthBinding | undefined;
 }
 
 export type McpClientFactory = (

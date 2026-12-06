@@ -1,0 +1,86 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  color: hsl(var(--foreground));
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.value {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+.hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--muted-foreground));
+  overflow-wrap: anywhere;
+}
+.port {
+  max-width: 160px;
+}
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-left: 3px solid hsl(var(--danger));
+  border-radius: var(--radius-control);
+}
+.notice strong {
+  font-weight: 600;
+}
+.glyph {
+  flex: none;
+  font-weight: 700;
+  color: hsl(var(--danger));
+}
+.warning {
+  flex: none;
+  font-weight: 700;
+  color: hsl(var(--tone-amber));
+}
+.rejection {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  border-radius: var(--radius-chip);
+}
+.rejection:focus-visible {
+  outline: 2px solid hsl(var(--focus-accent) / 0.8);
+  outline-offset: 2px;
+}
+.details {
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 2px solid hsl(var(--border));
+  list-style: none;
+  font-size: var(--fs-xs);
+  font-family: var(--font-mono);
+  color: hsl(var(--muted-foreground));
+}
+.status {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: hsl(var(--muted-foreground));
+}
+.copied {
+  font-size: var(--fs-xs);
+  color: hsl(var(--muted-foreground));
+}

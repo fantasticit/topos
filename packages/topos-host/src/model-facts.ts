@@ -74,6 +74,24 @@ export function purposeOfKind(
     : { purpose, hasConsumer: true };
 }
 
+/**
+ * 资料库里的一个远端模型若按资料直接用，会是什么用途与模态（只用于挑选，不写回档案）。
+ * 模态缺记录时按类型推：类型只认得出用途时，输入输出取该类型的典型模态。
+ */
+export function catalogShapeOf(
+  facts: ModelFacts,
+  slots: readonly ModelBindingSlot[],
+): Pick<ModelProfile, 'inputModalities' | 'outputModalities'> & { readonly purpose?: string } {
+  const { purpose } = purposeOfKind(facts.kind, slots);
+  const input = KIND_INPUT[facts.kind];
+  const output = KIND_OUTPUT[facts.kind];
+  return {
+    ...(purpose === undefined ? {} : { purpose }),
+    inputModalities: facts.inputModalities ?? [input ?? 'text'],
+    outputModalities: facts.outputModalities ?? [output ?? 'text'],
+  };
+}
+
 function validThinkingOf(facts: ModelFacts, providerId: string | undefined) {
   const suggested = suggestThinking(facts, providerId);
   return suggested === undefined ? undefined : validateThinking(suggested);

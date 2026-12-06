@@ -2,11 +2,9 @@ import { useEffect, useState } from 'react';
 import { ActionButton, EditorDialog, TextField } from '@topos/ui/v6.js';
 import type { ContributedProvider } from '../model/contributed-provider.js';
 export type { ContributedProvider } from '../model/contributed-provider.js';
-import type { ListedModelChannel } from '@/platform/host/contracts/model-listings.js';
 import { errorMessage, objectOf, type ModelAction } from '../model/model-management.js';
 import { ProviderLogo } from './ProviderLogo.js';
 import { ProviderChoices } from './ProviderChoices.js';
-import { ProviderEditor } from './provider-editor.js';
 import styles from './model-management.module.css';
 
 export interface DetectedProvider {
@@ -67,18 +65,20 @@ export function useContributedProviders(run: ModelAction | undefined, visible: b
   return { providers, detected };
 }
 
+/**
+ * 插件贡献来源的添加流程。API 服务与本机程序走统一的添加向导（先验证再保存），
+ * 在这里选中它们时交回 `onApi`。
+ */
 export function ProviderAddDialog(props: {
   providers: readonly ContributedProvider[];
-  channels: readonly ListedModelChannel[];
   initialKind?: string | undefined;
-  initialApi?: string | undefined;
   run: ModelAction;
   onClose(): void;
   onSaved(id: string): void;
+  onApi(id: string): void;
 }) {
   const { run } = props;
   const [kind, setKind] = useState(props.initialKind ?? '');
-  const [api, setApi] = useState(props.initialApi);
   const provider = props.providers.find((one) => one.kind === kind);
   const [baseUrl, setBaseUrl] = useState(provider?.defaultBaseUrl ?? '');
   const [status, setStatus] = useState<'idle' | 'checking' | 'connected' | 'failed'>('idle');
@@ -107,23 +107,6 @@ export function ProviderAddDialog(props: {
       live = false;
     };
   }, [provider, baseUrl, run, probeRevision]);
-  if (api !== undefined) {
-    return (
-      <ProviderEditor
-        key={api}
-        initialProviderId={api}
-        onBack={() => {
-          setApi(undefined);
-          setKind('');
-        }}
-        excludedProviderIds={props.providers.map((one) => one.kind)}
-        channels={props.channels}
-        onClose={props.onClose}
-        onSaved={props.onSaved}
-        onSave={(draft) => props.run('model.channel.upsert', draft)}
-      />
-    );
-  }
   return (
     <EditorDialog
       open
@@ -150,7 +133,7 @@ export function ProviderAddDialog(props: {
             <p>选择供应商后填写服务地址与凭据。API 密钥仅保存在本机。</p>
             <ProviderChoices
               providers={props.providers}
-              onApi={setApi}
+              onApi={props.onApi}
               onProvider={(chosenKind) => {
                 const chosen = props.providers.find((one) => one.kind === chosenKind);
                 setKind(chosenKind);

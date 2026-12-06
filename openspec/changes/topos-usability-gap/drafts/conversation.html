@@ -1,0 +1,475 @@
+<!doctype html>
+<!--
+  topos-usability-gap B 期 UX 初稿 · 对话区（U01–U07）
+  版本 v1 · 2026-12-05 · 状态：初稿（待用户逐条批准，不是已确认设计）
+  新增文字以 data-t="T###" 标出，对应 ../copy.md；未标的文字为既有文字（见 copy.md「复用」一节）
+  或设计标注（.note / 虚线紫框，不进产品）。
+  渲染：node openspec/changes/topos-usability-gap/drafts/render.mjs；手工查看可加 ?scheme=dark。
+-->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>B 期初稿 · 对话区</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <link rel="stylesheet" href="draft.css" />
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') || 'light';
+    </script>
+  </head>
+  <body>
+    <!-- ───────────────────────── U01 ───────────────────────── -->
+    <section class="screen" id="U01" data-narrow>
+      <div class="sh">
+        <h2>U01 失败后的恢复动作</h2>
+        <span class="meta">C4 / S1 / S3 · v1 · 2026-12-05</span>
+        <span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">
+        转录里的失败块从「一段原文的红色提示」改为三段式：发生了什么（标题）· 为什么（说明）·
+        下一步（按钮）。类别来自 core 已有的失败分类；原文默认不展开，作为证据层按需查看。
+      </p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>A 密钥无效</b>（auth）</p>
+          <div class="win">
+            <div class="conv">
+              <div class="u">把 README 里的安装步骤整理成清单</div>
+              <div class="notice">
+                <div class="t">
+                  <span class="glyph tone-rose">!</span
+                  ><span data-t="T001">DeepSeek 拒绝了请求：API 密钥无效</span>
+                </div>
+                <div class="why" data-t="T002">密钥可能已过期、被撤销或填写有误。</div>
+                <div class="row wrap">
+                  <span class="btn primary" data-t="T003">修改密钥</span>
+                  <span class="btn">选择其他模型</span>
+                  <span class="btn tool"
+                    ><span class="glyph">▸</span><span data-t="T016">查看原始信息</span></span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>B 额度已用尽</b>（quota，不自动重试）</p>
+          <div class="win">
+            <div class="conv">
+              <div class="notice">
+                <div class="t">
+                  <span class="glyph tone-rose">!</span
+                  ><span data-t="T004">DeepSeek 的账户额度已用尽</span>
+                </div>
+                <div class="why" data-t="T005">
+                  服务商返回余额不足，自动重试不会成功。请在服务商控制台充值，或选择其他模型。
+                </div>
+                <div class="row wrap">
+                  <span class="btn primary">选择其他模型</span>
+                  <span class="btn" data-t="T006">打开模型设置</span>
+                  <span class="btn tool"
+                    ><span class="glyph">▾</span><span data-t="T016">查看原始信息</span></span
+                  >
+                </div>
+                <div class="ev">
+                  <div class="small muted" data-t="T014">DeepSeek 返回：</div>
+                  <div class="raw">402 Insufficient Balance</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>C 请求受限</b>（rate-limit，已退避重试后仍失败）</p>
+          <div class="win">
+            <div class="conv">
+              <div class="notice warn">
+                <div class="t">
+                  <span class="glyph tone-amber">◔</span
+                  ><span data-t="T007">DeepSeek 限制了请求频率，已自动重试 5 次仍未成功</span>
+                </div>
+                <div class="why" data-t="T008">可稍后重试，或选择其他模型。</div>
+                <div class="row wrap">
+                  <span class="btn primary focus">重试</span>
+                  <span class="btn">选择其他模型</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="note">「重试」重发失败那一轮的原指令（不需要先「恢复上次指令」再发送）。焦点环示意键盘可达。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>D 无法连接</b>（network / timeout）· <b>E 模型不存在</b></p>
+          <div class="win">
+            <div class="conv">
+              <div class="notice">
+                <div class="t">
+                  <span class="glyph tone-rose">!</span
+                  ><span data-t="T009">无法连接到 DeepSeek</span>
+                </div>
+                <div class="why" data-t="T010">
+                  请求超时或连接被中断。请检查网络与代理设置后重试。
+                </div>
+                <div class="row wrap">
+                  <span class="btn primary">重试</span>
+                  <span class="btn" data-t="T006">打开模型设置</span>
+                </div>
+              </div>
+              <div class="notice">
+                <div class="t">
+                  <span class="glyph tone-rose">!</span
+                  ><span data-t="T011">DeepSeek 上找不到模型 deepseek-coder</span>
+                </div>
+                <div class="why" data-t="T012">
+                  该模型可能已下线或更名。请选择其他模型，或在模型设置中重新读取模型。
+                </div>
+                <div class="row wrap">
+                  <span class="btn primary">选择其他模型</span>
+                  <span class="btn" data-t="T006">打开模型设置</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>F 未归类错误</b> · 外部原文不翻译、标明出处</p>
+          <div class="win">
+            <div class="conv">
+              <div class="notice">
+                <div class="t">
+                  <span class="glyph tone-rose">!</span><span data-t="T013">本轮执行出错</span>
+                </div>
+                <div class="small muted" data-t="T014">DeepSeek 返回：</div>
+                <div class="raw">500 upstream returned malformed tool call</div>
+                <div class="why" data-t="T015">
+                  可以重试本轮；如反复出现，请在「设置 → 诊断」中查看详情。
+                </div>
+                <div class="row wrap">
+                  <span class="btn primary" disabled>重试</span>
+                </div>
+                <div class="hint" data-t="T018">后台服务未连接，连接恢复后可重试。</div>
+              </div>
+            </div>
+          </div>
+          <div class="note">禁用态：宿主断连时「重试」置灰并就地说明原因（不是只有 tooltip）。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>G 模型组自动换源</b>（S3）· <b>H 候选耗尽</b></p>
+          <div class="win">
+            <div class="conv">
+              <div class="rail">
+                <div class="r">
+                  <span class="k glyph">↻</span
+                  ><span data-t="T019"
+                    >DeepSeek 请求失败（<span data-t="T021">额度已用尽</span>），已改用 Kimi
+                    继续本轮。</span
+                  >
+                </div>
+              </div>
+              <div class="a">已整理为 6 步安装清单：……</div>
+              <div class="notice">
+                <div class="t">
+                  <span class="glyph tone-rose">!</span
+                  ><span data-t="T024">模型组「日常编码」中的来源均请求失败</span>
+                </div>
+                <div class="why" data-t="T025">依次尝试了 3 个来源，各自的原因如下。</div>
+                <div class="list small">
+                  <div class="li">DeepSeek<span class="spacer"></span><span data-t="T020">密钥无效</span></div>
+                  <div class="li">Kimi<span class="spacer"></span><span data-t="T022">请求受限</span></div>
+                  <div class="li">智谱<span class="spacer"></span><span data-t="T023">连接失败</span></div>
+                </div>
+                <div class="row wrap">
+                  <span class="btn primary">重试</span><span class="btn">选择其他模型</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="note">换源一行在过程导轨里（动作档），不是错误块；只在 auth / 额度 / 请求受限 / 连接失败四类时换源。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U02 ───────────────────────── -->
+    <section class="screen" id="U02" data-narrow>
+      <div class="sh">
+        <h2>U02 长任务处理记录：运行中与完成后同一形态</h2>
+        <span class="meta">C5 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">
+        运行中不再逐卡展开、完成瞬间也不再整体塌缩：处理记录始终是一条动作档导轨，同类相邻动作并成一行，
+        证据（命令输出、参数）默认不存在、点一行就地展开，同时只开一条。头部一句摘要回答「整体怎么样」。
+      </p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>运行中</b></p>
+          <div class="win">
+            <div class="conv">
+              <div class="gh">
+                <span class="glyph">▾</span>处理记录 · 已工作 1 分 12 秒 ·
+                <span data-t="T026">第 9 步</span>
+              </div>
+              <div class="rail">
+                <div class="r"><span class="k">读取文件</span>package.json · README.md · docs/install.md</div>
+                <div class="r"><span class="k">执行命令</span>git status · git log -5 · pnpm -v</div>
+                <div class="r"><span class="k">搜索内容</span>"install"</div>
+                <div class="r"><span class="k">编辑文件</span>docs/install.md</div>
+                <div class="r now">
+                  <span class="k">执行命令</span>pnpm test<span class="faint">· 进行中</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>已完成（含 1 步失败）</b> · 形态不变，只换摘要</p>
+          <div class="win">
+            <div class="conv">
+              <div class="gh">
+                <span class="glyph">▾</span>处理记录 · 已工作 3 分 05 秒 ·
+                <span data-t="T027">共 14 步</span> ·
+                <span class="tone-rose"><span class="glyph">✕</span><span data-t="T028">1 步失败</span></span>
+                <span class="link" data-t="T029">跳到失败步骤</span>
+              </div>
+              <div class="rail">
+                <div class="r"><span class="k">读取文件</span>package.json · README.md · docs/install.md</div>
+                <div class="r"><span class="k">执行命令</span>git status · git log -5 · pnpm -v</div>
+                <div class="r fail">
+                  <span class="k">执行命令</span>pnpm test<span class="st"><span class="glyph">✕</span>失败</span>
+                </div>
+                <div class="ev"><div class="raw">FAIL test/install.test.ts › 期望 6 步，实际 5 步</div></div>
+                <div class="r"><span class="k">编辑文件</span>docs/install.md</div>
+              </div>
+              <div class="a">已整理为 6 步安装清单……</div>
+            </div>
+          </div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>已停止</b> · <b>空</b></p>
+          <div class="win">
+            <div class="conv">
+              <div class="gh">
+                <span class="glyph">▸</span>处理记录 · 已工作 42 秒 ·
+                <span data-t="T033">已停止，共 5 步</span>
+              </div>
+              <div class="gh">
+                <span class="glyph"> </span><span data-t="T030">本轮没有调用任何工具</span>
+              </div>
+            </div>
+          </div>
+          <div class="note">「失败」只在偏离缺省时摆，成功行不挂任何标记。头部 ▸/▾ 是用户手动收起整段的唯一入口，按轮记住。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>键盘与读屏</b></p>
+          <div class="win pad small">
+            <div>头部按钮：<span class="kbd">Enter</span>/<span class="kbd">Space</span> 收起或展开整段；aria-label 为
+              <span data-t="T031">收起处理记录</span> / <span data-t="T032">展开处理记录</span>。</div>
+            <div>导轨行：<span class="kbd">↑</span><span class="kbd">↓</span> 移动，<span class="kbd">Enter</span> 展开该行证据，再按一次收回；焦点留在该行。</div>
+          </div>
+        </div>
+      </div>
+      <p class="cap" style="margin-top: 16px"><b>运动三帧</b>（点一行展开证据）</p>
+      <div class="motion">
+        <div class="win pad small">
+          <b>① 点击前</b><br />行「pnpm test」钉在原位，触发：点击 / Enter。
+          <div class="rail" style="margin-top: 6px"><div class="r"><span class="k">执行命令</span>pnpm test</div></div>
+        </div>
+        <div class="win pad small">
+          <b>② 过渡中</b><br />证据从行下沿向下长出，高度 200ms <span class="mono">cubic-bezier(.2,0,0,1)</span>；文字延迟 50ms 淡入 120ms。
+          <div class="rail" style="margin-top: 6px"><div class="r"><span class="k">执行命令</span>pnpm test</div><div class="ev" style="opacity: 0.4"><div class="raw">FAIL …</div></div></div>
+        </div>
+        <div class="win pad small">
+          <b>③ 展开</b><br />收起 160ms 加速曲线收回同一条边；开第二行时第一行自动收起。
+          <div class="rail" style="margin-top: 6px"><div class="r"><span class="k">执行命令</span>pnpm test</div><div class="ev"><div class="raw">FAIL test/install.test.ts …</div></div></div>
+        </div>
+      </div>
+      <div class="note">减少动态效果：无补间；▸/▾ 换字形不旋转；展开内容左侧 2px 竖线绑定所属行。</div>
+    </section>
+
+    <!-- ───────────────────────── U03 ───────────────────────── -->
+    <section class="screen" id="U03" data-narrow>
+      <div class="sh">
+        <h2>U03 对话目录</h2>
+        <span class="meta">C7b · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">
+        接通已有的 ConversationOutline（标题「对话目录」沿用）：正文右沿一列刻度，每轮一格，当前轮加长；悬停或聚焦弹出目录，
+        点哪一轮就用虚拟器的 scrollToKey 跳过去。窄窗不画刻度，改由工具栏「对话目录」按钮打开同一份列表。
+      </p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>宽窗：刻度 + 悬停目录</b></p>
+          <div class="win" style="height: 300px">
+            <div class="conv" style="padding-right: 260px">
+              <div class="u">先看看 install 文档有哪些问题</div>
+              <div class="a">共发现 4 处过时的命令……</div>
+              <div class="u">把 README 里的安装步骤整理成清单</div>
+              <div class="a">已整理为 6 步安装清单……</div>
+            </div>
+            <div style="position: absolute; right: 14px; top: 40px; display: flex; gap: 12px; align-items: flex-start">
+              <div class="menu" style="min-width: 220px">
+                <div class="grp">对话目录</div>
+                <div class="mi">1 · 先看看 install 文档有哪些问题</div>
+                <div class="mi on">2 · 把 README 里的安装步骤整理成清单</div>
+                <div class="mi">3 · 再补一节 Windows 的说明</div>
+                <div class="mi faint">4 · 无文字摘要</div>
+              </div>
+              <div class="col" style="gap: 7px; padding-top: 6px; align-items: flex-end">
+                <i class="tick"></i><i class="tick on"></i><i class="tick"></i><i class="tick"></i>
+              </div>
+            </div>
+          </div>
+          <div class="note">刻度 aria-label：<span data-t="T034">跳到第 2 轮：把 README 里的安装步骤整理成清单</span>。只有 1 轮时不显示刻度。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>窄窗：工具栏按钮打开列表</b></p>
+          <div class="win" style="max-width: 400px">
+            <div class="bar"><span class="title">安装文档整理</span><span class="spacer"></span><span class="btn tool focus">☰ 对话目录</span></div>
+            <div class="menu" style="margin: 8px; box-shadow: none">
+              <div class="mi">1 · 先看看 install 文档有哪些问题</div>
+              <div class="mi on">2 · 把 README 里的安装步骤整理成清单</div>
+              <div class="mi">3 · 再补一节 Windows 的说明</div>
+            </div>
+          </div>
+          <div class="note">键盘：<span class="kbd">↑</span><span class="kbd">↓</span> 选择，<span class="kbd">Enter</span> 跳转并把焦点移到该轮用户消息，<span class="kbd">Esc</span> 关闭并归还焦点。跳转用平滑滚动；减少动态效果时直接定位。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U04 ───────────────────────── -->
+    <section class="screen" id="U04">
+      <div class="sh">
+        <h2>U04 数学公式渲染</h2>
+        <span class="meta">C8 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">行内 <span class="mono">$…$</span> 与块级 <span class="mono">$$…$$</span> 渲染为公式；金额里的「$」不误判。解析失败时退回原文并说明。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>正常</b></p>
+          <div class="win"><div class="conv"><div class="a">
+            方差定义为 <i>σ</i>² = <i>E</i>[(<i>X</i> − <i>μ</i>)²]，本月预算 $120 不受影响。
+            <div style="text-align: center; font-size: 17px; margin: 10px 0"><i>f</i>(<i>x</i>) = ∑<sub><i>n</i>=0</sub><sup>∞</sup> <i>a<sub>n</sub></i> <i>x<sup>n</sup></i></div>
+          </div></div></div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>解析失败</b></p>
+          <div class="win"><div class="conv"><div class="a">
+            <div class="raw">$$\frac{a}{b$$</div>
+            <div class="hint" data-t="T035">公式无法渲染，已显示原文。</div>
+          </div></div></div>
+          <div class="note">流式期间未闭合的 $$ 先按原文显示，闭合后再渲染，不闪烁跳动。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U05 ───────────────────────── -->
+    <section class="screen" id="U05">
+      <div class="sh">
+        <h2>U05 回到底部按钮提示未读</h2>
+        <span class="meta">C9 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">离开底部后按轮累计未读：无未读时保持现状（只有箭头，aria「滚动到最新」）；有未读时显示条数。同一轮持续输出只算 1 条。</p>
+      <div class="frames" style="--cols: 3">
+        <div class="frame"><p class="cap"><b>离底、无未读</b>（现状）</p>
+          <div class="win pad" style="height: 110px; display: flex; align-items: flex-end; justify-content: center"><span class="btn">↓</span></div></div>
+        <div class="frame"><p class="cap"><b>离底、有未读</b></p>
+          <div class="win pad" style="height: 110px; display: flex; align-items: flex-end; justify-content: center"><span class="btn focus">↓ <span data-t="T036">2 条新回复</span></span></div></div>
+        <div class="frame"><p class="cap"><b>回到底部后</b></p>
+          <div class="win pad" style="height: 110px; display: flex; align-items: flex-end; justify-content: center"><span class="faint small">（按钮消失，未读清零）</span></div></div>
+      </div>
+      <div class="note">点击：平滑滚动 240ms 减速曲线；减少动态效果时直接定位。条数变化不做跳动动画。读屏：条数变化通过 aria-live="polite" 播报一次。</div>
+    </section>
+
+    <!-- ───────────────────────── U06 ───────────────────────── -->
+    <section class="screen" id="U06">
+      <div class="sh">
+        <h2>U06 正文图片点开放大</h2>
+        <span class="meta">C10 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">回复正文里的图片变为可聚焦按钮，点击或 Enter 打开现有 ImageLightbox（同一轮多张图可左右切换），关闭后焦点回到原图。</p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame"><p class="cap"><b>正文内</b>（悬停显示放大光标与焦点环）</p>
+          <div class="win"><div class="conv"><div class="a">构建耗时对比如下：</div><div class="shot focus" style="width: 70%"></div></div></div>
+          <div class="note">图片按钮 aria-label：<span data-t="T037">查看大图</span> + 图片说明（alt）。</div></div>
+        <div class="frame"><p class="cap"><b>灯箱</b>（全部沿用现有：上一张 / 下一张 / 放大 / 缩小 / 关闭（Esc））</p>
+          <div class="win" style="background: hsl(var(--image-viewer-background)); height: 200px; display: flex; align-items: center; justify-content: center">
+            <div class="shot" style="width: 60%; height: 120px"></div></div></div>
+      </div>
+    </section>
+
+    <!-- ───────────────────────── U07 ───────────────────────── -->
+    <section class="screen" id="U07" data-narrow>
+      <div class="sh">
+        <h2>U07 本轮改动卡：着色 diff、撤销与重新应用</h2>
+        <span class="meta">C11 / E2 / E3 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+      </div>
+      <p class="lede">
+        有文件改动的轮次在回复末尾出现一张「本轮改动」卡（宿主按轮捕获改前快照，自带 Agent 与本机程序共用）。
+        文件行点开就地显示着色 diff（复用 DiffView，+/− 字符与底色双重表达）。编辑类工具的过程行证据也用同一个 DiffView。
+      </p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>默认</b>（一行已展开）</p>
+          <div class="win">
+            <div class="conv">
+              <div class="notice info" style="border-left-width: 1px">
+                <div class="row">
+                  <b data-t="T038">本轮改动</b>
+                  <span class="muted small" data-t="T039">3 个文件 · +42 −17</span>
+                  <span class="spacer"></span>
+                  <span class="btn" data-t="T040">撤销本轮改动</span>
+                </div>
+                <div class="list small">
+                  <div class="li"><span class="glyph">▾</span><span class="mono">docs/install.md</span><span class="spacer"></span><span class="tone-green">+30</span><span class="tone-rose">−12</span></div>
+                  <div class="diff">
+                    <div class="hunk">@@ -12,6 +12,9 @@</div>
+                    <div>  ## 安装</div>
+                    <div class="del">- 1. npm install</div>
+                    <div class="add">+ 1. 安装 pnpm 9 及以上版本</div>
+                    <div class="add">+ 2. pnpm install</div>
+                  </div>
+                  <div class="li"><span class="glyph">▸</span><span class="mono">README.md</span><span class="spacer"></span><span class="tone-green">+8</span><span class="tone-rose">−5</span></div>
+                  <div class="li"><span class="glyph">▸</span><span class="mono">docs/windows.md</span><span class="tag" data-t="T046">新建</span><span class="spacer"></span><span class="tone-green">+4</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>撤销确认</b></p>
+          <div class="modal">
+            <h3 data-t="T048">撤销本轮对 3 个文件的改动？</h3>
+            <div class="why" data-t="T049">这些文件将恢复到本轮开始前的内容，对话记录不受影响。撤销后可以重新应用。</div>
+            <div class="foot"><span class="btn">取消</span><span class="btn primary focus" data-t="T040">撤销本轮改动</span></div>
+          </div>
+          <p class="cap" style="margin-top: 14px"><b>已撤销</b></p>
+          <div class="win pad">
+            <div class="row"><b>本轮改动</b><span class="muted small"><span class="glyph">↺</span><span data-t="T042">已撤销本轮改动</span></span><span class="spacer"></span><span class="btn" data-t="T041">重新应用</span></div>
+          </div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>部分可撤销</b>（本轮之后文件又被改过）</p>
+          <div class="win pad">
+            <div class="row"><b>本轮改动</b><span class="muted small">3 个文件 · +42 −17</span><span class="spacer"></span><span class="btn">撤销本轮改动</span></div>
+            <div class="hint" data-t="T043">1 个文件在本轮之后又有改动，撤销时将跳过该文件。</div>
+            <div class="list small"><div class="li"><span class="glyph">▸</span><span class="mono">README.md</span><span class="tag" data-t="T045">将跳过</span></div></div>
+          </div>
+          <p class="cap" style="margin-top: 14px"><b>并发 · 无法记录</b></p>
+          <div class="win pad small col">
+            <div class="hint" data-t="T052">同一工作区的其他任务也在修改文件，本轮改动可能不完整。</div>
+            <div class="hint" data-t="T053">本轮改动无法完整记录，撤销不可用。</div>
+          </div>
+          <div class="note">无法完整记录时不摆「撤销」按钮（不摆点了没反应的按钮）。被删除的文件挂标签 <span data-t="T047">删除</span>。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>撤销失败</b></p>
+          <div class="win"><div class="conv"><div class="notice">
+            <div class="t"><span class="glyph tone-rose">!</span><span data-t="T050">撤销未完成：docs/install.md 无法写入</span></div>
+            <div class="why" data-t="T051">文件可能被其他程序占用或没有写入权限。请关闭占用该文件的程序后重试。</div>
+            <div class="row"><span class="btn primary">重试</span></div>
+          </div></div></div>
+          <div class="note">键盘：卡内 Tab 依次到「撤销本轮改动」与各文件行；文件行 Enter 展开/收起 diff，同时只开一个。展开运动同 U02；减少动态效果同 U02。撤销中按钮 loading，禁止重复提交。</div>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>

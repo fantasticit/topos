@@ -89,6 +89,8 @@ function setup(mode: 'virtual' | 'watcher' | 'both') {
     top: () => top,
     readAway: () =>
       act(() => {
+        // 离底阅读必须来自用户意图；只改位置不解除跟随（`scroll-follow.ts`）。
+        fireEvent.wheel(pane, { deltaY: -300 });
         top = 100;
         fireEvent.scroll(pane);
         for (const observer of observers) {

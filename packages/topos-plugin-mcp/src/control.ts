@@ -3,6 +3,11 @@ import { controlContribution, type PluginControlContext } from '@topos/plugin-no
 import { CONNECTOR_READ_METHOD, readConnector } from './control-connector-read.js';
 import { handleMcpConfigControl, isMcpConfigControl } from './control-config.js';
 import { handleMcpConnectorControl, isMcpConnectorControl } from './control-connectors.js';
+import {
+  handleMcpOAuthControl,
+  isMcpOAuthControl,
+  MCP_OAUTH_CONTROL_METHODS,
+} from './control-oauth.js';
 import { handleMcpRuntimeControl, isMcpRuntimeControl } from './control-runtime.js';
 
 export const MCP_CONTROL_METHODS = [
@@ -18,6 +23,7 @@ export const MCP_CONTROL_METHODS = [
   'mcp.connector-status',
   'mcp.connector-cancel',
   'mcp.configure-managed',
+  ...MCP_OAUTH_CONTROL_METHODS,
   CONNECTOR_READ_METHOD,
 ] as const;
 
@@ -34,6 +40,9 @@ async function handleMcpControl(
   }
   if (isMcpRuntimeControl(method)) {
     return handleMcpRuntimeControl(context, method, params);
+  }
+  if (isMcpOAuthControl(method)) {
+    return handleMcpOAuthControl(context, method, params);
   }
   if (isMcpConnectorControl(method)) {
     return handleMcpConnectorControl(context, method, params);

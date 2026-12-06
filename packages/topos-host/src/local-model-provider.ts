@@ -10,6 +10,7 @@ import type { ToposHost } from './host.js';
 import {
   LOCAL_CLIENTS,
   createLocalModelTransport,
+  detectLocalClient,
   runLocalClient,
   type LocalClient,
 } from '@topos/model-catalog';
@@ -40,6 +41,12 @@ export function requireBackgroundModel(profile: ResolvedModelProfile): void {
   }
 }
 
-export function localModelProviders() {
-  return LOCAL_CLIENTS;
+/** 本机客户端清单，带安装与登录探测结果（只看文件与环境，不启动客户端）。 */
+export async function localModelProviders(host: ToposHost) {
+  return Promise.all(
+    LOCAL_CLIENTS.map(async (client) => ({
+      ...client,
+      ...(await detectLocalClient(client.id, host.env)),
+    })),
+  );
 }

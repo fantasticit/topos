@@ -39,7 +39,7 @@ export function localClientError(client: LocalClient, reason: 'missing' | 'auth'
   return new Error(messages[reason]);
 }
 
-async function executableOf(client: LocalClient, env: NodeJS.ProcessEnv): Promise<string> {
+export async function executableOf(client: LocalClient, env: NodeJS.ProcessEnv): Promise<string> {
   const name = client === 'codex' ? 'codex' : 'claude';
   const dirs = [
     ...(env.PATH ?? '').split(':').filter((part) => part.startsWith('/')),

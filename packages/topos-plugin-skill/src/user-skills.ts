@@ -29,6 +29,8 @@ export interface UserSkillsHome {
 /** 某个用户的用户级技能：目录上下文加上用户标识。 */
 export interface UserSkillsOwner extends UserSkillsHome {
   readonly userId: string | undefined;
+  /** 用户主目录（`~`）；给了才把只读的 `~/.claude/skills` 算作这个用户的一层（见 `skill-layers.ts`）。 */
+  readonly homedir?: string | undefined;
 }
 
 export interface UserSkillsLocation {

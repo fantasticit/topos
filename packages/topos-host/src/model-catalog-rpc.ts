@@ -1,7 +1,8 @@
 import { providerAvailability } from './model-provider-rpc.js';
 /** 模型资料相关 RPC：读取候选、保存前探测、补全存量、资料库状态。 */
 import {
-  createOpenAITransport,
+  createEndpointTransport,
+  isEndpointProtocol,
   upsertModelProfile,
   validateModelChannel,
   type ModelCatalogEntry,
@@ -12,6 +13,7 @@ import {
 import { providerModelIds, type CatalogSnapshot } from '@topos/model-catalog';
 
 import { localClientOf, localTransportOf } from './local-model-provider.js';
+import { channelConnections } from './model-connection.js';
 import { HostError } from './errors.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
 import { listModelsFor, mutateModelDoc, readModelDoc } from './model-doc.js';
@@ -31,8 +33,10 @@ function invalid(message: string, cause?: unknown): HostError {
 }
 
 interface ListingTarget {
+  readonly protocol?: ModelChannel['protocol'] | undefined;
   readonly baseUrl: string;
   readonly auth: ModelChannel['auth'];
+  readonly credentialHeader?: ModelChannel['credentialHeader'];
   readonly apiKey: string;
   readonly providerId?: string | undefined;
 }
@@ -64,10 +68,12 @@ async function listedEntries(
   target: ListingTarget,
   snapshot: CatalogSnapshot,
 ): Promise<{ readonly entries: readonly ModelCatalogEntry[]; readonly degraded?: string }> {
-  const transport = createOpenAITransport({
+  const transport = createEndpointTransport({
+    protocol: target.protocol,
     baseUrl: target.baseUrl,
     apiKey: target.apiKey,
     auth: target.auth,
+    credentialHeader: target.credentialHeader,
     timeoutMs: 15_000,
   });
   try {
@@ -161,20 +167,26 @@ export async function catalogFor(host: ToposHost, channelId: string) {
   return candidates(host, doc, { ...channel, apiKey }, configured);
 }
 
-function probeTargetOf(params: Record<string, unknown>): ListingTarget {
+export function probeTargetOf(params: Record<string, unknown>): ListingTarget {
   const auth = params.auth;
   if (auth !== 'bearer' && auth !== 'none') {
     throw invalid('auth 只能是 bearer 或 none。');
   }
   const baseUrl = requiredString(params, 'baseUrl').trim().replace(/\/+$/, '');
   const providerId = optionalString(params, 'providerId');
+  const protocol = params.protocol ?? 'openai-compatible';
+  if (!isEndpointProtocol(protocol)) {
+    throw invalid('protocol 只能是 openai-compatible 或 anthropic-messages。');
+  }
+  const credentialHeader = credentialHeaderOf(params);
   try {
     validateModelChannel({
       id: 'probe',
       displayName: 'probe',
-      protocol: 'openai-compatible',
+      protocol,
       baseUrl,
       auth,
+      ...(credentialHeader === undefined ? {} : { credentialHeader }),
     });
   } catch (error: unknown) {
     throw invalid(error instanceof Error ? error.message : String(error), error);
@@ -186,7 +198,22 @@ function probeTargetOf(params: Record<string, unknown>): ListingTarget {
       '尚未填写 API 密钥，无法读取模型列表。请填写密钥后重试。',
     );
   }
-  return { baseUrl, auth, apiKey, ...(providerId === undefined ? {} : { providerId }) };
+  return {
+    protocol,
+    baseUrl,
+    auth,
+    apiKey,
+    ...(credentialHeader === undefined ? {} : { credentialHeader }),
+    ...(providerId === undefined ? {} : { providerId }),
+  };
+}
+
+/** 请求参数里的凭证请求头；取值是否合法交给 `validateModelChannel` 判。 */
+export function credentialHeaderOf(
+  params: Record<string, unknown>,
+): ModelChannel['credentialHeader'] {
+  const value = optionalString(params, 'credentialHeader');
+  return value as ModelChannel['credentialHeader'];
 }
 
 /** 用表单里的连接信息读取候选。**不写盘**：取消添加不该留下空渠道。 */
@@ -240,10 +267,12 @@ export async function listModelsWithKnowledge(host: ToposHost) {
   const available = await providerAvailability(host);
   const doc = await readModelDoc(host.process.docs);
   const snapshot = await modelKnowledgeOf(host).snapshot();
+  const connections = await channelConnections(host, doc);
   return {
     ...listed,
     channels: listed.channels.map((channel) => ({
       ...channel,
+      ...(connections.has(channel.id) ? { connection: connections.get(channel.id) } : {}),
       providerAvailable:
         channel.provider === undefined ||
         available.has(`${channel.provider.ownerId}:${channel.provider.kind}`),

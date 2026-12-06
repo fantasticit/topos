@@ -42,6 +42,45 @@ describe('模型来源身份', () => {
     await waitFor(() => expect(run).toHaveBeenCalled());
     expect(run.mock.calls.some(([method]) => method === 'model.managed.status')).toBe(false);
   });
+  it('API 来源的连接状态取自宿主持久化的探测结论', async () => {
+    const base = {
+      protocol: 'openai-compatible' as const,
+      baseUrl: 'http://127.0.0.1:9',
+      auth: 'bearer' as const,
+      apiKeySet: true,
+    };
+    render(
+      <ModelSettingsProvider
+        value={{
+          run: vi.fn(modelResponse),
+          models: [],
+          currentModelId: null,
+          channels: [
+            { ...base, id: 'a', displayName: '探测通过', connection: { status: 'connected' } },
+            { ...base, id: 'b', displayName: '探测失败', connection: { status: 'failed' } },
+            { ...base, id: 'c', displayName: '从未探测' },
+          ],
+        }}
+      >
+        <ModelsSettingsPage
+          tab="model"
+          section={undefined}
+          visible
+          navigate={() => undefined}
+          setDirty={() => undefined}
+        />
+      </ModelSettingsProvider>,
+    );
+    const statusOf = (name: string) =>
+      screen
+        .getAllByRole('button')
+        .find((one) => one.getAttribute('aria-pressed') !== null && one.textContent?.includes(name))
+        ?.querySelector('[role="img"]')
+        ?.getAttribute('aria-label');
+    const statuses = ['探测通过', '探测失败', '从未探测'].map(statusOf);
+    expect(statuses.every((one) => typeof one === 'string')).toBe(true);
+    expect(new Set(statuses).size).toBe(3);
+  });
   it('左栏入口经真实能力读取本地配置，不提交导入或修改来源', async () => {
     const run = vi.fn(modelResponse);
     render(
@@ -142,4 +181,29 @@ it('供应商排序和模型开关以真实修订提交，切换供应商保持�
   );
   await user.click(screen.getByRole('button', { name: /连接二 0 个模型/ }));
   expect(container.querySelector('[data-model-profile="profile-one"]')).toBeNull();
+});
+
+it('没有来源时空态主按钮打开统一添加向导；选 API 服务不会绕过验证直接保存', async () => {
+  const run = vi.fn(modelResponse);
+  render(
+    <ModelSettingsProvider value={{ run, models: [], currentModelId: null, channels: [] }}>
+      <ModelsSettingsPage
+        tab="model"
+        section={undefined}
+        visible
+        navigate={() => undefined}
+        setDirty={() => undefined}
+      />
+    </ModelSettingsProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(document.querySelector('[data-model-add-source]')!);
+  expect(document.querySelector('[data-model-add-dialog]')).not.toBeNull();
+  await user.click(document.querySelector('[data-model-provider="openai"]')!);
+  await user.type(document.querySelector('[data-model-api-key]')!, 'sk-test');
+  await user.click(document.querySelector('[data-model-connect]')!);
+  await waitFor(() =>
+    expect(run.mock.calls.some(([method]) => method === 'model.channel.probe')).toBe(true),
+  );
+  expect(run.mock.calls.some(([method]) => method === 'model.channel.upsert')).toBe(false);
 });

@@ -1,0 +1,121 @@
+/* 表格与 Word 两档预览：只读正文，颜色全部取主题变量。 */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.sheetScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(70vh, 760px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-control);
+}
+
+.sheetScroll:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  max-width: 320px;
+  padding: 8px 16px;
+  border-bottom: 1px solid hsl(var(--border));
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-card);
+  color: hsl(var(--foreground) / 0.62);
+  font-weight: 500;
+}
+
+.table [data-numeric='true'] {
+  text-align: right;
+}
+
+.notice {
+  flex: none;
+  margin: 0;
+  color: hsl(var(--foreground) / 0.62);
+  font-size: var(--fs-sm);
+}
+
+.tabs {
+  flex: none;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.docx {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.docxContent {
+  min-width: 0;
+  line-height: 1.7;
+}
+
+.docxContent > :first-child {
+  margin-top: 0;
+}
+
+.docxContent :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.2em 0 0.5em;
+  line-height: 1.35;
+}
+
+.docxContent p {
+  margin: 0 0 0.8em;
+}
+
+.docxContent img {
+  max-width: 100%;
+  height: auto;
+}
+
+.docxContent table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.docxContent :is(th, td) {
+  padding: 6px 10px;
+  border: 1px solid hsl(var(--border));
+  vertical-align: top;
+}
+
+.loading {
+  padding: 4px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs :global(.ant-segmented-thumb),
+  .tabs :global(.ant-segmented-item) {
+    transition: none;
+  }
+}

@@ -6,6 +6,7 @@ import { modelError, record, text } from './model-management-values.js';
 import { submittedEngineOf } from './session-engines.js';
 import { hasInputImages, imageAttachmentPathsOf, prepareInputImages } from './input-images.js';
 import { updateQueued } from './run-queue.js';
+import { steerSession } from './run-steer.js';
 
 const SELECTION_KINDS: readonly unknown[] = ['profile', 'group', 'engine'];
 
@@ -54,6 +55,19 @@ export async function submitFrom(
     undefined,
     engine,
     engine === undefined ? imageAttachmentPathsOf(params.imageAttachmentPaths) : undefined,
+  );
+}
+
+/**
+ * `session.steer`（协议次版本 15）：运行进行中插话。答 `accepted: false` 时什么都没写，调用方
+ * 改走 `session.submit`（排队）——「执行方不收插话时退回排队」由调用方完成，宿主不替它猜档位与模型。
+ */
+export function steerFrom(host: ToposHost, params: Record<string, unknown>) {
+  return steerSession(
+    host,
+    requiredString(params, 'sessionId'),
+    requiredString(params, 'text'),
+    optionalString(params, 'inputId'),
   );
 }
 

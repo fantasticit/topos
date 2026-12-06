@@ -27,6 +27,23 @@ export async function loadWorkspaceFiles(
 }
 
 /**
+ * 在整个工作区里按查询检索文件（宿主遵守 `.gitignore`、有上限与时限，按相关度排好）。
+ * 失败照抛，理由同上。
+ */
+export async function searchWorkspaceFiles(
+  bridge: HostBridge,
+  workspaceId: string,
+  query: string,
+): Promise<readonly WorkspaceFileRow[]> {
+  const reply = await bridge.call('workspace.files.search', { workspaceId, query });
+  if (typeof reply !== 'object' || reply === null) {
+    throw new Error('后台服务返回的工作区文件清单无法解析。');
+  }
+  const raw = reply as { files?: unknown };
+  return Array.isArray(raw.files) ? raw.files.flatMap(workspaceFileRowOf) : [];
+}
+
+/**
  * 认不出来的那一行**整条丢掉**，不补默认值——半份记录进选择器就是一条指不到东西的路径。
  *
  * **只取 `path` 与 `name`。** 应答里还有 `bytes` 与 `modifiedAt`，但次序在宿主就排完了、
