@@ -8,6 +8,7 @@ import {
   type PaletteAction,
   type PaletteFile,
   type PaletteRouteEntry,
+  type SearchTaskContent,
 } from '@/features/command-palette/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import { asSessions } from '@/features/conversation/data/index.js';
@@ -142,6 +143,11 @@ export function WorkspacePalette(props: {
       })),
     [rows],
   );
+  // 稳定引用：面板按它决定要不要重新搜正文，每帧换一个函数会让防抖永远等不到头。
+  const searchContent = useMemo(
+    () => (bridge === undefined ? undefined : taskContentSearch(bridge)),
+    [bridge],
+  );
 
   const run = (action: PaletteAction) => {
     if (action.type === 'noop') {
@@ -265,6 +271,7 @@ export function WorkspacePalette(props: {
       {...(bridge === undefined
         ? {}
         : {
+            searchContent,
             onExpandScope: async (signal) => {
               const result = await loadWider(bridge, sources);
               if (!signal.aborted) {
@@ -274,6 +281,33 @@ export function WorkspacePalette(props: {
           })}
     />
   );
+}
+
+/** 正文搜索一次至多要回多少处命中（宿主单页上限）。 */
+const CONTENT_HIT_LIMIT = 100;
+
+/**
+ * 命令面板的正文搜索走宿主既有的 `history.search`（与「搜索任务正文」同一条 RPC）。
+ * 只取面板用得上的三样：哪条任务、在哪个工作区、命中处那一截原文。
+ */
+export function taskContentSearch(bridge: HostBridge): SearchTaskContent {
+  return async (query, workspaceIds) => {
+    const result = (await bridge.call('history.search', {
+      query,
+      pageSize: CONTENT_HIT_LIMIT,
+      ...(workspaceIds === undefined ? {} : { workspaceIds: [...workspaceIds] }),
+    })) as {
+      readonly items?: readonly {
+        readonly ref: { readonly workspaceId: string; readonly sessionId: string };
+        readonly snippet: string;
+      }[];
+    };
+    return (result.items ?? []).map((item) => ({
+      workspaceId: item.ref.workspaceId,
+      sessionId: item.ref.sessionId,
+      snippet: item.snippet,
+    }));
+  };
 }
 
 /** 面板那一档至多拉回多少份文件（与此前文件页上限同值）。 */

@@ -13,8 +13,20 @@ export interface PaletteFile {
   readonly at?: number | undefined;
 }
 
+/** 宿主正文搜索命中的一处：哪条任务、命中处附近那一截原文。 */
+export interface PaletteContentHit {
+  readonly workspaceId: string;
+  readonly sessionId: string;
+  readonly snippet: string;
+}
+
 export interface PaletteInput {
   readonly query: string;
+  /**
+   * 这一次查询在任务正文里的命中（宿主 `history.search`）。标题没命中、正文命中的任务
+   * 排在标题命中之后，副标题换成命中处那一截原文。不给即只按标题匹配。
+   */
+  readonly contentHits?: readonly PaletteContentHit[] | undefined;
   readonly scope: PaletteScope;
   readonly workspaceId: string;
   /** 范围有没有被扩大到全部工作区（`⌘⇧A` 或吸底那一行）。 */
@@ -89,12 +101,14 @@ export function paletteGroups(input: PaletteInput): readonly PaletteGroup[] {
       },
     ]);
   }
+  const byContent = contentItems(input);
   const groups: readonly PaletteGroup[] = [
     {
       id: 'task',
       title: '任务',
-      hint: '标题匹配 · 按最近活动排序',
-      items: capped(taskItems(input)),
+      // 有正文命中时「标题匹配」这句说明不再成立，宁可不摆也不摆一句错的。
+      ...(byContent.length === 0 ? { hint: '标题匹配 · 按最近活动排序' } : {}),
+      items: capped([...taskItems(input), ...byContent]),
     },
     { id: 'command', title: '命令', items: capped(commandItems(input)) },
     ...(input.filesTitle === undefined
@@ -122,7 +136,7 @@ export function paletteCounts(input: PaletteInput): Readonly<Record<PaletteScope
    * 播报"1 项结果"，而正文写着"未找到匹配的内容"，读屏用户听到的是前者。
    */
   const counts = {
-    task: taskItems(wide).length,
+    task: taskItems(wide).length + contentItems(wide).length,
     command: commandItems(wide).length,
     file: fileItems(wide).length,
     workspace: workspaceItems(wide).length,
@@ -215,7 +229,11 @@ function taskItems(input: PaletteInput): readonly PaletteItem[] {
       // 没有关键词时不解析标题：`matches` 的实参会先求值，而这一步逐条跑正则。
       (needle === '' || matches(mentionPlainText(titleOf(session)), needle)),
   );
-  return byRecency(matched).map((session) => ({
+  return byRecency(matched).map((session) => taskRow(input, session));
+}
+
+function taskRow(input: PaletteInput, session: UiSession): PaletteItem {
+  return {
     id: `task:${session.sessionId}`,
     kind: 'task' as const,
     title: titleOf(session),
@@ -224,7 +242,53 @@ function taskItems(input: PaletteInput): readonly PaletteItem[] {
     ...(session.createdAt === undefined ? {} : { at: session.createdAt }),
     workspaceId: session.workspaceId,
     ...(input.allWorkspaces ? { subtitle: workspaceName(input, session.workspaceId) } : {}),
-  }));
+  };
+}
+
+/**
+ * 标题没命中、正文命中的任务，按宿主给出的命中顺序排在标题命中之后。
+ *
+ * 同一条任务只出一行（取第一处命中）；不在当前范围、或不在面板这份任务清单里的命中
+ * 不出行——没有那一行就没有可打开的去处。副标题换成命中处那一截原文：它回答的正是
+ * "为什么这一条也出现在结果里"。
+ */
+function contentItems(input: PaletteInput): readonly PaletteItem[] {
+  const needle = needleOf(input);
+  if (needle === '' || input.contentHits === undefined || input.contentHits.length === 0) {
+    return [];
+  }
+  const sessions = new Map(input.sessions.map((session) => [session.sessionId, session]));
+  const listed = new Set<string>();
+  const rows: PaletteItem[] = [];
+  for (const hit of input.contentHits) {
+    const session = sessions.get(hit.sessionId);
+    if (session === undefined || listed.has(hit.sessionId) || !contentOnly(input, session, hit)) {
+      continue;
+    }
+    listed.add(hit.sessionId);
+    rows.push({ ...taskRow(input, session), subtitle: snippetAround(hit.snippet, needle) });
+  }
+  return rows;
+}
+
+function contentOnly(input: PaletteInput, session: UiSession, hit: PaletteContentHit): boolean {
+  return (
+    session.workspaceId === hit.workspaceId &&
+    inScope(input, session.workspaceId) &&
+    !matches(mentionPlainText(titleOf(session)), needleOf(input))
+  );
+}
+
+/** 命中处前后各留一截、折成一行：整段正文放不进一行副标题。 */
+const SNIPPET_LEAD = 24;
+const SNIPPET_LENGTH = 80;
+
+function snippetAround(snippet: string, needle: string): string {
+  const flat = snippet.replace(/\s+/gu, ' ').trim();
+  const term = needle.split(/\s+/u)[0] ?? '';
+  const at = Math.max(0, flat.toLowerCase().indexOf(term) - SNIPPET_LEAD);
+  const cut = flat.slice(at, at + SNIPPET_LENGTH);
+  return `${at > 0 ? '…' : ''}${cut}${at + SNIPPET_LENGTH < flat.length ? '…' : ''}`;
 }
 
 /**
