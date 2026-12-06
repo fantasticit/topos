@@ -14,7 +14,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { EXTERNAL_ENGINES, engineCheckProfile, type ExternalEngine } from '../../engine/engines.js';
 import { engineDisplayOf, SECTION_LEDE, USE_ALL_LOCAL_ACCOUNTS } from '../model/engine-view.js';
 import { grantLocalAccounts, recheckEngine, revokeEngine } from '../model/engine-operations.js';
-import type { Availability, ExternalAgentCatalog, LocalEnginesPort } from '../model/types.js';
+import type {
+  Availability,
+  ExternalAgentCatalog,
+  LocalEnginesPort,
+  SessionEnginePermission,
+} from '../model/types.js';
+import { DefaultPermissionSetting } from './DefaultPermissionSetting.js';
 import { EngineRow } from './EngineRow.js';
 import { RevokeDialog } from './RevokeDialog.js';
 import styles from './engine-settings.module.css';
@@ -60,12 +66,14 @@ export function EngineSettings(props: {
   const [revokeBusy, setRevokeBusy] = useState(false);
   const [allBusy, setAllBusy] = useState(false);
   const [refocus, setRefocus] = useState<string>();
+  const [defaultPermission, setDefaultPermission] = useState<SessionEnginePermission>();
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
     let live = true;
     void (initialCatalog ?? port.list())
       .then((catalog) => {
         if (live) {
+          setDefaultPermission(catalog.defaultPermission);
           setChecks(
             (previous) =>
               new Map([
@@ -173,6 +181,7 @@ export function EngineSettings(props: {
           );
         })}
       </div>
+      <DefaultPermissionSetting port={port} saved={defaultPermission} />
       <RevokeDialog
         name={revoking?.title}
         busy={revokeBusy}

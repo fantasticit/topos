@@ -158,10 +158,32 @@ function permissionLevelsOf(
   );
 }
 
+/**
+ * 行上的新任务默认档（可选）：必须是四档之一，否则整行不合规；不在这一行收窄后的档位里即不转交
+ * （贡献方的设置可能早于档位收窄）。
+ */
+function defaultPermissionOf(
+  value: unknown,
+  levels: readonly SessionEnginePermission[],
+): SessionEnginePermission | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!(SESSION_ENGINE_PERMISSIONS as readonly unknown[]).includes(value)) {
+    return invalid();
+  }
+  return levels.find((level) => level === value);
+}
+
 function rowOf(raw: unknown, engine: OwnedEngine): JsonRecord {
   if (!isRecord(raw)) {
     return invalid();
   }
+  const permissionLevels = permissionLevelsOf(
+    raw.permissionLevels,
+    engine.declaration.permissionLevels,
+  );
+  const defaultPermission = defaultPermissionOf(raw.defaultPermission, permissionLevels);
   const ref = tokenOf(raw.ref, REF_LIMIT);
   const displayName = tokenOf(raw.displayName, NAME_LIMIT);
   const sourceId = tokenOf(raw.sourceId, NAME_LIMIT);
@@ -191,7 +213,8 @@ function rowOf(raw: unknown, engine: OwnedEngine): JsonRecord {
     ...(sourceKind === undefined ? {} : { sourceKind }),
     ...(capabilities === undefined ? {} : { capabilities }),
     ready: raw.ready,
-    permissionLevels: permissionLevelsOf(raw.permissionLevels, engine.declaration.permissionLevels),
+    permissionLevels,
+    ...(defaultPermission === undefined ? {} : { defaultPermission }),
   });
 }
 

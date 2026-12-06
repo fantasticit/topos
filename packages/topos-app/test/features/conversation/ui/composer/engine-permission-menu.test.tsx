@@ -225,6 +225,41 @@ describe('选中的档成为提交档位', () => {
     expect(bound.result.current?.value).toBe('native-auto');
   });
 
+  it('引擎行声明了新任务默认档：新作用域以它为起点，盖过记住的档；会话绑定的档仍优先', () => {
+    const levels = ['read-only', 'ask-outside', 'native-auto', 'full'] as const;
+    const first = renderHook(() =>
+      useEngineComposerPermission(0, { ...engine, permissionLevels: levels }),
+    );
+    act(() => first.result.current?.onChange('read-only'));
+    const declared = renderHook(() =>
+      useEngineComposerPermission(1, {
+        ...engine,
+        permissionLevels: levels,
+        defaultPermission: 'native-auto',
+      }),
+    );
+    const unrestricted = renderHook(() =>
+      useEngineComposerPermission(2, {
+        ...engine,
+        permissionLevels: levels,
+        defaultPermission: 'full',
+      }),
+    );
+    const bound = renderHook(() =>
+      useEngineComposerPermission(3, {
+        ...engine,
+        permission: 'ask-outside',
+        permissionLevels: levels,
+        defaultPermission: 'native-auto',
+      }),
+    );
+    expect([
+      declared.result.current?.value,
+      unrestricted.result.current?.value,
+      bound.result.current?.value,
+    ]).toEqual(['native-auto', 'full', 'ask-outside']);
+  });
+
   it('会话已绑定某档时以它为起点', () => {
     const { result } = renderHook(() =>
       useEngineComposerPermission(0, {

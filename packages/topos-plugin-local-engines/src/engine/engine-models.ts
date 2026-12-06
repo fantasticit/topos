@@ -33,6 +33,8 @@ export interface EngineModelRow {
   readonly sourceKind: string;
   readonly ready: boolean;
   readonly permissionLevels: readonly SessionEnginePermission[];
+  /** 用户在设置页定的新任务默认档（E9），只在本行可用档之内才带。 */
+  readonly defaultPermission?: SessionEnginePermission;
   /** 缺省即未知；搜索与筛选按「未知不命中」处理。 */
   readonly capabilities?: {
     readonly inputModalities?: readonly string[];

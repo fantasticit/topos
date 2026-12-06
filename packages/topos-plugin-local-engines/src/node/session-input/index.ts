@@ -99,6 +99,8 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
     quiesce(): void {
       host.close();
     },
+    /** 附加目录（E8）读写用的存储与用户：与会话绑定同一份用户层存储。 */
+    extraDirsAccess: Object.freeze({ docs: ports.docs, userId: ports.userId }),
   });
 }
 

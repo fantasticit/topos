@@ -6,6 +6,7 @@ import zhCN from 'antd/locale/zh_CN';
 import { createRoot } from 'react-dom/client';
 import type { PluginSurfaceClient } from '@topos/plugin-ui-api';
 
+import { ExtraDirsAction } from './composer/ExtraDirsAction.js';
 import { createLocalEnginesPort } from './data/port.js';
 import { surfaceAppearanceOf } from './shared/platform.js';
 import { EngineSettings } from './ui/EngineSettings.js';
@@ -29,6 +30,26 @@ export async function mountPluginSurface(
       button={{ autoInsertSpace: false }}
     >
       <EngineSettings port={port} initialCatalog={initialCatalog} />
+    </SurfaceConfigProvider>,
+  );
+  return () => root.unmount();
+}
+
+/** 输入框工具条「附加目录」（composer-addon，action，E8）的嵌入式入口。 */
+export async function mountExtraDirs(
+  element: HTMLElement,
+  client: PluginSurfaceClient,
+): Promise<() => void> {
+  const appearance = await surfaceAppearanceOf(client);
+  const root = createRoot(element, surfaceRootOptions());
+  root.render(
+    <SurfaceConfigProvider
+      locale={zhCN}
+      scheme={appearance.scheme}
+      typeSize={appearance.typeSize}
+      button={{ autoInsertSpace: false }}
+    >
+      <ExtraDirsAction client={client} />
     </SurfaceConfigProvider>,
   );
   return () => root.unmount();

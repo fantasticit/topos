@@ -56,7 +56,8 @@ export function ComposerAddressScope(props: {
 
 /**
  * 用户在这一作用域（工作区 × 会话）里选过的档。**换作用域即作废**：新会话依次取会话绑定记下
- * 的那一档、这款引擎上次主动选的受限档（本机记住，「完全放行」不记）、缺省档，
+ * 的那一档、引擎行声明的新任务默认档（用户在贡献方设置里明确定过的，含经确认的「完全放行」）、
+ * 这款引擎上次主动选的受限档（本机记住，「完全放行」不记）、缺省档，
  * 不把上一条会话里举过的「完全放行」带过来。
  */
 export function useEngineComposerPermission(
@@ -75,7 +76,10 @@ export function useEngineComposerPermission(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 换作用域即重读：上一作用域里刚写下的档要在新作用域带入。
     [owner, engineId, scope],
   );
-  const chosen = picked?.scope === scope ? picked.level : (engine?.permission ?? remembered);
+  const chosen =
+    picked?.scope === scope
+      ? picked.level
+      : (engine?.permission ?? engine?.defaultPermission ?? remembered);
   const levels = engine?.permissionLevels;
   const value = effectiveEnginePermission(chosen, levels);
   return useMemo(

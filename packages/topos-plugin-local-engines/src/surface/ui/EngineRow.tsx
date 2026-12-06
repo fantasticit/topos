@@ -11,6 +11,7 @@ import { engineCheckProfile } from '../../engine/engines.js';
 import {
   ENGINE_ACTION_LABELS,
   ENGINE_VIEWS,
+  engineCommandOf,
   engineDisplayOf,
   reasonOf,
   type EngineAction,
@@ -20,6 +21,7 @@ import { engineActionWork } from '../shared/engine-action.js';
 import { EXTERNAL_PROVIDER_ICONS } from '../shared/provider-brand-icons.js';
 import { ProviderIcon } from '../shared/ProviderIcon.js';
 import { useEngineLogin } from '../shared/use-engine-login.js';
+import { EngineCommandBlock } from './EngineCommandBlock.js';
 import { EngineStatus } from './EngineStatus.js';
 import styles from './engine-settings.module.css';
 
@@ -70,6 +72,12 @@ export function EngineRow(
   const focusAfter = useFocusAfter(row, display);
   const subject = { name: engine.title, provider: engine.provider };
   const view = display === undefined ? undefined : ENGINE_VIEWS[display];
+  const commandText =
+    view?.command === undefined ? undefined : engineCommandOf(engine.provider, view.command);
+  const command =
+    view?.command === undefined || commandText === undefined
+      ? undefined
+      : { kind: view.command, text: commandText };
   const run = (action: EngineAction, work: () => Promise<void>) => {
     if (busy !== undefined) {
       return;
@@ -117,6 +125,9 @@ export function EngineRow(
           guideUrl={check?.guideUrl}
           onGuide={port.openGuide === undefined ? undefined : (url) => void port.openGuide?.(url)}
         />
+        {command === undefined ? null : (
+          <EngineCommandBlock kind={command.kind} text={command.text} />
+        )}
       </div>
       <div className={styles.actions}>
         {(view?.actions ?? []).map((action) => {

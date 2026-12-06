@@ -78,6 +78,13 @@ describe('引擎选择与会话绑定', () => {
       permissionLevels: ['read-only', 'ask-outside'],
       permission: 'ask-outside',
     });
+    expect(composerEngineOf(engine, [{ ...row, defaultPermission: 'read-only' }])).toEqual({
+      owner: '示例插件甲',
+      engineId: 'engine-a',
+      ref: 'model-1',
+      permissionLevels: ['read-only', 'ask-outside'],
+      defaultPermission: 'read-only',
+    });
     const other = { ...engine, engineId: 'engine-b' };
     expect(composerEngineOf(other, [row], binding)).toEqual({
       owner: '示例插件甲',
@@ -168,6 +175,21 @@ describe('引擎模型列表的控制面解析', () => {
     expect(parsed).toHaveLength(1);
     expect(parsed[0]).toMatchObject({ ...row, thinking: true, inputModalities: ['image'] });
     expect(parsed[0]).not.toHaveProperty('extra');
+  });
+
+  it('新任务默认档只在该行可用档之内才收，否则当没声明', () => {
+    const parsed = sessionEngineModelsOf({
+      models: [
+        { ...row, defaultPermission: 'ask-outside' },
+        { ...row, ref: 'model-2', defaultPermission: 'full' },
+        { ...row, ref: 'model-3', defaultPermission: 'unknown-level' },
+      ],
+    });
+    expect(parsed.map((one) => one.defaultPermission)).toEqual([
+      'ask-outside',
+      undefined,
+      undefined,
+    ]);
   });
 
   it('答复不是预期形状（旧宿主、出错）即没有引擎行', () => {

@@ -1,4 +1,5 @@
 import { requiredString } from '@topos/core/plugin-control';
+import type { SessionEnginePermission } from '@topos/plugin-contract';
 import {
   createBackgroundLifecycle,
   backgroundServiceContribution,
@@ -366,7 +367,7 @@ async function engineModels(
     throw new Error(`不支持的外部 Agent 控制方法：${method}`);
   }
   // 撤销或未授权后不给模型行：常驻进程上的目录不经授权账本，只能看这款引擎落盘的结论。
-  const { checks } = await readExternalConfig(instance.context.runtime.docs);
+  const { checks, defaultPermission } = await readExternalConfig(instance.context.runtime.docs);
   const profileId = engineCheckProfile(engine).id;
   if (checks.find((check) => check.profileId === profileId)?.state === 'permission-required') {
     return { models: [] };
@@ -381,5 +382,17 @@ async function engineModels(
         instance.context.home,
       ),
   );
-  return { models: await instance.catalog.rows(engine) };
+  return { models: withDefaultPermission(await instance.catalog.rows(engine), defaultPermission) };
+}
+
+/** 新任务默认档（E9）只挂在支持它的行上；不支持的行不带，由平台按缺省档走。 */
+function withDefaultPermission(
+  rows: readonly EngineModelRow[],
+  level: SessionEnginePermission | undefined,
+): readonly EngineModelRow[] {
+  return level === undefined
+    ? rows
+    : rows.map((row) =>
+        row.permissionLevels.includes(level) ? { ...row, defaultPermission: level } : row,
+      );
 }

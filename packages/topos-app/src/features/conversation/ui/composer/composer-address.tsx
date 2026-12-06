@@ -47,6 +47,8 @@ export interface ComposerEngineFact {
   readonly permissionLevels?: readonly SessionEnginePermission[] | undefined;
   /** 会话绑定里记下的上一次权限档（`engineBinding.permission`）；权限菜单以它为起点。 */
   readonly permission?: SessionEnginePermission | undefined;
+  /** 引擎行声明的新任务默认档（贡献方设置里用户定的）；没有会话档时以它为起点。 */
+  readonly defaultPermission?: SessionEnginePermission | undefined;
 }
 
 const NOBODY: ComposerAddress = { annotate: () => undefined };
