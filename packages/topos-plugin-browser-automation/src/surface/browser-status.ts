@@ -5,6 +5,7 @@
  * 判据只有后端 `status` 一处；这里只把它翻成一句话，不另判一次。
  */
 import type { BrowserStatus } from '../detect.js';
+import type { SitePolicy } from '../site-policy.js';
 import type {
   BrowserSettingsView,
   ExecutableProblem,
@@ -105,3 +106,23 @@ export const REVOKE_FAILED = '授权未撤销，请重新读取后重试。';
 export const READ_FAILED = '浏览器设置读取失败，请重试。';
 export const READ_AGAIN = '重新读取';
 export const SAVE_FAILED = '设置未保存。请检查程序路径，或重新读取最新设置后重试。';
+
+/*
+ * 以下取自 `topos-usability-gap` change 的 `copy.md`（括号里是编号），状态均为已批准。
+ */
+
+/** 网站访问审批·设置项（T185）。 */
+export const SITE_POLICY_TITLE = '网站访问审批';
+/** 选项与随选项的说明：仅在操作网页时询问（T186 / T188）、访问每个新网站都询问（T187 / T191）。 */
+export const SITE_POLICY_OPTIONS: Readonly<
+  Record<SitePolicy, { readonly label: string; readonly hint: string }>
+> = {
+  interactions: {
+    label: '仅在操作网页时询问',
+    hint: '打开与读取网页不再询问；点击、输入、上传等操作仍按网站请您确认。',
+  },
+  'every-site': {
+    label: '访问每个新网站都询问',
+    hint: '首次访问每个网站时都会请您确认，包括只打开或读取网页。',
+  },
+};

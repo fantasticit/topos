@@ -20,6 +20,7 @@ import {
   SETTINGS_CLEAR,
   SETTINGS_READ,
   SETTINGS_SAVE,
+  SETTINGS_SITE_POLICY,
   SITES_LIST,
   SITES_REVOKE,
   type BrowserSettingsView,
@@ -39,20 +40,22 @@ const FOUND: Extract<BrowserSettingsView['status'], { available: true }> = {
 };
 
 function initialView(state: string): BrowserSettingsView {
+  const base = { revision: 0, executable: '', sitePolicy: 'interactions' } as const;
   if (state === 'empty') {
-    return { revision: 0, executable: '', status: { available: false, reason: 'not-found' } };
+    return { ...base, status: { available: false, reason: 'not-found' } };
   }
   if (state === 'invalid') {
     return {
+      ...base,
       revision: 1,
       executable: '/opt/browsers/chrome',
       status: { available: false, reason: 'configured-invalid' },
     };
   }
   if (state === 'disconnected') {
-    return { revision: 0, executable: '', status: { available: false, reason: 'cannot-run' } };
+    return { ...base, status: { available: false, reason: 'cannot-run' } };
   }
-  return { revision: 0, executable: '', status: FOUND };
+  return { ...base, status: FOUND };
 }
 
 /** 初稿 S6 的示例数据（示例工作区名、任务名与本机地址，不是产品文字）。 */
@@ -103,9 +106,17 @@ function sampleClient(state: string, sites: string): PluginSurfaceClient {
         return { ...view, rejected: 'not-absolute' };
       }
       view = {
+        ...view,
         revision: view.revision + 1,
         executable,
         status: executable === '' ? FOUND : { ...FOUND, executable, source: 'configured' },
+      };
+    }
+    if (method === SETTINGS_SITE_POLICY) {
+      view = {
+        ...view,
+        revision: view.revision + 1,
+        sitePolicy: params?.sitePolicy === 'every-site' ? 'every-site' : 'interactions',
       };
     }
     return view;

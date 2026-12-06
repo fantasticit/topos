@@ -12,6 +12,7 @@ import path from 'node:path';
 import type { ProcessContext, ToolExtension } from '@topos/core';
 import { sensitiveRefs, type SensitiveRefs } from './authority/sensitive-refs.js';
 import { sessionSites, type SessionSites } from './authority/session-sites.js';
+import { sitePolicies, type SitePolicies } from './authority/site-policies.js';
 import { createBrowserDetector, type BrowserDetector, type BrowserStatus } from './detect.js';
 import { browserKernels, type KernelRegistry } from './kernel-registry.js';
 import { createLocalBrowserKernel, type LocalKernelInput } from './kernel/index.js';
@@ -35,9 +36,12 @@ export interface BrowserRuntimeDeps {
   /** 每次接管的等待时限信号；缺省 8 分钟。 */
   readonly handoffDeadline: () => AbortSignal;
   readonly createKernel: (input: LocalKernelInput) => BrowserKernel;
+  /** 各用户此刻生效的网站访问审批（U33）。 */
+  readonly policies: SitePolicies;
 }
 
 const DEFAULT_DEPS: BrowserRuntimeDeps = {
+  policies: sitePolicies,
   detector: browserDetector,
   kernels: browserKernels,
   sites: sessionSites,
@@ -96,6 +100,12 @@ export function browserToolExtension(overrides: Partial<BrowserRuntimeDeps> = {}
   // 提问通道取自本次装配的配置（主运行与会话工具访问都这样给）；没有时接管降级为「无法显示」。
   return ({ run, config }) => {
     const { sessionId, workspace } = run.session;
+    const { userId } = workspace;
+    // 按设置文件刷新一次网站访问审批；刷新完成之前照旧逐站询问。
+    void deps.policies.refresh(
+      userId,
+      async () => (await browserSettingsOf(workspace.process, userId).read()).sitePolicy,
+    );
     return [
       createBrowserTool({
         sessionId,
@@ -105,6 +115,7 @@ export function browserToolExtension(overrides: Partial<BrowserRuntimeDeps> = {}
         ask: config.ask,
         brake: deps.brake,
         handoffDeadline: deps.handoffDeadline,
+        pageReadsUnapproved: () => deps.policies.of(userId) === 'interactions',
       }),
     ];
   };

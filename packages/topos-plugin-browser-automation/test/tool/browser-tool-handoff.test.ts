@@ -26,6 +26,7 @@ import {
   manualTimers,
   type FakePage,
 } from '@test/kernel/support/fake-driver.js';
+import { fixedSitePolicies } from '@test/support/site-policies.js';
 import {
   startToolHarness,
   tabIdOf,
@@ -75,6 +76,7 @@ function world(timers = manualTimers()) {
   const launcher = fakeLauncher();
   const deadline = { controller: new AbortController() };
   const extension = browserToolExtension({
+    policies: fixedSitePolicies('every-site'),
     detector: createBrowserDetector({
       facts: () => ({
         platform: 'linux',

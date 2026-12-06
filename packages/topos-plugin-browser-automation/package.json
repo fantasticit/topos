@@ -88,6 +88,7 @@
         "browser-automation.settings.redetect",
         "browser-automation.settings.open",
         "browser-automation.settings.clear",
+        "browser-automation.settings.site-policy",
         "browser-automation.handoff.reveal",
         "browser-automation.sites.list",
         "browser-automation.sites.revoke"

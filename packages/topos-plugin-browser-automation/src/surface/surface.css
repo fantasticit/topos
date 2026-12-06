@@ -84,6 +84,11 @@
   overflow: hidden;
 }
 
+/* 「网站访问审批」的下拉：宽度按最长的选项，不随说明变。 */
+.ba-site-policy-select {
+  min-width: 200px;
+}
+
 /* 「浏览数据」一行的右栏：按钮在上，完成提示在它下方、靠右。 */
 .ba-clear {
   display: flex;
