@@ -179,19 +179,33 @@
     </section>
 
     <!-- ───────────────────────── U13 ───────────────────────── -->
-    <section class="screen" id="U13">
+    <section class="screen" id="U13" data-version="v2">
       <div class="sh">
         <h2>U13 语音输入</h2>
-        <span class="meta">I12 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+        <span class="meta">I12 · v2（替代 v1）· 2026-12-05</span><span class="badge-draft">初稿</span>
       </div>
-      <p class="lede">工具条加麦克风按钮：点一下开始，再点「完成」转写成草稿文本插入光标处（不自动发送）。转写服务来源见「待用户决定 Q4」，未决前此屏只定交互与状态。</p>
+      <p class="lede">
+        工具条加麦克风按钮：点一下开始，再点「完成」转写成草稿文本插入光标处（不自动发送）。按裁决 Q4=B，转写用已配置模型来源的转写接口；
+        录音会发给该来源，所以录音中标明由谁转写。没有支持转写的来源时按钮仍在，点开给出指引。多个可用来源时用哪个见 Q11。
+      </p>
       <div class="frames" style="--cols: 3">
         <div class="frame"><p class="cap"><b>录音中</b></p>
           <div class="win"><div class="composer" style="margin-top: 14px"><div class="row">
             <span class="dot" style="background: hsl(var(--tone-rose))"></span><span data-t="T077">正在录音</span><span class="muted mono">0:12</span>
             <span class="wave"><i style="height: 6px"></i><i style="height: 14px"></i><i style="height: 9px"></i><i style="height: 16px"></i><i style="height: 7px"></i><i style="height: 12px"></i></span>
-            <span class="spacer"></span><span class="btn tool" data-t="T080">取消录音</span><span class="btn primary focus" data-t="T079">完成</span></div></div></div>
-          <div class="note">麦克风按钮 aria-label：<span data-t="T076">语音输入</span>。<span class="kbd">Esc</span> 取消录音；减少动态效果时波形改为静态电平条。</div></div>
+            <span class="spacer"></span><span class="btn tool" data-t="T080">取消录音</span><span class="btn primary focus" data-t="T079">完成</span></div>
+            <div class="small muted" style="margin-top: 4px" data-t="T195">由 OpenAI 转写</div></div></div>
+          <div class="note">麦克风按钮 aria-label：<span data-t="T076">语音输入</span>。<span class="kbd">Esc</span> 取消录音；减少动态效果时波形改为静态电平条。达到时长上限（按来源接口限制，初稿取 10 分钟）时自动结束并转写，提示 <span data-t="T196">录音已达 10 分钟上限，已自动结束并开始转写。</span></div></div>
+        <div class="frame"><p class="cap"><b>没有支持转写的来源</b>（点麦克风后弹出）</p>
+          <div class="win" style="padding-top: 150px">
+            <div class="menu" style="position: absolute; left: 14px; top: 12px; max-width: 320px; padding: 12px 14px">
+              <b data-t="T192">尚未配置语音转写</b>
+              <div class="why small" style="margin: 4px 0 10px" data-t="T193">语音输入需要一个支持语音转写的模型来源。请在「设置 → 模型」中添加此类来源后重试。</div>
+              <span class="btn primary focus">打开模型设置</span>
+            </div>
+            <div class="composer"><div class="tools"><span class="btn tool focus" aria-label="语音输入">◖|</span><span class="spacer"></span><span class="send">↑</span></div></div>
+          </div>
+          <div class="note">不录音、不报错；弹层 <span class="kbd">Esc</span> 关闭，焦点回麦克风按钮。「打开模型设置」为已批准的 T006。</div></div>
         <div class="frame"><p class="cap"><b>转写中</b> → 文本插入草稿</p>
           <div class="win"><div class="composer" style="margin-top: 14px"><div class="text">把安装文档拆成两节<span class="faint" data-t="T081">正在转写…</span></div></div></div></div>
         <div class="frame"><p class="cap"><b>没有麦克风权限</b></p>
@@ -202,8 +216,9 @@
         <div class="frame"><p class="cap"><b>转写失败</b>（录音保留）</p>
           <div class="win"><div class="conv"><div class="notice">
             <div class="t" data-t="T085">转写未完成，录音已保留</div>
-            <div class="why" data-t="T086">语音转写服务没有响应。可以重试转写，或放弃这段录音。</div>
-            <div class="row"><span class="btn primary">重试</span><span class="btn" data-t="T087">放弃录音</span></div></div></div></div></div>
+            <div class="why" data-t="T194">OpenAI 未能完成转写。可以重试转写，或放弃这段录音。</div>
+            <div class="row wrap"><span class="btn primary">重试</span><span class="btn" data-t="T087">放弃录音</span><span class="btn" data-t="T006">打开模型设置</span><span class="btn tool"><span class="glyph">▸</span><span data-t="T016">查看原始信息</span></span></div></div></div></div>
+          <div class="note">原文证据层沿用 U01（「{来源} 返回：」）。密钥无效、额度用尽等来源问题经「打开模型设置」修复。T194 替代 v1 的 T086。</div></div>
       </div>
     </section>
 

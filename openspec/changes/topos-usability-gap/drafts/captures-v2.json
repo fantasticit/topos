@@ -1,0 +1,22 @@
+{
+  "version": "v2",
+  "date": "2026-12-05",
+  "status": "初稿",
+  "shots": [
+    {
+      "id": "U13",
+      "version": "v2",
+      "variant": "light",
+      "file": "assets/u13-v2-light.png",
+      "source": "drafts/composer.html"
+    },
+    {
+      "id": "U13",
+      "version": "v2",
+      "variant": "dark",
+      "file": "assets/u13-v2-dark.png",
+      "source": "drafts/composer.html"
+    }
+  ],
+  "issues": []
+}

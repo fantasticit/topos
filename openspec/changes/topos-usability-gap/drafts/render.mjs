@@ -1,12 +1,14 @@
 /*
- * topos-usability-gap B 期 UX 初稿截图（v1，2026-12-05，初稿）。
+ * topos-usability-gap B 期 UX 初稿截图（v1 / v2，2026-12-05，初稿）。
  *
  * 用仓库已有的 playwright（node_modules/.pnpm/playwright@1.62.1）打开 drafts/*.html（file://），
  * 每个 <section class="screen"> 逐元素截图：亮、暗各一张；带 data-narrow 的再按 430 宽视口截亮色窄窗。
  * 暗色只作用在 :root（data-scheme='dark'），不在亮色页里画假暗色区。
+ * 屏幕版本取 section 的 data-version（缺省 v1），文件名 `{屏幕}-{版本}-{light|dark|narrow}.png`；
+ * 改稿后旧版本图片保留为「被替代」的历史，不覆盖。
  *
- * 用法（仓库根目录）：node openspec/changes/topos-usability-gap/drafts/render.mjs [U01 U07 …]
- * 回执写到 drafts/captures-v1.json；页面报错或资源 4xx 会记入回执并以非零退出。
+ * 用法（仓库根目录）：node openspec/changes/topos-usability-gap/drafts/render.mjs [U13 U34 …]
+ * 回执按版本写到 drafts/captures-{版本}.json（只重写本次截到的版本）；页面报错或资源失败会记入回执并以非零退出。
  */
 import { readdir, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
@@ -48,15 +50,19 @@ try {
       await page.goto(`${url}?scheme=${scheme}`);
       await page.evaluate(() => globalThis.document.fonts.ready);
       const ids = await page.$$eval('section.screen', (nodes) =>
-        nodes.map((node) => ({ id: node.id, narrow: node.hasAttribute('data-narrow') })),
+        nodes.map((node) => ({
+          id: node.id,
+          narrow: node.hasAttribute('data-narrow'),
+          version: node.getAttribute('data-version') ?? 'v1',
+        })),
       );
-      for (const { id, narrow } of ids) {
+      for (const { id, narrow, version } of ids) {
         if ((only.size > 0 && !only.has(id)) || (variant === 'narrow' && !narrow)) {
           continue;
         }
-        const out = `${id.toLowerCase()}-v1-${variant}.png`;
+        const out = `${id.toLowerCase()}-${version}-${variant}.png`;
         await page.locator(`#${id}`).screenshot({ path: resolve(assets, out) });
-        shots.push({ id, variant, file: `assets/${out}`, source: `drafts/${file}` });
+        shots.push({ id, version, variant, file: `assets/${out}`, source: `drafts/${file}` });
       }
       await page.close();
     }
@@ -64,10 +70,13 @@ try {
 } finally {
   await browser.close();
 }
-await writeFile(
-  resolve(here, 'captures-v1.json'),
-  `${JSON.stringify({ version: 'v1', date: '2026-12-05', status: '初稿', shots, issues }, null, 2)}\n`,
-);
+for (const version of new Set(shots.map((shot) => shot.version))) {
+  const mine = shots.filter((shot) => shot.version === version);
+  await writeFile(
+    resolve(here, `captures-${version}.json`),
+    `${JSON.stringify({ version, date: '2026-12-05', status: '初稿', shots: mine, issues }, null, 2)}\n`,
+  );
+}
 process.stdout.write(`${JSON.stringify({ shots: shots.length, issues })}\n`);
 if (issues.length > 0) {
   process.exitCode = 1;

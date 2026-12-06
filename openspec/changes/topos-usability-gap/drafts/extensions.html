@@ -156,17 +156,71 @@
     </section>
 
     <!-- ───────────────────────── U34 ───────────────────────── -->
-    <section class="screen" id="U34">
+    <section class="screen" id="U34" data-version="v2" data-narrow>
       <div class="sh">
-        <h2>U34 定时任务失败的系统通知</h2>
-        <span class="meta">X10 · v1 · 2026-12-05</span><span class="badge-draft">初稿</span>
+        <h2>U34 定时任务：失败通知与 Webhook 触发</h2>
+        <span class="meta">X10 · v2（替代 v1）· 2026-12-05</span><span class="badge-draft">初稿</span>
       </div>
-      <p class="lede">运行结束为失败时经平台通知原语发一条系统通知（含脚本类运行与首次即失败），点击打开该定时任务的「运行记录」。新增触发方式需用户先定（「待用户决定 Q10」），此稿不画。</p>
-      <div class="win pad row" style="max-width: 520px; gap: 12px; align-items: flex-start">
-        <div style="width: 36px; height: 36px; border-radius: 9px; background: var(--hover-bg); flex: none"></div>
-        <div class="col" style="gap: 0"><b>梅莉</b><b data-t="T189">定时任务执行失败</b><span class="small" data-t="T190">每日依赖检查：命令以退出码 1 结束。点击查看运行记录。</span></div>
+      <p class="lede">
+        按裁决 Q10=B：失败通知保留（与 v1 相同），新增 Webhook 触发。定时任务编辑页的触发选择里多一项「Webhook」；保存后生成本机请求地址与密钥，调用方带密钥发请求即触发一次运行。
+        监听范围（只监听本机还是可选局域网）见 Q12，此稿按推荐项画「只监听 127.0.0.1」；请求正文是否传给任务见 Q13。全部文字归定时任务插件所有。
+      </p>
+      <div class="frames" style="--cols: 2">
+        <div class="frame">
+          <p class="cap"><b>编辑定时任务 · 触发方式选 Webhook</b>（已保存）</p>
+          <div class="win pad col">
+            <div class="field"><label data-t="T197">触发方式</label>
+              <div class="row wrap small"><span class="chip">每天</span><span class="chip">每周</span><span class="chip">每月</span><span class="chip">按间隔</span><span class="chip">单次</span><span class="chip focus" style="background: var(--sidebar-active-bg); color: hsl(var(--foreground))" data-t="T198">Webhook</span></div></div>
+            <div class="field"><label data-t="T199">请求地址</label>
+              <div class="row"><div class="input mono" style="flex: 1">http://127.0.0.1:47310/hooks/7f3c9a</div><span class="btn tool" data-t="T200">复制</span></div>
+              <div class="hint" data-t="T209">仅接受本机发出的请求。外部服务（如 GitHub）需通过您自己的转发工具访问此地址。</div></div>
+            <div class="field"><label data-t="T201">密钥</label>
+              <div class="row"><div class="input mono" style="flex: 1">••••••••••••••••••••</div><span class="btn tool" aria-label="显示密钥">◉</span><span class="btn tool">复制</span><span class="btn" data-t="T204">重置密钥</span></div>
+              <div class="hint" data-t="T207">调用方须在请求头中携带 Authorization: Bearer &lt;密钥&gt;，或用该密钥按 GitHub 的方式签名（X-Hub-Signature-256）。</div></div>
+            <div class="hint" data-t="T208">请求正文会作为本次运行的补充输入，附在任务内容之后。</div>
+            <div class="row small"><span class="muted" data-t="T214">最近一次调用：今天 14:02</span></div>
+          </div>
+          <div class="note">密钥眼睛按钮 aria-label：<span data-t="T202">显示密钥</span> / <span data-t="T203">隐藏密钥</span>。复制成功用现有复制反馈。尚未保存的新任务在地址处显示 <span data-t="T220">保存后生成请求地址与密钥。</span> 从未被调用时显示 <span data-t="T215">尚未收到调用。</span> 运行记录里由 Webhook 触发的那一行标 <span data-t="T221">由 Webhook 触发</span>。「触发方式」替换现有的「执行频率」这一行标题（选项含 Webhook 后它不再只是频率）。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>重置密钥确认</b></p>
+          <div class="modal">
+            <h3 data-t="T205">重置密钥？</h3>
+            <div class="why" data-t="T206">旧密钥会立即失效，使用旧密钥的调用方需要改用新密钥。</div>
+            <div class="foot"><span class="btn focus">取消</span><span class="btn danger">重置密钥</span></div>
+          </div>
+          <p class="cap" style="margin-top: 14px"><b>端口被占用</b>（Webhook 服务未能启动）</p>
+          <div class="win pad col">
+            <div class="notice"><div class="t"><span class="glyph tone-rose">!</span><span data-t="T212">Webhook 服务未启动：端口 47310 已被其他程序占用。</span></div>
+              <div class="why" data-t="T213">请更换端口后保存，或关闭占用该端口的程序。</div></div>
+            <div class="field"><label data-t="T210">端口</label><div class="input err" style="max-width: 160px">47310</div>
+              <div class="hint" data-t="T211">所有 Webhook 任务共用此端口，修改后需同步更新调用方使用的地址。</div></div>
+          </div>
+          <p class="cap" style="margin-top: 14px"><b>调用被拒绝</b> · <b>任务已停用</b></p>
+          <div class="win pad col small">
+            <div class="row"><span class="glyph tone-amber">!</span><span data-t="T216">已拒绝 3 次调用：<span data-t="T217">密钥不匹配</span></span></div>
+            <div class="row"><span class="glyph tone-amber">!</span><span data-t="T216">已拒绝 1 次调用：<span data-t="T218">缺少密钥</span></span></div>
+            <div class="hint" data-t="T219">任务已停用，收到的调用不会触发运行。</div>
+          </div>
+          <div class="note">被拒绝的调用不进运行记录、不发通知，只在触发区累计（自上次查看起），点开显示时间与来源地址。重置密钥确认默认焦点在「取消」。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>失败通知</b>（同 v1，已批准）</p>
+          <div class="win pad row" style="gap: 12px; align-items: flex-start">
+            <div style="width: 36px; height: 36px; border-radius: 9px; background: var(--hover-bg); flex: none"></div>
+            <div class="col" style="gap: 0"><b>梅莉</b><b data-t="T189">定时任务执行失败</b><span class="small" data-t="T190">每日依赖检查：命令以退出码 1 结束。点击查看运行记录。</span></div>
+          </div>
+          <div class="note">通知由系统绘制；按现有通知设置开关生效；同一任务连续失败只保留最新一条。Webhook 触发的运行失败同样通知。</div>
+        </div>
+        <div class="frame">
+          <p class="cap"><b>仅当 Q12 选 B（可选局域网）时增加</b></p>
+          <div class="win pad col">
+            <div class="row"><span class="glyph">☐</span><span data-t="T222">允许局域网内其他设备访问</span></div>
+            <div class="hint" data-t="T223">开启后，同一网络中的设备都可以调用此地址，请妥善保管密钥。</div>
+          </div>
+          <div class="note">按推荐项 A 实现时本框不出现，T222/T223 不落进产品。开启时 T209 的说明随之不显示。</div>
+        </div>
       </div>
-      <div class="note">通知由系统绘制。原因一句取运行记录里已有的失败摘要；按现有通知设置开关生效，不新增开关。同一任务连续失败只保留最新一条。</div>
     </section>
   </body>
 </html>
