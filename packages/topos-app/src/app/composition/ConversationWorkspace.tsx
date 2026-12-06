@@ -184,7 +184,8 @@ export interface ConversationWorkspaceProps {
     | 'openTranscriptArtifact'
     | 'openFileEntry'
     | 'setTranscriptPreview'
-  >;
+  > &
+    Partial<Pick<ReturnType<typeof useWorkspaceNavigation>, 'setTranscriptNavigator'>>;
   /**
    * 把一个地址交给系统浏览器。
    *
@@ -522,6 +523,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
                                   files={transcriptFiles}
                                   filesOmitted={props.filesOmitted}
                                   scrollPaneRef={view.setPane}
+                                  onNavigator={view.setTranscriptNavigator}
                                   {...(props.onOpenLibrary === undefined
                                     ? {}
                                     : { onOpenLibrary: openLibrary })}

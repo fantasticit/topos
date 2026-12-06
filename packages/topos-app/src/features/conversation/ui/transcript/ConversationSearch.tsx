@@ -7,7 +7,12 @@ import { useDeferredValue, useMemo, useState } from 'react';
 
 const NO_MATCHES: readonly GuiRow[] = [];
 
-export function ConversationSearch(props: { rows: readonly GuiRow[]; onClose: () => void }) {
+export function ConversationSearch(props: {
+  rows: readonly GuiRow[];
+  onClose: () => void;
+  /** 带回原消息：转录据行标识找到它所在的轮次并滚过去（`TranscriptPane` 的 `onNavigator`）。 */
+  onReveal: (rowId: string) => void;
+}) {
   const [query, setQuery] = useState('');
   /*
    * **关键词让一拍，结果按输入记住。** 这个浮层开着时对话页仍在随每一帧重渲，而每一次
@@ -38,11 +43,20 @@ export function ConversationSearch(props: { rows: readonly GuiRow[]; onClose: ()
         {needle === '' ? '输入关键词，查找当前对话中的记录。' : `找到 ${matches.length} 条记录`}
       </p>
       <div className={styles.results}>
+        {/* 命中即入口：点一下关掉浮层、回到原消息，全文在转录里读，不在这里再摆一份。 */}
         {matches.map((row) => (
-          <details key={row.id} data-search-result={row.id} className={styles.result}>
-            <summary>{searchableText(row).slice(0, 160)}</summary>
-            <div data-selectable>{searchableText(row)}</div>
-          </details>
+          <button
+            type="button"
+            key={row.id}
+            data-search-result={row.id}
+            className={styles.result}
+            onClick={() => {
+              props.onClose();
+              props.onReveal(row.id);
+            }}
+          >
+            {searchableText(row).slice(0, 160)}
+          </button>
         ))}
       </div>
     </AppModal>

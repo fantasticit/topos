@@ -6,7 +6,7 @@ import { ImageRevealContext } from '@topos/ui/shared/ui/ProgressiveImage.js';
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert } from 'antd';
 import { Terminal, TriangleAlert as Warning } from '@topos/ui/icons.js';
-import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
@@ -159,6 +159,11 @@ function TranscriptPaneView(props: {
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
   scrollPaneRef?: ((node: HTMLDivElement | null) => void) | undefined;
   /**
+   * 交出「跳到某一行所在轮次」的入口（对话内搜索用），卸载时交回 `null`。转录是虚拟化
+   * 的，屏幕外的轮次不在 DOM 里，只有虚拟器知道它在哪、怎么把它挂出来。
+   */
+  onNavigator?: ((reveal: ((rowId: string) => void) | null) => void) | undefined;
+  /**
    * 历史日志 `run.settled.usage.wallMs` 按运行顺序折出的真实墙钟。
    * 不能用回放帧末尾那个现编的 0，也不能用帧时刻相减伪造。
    */
@@ -247,7 +252,21 @@ function TranscriptPaneView(props: {
     estimateSize: estimateTurnSize,
     followKey: props.transcript.lastSeq,
   });
-  const { setPane } = virtual;
+  const { setPane, scrollToKey } = virtual;
+  const onNavigator = props.onNavigator;
+  const transcriptRows = props.transcript.rows;
+  useLayoutEffect(() => {
+    if (onNavigator === undefined) {
+      return undefined;
+    }
+    onNavigator((rowId) => {
+      const key = blockKeyForRow(blocks, transcriptRows, rowId);
+      if (key !== undefined) {
+        scrollToKey(key);
+      }
+    });
+    return () => onNavigator(null);
+  }, [blocks, onNavigator, scrollToKey, transcriptRows]);
   const scrollPaneRef = props.scrollPaneRef;
   const setScrollPane = useCallback(
     (node: HTMLDivElement | null) => {
@@ -351,6 +370,28 @@ function TranscriptPaneView(props: {
 
 function blockKeyOf(block: TranscriptBlock): string {
   return block.kind === 'user' ? block.row.id : (block.rows[0]?.id ?? 'assistant');
+}
+
+/** 一行落在哪一轮。被折叠或不上屏的行往前找最近一条上屏的行，以它的轮次为准。 */
+function blockKeyForRow(
+  blocks: readonly TranscriptBlock[],
+  rows: readonly GuiRow[],
+  rowId: string,
+): string | undefined {
+  const owner = new Map<string, string>();
+  for (const block of blocks) {
+    const key = blockKeyOf(block);
+    for (const row of block.kind === 'user' ? [block.row] : block.rows) {
+      owner.set(row.id, key);
+    }
+  }
+  for (let index = rows.findIndex((row) => row.id === rowId); index >= 0; index -= 1) {
+    const key = owner.get(rows[index]?.id ?? '');
+    if (key !== undefined) {
+      return key;
+    }
+  }
+  return undefined;
 }
 
 function firstDefined<T>(rows: readonly GuiRow[], values: ReadonlyMap<string, T>): T | undefined {
