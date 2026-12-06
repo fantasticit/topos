@@ -3,6 +3,8 @@ import { createOwnedModelCalls, type PluginControlContribution } from '@topos/pl
 import { assertOwnerBoundModelSlot, type OwnedPluginContribution } from '@topos/plugin-runtime';
 import type { ToposHost } from './host.js';
 import { readModelDoc } from './model-doc.js';
+import { modelKnowledgeOf } from './model-knowledge.js';
+import { chooseSlotModel } from './model-slot-selection.js';
 import { isPluginModelBound } from './plugin-model-status.js';
 import { pluginModelSlots } from './plugin-model-slots.js';
 
@@ -33,5 +35,20 @@ export function createControlModelCalls(
       return isModelCompatible(binding.profile, slot.requirements) ? binding : undefined;
     },
     signal,
+    async (key) => {
+      if (host.pluginContributions?.generationState(record.plugin) !== 'active') {
+        return undefined;
+      }
+      const slots = pluginModelSlots(host);
+      const slot = slots.find((item) => item.key === key);
+      if (slot === undefined) {
+        return undefined;
+      }
+      const [doc, snapshot] = await Promise.all([
+        readModelDoc(host.process.docs),
+        modelKnowledgeOf(host).snapshot(),
+      ]);
+      return chooseSlotModel(doc, slot, slots, snapshot);
+    },
   );
 }
