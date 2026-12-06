@@ -3,9 +3,11 @@
  *
  * ## 三条判断，每条都对应一种坏法
  *
- *  1. **有文本就不算文件粘贴。** 从别处复制一段富文本时，剪贴板里常常**同时**带着
- *     `text/plain` 与一张渲染快照（Word、办公套件、网页都这样）。只看 `files.length > 0`
- *     的话，用户粘一段字会平白上传一张图，而他要的那段字反而没进去。
+ *  1. **有富文本就不算文件粘贴。** 从别处复制一段富文本时，剪贴板里常常**同时**带着
+ *     `text/html`（或 `text/rtf`）与一张渲染快照（Word、办公套件、网页都这样）。只看
+ *     `files.length > 0` 的话，用户粘一段字会平白上传一张图，而他要的那段字反而没进去。
+ *     **只有纯文本不算**：从访达复制文件时，WebKit 给的是文件本身加一段 `text/plain`
+ *     （文件名）。按"有文本就当文本"判，用户粘进来的是一行文件名而不是附件。
  *  2. **截图没有文件名。** 系统截图剪贴板里那个 `File` 的 `name` 常常是空串或
  *     `image.png` 这种占位。落进工作区必须有个**能认出来的名字**，否则 `uploads/`
  *     里很快堆满同名文件、彼此覆盖。所以这里补一个带时间的名字。
@@ -22,9 +24,12 @@
 /** 剪贴板里那点东西，抽成本模块认得的形状（`DataTransfer` 在 jsdom 里造不出来）。 */
 export interface ClipboardLike {
   readonly files?: ArrayLike<File> | undefined;
-  /** `text/plain` 那一段。有它即这是一次文本粘贴（判据 1）。 */
+  /** 按格式取剪贴板里的文本。有 `text/html` 或 `text/rtf` 即这是一次富文本粘贴（判据 1）。 */
   getData?: ((format: string) => string) | undefined;
 }
+
+/** 带着这些格式的粘贴是一段富文本，附带的文件只是它的渲染快照（判据 1）。 */
+const RICH_TEXT_FORMATS = ['text/html', 'text/rtf'] as const;
 
 /** 截图这类无名文件的落名前缀。带上时刻，`uploads/` 里才不会互相覆盖。 */
 const PASTED_PREFIX = 'pasted';
@@ -46,8 +51,8 @@ const EXTENSIONS: Readonly<Record<string, string>> = {
  * `now` 由调用方给：无名文件的落名里带时刻，而一个读时钟的纯函数没法稳定地测。
  */
 export function filesFromClipboard(data: ClipboardLike, now: number): readonly File[] {
-  const text = data.getData?.('text/plain') ?? '';
-  if (text !== '') {
+  const rich = RICH_TEXT_FORMATS.some((format) => (data.getData?.(format) ?? '') !== '');
+  if (rich) {
     return [];
   }
   const files = Array.from(data.files ?? []);
