@@ -20,6 +20,7 @@ import {
 } from '@topos/core';
 
 import { localClientOf, localModelProviders } from './local-model-provider.js';
+import { detectEndpoint } from './endpoint-detect.js';
 import { probeDraftChannel, verifyChannel } from './model-connection.js';
 import { HostError } from './errors.js';
 import { pluginModelSlots } from './plugin-model-slots.js';
@@ -55,6 +56,7 @@ export const MODEL_METHODS = [
   'model.channel.remove',
   'model.channel.verify',
   'model.channel.probe',
+  'model.endpoint.detect',
   'model.catalog.list',
   'model.catalog.probe',
   'model.catalog.local-providers',
@@ -377,6 +379,14 @@ async function removeProfile(host: ToposHost, profileId: string) {
   });
 }
 
+/** 只看表单里的连接信息、不读写模型配置的方法（添加向导保存前用）。 */
+const DRAFT_METHODS: Readonly<
+  Record<string, ((params: Record<string, unknown>) => Promise<unknown>) | undefined>
+> = {
+  'model.channel.probe': probeDraftChannel,
+  'model.endpoint.detect': (params) => detectEndpoint(params),
+};
+
 export async function handleModel(
   host: ToposHost,
   method: string,
@@ -387,6 +397,10 @@ export async function handleModel(
   }
   if ((MODEL_MANAGEMENT_METHODS as readonly string[]).includes(method)) {
     return handleModelManagement(host, method, params);
+  }
+  const draftOnly = DRAFT_METHODS[method];
+  if (draftOnly !== undefined) {
+    return draftOnly(params);
   }
   if (method === 'model.list') {
     return listModelsWithKnowledge(host);
@@ -402,9 +416,6 @@ export async function handleModel(
   }
   if (method === 'model.channel.verify') {
     return verifyChannel(host, params);
-  }
-  if (method === 'model.channel.probe') {
-    return probeDraftChannel(params);
   }
   if (method === 'model.catalog.list') {
     return catalogFor(host, requiredString(params, 'channelId'));
