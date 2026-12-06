@@ -4,6 +4,7 @@ import { ControlError } from '@topos/core/plugin-control';
 
 import { BUILTIN_ASSETS_DIR } from './assets.js';
 import { parseCatalog, parseCatalogItem } from './catalog-schema.js';
+import { DEFAULT_MAX_ENTRIES } from './archive-common.js';
 import {
   listResourceFiles,
   readResourceBytes,
@@ -37,7 +38,7 @@ export async function catalogAt(root: string): Promise<{ item: CatalogItem; root
     const listing = await listResourceFiles(dir);
     totalBytes += listing.files.reduce((sum, file) => sum + file.bytes, 0);
     totalFiles += listing.files.length;
-    if (listing.truncated || totalFiles > 2000 || totalBytes > MAX_RESOURCE_BYTES) {
+    if (listing.truncated || totalFiles > DEFAULT_MAX_ENTRIES || totalBytes > MAX_RESOURCE_BYTES) {
       throw new ControlError(
         'SKILL_RESOURCE_LIMIT',
         '目录包超过文件数量或 256 MB 限制。请减少内容后重试。',

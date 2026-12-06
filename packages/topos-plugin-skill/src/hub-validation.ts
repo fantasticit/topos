@@ -138,7 +138,7 @@ export function skillFrontmatter(body: string): { name: string; description: str
   return { name, description };
 }
 export async function validateHubPackage(root: string) {
-  const listing = await listResourceFiles(root);
+  const listing = await listResourceFiles(root, 2000);
   let total = 0;
   if (listing.truncated || listing.links || listing.files.length > 2000) {
     return invalid();

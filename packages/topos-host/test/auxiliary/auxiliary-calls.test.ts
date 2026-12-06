@@ -1,6 +1,60 @@
 import { expect, it } from 'vitest';
 import { q1Fixture } from '@test/q1-fixture.js';
 import type { ModelTransport, ModelCallResponse } from '@topos/core';
+
+it.each(['prompt-recommendation', 'title-generation'] as const)(
+  '%s 为推理后的可见正文保留预算，完成后不向主任务追加输入',
+  async (purpose) => {
+    const text = '比较两种方案的实施成本';
+    const transport: ModelTransport = {
+      id: 'reasoning-budget',
+      complete: async (request) => {
+        // 兼容端点将推理和可见正文合计在输出预算内。
+        const outputTokens = Math.min(request.maxOutputTokens ?? 0, 416);
+        return {
+          text: outputTokens < 416 ? '' : text,
+          reasoning: '先判断对话中尚未回答的问题',
+          stopReason: outputTokens < 416 ? 'max_output_tokens' : 'end_turn',
+          usage: { inputTokens: 64, outputTokens, cacheReadTokens: 0, cacheWriteTokens: 0 },
+        };
+      },
+    };
+    const f = await q1Fixture({ transport });
+    try {
+      const before = await f.log.records();
+      await f.host.upsertModel(
+        {
+          id: 'reasoning-model',
+          displayName: '推理文本模型',
+          baseUrl: 'http://127.0.0.1:8080',
+          model: 'reasoning-model',
+          fillUsage: [],
+        },
+        'private-key',
+      );
+      await f.rpc('auxiliary.route.set', {
+        purpose,
+        expectedRevision: 0,
+        value: { profileIds: ['reasoning-model'], enabled: true },
+      });
+      const result = await f.rpc('auxiliary.generate', {
+        ...f.ref,
+        purpose,
+        requestId: `reasoning-${purpose}`,
+      });
+      expect(result).toMatchObject({
+        status: 'completed',
+        result: text,
+        usage: { outputTokens: 416 },
+      });
+      expect(await f.rpc('auxiliary.status', { requestId: result.requestId })).toEqual(result);
+      expect(await f.log.records()).toEqual(before);
+    } finally {
+      await f.dispose();
+    }
+  },
+);
+
 it('真实辅助调用先记录输入并独立记用量，迟到标题不能覆盖手动名称', async () => {
   let release!: (value: ModelCallResponse) => void;
   const pending = new Promise<ModelCallResponse>((resolve) => {
