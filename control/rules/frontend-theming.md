@@ -1,10 +1,6 @@
----
-inclusion: always
----
-
 # 前端主题适配规范（亮色 / 暗色）
 
-> 本文件是主题适配的**通用原则**，与具体目录 / 文件结构无关。各项目把这些原则落到自己的主题机制上即可，但**唯一的颜色定义入口必须集中在一处**。
+> 本文件是主题适配的原则。**唯一的颜色定义入口必须集中在一处**，本仓即 `packages/topos-app/src/shared/theme/`（token 入口为其中的 `tokens.css`）。
 
 ## 0. 一句话
 
@@ -129,15 +125,14 @@ return <div style={{ background: isDark ? darkBg : lightBg }} />;
 4. ❌ **禁止**在集中主题定义之外另搞一套主题色板。
 5. ✅ **必须**：需要的语义在现有变量集合里没有时，去集中主题机制里追加映射，而不是在样式文件里写 fallback。
 6. ✅ **必须**：改样式的 PR 在 review 时跑过第 6 节的 grep 黑名单。
-7. ❌ **禁止**给 antd `Button` 写 `border: 0`。antd 6 在 hover 时用 `border:` shorthand 把 `--ant-btn-border-width` 加回来，盒模型会抖 1px。覆盖只改 `background` / `color`，边框宽度留给 `src/antd-button.css`。
+7. ❌ **禁止**给 antd `Button` 写 `border: 0`。antd 6 在 hover 时用 `border:` shorthand 把 `--ant-btn-border-width` 加回来，盒模型会抖 1px。覆盖只改 `background` / `color`，边框宽度留给 `packages/topos-app/src/shared/theme/antd-button.css`。
 
 ## 6. 验收 grep 黑名单（改样式的 PR 必跑）
 
 ```bash
 # 6.1 新增/修改的 .tsx / .css / .less 不应出现颜色字面量（排除集中主题定义目录）
-git diff <base>..HEAD -- '*.tsx' '*.css' '*.less' \
+git diff <base>..HEAD -- '*.tsx' '*.css' '*.less' ':!packages/topos-app/src/shared/theme/' \
   | grep -E '^\+' \
-  | grep -vE '<主题定义目录>' \
   | grep -E '#[0-9a-fA-F]{3,8}\b'
 # 期望：0 行命中
 
@@ -148,7 +143,7 @@ git diff <base>..HEAD -- '*.tsx' \
 # 期望：仅在 Canvas / 渲染层 / 顶层 Layout 等白名单文件命中，其余 0
 ```
 
-> 把 `<base>` 换成对比基线（如 `main`），`<主题定义目录>` 换成本项目集中放主题定义的路径。类型检查 + 单测全绿 ≠ 主题适配生效，这两条 grep 是独立的验收门槛。
+> 把 `<base>` 换成对比基线（如 `main`）。类型检查 + 单测全绿 ≠ 主题适配生效，这两条 grep 是独立的验收门槛。
 
 ## 7. 反模式（务必避开）
 

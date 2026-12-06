@@ -302,7 +302,8 @@
         "test/desktop-behavior.test.ts",
         "test/preference-rpc.test.ts",
         "test/preference-claim.test.ts",
-        "test/desktop-privacy.test.ts"
+        "test/desktop-privacy.test.ts",
+        "test/desktop-settings.test.ts"
       ]
     },
     {
@@ -610,7 +611,6 @@
     },
     {
       "sources": [
-        "packages/topos-host/src/desktop-settings.ts",
         "packages/topos-host/src/html-preview.ts",
         "packages/topos-host/src/http-face.ts",
         "packages/topos-host/src/listen.ts",

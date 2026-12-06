@@ -6,12 +6,14 @@ Topos 是一个**通用 agent 运行时**。名字取自希腊语 τόπος（�
 
 已落地：**协议层**、**能力接缝与三域事件（registry）**、**会话日志与投影（session）**、**存储三个面（store）**、**作用域四层的前三层（scope）**、**分节式系统提示词（prompt）**、**Node 适配层（node）**、**组合根（composition）**（以上 P1），**进程级沙箱接缝（exec，P2）**，以及**模型客户端（model）**、**内置工具面（tools）**、**agent 循环（loop）**、**审批与提问（security）**（以上 P3）。阶段划分见 `openspec/changes/topos-core-foundation/`、`openspec/changes/topos-sandbox/` 与 `openspec/changes/topos-agent-loop/`。
 
-## 两个入口
+## 入口
 
 | 入口                   | 面向                | 承诺                                                       |
 | ---------------------- | ------------------- | ---------------------------------------------------------- |
 | `@topos/core`          | Node 运行时         | 完整能力；随阶段推进会引入 Node 内置模块                   |
 | `@topos/core/protocol` | 浏览器 / CLI / 插件 | **零运行时依赖**：不 import 任何 `node:` 内置，不碰 Buffer |
+
+这两个是主入口。另有一批窄子入口（`./deploy`、`./extension`、`./testing` 等），全集以 `package.json` 的 `exports` 为准；其中 `./deploy` 是专给组合根的部署入口，下面「不转出具体实现工厂」这条只约束主入口 `@topos/core`。
 
 运行时入口转出各模块的**类型与纯函数**（`SessionEvent`、`ModelRequest`、`deriveMessages`、`assemblePrompt`……），消费者不必去引包内深层路径——那等于把内部目录结构变成公开契约。它刻意**不**转出三类东西：
 
@@ -25,7 +27,7 @@ Topos 是一个**通用 agent 运行时**。名字取自希腊语 τόπος（�
 
 1. ESLint `no-restricted-imports`：`src/protocol/**` 禁止 `node:*`（见 `.eslintrc.cjs`）；
 2. 静态扫描测试 `test/protocol/no-node-dependency.test.ts`：连动态 `import()`、`require()`、`Buffer`、`process.` 一并卡死；
-3. 依赖黑名单测试：`dependencies` / `peerDependencies` 不得出现任何 agent 编排框架（LangChain / LangGraph / Deep Agents / Pi / Claude Agent SDK / Vercel AI SDK 等）。当前运行时依赖为**空**。
+3. 依赖黑名单测试：`dependencies` / `peerDependencies` 不得出现任何 agent 编排框架（LangChain / LangGraph / Deep Agents / Pi / Claude Agent SDK / Vercel AI SDK 等）；运行时依赖（含 `optionalDependencies`）是逐个点名、整体相等断言的白名单，名单与理由见 `test/package/dependency-blacklist.test.ts` 的 `RUNTIME_ALLOWLIST`。
 
 另有一条结构约束（design.md D4）：**`src/` 下禁止 import `node:fs`，只有两个目录豁免**——
 
@@ -37,6 +39,8 @@ Topos 是一个**通用 agent 运行时**。名字取自希腊语 τόπος（�
 ## 协议
 
 传输无关的双向帧。stdio JSON-lines、SSE + POST、WebSocket、插件子进程——**同一套帧**，传输只负责搬字节。
+
+当前主 / 次版本与次版本变更史以 `src/protocol/version.ts` 为准（`PROTOCOL_MAJOR_VERSION` / `PROTOCOL_MINOR_VERSION`）。v1 已于 2026-10 断代，v2 的次版本从 0 重新计数；会话日志随主版本换目录（见下文目录布局）。
 
 ```ts
 interface FrameBase {
@@ -66,12 +70,12 @@ type ClientFrame =
 - **前向兼容：主版本拒绝，次版本接受。** 主版本是兼容单元，不同即拒；`vMinor` 只表达「我可能多发些你不认识的东西」，不同一律接受，**未知事件类型、未知请求类型、未知字段一律忽略而非报错**。`AgentEvent` / `AgentRequest` 各带一个逃生舱分支，未知 type 原样保留载荷交给上层。这条不是可选项：三方插件注定会发出宿主不认识的事件，没有逃生舱就没有插件生态。代价是解码结果的类型不再 100% 精确——这个代价必须付；界面对未知事件降级为一行通用提示，不得崩溃。
 - **解码永不抛异常。** `decodeFrame()` 返回 `{ ok, frame } | { ok, error }`，来路不明的字节是常态。
 - **审批四态**：`allowed-once` / `rejected` / `cancelled` / `unavailable`。`unavailable` 表示**没有应答通道**（无人值守），不是"用户拒绝"；混同二者会让无人值守环境永远表现得像被人否决。用 `isApproved()` 与 `hasApprovalChannel()` 区分。
-- **`BoundaryViolation` 是枚举**（`path.outside` / `network.egress` / `delete.bulk` / `host.tool` / `quota`），不是自由文本。界面靠 `kind` 渲染，不该去做字符串匹配。
-- **文本段的结束是一条显式事件（`message.end`），不是推断出来的。** 界面要把已完成的内容冻结进静态区以免长会话每帧重排，而"什么时候不会再变"必须由发送侧明说：`message.delta.messageId` 是可选的，靠"标识变了"反推撑不起这条纪律，且最后一段的标识永远不会再变。**定位靠 `channel` 而不是标识**——同一通道任一时刻至多有一个未结束的段，因此未携带标识的文本段同样冻得掉。次版本 3 引入。
-- **工具进度（`tool.progress`）是自由文本增量，发不发由工具自己决定。** 瞬时工具一条都不发；长命令没有它就是一整段纯静默。它**不参与成败判定**（结构上就没有表达结局的位置，结局只由 `tool.finished` 给出），也**只在起止之间有意义**——落在结束之后的进度接收方可直接丢弃。**协议层不做节流**：一次构建的每行输出都可能是一条，合并与限频的责任在**发送侧**（工具按行或按时间窗聚合）或**渲染侧**（界面按帧合并后再提交），二者至少要有一个真的做了。次版本 3 引入。
-- **`tool.finished` 自带 `name`，与自带 `kind` 是同一条理由。** 断线续传后接入的消费者可能从未见过对应的 `tool.started`；既然为此重复了工具类别，同一理由对工具名一字不差地成立——类别只够决定图标与折叠策略，回答不了"刚才跑的到底是哪个工具"，缺了它续传后的界面只能显示一个无意义的调用标识。**解码器不替老端补齐这个字段**（那会破坏「已知事件对象原样转发」），消费者把它当作可能缺省的值即可。次版本 4 引入。
-- **`run.started` 自带 `runId`，与帧头冗余是有意的。** 帧头有而事件没有时，视图层为了同时呈现运行标识与其它信息就得跨层去取帧头——冗余一个字段的成本是一次性的，跨层取的成本是持续的。次版本 3 引入。
-- **`max_turns` 不是 `ok`，`truncated` 与 `unknown_stop` 也不是。** `run.finished` 的六种结局 `ok` / `error` / `interrupted` / `max_turns` / `truncated` / `unknown_stop` 各有后续处理：`max_turns` 是轮数耗尽的伪成功，`truncated` 是输出撞上长度上限被截断——**截出来的那半段往往看着是完整的**，`unknown_stop` 是端点回了个本端不认识的终止原因而模型确实答完了。用 `isSuccessfulRun()` 判定，只有 `ok` 为真。`truncated` 由次版本 2 引入，`unknown_stop` 由次版本 5 引入（见下文「运行终态」）。
+- **`BoundaryViolation` 是枚举**（全集见 `src/protocol/requests.ts` 的 `BOUNDARY_VIOLATION_KINDS`，如 `path.outside` / `network.egress` / `delete.bulk` / `quota`），不是自由文本。界面靠 `kind` 渲染，不该去做字符串匹配。
+- **文本段的结束是一条显式事件（`message.end`），不是推断出来的。** 界面要把已完成的内容冻结进静态区以免长会话每帧重排，而"什么时候不会再变"必须由发送侧明说：`message.delta.messageId` 是可选的，靠"标识变了"反推撑不起这条纪律，且最后一段的标识永远不会再变。**定位靠 `channel` 而不是标识**——同一通道任一时刻至多有一个未结束的段，因此未携带标识的文本段同样冻得掉。
+- **工具进度（`tool.progress`）是自由文本增量，发不发由工具自己决定。** 瞬时工具一条都不发；长命令没有它就是一整段纯静默。它**不参与成败判定**（结构上就没有表达结局的位置，结局只由 `tool.finished` 给出），也**只在起止之间有意义**——落在结束之后的进度接收方可直接丢弃。**协议层不做节流**：一次构建的每行输出都可能是一条，合并与限频的责任在**发送侧**（工具按行或按时间窗聚合）或**渲染侧**（界面按帧合并后再提交），二者至少要有一个真的做了。
+- **`tool.finished` 自带 `name`，与自带 `kind` 是同一条理由。** 断线续传后接入的消费者可能从未见过对应的 `tool.started`；既然为此重复了工具类别，同一理由对工具名一字不差地成立——类别只够决定图标与折叠策略，回答不了"刚才跑的到底是哪个工具"，缺了它续传后的界面只能显示一个无意义的调用标识。**解码器不替老端补齐这个字段**（那会破坏「已知事件对象原样转发」），消费者把它当作可能缺省的值即可。
+- **`run.started` 自带 `runId`，与帧头冗余是有意的。** 帧头有而事件没有时，视图层为了同时呈现运行标识与其它信息就得跨层去取帧头——冗余一个字段的成本是一次性的，跨层取的成本是持续的。
+- **`max_turns` 不是 `ok`，`truncated` 与 `unknown_stop` 也不是。** `run.finished` 的六种结局 `ok` / `error` / `interrupted` / `max_turns` / `truncated` / `unknown_stop` 各有后续处理：`max_turns` 是轮数耗尽的伪成功，`truncated` 是输出撞上长度上限被截断——**截出来的那半段往往看着是完整的**，`unknown_stop` 是端点回了个本端不认识的终止原因而模型确实答完了。用 `isSuccessfulRun()` 判定，只有 `ok` 为真（见下文「运行终态」）。
 
 - **能力块自己的线上契约住在各自的插件包里。** 例如某个插件的增量同步帧与焦点帧（含其线上形状与 diff/apply 纯函数）已迁入该插件的浏览器安全子入口，事件走插件命名空间 `plugin.<pluginKey>.*`；内核只按扩展帧原样转发，不认识其中任何一个字段（硬切 C4，见 `openspec/changes/topos-unified-plugin-boundary/design.md` §23.3）。
 
@@ -107,7 +111,7 @@ user (身份、长期记忆、偏好)
 三条硬约束，任何一条被绕过，沙箱都会退化成摆设：
 
 - **`WorkspaceScope.root` 就是 `SandboxPolicy.workspaceRoot`。** 工作区切换即沙箱边界切换，全局只此一份事实。不允许在别处再存一份「沙箱根」配置——两份配置必然漂移，漂移的那一刻边界就失效。
-- **工作区根指向 `<wsid>/files/`，不是 `<wsid>/`。** 这是安全边界而非组织偏好：若取整个 `<wsid>/`，agent 就能改写插件私有数据目录与 `sessions/*.jsonl`——直接击穿「会话日志是唯一真相来源」。日志、记忆与插件私有资产必须在 agent 可写范围之外。
+- **工作区根指向 `<wsid>/files/`，不是 `<wsid>/`。** 这是安全边界而非组织偏好：若取整个 `<wsid>/`，agent 就能改写插件私有数据目录与会话日志（`sessions-v2/<sid>/*.jsonl`）——直接击穿「会话日志是唯一真相来源」。日志、记忆与插件私有资产必须在 agent 可写范围之外。
 - **会话的 cwd 不可变。** 否则 agent 只要 `cd` 一下就能让边界跟着走。类型层面全 `readonly` + `Object.freeze`，另有 `assertSessionCwd()` 在真正拿 cwd 去执行东西之前比对观测值——冻结挡得住改这个对象，挡不住某处「另算了一个 cwd」再传下去。
 
 **路径判定只是第一道防线，不是边界本身。** 判定与实际使用之间存在时间窗（TOCTOU），真正的强制必须靠内核机制（Landlock / Seatbelt / 受限令牌，见 P2 `topos-sandbox`）。任何「路径检查通过了所以安全」的推理都是错的。
@@ -199,7 +203,7 @@ createProcessContext({ home, sandboxTelemetry: (fields) => metrics.emit(fields) 
 
 ## AGENT_HOME 目录布局
 
-默认 `~/.topos`，可由配置或 `TOPOS_HOME` 覆盖（优先级：显式配置 > 环境变量 > `~/.topos`）。
+默认 `~/.topos`，可由配置或 `TOPOS_HOME` 覆盖（`resolveAgentHome` 的优先级：显式配置 > 环境变量 > `~/.topos`）。两个组合根（`@topos/cli` 与 `@topos/host`）另外读引导文件 `~/.topos/home.json`，它排在 `TOPOS_HOME` 之后、缺省值之前。
 
 ```
 <AGENT_HOME>/
@@ -209,16 +213,15 @@ createProcessContext({ home, sandboxTelemetry: (fields) => metrics.emit(fields) 
     workspaces/<wsid>/
       workspace.json
       files/                      # ← 沙箱 workspace-write 的根，agent 只能写这里
-      <plugin-private-assets>/
-      workflows/<name>/WORKFLOW.md
-      experts/<name>.json
+      experts/
       <plugin-data>/
-      sessions/<sid>/
+      sessions-v2/<sid>/          # 目录名随协议主版本走（SESSIONS_DIRNAME）
         events-00000.jsonl        # 事件分片
         spans.jsonl
         spill/<callId>.txt
-  plugins/<pkg>/
 ```
+
+v1 的会话留在旧目录 `sessions/` 下，不读也不删。旧的 `plugins/<pkg>/` 安装目录已不由本布局派生；组合根把 `<AGENT_HOME>/plugins` 当作本地插件根，由插件运行时管理。
 
 `src/scope/home.ts` **只算路径，不碰文件系统**：建目录、读写文件一律走 store 接缝（design D4）。每一个来自外部的标识符都经 `assertSafePathSegment()` 校验——一个没被拦住的 `..` 就能让「AGENT_HOME 内的路径」变成任意路径。
 
@@ -296,7 +299,7 @@ P3 新增的接缝为什么落在这几层：
 - **端点在进程层，但可按运行覆盖**：端点是部署配置；同一进程里对不同运行用不同端点时传 `createAgent(run, { transport })`。**没有端点时装配进程照常成功，装配 agent 才拒绝**——一个只想读日志的宿主不该因为没配端点连进程都起不来。
 - **登记册、审批闸门在运行层**：「先读后写」的记忆生存期就是一次运行，跨运行复用等于把过期认知当成读过；审批闸门带着本次运行的中止信号与裁决台账，挂到会话上，昨天那次运行的批准会影响今天。
 
-注意 `EventStore` 与 `PromptSource` 是**工作区级而非进程级**：前者的根是 `<ws>/sessions`，后者的目录随工作区来去（专家与插件都是工作区资产）。注册成进程级单例，第一个多工作区的宿主就会读到别人的会话日志、把别人的专家节发给模型。进程层只持有**端口与提供方**，实例由工作区层创建。
+注意 `EventStore` 与 `PromptSource` 是**工作区级而非进程级**：前者的根是 `<ws>/sessions-v2`，后者的目录随工作区来去（专家与插件都是工作区资产）。注册成进程级单例，第一个多工作区的宿主就会读到别人的会话日志、把别人的专家节发给模型。进程层只持有**端口与提供方**，实例由工作区层创建。
 
 两条分层规则，一起把「长程任务泄漏」排除在设计之外：
 
@@ -359,7 +362,7 @@ createProcessContext({
 
 **正文在 md 文件里，源码只负责发现、装配与插值**（机检：`test/prompt/no-inline-prompt.test.ts` 禁止 `src/prompt/` 出现任何多行文本字面量）。提示词一旦内联进 TS，就再也不能热重载、不能被非工程师改、也无法按节归因。
 
-包**自带**一套领域无关的基础节（随 `files` 发布），宿主可追加或整目录替换：
+包**自带**一套领域无关的基础节（`prompts/*.md`，随 `files` 发布；节的全集以该目录为准），宿主可追加或整目录替换。例如：
 
 ```
 prompts/20-tools.md     工具使用纪律
@@ -411,6 +414,7 @@ createProcessContext({ home, promptWatch: 'node' }); // 开发：改 md 不重�
 | 不支持流式 `streaming-unsupported`     | 传输层给出的专用码                        | 关掉流式再试一次           | 1    |
 | 鉴权 / 模型不存在 `auth` / `not-found` | 401 / 403 / 404                           | 不重试，立即以可读原因终止 | 0    |
 | 沙箱不可用 `sandbox-unavailable`       | `SANDBOX_UNAVAILABLE`                     | **fail-closed**            | 0    |
+| 输出退化 `degenerate-output`           | 流上认出周期重复                          | 中止本次生成，只重试一次   | 1    |
 | 认不出来的失败 `fatal`                 | 其余一切                                  | **不重试**                 | 0    |
 
 `cache-unsupported` 那一行在**自带的 OpenAI 形状传输层上不会发生**——它根本不下发任何缓存字段，端点也就无从拒绝。它留在表里是因为传输端口是通用的：部署方自己实现一个仍认显式缓存标记的传输层时，这条路仍然要走得通。
@@ -479,7 +483,7 @@ createProcessContext({ home, promptWatch: 'node' }); // 开发：改 md 不重�
 
 **模型接入统一走 `openai` 官方 SDK**，不自写 HTTP 客户端。理由是通用性而非省事：OpenAI 的接口形状是当前的事实标准，绝大多数端点（各家云服务、本地推理服务）都提供兼容层；只认某一家的私有格式，等于把大部分潜在使用方挡在门外，而自写客户端还要长期追着各端点的分块形态、错误结构、字段差异做适配——这类适配没有尽头，且不产生任何本项目独有的价值。
 
-**这不违反零框架约束**：禁的是**规定 agent 怎么想**的编排框架——循环、工具调度、审批、历史投影必须留在本项目手里。API 客户端不在此列。所以只用它的**请求与流式**两样能力，它自带的助手、运行器、工具循环一概不碰，依赖黑名单里的编排框架仍然全禁（`test/package/dependency-blacklist.test.ts` 的白名单是**单元素集**，不是一条「别太多就行」的软规矩）。
+**这不违反零框架约束**：禁的是**规定 agent 怎么想**的编排框架——循环、工具调度、审批、历史投影必须留在本项目手里。API 客户端不在此列。所以只用它的**请求与流式**两样能力，它自带的助手、运行器、工具循环一概不碰，依赖黑名单里的编排框架仍然全禁（`test/package/dependency-blacklist.test.ts` 的白名单逐个点名、整体相等断言，每一项都写明理由，不是一条「别太多就行」的软规矩）。
 
 **SDK 的内置重试关掉**（`maxRetries: 0`）：它的粒度表达不了「上下文超限先裁剪再重试一次」「沙箱不可用一律 fail-closed」「`Retry-After` 超阈直接终止而非截断续等」。重试决策仍归上面那张分级表，SDK 的错误类型只作为分类输入之一。
 
@@ -503,7 +507,7 @@ createProcessContext({ home, promptWatch: 'node' }); // 开发：改 md 不重�
 
   > This model's maximum context length is 1048576 tokens. However, you requested 1600100 tokens (…). Please reduce the length of the messages or completion.
 
-  这就是措辞表存在的全部理由。换成 SDK 之后措辞表**重新采过一遍**，因为匹配的对象变了：从前匹配端点响应体原文，现在匹配 SDK 拼出来的 `<状态码> <原文>`——任何锚定开头的正则都会在这次替换里整表失效，而失效的表不报错、不告警，只会让一次本可裁剪续跑的运行被直接终止。当前表里 7 条，逐条记明出处（`src/model/overflow.ts`），其中 2 条本仓库实测（已在新形状上重新命中）、5 条来自各端点方文档。**每一条都有一条断言拿它自己的样例去命中它**——曾经就有一条正则从写下那天起就从未匹配过它自己的样例，是那条断言把它抓出来的。
+  这就是措辞表存在的全部理由。换成 SDK 之后措辞表**重新采过一遍**，因为匹配的对象变了：从前匹配端点响应体原文，现在匹配 SDK 拼出来的 `<状态码> <原文>`——任何锚定开头的正则都会在这次替换里整表失效，而失效的表不报错、不告警，只会让一次本可裁剪续跑的运行被直接终止。每一条都在 `src/model/overflow.ts` 里用 `seenAt` 记明出处——本仓库实测，还是来自端点方文档或标准；条数与出处以该文件为准。**每一条都有一条断言拿它自己的样例去命中它**——曾经就有一条正则从写下那天起就从未匹配过它自己的样例，是那条断言把它抓出来的。
 
 **与假传输层假设不符的地方**，如实记在这里而不是改假传输层去迁就：
 
@@ -685,7 +689,7 @@ turn/end
 
 ### 运行终态
 
-五种，`isSuccessfulRun()` 只对 `ok` 为真：
+六种，`isSuccessfulRun()` 只对 `ok` 为真：
 
 | 终态           | 含义                                               | 宿主该做什么                               |
 | -------------- | -------------------------------------------------- | ------------------------------------------ |
@@ -710,11 +714,9 @@ turn/end
 
 宿主事件出口抛错时的宽容**只适用于观察性事件**：观察是附加品，一个写坏的界面不该让运行永远不结束。权限审批走的是另一条路，那里通道故障一律判拒绝——两条路径的降级方向刻意相反。
 
-> `src/model/`、`src/tools/`、`src/loop/`、`src/security/` 四个桶**尚未接进包入口** `src/index.ts`。命令行入口（P3.5）落地后循环才有真正的包外消费者；在那之前把这些还会改的签名转出去，只会把它们变成公开契约。
-
 ## 预览接缝
 
-**核心不认识任何具体格式**，也不含任何格式渲染依赖（机检：`test/preview/dependency-audit.test.ts`，它同时钉住"`src/` 的裸名 import 只有官方模型 SDK 一个"）。宿主实现 `PreviewProvider` 接进 `createPreviewSeam`；没有匹配提供方时返回**降级形态**——粗分类、媒体类型、名称、大小。这是可用状态，不是缺陷：接缝在结构上就没有失败分支。核心自带的唯一提供方是文本摘录（取前若干行），它能留下来只因为**取前若干行不需要格式知识**。
+**核心不认识任何具体格式**，也不含任何格式渲染依赖（机检：`test/preview/dependency-audit.test.ts`，它同时钉住 `src/` 的裸名 import 只能来自 `BARE_IMPORT_ALLOWLIST`）。宿主实现 `PreviewProvider` 接进 `createPreviewSeam`；没有匹配提供方时返回**降级形态**——粗分类、媒体类型、名称、大小。这是可用状态，不是缺陷：接缝在结构上就没有失败分支。核心自带的唯一提供方是文本摘录（取前若干行），它能留下来只因为**取前若干行不需要格式知识**。
 
 接缝装配在**进程层**（`ProcessContext.preview`，服务定义 `PREVIEW_SEAM`），判据与沙箱接缝一字不差：提供方声明的是"这个部署认识哪些格式"，那是主机事实——换一个工作区不需要换它；而它取内容用的对象库本来就是进程级的（跨工作区去重正是靠这一点）。
 
@@ -723,6 +725,8 @@ turn/end
 交付物、资料库与它们的工具、事件、保留策略已随能力块迁入独立插件包；核心只留下这条不认识任何具体格式的预览接缝。
 
 ## 目录
+
+只列主要文件，完整清单以 `src/` 为准。
 
 ```
 src/
@@ -775,7 +779,7 @@ src/
     result.ts         用量与终止原因的校验、运行终态判定
     retry.ts          错误分级表与两层重试预算
     overflow.ts       上下文超长的措辞表（全模块唯一的文本判定，每条都记出处）
-    cache.ts          三处断点、追加式守卫与显式 rebase
+    cache.ts          稳定前缀的追加式守卫与显式 rebase
   preview/            预览接缝（核心不认识任何具体格式）
     types.ts          提供方、降级形态与降级原因（没有失败分支）
     seam.ts           调度：挑提供方、按需取内容、规范化产出
@@ -786,7 +790,6 @@ src/
     guard.ts          两道守卫：工作区边界与沙箱执行完整性的核对
     ledger.ts         「先读后写」登记册（键是解析后的真实路径）
     match.ts          零匹配时的最接近候选（带行号）
-    output.ts         超阈输出的统一出口（落对象库 + 截断标记 + 定位符）
     fs-read.ts        Read：返回原文，不加行号装饰
     fs-write.ts       Write：覆盖既有文件要求先读过
     fs-edit.ts        Edit：精确匹配 + 三条前置约束
@@ -804,6 +807,7 @@ src/
     turn.ts           一轮：零个或多个步，空轮次与被拒轮次照样留痕
     run.ts            一次运行：轮次外层与中止赛跑
     terminal.ts       终态闭锁：每次运行恰好一个终态事件
+    tool-output.ts    工具输出的统一出口（超阈截断，可落对象库并给出定位符）
   security/           审批与提问：共用一套机制，降级方向相反
     types.ts          四态、成因与边界判定端口（库不自带默认边界表）
     approval.ts       权限闸门：拿不准一律落在不放行那一侧

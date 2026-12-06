@@ -1,7 +1,3 @@
----
-inclusion: always
----
-
 # Git worktree 与分支工作流规范
 
 ## 核心原则
@@ -41,11 +37,16 @@ fi
 
 ## 分支命名
 
-| 类型 | 格式                    | 示例                            |
-| ---- | ----------------------- | ------------------------------- |
-| 功能 | `feat/<feature-name>`   | `feat/calendar-view`            |
-| 修复 | `fix/<bug-description>` | `fix/date-timezone-consistency` |
-| 重构 | `refactor/<scope>`      | `refactor/cell-editor-registry` |
+分支类型与 commit type 同名：
+
+| 类型 | 格式                    | 示例                             |
+| ---- | ----------------------- | -------------------------------- |
+| 功能 | `feat/<feature-name>`   | `feat/calendar-view`             |
+| 修复 | `fix/<bug-description>` | `fix/streaming-card-flicker`     |
+| 重构 | `refactor/<scope>`      | `refactor/local-engines-cleanup` |
+| 文档 | `docs/<scope>`          | `docs/readme-control-refresh`    |
+| 杂项 | `chore/<scope>`         | `chore/sumi-0.15.0`              |
+| 测试 | `test/<scope>`          | `test/task-window-regression`    |
 
 ## AI 开发流程
 
@@ -91,7 +92,7 @@ git rebase "$CENTRAL/main"
 git fetch "$CENTRAL" main
 git rebase "$CENTRAL/main"
 
-# 按改动影响面运行类型检查、lint 和行为回归；测试范围遵循 general-guidelines.md
+# 按改动影响面运行类型检查、lint 和行为回归；测试范围遵循 testing.md
 # push 钩子会按待推提交执行受影响测试，不要在此重复运行全仓覆盖率
 
 # 在最终提交上生成受影响测试回执。
@@ -138,16 +139,16 @@ git push -u origin "$(git branch --show-current)"
 ### 通用结构
 
 - `<type>` 常用：`feat` / `fix` / `refactor` / `chore` / `docs` / `test` / `perf`
-- `<scope>` **可选**（`fix` 类型除外，见下），写本次改动覆盖的模块或目录，如 `template-center`、`aggregate-query-builder`、`dashboard`
+- `<scope>` **可选**（`fix` 类型除外，见下），写本次改动覆盖的模块或目录，如 `conversation`、`composer`、`local-engines`
 - `<subject>` 用一句话祈使语动词开头描述本次改动
 
 例：
 
 ```
-feat: 添加日历视图
-refactor(dashboard): split widget registry into per-type modules
-docs: 更新贡献指南
-chore: bump typeorm to 0.3.20
+feat: 自动化改用二级页面并复用聊天输入组件
+refactor(local-engines,app,contract): 清理 #469、#471 评审后续
+docs(conversation): 记录消息操作按钮一致性初稿
+chore(sumi): 升级依赖至 0.15.0
 ```
 
 ### `fix` 类型的额外要求
@@ -155,12 +156,12 @@ chore: bump typeorm to 0.3.20
 `fix` 提交是事故归档 — 未来排查类似问题的人会沿着 commit 历史回溯。所以必须满足：
 
 1. **必须声明 `<scope>`**，定位到本次改动覆盖的模块或目录：
-   - ❌ `fix: 模板预览偶发 "Column not found" 404`
-   - ✅ `fix(template-center): 模板预览偶发 "Column not found" 404`
+   - ❌ `fix: 消除卡片显示后流式回复的页面跳动`
+   - ✅ `fix(conversation): 消除卡片显示后流式回复的页面跳动`
 
 2. **标题写「业务现象」，而不是「修了什么代码」**
-   - ❌ `fix(template-center): adjust column id remap`
-   - ✅ `fix(template-center): 模板预览偶发 "Column not found" 404`
+   - ❌ `fix(conversation): 微任务里同步测量虚拟高度`
+   - ✅ `fix(conversation): 消除卡片显示后流式回复的页面跳动`
 
 3. **正文必须包含三块**：
    - **根因**：bug 实际为什么会发生，写到具体文件:行号或具体调用链。不要写"修了某某 bug"这种循环描述。
@@ -171,36 +172,35 @@ chore: bump typeorm to 0.3.20
 
 ### `fix` 提交示例
 
+本仓真实提交 `7c954be55`：
+
 ```
-fix(template-center): 模板预览偶发 "Column not found" 404
+fix(conversation): 消除卡片显示后流式回复的页面跳动
 
-根因：clone.service.ts:255 在恢复 dashboard 全局筛选时，把 forward 阶段
-本应是 logicalName 但实际存为 UUID 的字段（content-builder.service.ts:188）
-直接塞回新 dashboard 的 filter.field，导致引用了源库中已不存在的列 UUID。
+根因：Markdown 子组件独立提交正文后，绝对定位轮次的画布高度等待 ResizeObserver 更新，文字和贴底补偿错开一帧。
 
-修复：在 backward 路径上对 columnLogicalName 做 fallback —— 先按
-logicalName 查 columnKeyToId，命中失败再按 UUID 在源-新表的 column
-映射里反查；都不命中则丢弃该筛选并打 warn。
+修复方式：在正文 DOM 变化的微任务中同步测量并提交虚拟高度，保留图片等异步尺寸观察与阅读锚点。
 
-范围：根除 dashboard 全局筛选这一条路径；不覆盖 widget config 内部的
-列 UUID 重写（那条路径未受本 bug 影响，且已有 widget-config-rewriter
-单测覆盖）。
+修复范围：根除已复现的通用转录测量时序路径。暗色宽窄窗位移36.17px降至0.48px，布局偏移20次降至0；16条现有测试、类型与lint检查通过。桌面原生流式验收尚未完成。
 ```
 
 ## 提交 / 推送前的自动校验
 
 推送首先对**完整 PR 差异与本次推送差异的并集**执行只读 ESLint 和 Prettier 检查，包括 rebase 自动合并、之前已推过而本次未暂存的文件。基础检查失败时，不得进入构建和行为测试。此阶段使用最终 HEAD 的实际文件并打印清单；不依赖工作树是否有未提交改动来选取 lint 范围。完成报告分别说明 lint、类型、构建与行为验证的结果，不能以测试通过代替其他检查。
 
-git 操作没有专用 skill，机器门禁由以下各层兜底（详见 `control/rules/coding-standards.md` §1.7）：
+git 操作没有专用 skill，机器门禁由以下各层兜底（钩子与门禁接线的唯一正文；共享校验脚本 `tools/verify-files.mjs` 封装 ESLint 与占位内容检查，各层调用它或等价命令）：
 
-- **commit 前**：`.husky/pre-commit` → `lint-staged` 对暂存文件跑 ESLint（`--fix --max-warnings=0`）+ Prettier + 禁外键 + 禁占位内容检查，未过不允许提交。
-- **push 前**：先跑 `pnpm verify:affected` 生成与当前 tree 对应的核心测试回执。计划按待推差异选择核心 Vitest、BDD、精确用例与独立审计；桌面原生变更仍用无需打包的测试入口。用例选择与显式深度回归见 [测试看护](testing.md)。只有干净的当前 HEAD 可生成回执；基线未知时先 fetch。钩子核对 Sumi 评审票据后执行 lint / 格式检查及受影响测试检查。
-- **push / PR 后**：`.github/workflows/pr-report-gate.yml` 以提交状态 `pr-report-gate` 核对 PR 当前 head 是否有结论通过的 `sumi pr-report` 评论、界面改动是否带附件（判定在 `tools/check-pr-report.mjs`）。它**不跑** typecheck / test / lint，不得假定 CI 会补跑本地省略的检查；它作为必需检查生效还需在仓库设置里开启（见 `openspec/changes/topos-review-device-evidence/tasks.md`「需要用户执行」）。
-- **Claude Code、Codex 与 Cursor 分支门禁**：Sumi 通过前置工具钩子处理 Claude Code 和 Codex 的 Bash 事件，以及 Cursor 的 Shell 事件（归一为 Bash），并通过 `topos/branch-guard` 跑 `tools/guard-git-branch.mjs`，检测到「在 main 上 commit」或「push 到 main」时，守卫返回退出码 2，由 Sumi 转换为宿主的拒绝响应（白名单操作可设 `ALLOW_MAIN_GIT=1` 放行）。未接入此钩子的工具由 Git 钩子、CI 和人工评审兜底。
+- **commit 前**（所有人，工具无关，最终防线）：`.husky/pre-commit` → `lint-staged` 对暂存文件跑 ESLint（`--fix --max-warnings=0`）+ Prettier + 禁占位内容检查（`tools/check-no-placeholder.mjs`），之后调用 Sumi `run check --pre-commit`；未过不允许提交。
+- **push 前**：先跑 `pnpm verify:affected` 生成与当前 tree 对应的核心测试回执。`.husky/pre-push` 调用 Sumi `gate` 与 `tools/pre-push.mjs`，计划按待推差异选择核心 Vitest、BDD、精确用例与独立审计；桌面原生变更仍用无需打包的测试入口。用例选择与显式深度回归见 [测试看护](testing.md)。只有干净的当前 HEAD 可生成回执；基线未知时先 fetch。钩子核对 Sumi 评审票据后执行 lint / 格式检查及受影响测试检查。
+- **push / PR 后**：`.github/workflows/pr-report-gate.yml` 以提交状态 `pr-report-gate` 核对 PR 报告评论与界面附件；它**不跑** typecheck / test / lint，现状与欠账见 `AGENTS.md`「已知欠账」。
+- **AI 工具钩子**：`.claude/settings.json` 与 `.codex/hooks.json` 只调用 `control/bin/sumi-hook.cjs`，由 Sumi 挂载 `control/plugins/` 下的项目插件。
+  - **分支门禁**：Sumi 处理 Claude Code 和 Codex 的 Bash 事件，以及 Cursor 的 Shell 事件（归一为 Bash），通过 `topos/branch-guard` 跑 `tools/guard-git-branch.mjs`，检测到「在 main 上 commit」或「push 到 main」时，守卫返回退出码 2，由 Sumi 转换为宿主的拒绝响应（白名单操作可设 `ALLOW_MAIN_GIT=1` 放行）。未接入此钩子的工具由 Git 钩子与人工评审兜底。
+  - **编辑后校验**：`topos/edit-check` 跑 `tools/verify-hook.mjs`，只校验本次编辑的文件再委托 `verify-files.mjs`，失败把错误回灌给模型。
+- **人工**：`pnpm verify`（改动文件）/ `pnpm lint` / `pnpm check:no-placeholder`，随时可跑。
 
-rebase 同步主干、按影响面验证、创建 PR 等动作按本文件流程由开发者（或 AI）手动执行。
+**机器管不到的部分靠上下文加载与人审**，不要误以为「钩子没报错 = 合规」（清单见 `coding-standards.md`「机器管不到的部分」）。
 
-> ⚠️ 上述钩子是质量门禁，**AI 一律不得用 `--no-verify` / `-n` / `HUSKY=0` / `--no-hooks` 等方式跳过**（见下「禁止行为」）。
+rebase 同步主干、按影响面验证、创建 PR 等动作按本文件流程由开发者（或 AI）手动执行。上述钩子是质量门禁，跳过它们属于下文「禁止行为」。
 
 ## 禁止行为
 
@@ -212,14 +212,13 @@ rebase 同步主干、按影响面验证、创建 PR 等动作按本文件流程
 - ❌ 在 feature 分支上用 `git merge` 同步主干（用 `git rebase $CENTRAL/main` 代替）
 - ❌ 开发完成后不 rebase 就推送
 - ❌ fork 用户将中心仓 remote 命名为 `upstream` 以外的名字
-- ❌ **AI 严禁使用 `--no-verify`（及等价的 `-n`、`HUSKY=0`、`--no-hooks` 等）绕过 commit / push 钩子**：钩子是质量门禁（ESLint / Prettier / 禁外键 / 分支保护），AI 不得自行跳过；钩子报错应修复问题本身，而非绕过校验。确有特殊需要时由人类开发者手动执行并自负其责。
+- ❌ **AI 严禁使用 `--no-verify`（及等价的 `-n`、`HUSKY=0`、`--no-hooks` 等）绕过 commit / push 钩子**：钩子是质量门禁（ESLint / Prettier / 禁占位内容 / Sumi 检查与评审 / 分支保护），AI 不得自行跳过；钩子报错应修复问题本身，而非绕过校验。确有特殊需要时由人类开发者手动执行并自负其责。
 - ❌ **AI 不得为功能开发或缺陷修复（包括紧急 hotfix）设置 `ALLOW_MAIN_GIT=1`**：该变量只允许不构成功能或缺陷修复的 main 白名单维护操作使用，不能作为规避独占 worktree 的逃生舱。
 
 ## 允许的 main 直接操作
 
 以下不构成功能开发或 bug 修复的纯维护操作可以直接在 main 上进行：
 
-- ✅ 修改 steering 规则文件（`.kiro/steering/*.md`）
 - ✅ 修改 CI/CD 配置
 - ✅ 更新 `.gitignore`、`.prettierrc` 等工具配置
 
@@ -231,7 +230,7 @@ rebase 同步主干、按影响面验证、创建 PR 等动作按本文件流程
 
 1. 其他人基于旧 main 的 PR 合并时静默覆盖你的代码（已发生过）
 2. 无法通过 PR review 发现冲突
-3. 无法利用 CI 在合并前验证兼容性
+3. 无法经 PR 报告门禁与独立评审核对
 4. 并行任务的未提交文件、依赖安装、生成物和测试状态会互相污染，导致改动归属与验证结论失真
 
 独占 worktree 把每项任务的文件状态和分支状态物理隔离；推荐 Fork 工作流进一步从机制上杜绝对中心仓的直接推送。直接 Clone 用户需要自行遵守分支纪律。

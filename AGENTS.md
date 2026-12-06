@@ -20,11 +20,11 @@
 
 ## 顶层约定
 
-- 本仓由 Sumi 纳管，版本以 `package.json` 与 `control/config.yaml` 为准。统一使用 `node ./node_modules/@fantasticit/sumi/dist/bin.js`；开发前用 `context <路径...>` 查询约束，改动后用 `run check` 验证，使用 `adopt --status` 查看纳管债务。`control/rules/development.md` 是项目原则的入口，规范正文由 `control/rules/` 纳管，架构裁决仍在相应 change。Sumi 的日常检查不启动全量测试；包级验证继续按 `control/rules/general-guidelines.md` 和现有推送门禁选择影响范围。
+- 本仓由 Sumi 纳管，版本以 `package.json` 与 `control/config.yaml` 为准。统一使用 `node ./node_modules/@fantasticit/sumi/dist/bin.js`；开发前用 `context <路径...>` 查询约束，改动后用 `run check` 验证，使用 `adopt --status` 查看纳管债务。`control/rules/development.md` 是项目原则的入口，规范正文由 `control/rules/` 纳管，架构裁决仍在相应 change。Sumi 的日常检查不启动全量测试；包级验证按 `control/rules/testing.md` 的门禁分档和现有推送门禁选择影响范围。
 
 - 所有回复使用简体中文，包括代码注释、commit message、PR 描述等文字内容（代码本身、变量名、函数名保持英文）。
 - 用户指令始终高于本文件与 `control/rules/` 下的所有规则。
-- 通用工作方法与效率准则见 `control/rules/general-guidelines.md`，本文件不再重复。
+- 通用工作方法见 `control/rules/llm-as-dev.md`，效率准则见 `control/rules/general-guidelines.md`，本文件不再重复。
 - 设计裁决的存放位置和 OpenSpec 工作方式见 [待纳管规则](control/rules/governance-debt.md#设计裁决)。
 - 修复 bug / 调查测试失败或非预期行为时，**优先使用 `systematic-debugging` 技能**（先定位根因再动手，未完成根因调查不得提出修复）。本仓库两次 flaky 都是靠它挖到根因的，而两次的第一个假设都被实验证伪了。 [rubric:behavior#discriminating-evidence]
 - 声称"完成 / 已修复 / 通过"或提交、创建 PR 之前，**使用 `verification-before-completion` 技能**（先跑验证命令确认输出，再下结论）。 [rubric:behavior#discriminating-evidence]
@@ -62,30 +62,28 @@
 - 文件命名 kebab-case（React 组件 PascalCase 例外）
 - 函数有圈复杂度、单函数行数上限，**单文件有效代码行数 ≤ 500（`max-lines` 强制）**
 - 测试范围见 `control/rules/testing.md`：核心模块用 Vitest（`test/` 镜像 `src/`），核心流程用 BDD [step:tests/bdd-selection]
-- 测行为不测表现层：禁止断言文案 / CSS 颜色（`topos/no-presentation-assertion` 机检） [rubric:behavior#discriminating-evidence]
+- 测行为不测表现层：禁止断言文案 / CSS 颜色（`topos/no-presentation-assertion` 机检；细则见 `control/rules/tdd-workflow.md`） [rubric:behavior#discriminating-evidence]
 - 测试 import 用 `@/` 别名，禁止相对路径 [rubric:clean-code#C1]
-- TDD：Red → Green → Refactor → **Wire**，**Wire 未完成不算完成**（真出现过：`orphanJobsOf` 有实现、有用例、有导出，全仓零调用者）
+- TDD：Red → Green → Refactor → **Wire**，**Wire 未完成不算完成**（真出现过：`orphanJobsOf` 有实现、有用例、有导出，全仓零调用者；细则见 `control/rules/tdd-workflow.md`）
 - **涉及界面的修改必须先出 UX 初稿图片，写入对应 change 的 design/spec，再进入界面实现**；PR 内嵌关键图并链接 spec，存量补录不得冒充事前设计（细则见 `control/rules/ux-design-workflow.md`）。**初稿该画成什么样另有一份原则**（`control/rules/ux-design-principles.md`）：三档信息密度、不许用折叠解决「多」、缺省态不摆标记、状态判据只有一处且不只靠颜色、Motion 三帧与减少动态效果版、同一份内容同一时刻只出现一次、不许把内部标识吐给用户。界面任务从 `impeccable` 技能起步。 [rubric:ux#design-evidence]
-- **核心逻辑变动或关键用例迁移做变异检验**：改坏一处实现 → 跑用例 → 记录红了几条 → 逐字节还原。杀不死要如实说，且正确反应是**把断言挪到有区分力的那一层**，不是放宽它
-- **固定墙钟 sleep 不算等待**：测试里 `setTimeout` 只许当轮询 tick 或刻意制造交错，不许「睡 N 毫秒然后直接断言」
-- 独占 worktree、分支和 PR 的对应关系见 [待纳管规则](control/rules/governance-debt.md#工作区隔离)与 [Git 工作流](control/rules/git-workflow.md)。
+- **核心逻辑变动或关键用例迁移做手工变异检验**，杀不死要如实说并把断言挪到有区分力的那一层（细则见 `control/rules/tdd-workflow.md`「变异测试」）
+- **固定墙钟 sleep 不算等待**：测试里 `setTimeout` 只许当轮询 tick 或刻意制造交错（细则见 `control/rules/coding-standards.md`）
+- 独占 worktree、分支和 PR 的对应关系见 [Git 工作流](control/rules/git-workflow.md)。
 - **派子代理做长任务（超过约 100 轮）时，诊断与实现分成两个代理**：第一个只定位根因、产出写进文件的诊断结论，第二个从零上下文读结论去实现（细则与实测数据见 `control/rules/llm-as-dev.md` §6）
-- AI 严禁用 `--no-verify`（及 `-n`、`HUSKY=0`、`--no-hooks` 等）绕过 commit/push 钩子门禁 [plugin:gov/protected-paths]
-- 业务代码（含注释/字符串）禁占位域名邮箱，改用 `127.0.0.1`/`localhost`、字面量 `ip:port`、`***@***`（`topos/no-placeholder-domain` + `check:no-placeholder` 双重落地）
+- AI 严禁用 `--no-verify`（及 `-n`、`HUSKY=0`、`--no-hooks` 等）绕过 commit/push 钩子门禁（见 `control/rules/git-workflow.md`「禁止行为」） [plugin:gov/protected-paths]
+- 业务代码（含注释/字符串）禁占位域名邮箱，改用 `127.0.0.1`/`localhost`、字面量 `ip:port`、`***@***`（细则见 `control/rules/coding-standards.md` §1.8）
 - 代码风格 11 条由 ESLint + Prettier 强制；提交前 husky/lint-staged 校验不通过不允许提交
 - 组件样式禁未经主题判断的颜色字面量（细则见 `control/rules/frontend-theming.md`）
 - **插件与平台双向不越界**（细则与门禁见 `control/rules/plugin-boundary.md`，门禁住在 `@topos/plugin-acceptance`）：平台包（含测试、注释、CSS、gallery、md）不得出现任何插件的 id、显示名、领域词或其同义改写，也不得按插件分支；插件不得读平台内部路径、依赖宿主包、深引用 `@topos/ui` 内部目录、自拼 `users/<uid>` 一类存储布局、直写别的插件的键空间，插件间调用必须声明依赖并走 `peers`。判别方法只问一句：**这个词 / 这段代码在没装该插件时还成立吗**。守卫拦下时不许改守卫去放行，豁免必须写理由且要求仍命中。 [rubric:plugin-boundary#platform-neutrality] [rubric:plugin-boundary#plugin-ownership]
-- **面向用户的文字必须是企业级产品的措辞**（细则见 `control/rules/user-facing-copy.md`）：不许把内部标识（`team` / `work` / `subagent`）当名词抛给用户，不许用口语（"派活"、"干活"、"点一下就好了"），不许用调侃或卖萌。**判据是：一个第一次打开这个产品的企业用户，读完这句话知不知道下一步该做什么。** [rubric:ux#copy-and-theme]
+- **面向用户的文字必须是企业级产品的措辞**：不许把内部标识（`team` / `work` / `subagent`）当名词抛给用户，不许用口语（"派活"、"干活"、"点一下就好了"），不许用调侃或卖萌。判据与细则见 `control/rules/user-facing-copy.md`。 [rubric:ux#copy-and-theme]
 
 ## 已知欠账
 
-- **CI 只守 PR 报告，不跑测试**。`.github/workflows/` 下有桌面端发版流水线（`desktop-release.yml`）与 PR 报告门禁（`pr-report-gate.yml`：核对 PR 当前 head 有结论通过的 `sumi pr-report` 评论、界面改动带真机附件、例外留痕；判定在 `tools/check-pr-report.mjs`）。后者要成为合并的必需检查，还需用户在仓库设置里把 `pr-report-gate` 加进 branch protection（命令见 `openspec/changes/topos-review-device-evidence/tasks.md`「需要用户执行」）——工作流文件已有，必需检查未必已开。typecheck / test / lint 仍全是本地钩子，一个 `--no-verify` 就能绕过；受影响测试的回执（`pnpm verify:affected`）只证明本机跑过。这是明知的欠账，不是可以默认的假设。
+- **CI 只守 PR 报告，不跑测试**。`.github/workflows/` 下有桌面端发版流水线（`desktop-release.yml`）与 PR 报告门禁（`pr-report-gate.yml`：核对 PR 当前 head 有结论通过的 `sumi pr-report` 评论、界面改动带真机附件、例外留痕；判定在 `tools/check-pr-report.mjs`）。后者要成为合并的必需检查，还需用户在仓库设置里把 `pr-report-gate` 加进 branch protection（命令见 `openspec/changes/topos-review-device-evidence/tasks.md`「需要用户执行」）——工作流文件已有，必需检查未必已开。`desktop-release.yml` 只在打 `v*` tag 或手动触发时跑一次全量 lint / typecheck / test，PR 与日常推送上的 typecheck / test / lint 仍全是本地钩子，一个 `--no-verify` 就能绕过；受影响测试的回执（`pnpm verify:affected`）只证明本机跑过。这是明知的欠账，不是可以默认的假设。
 - **本机的 macOS SDK 比链接器新，冷编译必炸**。`/Library/Developer/CommandLineTools/SDKs/MacOSX27.0.sdk`
   里的 `.tbd` 声明了 `arm64e.x1`，而本机 `ld-1267`（2026-06 构建）不认这个架构，于是
   Foundation / AppKit / libSystem / libiconv 全部 `tapi error: malformed file`。它不是偶发：
-  凡是要链接的地方都会撞上——`pnpm --filter topos-desktop dev`、`cargo build`，以及
-  `topos-desktop` 那两条用 `rustc` 现编原生代码的用例（`window-rescue.test.ts` /
-  `native-glass-protocol.test.ts`）。
+  凡是要链接的地方都会撞上——`pnpm --filter topos-desktop dev`、`cargo build`。
   **绕法**：`SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk`（那一份的
   `.tbd` 只有 `x86_64` 与 `arm64e`，链接器认）。这是环境欠账不是代码欠账，所以没有写进
   任何脚本——写进去会把一台机器的临时状况固化成全项目的配置。

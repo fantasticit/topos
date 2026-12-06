@@ -1,7 +1,3 @@
----
-inclusion: always
----
-
 # 界面设计原则
 
 `control/rules/ux-design-workflow.md` 管的是**流程**（先出初稿、单独成提交、对照验收）。
@@ -21,7 +17,7 @@ inclusion: always
 **判据不是"元素多少"，是"权重是否分明"。** 一屏里过程行与结论正文用同样的字号、
 同样的对比度、每行各挂一枚图标，读者就没有任何线索知道该先看哪儿。
 
-三档密度是本仓的既有解（`ux-transcript-ia-v2`，已确认）：
+三档密度是本仓的既有解（`openspec/changes/topos-external-agent/assets/ux-transcript-ia-v2`，已确认）：
 
 | 档   | 回答什么   | 做法                                                       |
 | ---- | ---------- | ---------------------------------------------------------- |
@@ -66,7 +62,7 @@ inclusion: always
 - **markdown 标题层级一律拍平**：保留字重（这是个标题），去掉字号差（它有多重要）。
   引用文本自己的层级**不该参与本屏的信息层级**——`##` 不该比页面上真正的区标题还大。
 - 表格、代码块、图片各自设高度上限并独立滚动。
-- 折叠阈值**按视觉高度而不只按字符数**：一条 500 字符的表格比一条 800 字符的散文高得多。
+- 高度上限**按视觉高度而不只按字符数**：一条 500 字符的表格比一条 800 字符的散文高得多。
 
 ---
 
@@ -220,11 +216,8 @@ inclusion: always
   `--titlebar-inset`**——那一屏压根没给 macOS 红绿灯让位，而屏幕上看起来只是"略高一点"。
 - **机检要判"整圈"，不是判某一条声明**：一级路由页的根容器，左右内边距只许是那个
   token 或 0（0 意味着宿主已经出过）；页边距那一族的 token 名只许有一个。
-  各包绑自己的目录常量（跨包读别人的目录违反包边界），本仓因此是三份同形的
-  `page-gutter` 守卫（`@topos/app` / `@topos/plugin-team` / `@topos/plugin-wiki`），
-  **合不了**。屏幕上三页真的对齐没有，由 `@topos/app` 的
-  `test/integration/tab-body-rhythm.browser.test.ts` 在真浏览器里量——
-  CSS 文本守卫看得见谁写了哪条声明，看不见那一圈在屏幕上是不是一样宽。
+  对应守卫（各包一份的 `page-gutter` 与真浏览器里量的 `tab-body-rhythm`）已于
+  2026-11-14（提交 `4727354d7`）退役，当前靠真机截图评审。
 
 ---
 
@@ -293,15 +286,15 @@ inclusion: always
 缺陷更窄的一层**：管住了一笔，管不住那一列。约束必须落在"整列的节奏"上，
 它才对"以后新加的页面"也成立。
 
-机检：各包自己那份 `tab-body-rhythm` 守卫（绑自己那个包的目录常量；跨包读别人的目录
-违反包边界）。它判**两件事**——每一处 `.ant-tabs-nav` 的 `margin-bottom` 取那个 token，
-**且页签正文容器声明了同一个 token 的 `gap`**。只判前一件等于没判。
+判据是**两件事**——每一处 `.ant-tabs-nav` 的 `margin-bottom` 取那个 token，
+**且页签正文容器声明了同一个 token 的 `gap`**。只判前一件等于没判。对应守卫（各包一份的
+`tab-body-rhythm`）已于 2026-11-14（提交 `4727354d7`）退役，当前靠真机截图评审。
 
 ## 六、怎么产出初稿
 
 ### 6.1 用 `impeccable` 技能
 
-界面设计任务从 `impeccable` 开始：它带着本项目的 `PRODUCT.md` / `DESIGN.md`，
+界面设计任务从 `impeccable` 开始：它带着本项目的 `packages/topos-app/PRODUCT.md` / `packages/topos-app/DESIGN.md`，
 `impeccable context` 取当前设计语言，`impeccable detect --json` 做机检。
 **本文件的规矩与 DESIGN.md 冲突时，以 DESIGN.md 为准并在初稿里写明。**
 

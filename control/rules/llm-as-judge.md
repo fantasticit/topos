@@ -1,7 +1,3 @@
----
-inclusion: always
----
-
 ## 方案 / 设计 / PR 评审方法论（LLM-as-Judge，强制）
 
 评审任何设计文档 / spec / 实现方案 / PR 时，按以下流程做「LLM 当评委」。来源：综述《LLMs-as-Judges: A Comprehensive Survey on LLM-based Evaluation Methods》(arXiv 2412.05579)，结合本仓实战教训沉淀。**目标是证伪，不是背书。**
@@ -15,7 +11,7 @@ inclusion: always
 
 ### 2. 不信文档，对照当前代码逐条核实（本仓硬教训）
 
-- 文档/调研报告里的行号、函数名、字段、"某 bug 存在/不存在"等**承重论断**，一律打开**当前代码**用 grep/Read 验证。活跃 worktree 里代码持续漂移，行号会变、函数会被重写（见 [[feedback_explore_subagent_stale_on_active_worktree]]）。
+- 文档/调研报告里的行号、函数名、字段、"某 bug 存在/不存在"等**承重论断**，一律打开**当前代码**用 grep/Read 验证。活跃 worktree 里代码持续漂移，行号会变、函数会被重写。
 - 复核独立 agent 的结论时**同样要核实**——别从"自利偏差"滑到"锚定偏差"盲信复核者。引用优先用**文件名+函数名**而非裸行号。
 
 ### 3. 判定形式（manner）
