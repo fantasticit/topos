@@ -51,6 +51,8 @@ mod file_dialogs;
 mod open_task;
 #[path = "deep-link.rs"]
 mod deep_link;
+#[path = "main-window-state.rs"]
+mod main_window_state;
 #[path = "summary-window.rs"]
 mod summary_window;
 #[cfg(target_os = "windows")]
@@ -2044,6 +2046,8 @@ pub fn run() {
        * 窗口位置由系统记着，而显示器会变：外接屏拔掉、分辨率调小、把窗口推到右侧
        * 屏幕之外再关掉——下次起来时那三颗自绘窗控就在可视区之外，够不着。
        */
+      // 先恢复上次的位置与大小，再走一遍拉回：上次的位置可能已在一块拔掉的屏上。
+      main_window_state::restore(&handle);
       rescue_main_window(&handle, window_rescue::STARTUP_MIN_VISIBLE);
       if std::env::args().any(|arg| arg == "--background") {
         if let Some(window) = app.get_webview_window("main") {
@@ -2077,6 +2081,9 @@ pub fn run() {
       }
       #[cfg(target_os = "windows")]
       taskbar_icon::handle_window_event(window, event);
+      if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) {
+        main_window_state::changed(window.app_handle());
+      }
       if matches!(event, WindowEvent::Moved(_)) {
         /*
          * **只在完全看不见时才管**（阈值就是这么定的）：用户自己把窗口拖到只剩一条边
