@@ -6,7 +6,15 @@ import { ImageRevealContext } from '@topos/ui/shared/ui/ProgressiveImage.js';
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert } from 'antd';
 import { Terminal, TriangleAlert as Warning } from '@topos/ui/icons.js';
-import { memo, useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
@@ -18,14 +26,15 @@ import { ProductAvatar } from '@/shared/ui/ProductAvatar.js';
 import { cx } from '@/shared/lib/cx.js';
 
 import {
-  collapseTurnFiles,
-  dedupeIdsByRunOf,
   fileKeyOf,
-  recordKeyOf,
   shelfFiles,
   type TranscriptFileRecord,
 } from '@/features/conversation/model/transcript/transcript-files.js';
-import { historicalFilesByBlockOf } from '@/features/conversation/model/transcript/transcript-history-files.js';
+import {
+  nextTranscriptLayout,
+  type TranscriptLayout,
+  type TranscriptLayoutInput,
+} from '@/features/conversation/model/transcript/transcript-layout.js';
 import {
   groupInstances,
   isInstanceGroup,
@@ -34,11 +43,7 @@ import {
   mergeNotices,
   turnRunClosed,
 } from '@/features/conversation/model/transcript/transcript-groups.js';
-import {
-  groupTurns,
-  projectRequestRow,
-  surfaceRows,
-} from '@/features/conversation/model/transcript/transcript-model.js';
+import { projectRequestRow } from '@/features/conversation/model/transcript/transcript-model.js';
 import {
   type GuiRow,
   type TranscriptBlock,
@@ -208,27 +213,32 @@ function TranscriptPaneView(props: {
   const pendingRequests = props.session?.pendingRequests;
   /*
    * **整条派生链按它真正的输入记住。** 它是对全部行的十来遍遍历；输入没变（别的会话来帧、
-   * 本地预览开关）就不必重走。当前会话每来一个 delta 行数组都会换，那时照常重算。
+   * 本地预览开关）就不必重走。当前会话每来一个 delta 只换那一行所在的轮次，其余轮次的块
+   * 原样沿用（`nextTranscriptLayout`），下面各轮的 `memo` 因此命中。
    */
-  const layout = useMemo(
-    () =>
-      transcriptLayoutOf({
-        rows: props.transcript.rows,
-        durations: props.historicalDurations ?? NO_VALUES,
-        statuses: props.historicalStatuses ?? NO_VALUES,
-        finishedAts: props.historicalFinishedAts ?? NO_VALUES,
-        runIds: props.historicalRunIds ?? NO_VALUES,
-        sessionFiles,
-      }),
-    [
-      props.transcript.rows,
-      props.historicalDurations,
-      props.historicalStatuses,
-      props.historicalFinishedAts,
-      props.historicalRunIds,
-      sessionFiles,
-    ],
+  const previousLayout = useRef<{ input: TranscriptLayoutInput; layout: TranscriptLayout }>(
+    undefined,
   );
+  const layout = useMemo(() => {
+    const input = {
+      rows: props.transcript.rows,
+      durations: props.historicalDurations ?? NO_VALUES,
+      statuses: props.historicalStatuses ?? NO_VALUES,
+      finishedAts: props.historicalFinishedAts ?? NO_VALUES,
+      runIds: props.historicalRunIds ?? NO_VALUES,
+      sessionFiles,
+    };
+    const next = nextTranscriptLayout(previousLayout.current, input);
+    previousLayout.current = { input, layout: next };
+    return next;
+  }, [
+    props.transcript.rows,
+    props.historicalDurations,
+    props.historicalStatuses,
+    props.historicalFinishedAts,
+    props.historicalRunIds,
+    sessionFiles,
+  ]);
   const { blocks, durationByRowId, statusByRowId, finishedAtByRowId, historicalFilesByBlock } =
     layout;
   const phase = props.session?.phase ?? SETTLED;
@@ -346,7 +356,7 @@ function TranscriptPaneView(props: {
                           historicalStatus={historicalStatus}
                           historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
                           historicalFiles={
-                            historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? []
+                            historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? NO_VALUES
                           }
                           onOpenLibrary={onOpenLibrary}
                           {...(onOpenFile === undefined ? {} : { onOpenFile: onOpenFile })}
@@ -424,116 +434,6 @@ function VirtualTurn(props: {
 
 const NO_VALUES: readonly never[] = [];
 const NO_OUTCOMES: NonNullable<UiSession['requestOutcomes']> = {};
-
-/** 转录从行到块的那条派生链。纯函数，由 `TranscriptPaneView` 按输入记忆。 */
-function transcriptLayoutOf(input: {
-  rows: TranscriptState['rows'];
-  durations: readonly (number | undefined)[];
-  statuses: readonly (string | undefined)[];
-  finishedAts: readonly (number | undefined)[];
-  runIds: readonly (string | undefined)[];
-  sessionFiles: readonly TranscriptFileRecord[];
-}) {
-  // 完整轮次同时供目录、历史归属和虚拟器使用。视口只限制正文挂载，不裁剪历史。
-  const collapsed = collapseTurnFiles(surfaceRows(input.rows));
-  const blocks = groupTurns(collapsed.rows);
-  const historicalIndexes = historicalIndexesOf(blocks, input.runIds);
-  const durationByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.durations);
-  const statusByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.statuses);
-  const finishedAtByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.finishedAts);
-  const dedupeIdsByRun = dedupeIdsByRunOf(collapsed.rows, collapsed.folded);
-  /*
-   * 实时那一路已经标成旧版的文件，回放补行里也不该再出现：两路说的是同一份文件。
-   */
-  const superseded = new Set(
-    input.rows.filter((row) => row.kind === 'file' && row.status === 'superseded').map(fileKeyOf),
-  );
-  const files = input.sessionFiles.filter((item) => !superseded.has(recordKeyOf(item)));
-  const historicalFilesByBlock = historicalFilesByBlockOf(
-    blocks,
-    historicalIndexes,
-    input.runIds,
-    files,
-    dedupeIdsByRun,
-  );
-  return { blocks, durationByRowId, statusByRowId, finishedAtByRowId, historicalFilesByBlock };
-}
-
-/** 有真实标识时只按标识匹配；旧回放缺少原始标识时保留位置匹配。 */
-function historicalIndexesOf(
-  blocks: ReturnType<typeof groupTurns>,
-  runIds: readonly (string | undefined)[],
-): ReadonlyMap<string, number> {
-  const byRun = new Map(
-    runIds.flatMap((id, index) => (id === undefined ? [] : [[id, index] as const])),
-  );
-  const ownedRunIds = new Set(
-    blocks.flatMap((block) =>
-      block.kind === 'assistant' ? block.rows.map((row) => row.runId) : [],
-    ),
-  );
-  // 无归属的回放提示不能通过位置回退抢走已由真实运行标识认领的结算或产物。
-  ownedRunIds.delete(undefined);
-  const indexes = new Map<string, number>();
-  let runIndex = -1;
-  let nextHostStartsRun = true;
-  let seenUser = false;
-  const hasUser = blocks.some((block) => block.kind === 'user');
-  for (const block of blocks) {
-    if (block.kind === 'user') {
-      seenUser = true;
-      nextHostStartsRun = true;
-      continue;
-    }
-    if (block.rows[0]?.speaker !== undefined) {
-      continue;
-    }
-    // 回放时首句前的准备过程可能包含插件卡、提示或工具行，并被合并成一个块。
-    // 它不单独占运行序号，也不该凭历史结局生成重复的完成摘要。
-    // 已有正文答复的块仍按独立运行处理。
-    if (hasUser && !seenUser && block.rows.every((row) => row.kind !== 'text')) {
-      continue;
-    }
-    if (nextHostStartsRun) {
-      runIndex += 1;
-      nextHostStartsRun = false;
-    }
-    const blockId = block.rows[0]?.id;
-    if (blockId !== undefined) {
-      const runId = block.rows.find((row) => row.runId !== undefined)?.runId;
-      const fallbackIndex = ownedRunIds.has(runIds[runIndex]) ? undefined : runIndex;
-      const index =
-        runId === undefined || runId.startsWith('replay-') || byRun.size === 0
-          ? fallbackIndex
-          : byRun.get(runId);
-      if (index !== undefined) {
-        indexes.set(blockId, index);
-      }
-    }
-  }
-  return indexes;
-}
-
-function assistantValuesByRowIdOf<T>(
-  blocks: ReturnType<typeof groupTurns>,
-  indexes: ReadonlyMap<string, number>,
-  values: readonly (T | undefined)[],
-): ReadonlyMap<string, T> {
-  const byRow = new Map<string, T>();
-  for (const block of blocks) {
-    if (block.kind !== 'assistant') {
-      continue;
-    }
-    const index = indexes.get(block.rows[0]?.id ?? '');
-    const value = index === undefined ? undefined : values[index];
-    if (value !== undefined) {
-      for (const row of block.rows) {
-        byRow.set(row.id, value);
-      }
-    }
-  }
-  return byRow;
-}
 
 /** `memo` 过：行对象在 reducer 里只在自己变了时才换，打开文件的口子在上层钉住了身份。 */
 const UserTurn = memo(function UserTurn(props: {
@@ -698,7 +598,11 @@ function compactMessage(
     : undefined;
 }
 
-function AssistantTurn(props: {
+/**
+ * `memo` 过：流式时只有正在写的那一轮换了行数组（`nextTranscriptLayout`），其余各轮的
+ * 入参身份都不变，整轮跳过重渲。
+ */
+const AssistantTurn = memo(function AssistantTurn(props: {
   allowComment: boolean;
   rows: readonly GuiRow[];
   today: number;
@@ -839,7 +743,7 @@ function AssistantTurn(props: {
       )}
     </article>
   );
-}
+});
 
 /**
  * 助手这一轮的表面。**一趟走完，顺序就是行到达的顺序。**
