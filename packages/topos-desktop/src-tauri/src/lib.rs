@@ -49,6 +49,10 @@ mod system_preferences;
 mod file_dialogs;
 #[path = "open-task.rs"]
 mod open_task;
+#[path = "deep-link.rs"]
+mod deep_link;
+#[path = "main-window-state.rs"]
+mod main_window_state;
 #[path = "summary-window.rs"]
 mod summary_window;
 #[cfg(target_os = "windows")]
@@ -107,6 +111,7 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "save_text_file",
   "open_directory",
   "open_task_window",
+  "desktop_navigation_ready",
   "pick_path",
   "pick_file",
   "pick_upload_files",
@@ -587,6 +592,24 @@ async fn open_directory(app: AppHandle, path: String, parent: bool) -> Result<()
 #[tauri::command]
 fn open_task_window(app: AppHandle, workspace_id: String, session_id: String) -> Result<(), String> {
   open_task::open_task(&app, workspace_id, session_id)
+}
+
+/// 主窗口页面已能执行导航（打开任务、打开设置）：取走就绪前记下的那一次请求。
+#[tauri::command]
+fn desktop_navigation_ready() -> Option<open_task::Navigation> {
+  open_task::ready()
+}
+
+/// 深链接或命令行参数要求的去处；不认识的链接安静忽略，只把窗口叫回来。
+fn follow_link(app: &AppHandle, target: Option<open_task::Navigation>) {
+  match target {
+    Some(target) => {
+      if let Err(error) = open_task::navigate(app, target) {
+        log_line(app, &format!("[链接] 打开链接失败：{error}"));
+      }
+    }
+    None => show_main_window(app.clone()),
+  }
 }
 
 #[tauri::command]
@@ -1898,8 +1921,14 @@ pub fn run() {
      * **正在退出时这一次启动不能立即生效**：旧进程正在等后台服务收场，新进程被单实例插件
      * 转给了它。经 {@link show_main_window} 过门闩——记下来，收尾结束后重新打开。
      */
-    .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-      show_main_window(app.clone());
+    .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+      // 第二个进程若是被深链接拉起的（Windows / Linux），链接在它的参数里。
+      // 不带链接时照旧只经 show_main_window 叫回窗口（退出收尾期间由它记下、稍后重开）；
+      // 带链接时 navigate 同样经它。
+      match deep_link::from_args(argv) {
+        Some(target) => follow_link(app, Some(target)),
+        None => show_main_window(app.clone()),
+      }
     }))
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_autostart::init(
@@ -1950,6 +1979,7 @@ pub fn run() {
       save_text_file,
       open_directory,
       open_task_window,
+      desktop_navigation_ready,
       pick_path,
       pick_file,
       pick_upload_files,
@@ -1978,8 +2008,12 @@ pub fn run() {
       log_line(app.handle(), "[启动] 壳开始装配窗口");
       #[cfg(target_os = "windows")]
       windows_notifications::initialize(app.handle());
+      #[cfg(target_os = "windows")]
+      deep_link::register(app.handle());
       // 必须先于其后的任务栏图标、窗口拉回：它们都要拿 `main` 窗口（日志行不依赖窗口）。
       create_main_window(app)?;
+      #[cfg(target_os = "macos")]
+      macos_notifications::install(app.handle());
       shortcuts::initialize(app.handle());
       app.manage(NativeMaterialStatus(false));
       dock_icon::restore(app.handle());
@@ -2017,11 +2051,17 @@ pub fn run() {
        * 窗口位置由系统记着，而显示器会变：外接屏拔掉、分辨率调小、把窗口推到右侧
        * 屏幕之外再关掉——下次起来时那三颗自绘窗控就在可视区之外，够不着。
        */
+      // 先恢复上次的位置与大小，再走一遍拉回：上次的位置可能已在一块拔掉的屏上。
+      main_window_state::restore(&handle);
       rescue_main_window(&handle, window_rescue::STARTUP_MIN_VISIBLE);
       if std::env::args().any(|arg| arg == "--background") {
         if let Some(window) = app.get_webview_window("main") {
           let _ = window.hide();
         }
+      }
+      // 冷启动由深链接拉起（Windows / Linux）：链接在本进程的参数里。macOS 走 `Opened` 事件。
+      if let Some(target) = deep_link::from_args(std::env::args().skip(1)) {
+        follow_link(&handle, Some(target));
       }
       Ok(())
     })
@@ -2046,6 +2086,9 @@ pub fn run() {
       }
       #[cfg(target_os = "windows")]
       taskbar_icon::handle_window_event(window, event);
+      if matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) {
+        main_window_state::changed(window.app_handle());
+      }
       if matches!(event, WindowEvent::Moved(_)) {
         /*
          * **只在完全看不见时才管**（阈值就是这么定的）：用户自己把窗口拖到只剩一条边
@@ -2086,6 +2129,13 @@ pub fn run() {
         }
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => show_main_window(app.clone()),
+        // macOS 把深链接作为「打开 URL」事件送来（冷启动与已在运行都走这里）。
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } => {
+          for url in urls {
+            follow_link(app, deep_link::parse(url.as_str()));
+          }
+        }
         _ => {}
       }
     });

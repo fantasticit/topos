@@ -12,7 +12,7 @@ import {
   TaskSidebar,
 } from '@/features/conversation/index.js';
 import type { RuntimeTaskControlPort } from '@/features/conversation/model/index.js';
-import { useDesktopOpenTask } from '@/platform/desktop/open-task-window.js';
+import { useDesktopNavigation } from '@/platform/desktop/open-task-window.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { AppearancePlatformPort } from '@/app/routing/PluginSurfaceHost.js';
@@ -110,8 +110,17 @@ export function TaskWorkspaceServices(props: {
     },
     [requestLeave, selectScope, dispatch, dispatchLive],
   );
-  // 菜单栏摘要等独立窗口经原生壳请主窗口打开任务。
-  useDesktopOpenTask(open);
+  const openSettings = useCallback(
+    (pane?: string, section?: string) =>
+      dispatch({
+        type: 'open-settings',
+        ...(pane === undefined ? {} : { pane }),
+        ...(section === undefined ? {} : { section }),
+      }),
+    [dispatch],
+  );
+  // 菜单栏摘要、系统通知、深链接经原生壳请主窗口打开任务或设置页。
+  useDesktopNavigation({ openTask: open, openSettings, ready: bridge !== undefined });
   const create = useCallback(
     async (id: string, root?: string) => {
       if (bridge === undefined) {

@@ -25,6 +25,7 @@ import styles from './command-palette.module.css';
 import { paletteKeyHandler } from './palette-keys.js';
 import { PaletteBody } from './PaletteBody.js';
 import { PaletteRow, rowDomId } from './PaletteRows.js';
+import { useContentHits, type SearchTaskContent } from './use-content-hits.js';
 
 const SCOPES: readonly { readonly id: PaletteScope; readonly label: string }[] = [
   { id: 'all', label: '全部' },
@@ -67,6 +68,8 @@ export interface CommandPaletteProps {
    * 由组合根去做；抛错即失败态，面板降级到当前工作区已有的结果（design.md D5）。
    */
   readonly onExpandScope?: ((signal: AbortSignal) => Promise<void>) | undefined;
+  /** 去宿主搜任务正文；不给即任务只按标题匹配。 */
+  readonly searchContent?: SearchTaskContent | undefined;
 }
 
 /**
@@ -126,6 +129,14 @@ export function CommandPalette(props: CommandPaletteProps) {
   const filesTitle = props.filesTitle;
   const primaryRoutes = props.primaryRoutes;
   const pluginsOrder = props.pluginsOrder;
+  const contentHits = useContentHits({
+    open: present,
+    query,
+    scope,
+    workspaceId,
+    allWorkspaces: wide,
+    search: props.searchContent,
+  });
   const { groups, extras, counts } = useMemo(() => {
     if (!present) {
       return CLOSED_VIEW;
@@ -140,6 +151,7 @@ export function CommandPalette(props: CommandPaletteProps) {
     });
     const input: PaletteInput = {
       query,
+      contentHits,
       scope,
       workspaceId,
       allWorkspaces: wide,
@@ -157,6 +169,7 @@ export function CommandPalette(props: CommandPaletteProps) {
     currentSessionId,
     scheme,
     query,
+    contentHits,
     scope,
     workspaceId,
     wide,
