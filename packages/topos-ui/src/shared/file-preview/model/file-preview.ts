@@ -12,9 +12,51 @@ export interface RetrievedPayload {
 }
 
 export type PreviewMode =
-  'html' | 'image' | 'markdown' | 'text' | 'pdf' | 'pptx' | 'audio' | 'video' | 'degraded';
+  | 'html'
+  | 'image'
+  | 'markdown'
+  | 'text'
+  | 'pdf'
+  | 'pptx'
+  | 'sheet'
+  | 'docx'
+  | 'audio'
+  | 'video'
+  | 'degraded';
 
-const PPTX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+/**
+ * OOXML 三种文档各自的媒体类型与预览档。三者都是 ZIP 容器，旧产物可能只登记成
+ * `application/zip`，因此名字也参与判定（见 {@link previewModeOf}）。
+ *
+ * **CSV 不在这里**：它仍走文本档。文本档才有内嵌文件卡的逐行差异，改走表格会让
+ * 改过的 CSV 失去「差异」页签。
+ */
+const OFFICE_MODES: Readonly<Record<string, { mediaType: string; mode: PreviewMode }>> = {
+  pptx: {
+    mediaType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    mode: 'pptx',
+  },
+  xlsx: {
+    mediaType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    mode: 'sheet',
+  },
+  docx: {
+    mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    mode: 'docx',
+  },
+};
+
+function officeModeOf(normalized: string, name: string): PreviewMode | undefined {
+  for (const [extension, entry] of Object.entries(OFFICE_MODES)) {
+    if (normalized === entry.mediaType) {
+      return entry.mode;
+    }
+    if (normalized === 'application/zip' && extensionOf(name) === extension) {
+      return entry.mode;
+    }
+  }
+  return undefined;
+}
 
 const TEXTUAL = new Set([
   'application/json',
@@ -212,8 +254,9 @@ function filenameModeOf(name: string): PreviewMode | undefined {
   if (mediaType?.startsWith('video/')) {
     return 'video';
   }
-  if (extension === 'pptx') {
-    return 'pptx';
+  const office = OFFICE_MODES[extension];
+  if (office !== undefined) {
+    return office.mode;
   }
   return TEXT_EXTENSIONS.has(extension) || TEXT_FILENAMES.has(leaf) ? 'text' : undefined;
 }
@@ -281,15 +324,13 @@ export function previewModeOf(mediaType: string, name: string = '', bytes?: stri
   if (normalized === 'application/pdf') {
     return 'pdf';
   }
-  if (normalized === PPTX_MEDIA_TYPE) {
-    return 'pptx';
-  }
   /*
-   * 已落库的 PPTX 可能被 ZIP 魔数登记为 `application/zip`。OOXML 本来就是 ZIP 容器，
-   * 因此只有容器类型与 `.pptx` 名字同时成立时才兼容；普通 ZIP 与其它伪装后缀仍降级。
+   * 已落库的 OOXML 可能被 ZIP 魔数登记为 `application/zip`。OOXML 本来就是 ZIP 容器，
+   * 因此只有容器类型与对应名字同时成立时才兼容；普通 ZIP 与其它伪装后缀仍降级。
    */
-  if (normalized === 'application/zip' && filenameModeOf(name) === 'pptx') {
-    return 'pptx';
+  const office = officeModeOf(normalized, name);
+  if (office !== undefined) {
+    return office;
   }
   if (normalized === 'text/markdown' || normalized === 'text/x-markdown') {
     return 'markdown';

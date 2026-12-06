@@ -133,6 +133,15 @@
   }
 }
 
+/* 表格在栏内铺满：表头固定、表体自己滚动，工作表页签始终留在底部。 */
+.previewPane[data-preview-mode='sheet'] .previewBody {
+  overflow: hidden;
+}
+
+.previewPane[data-preview-mode='sheet'] .previewBody :global([data-preview-sheet-scroll]) {
+  max-height: none;
+}
+
 .previewPane[data-preview-mode='pdf'] .previewBody {
   padding: 0;
   overflow: hidden;
