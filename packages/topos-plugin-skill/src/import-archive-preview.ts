@@ -3,6 +3,7 @@ import path from 'node:path';
 import { ControlError } from '@topos/core/plugin-control';
 import type { PluginControlContext } from '@topos/plugin-node-api';
 import { archiveBaseName, extractArchive } from './archive.js';
+import { MAX_RESOURCE_BYTES } from './document-files.js';
 import { createImportPreview } from './import-preview.js';
 import { libraryAccess } from './library-storage.js';
 
@@ -17,7 +18,7 @@ export async function previewUploadedArchive(
   const staging = await mkdtemp(path.join(access.root, 'imports', '.upload-'));
   const source = path.join(staging, archiveBaseName(name));
   try {
-    await extractArchive(archive, source, { maxEntries: 2000 });
+    await extractArchive(archive, source, { maxBytes: MAX_RESOURCE_BYTES });
     return await createImportPreview(access, { source }, staging);
   } catch (error) {
     await rm(staging, { recursive: true, force: true });

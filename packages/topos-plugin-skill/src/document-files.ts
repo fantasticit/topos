@@ -5,10 +5,10 @@ import path from 'node:path';
 import { containsPath } from '@topos/core';
 import { ControlError } from '@topos/core/plugin-control';
 import type { SkillFile } from './library-types.js';
+import { DEFAULT_MAX_ENTRIES } from './archive-common.js';
 
 export const MAX_DOCUMENT_BYTES = 1024 * 1024;
 export const MAX_RESOURCE_BYTES = 256 * 1024 * 1024;
-const MAX_FILES = 2000;
 const MAX_DEPTH = 16;
 /** 插件自有的副本来源元数据，位于技能目录内，不是平台根目录标记。 */
 export const COPY_MARKER = 'skill-copy.json';
@@ -50,7 +50,7 @@ async function visit(
   root: string,
   relative: string,
   files: SkillFile[],
-  state: { truncated: boolean; links: number; entries: number },
+  state: { truncated: boolean; links: number; entries: number; maxEntries: number },
   depth: number,
 ): Promise<void> {
   const entries = await readdir(path.join(root, relative), { withFileTypes: true });
@@ -64,7 +64,7 @@ async function visit(
       continue;
     }
     state.entries += 1;
-    if (state.entries > MAX_FILES || depth >= MAX_DEPTH) {
+    if (state.entries > state.maxEntries || depth >= MAX_DEPTH) {
       state.truncated = true;
       return;
     }
@@ -77,9 +77,9 @@ async function visit(
     }
   }
 }
-export async function listResourceFiles(root: string) {
+export async function listResourceFiles(root: string, maxEntries = DEFAULT_MAX_ENTRIES) {
   const files: SkillFile[] = [];
-  const state = { truncated: false, links: 0, entries: 0 };
+  const state = { truncated: false, links: 0, entries: 0, maxEntries };
   await visit(await realpath(root), '', files, state, 0);
   files.sort((a, b) => (a.path < b.path ? -1 : Number(a.path > b.path)));
   return { files, truncated: state.truncated, links: state.links };

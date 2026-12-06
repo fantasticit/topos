@@ -5,11 +5,12 @@ import styles from './plugin-management.module.css';
 
 type CardProps = ComponentProps<typeof InstalledPluginCard>;
 export function InstalledPluginGroups(
-  props: Omit<CardProps, 'row' | 'onDetail' | 'rejections'> & {
+  props: Omit<CardProps, 'row' | 'onDetail' | 'onConfigure' | 'rejections'> & {
     rows: readonly PluginCatalogRow[];
     query: string;
     rejections: ReadonlyMap<string, CardProps['rejections']>;
     onDetail(id: string): void;
+    onConfigure?: ((id: string) => (() => void) | undefined) | undefined;
   },
 ) {
   const managed = props.rows.filter(
@@ -31,6 +32,7 @@ export function InstalledPluginGroups(
           capabilities={props.capabilities}
           rejections={props.rejections.get(row.id) ?? []}
           onDetail={() => props.onDetail(row.id)}
+          onConfigure={props.onConfigure?.(row.id)}
           onSetEnabled={props.onSetEnabled}
         />
       ))}
