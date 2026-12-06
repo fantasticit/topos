@@ -123,6 +123,7 @@ export {
 } from './auxiliary-model-port.js';
 export {
   ENDPOINT_PROTOCOLS,
+  classifyFailure,
   createEndpointTransport,
   isEndpointProtocol,
   probeEndpointGeneration,
@@ -182,6 +183,7 @@ export type {
   ToolSuiteScope,
 } from './tools.js';
 export { createToolSuite, expertWhitelistNamesOf } from './tools.js';
+export type { WorkspaceWriteObserver } from './workspace-write-observer.js';
 
 export type { Agent, AgentConfig, AgentRunOptions, ToolFinalizer } from './agent.js';
 export { createAgent } from './agent.js';

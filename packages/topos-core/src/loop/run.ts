@@ -203,6 +203,8 @@ async function recordSettled(
     ...(settled.steps === 0 ? {} : { peakInputTokens: settled.peakInputTokens }),
     // 码，不是文案：归因据它分流。没有失败就**不写这个键**。
     ...(settled.error === undefined ? {} : { errorCode: settled.error.code }),
+    // 完整错误一并落盘：重启后失败块要靠它说出类别、来源与下一步（协议 15）。
+    ...(settled.error === undefined ? {} : { error: settled.error }),
     ...settled.interruptedBy,
     at: (options.now ?? Date.now)(),
   };

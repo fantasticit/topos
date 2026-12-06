@@ -12,7 +12,7 @@
  *     `string` 而非本模块的闭合枚举：`SANDBOX_UNAVAILABLE`、`ECONNRESET` 这类
  *     下层已经给出的码原样带上来，不被替换成本模块最近的泛化分类。
  */
-import type { AgentEvent, ToposError } from '../protocol/events.js';
+import type { AgentEvent, FailureOrigin, ToposError } from '../protocol/events.js';
 import type { ModelMessage, ReasoningReplay, ToolCallRecord } from '../session/types.js';
 
 export type { ReasoningReplay } from '../session/types.js';
@@ -242,6 +242,8 @@ export interface ModelErrorInit {
   /** 终止前用掉了哪几种改法。用来回答「裁剪过没有」。 */
   readonly adaptations?: readonly Adaptation[] | undefined;
   readonly violation?: CacheViolation | undefined;
+  /** 失败出处（来源快照与模型名）。只有持有来源档案的一方（宿主的传输层）填得出来。 */
+  readonly origin?: FailureOrigin | undefined;
 }
 
 /**
@@ -260,6 +262,7 @@ export class ModelError extends Error {
   readonly attempts: number | undefined;
   readonly adaptations: readonly Adaptation[] | undefined;
   readonly violation: CacheViolation | undefined;
+  readonly origin: FailureOrigin | undefined;
 
   constructor(code: string, message: string, init: ModelErrorInit = {}) {
     super(message, init.cause === undefined ? undefined : { cause: init.cause });
@@ -272,10 +275,11 @@ export class ModelError extends Error {
     this.attempts = init.attempts;
     this.adaptations = init.adaptations;
     this.violation = init.violation;
+    this.origin = init.origin;
   }
 
   /** 复制并补上终止时才知道的上下文。**不改 code**——身份必须一路带到宿主。 */
-  withContext(extra: Pick<ModelErrorInit, 'attempts' | 'adaptations'>): ModelError {
+  withContext(extra: Pick<ModelErrorInit, 'attempts' | 'adaptations' | 'origin'>): ModelError {
     return new ModelError(this.code, this.message, {
       status: this.status,
       retryAfterMs: this.retryAfterMs,
@@ -285,6 +289,7 @@ export class ModelError extends Error {
       violation: this.violation,
       attempts: extra.attempts ?? this.attempts,
       adaptations: extra.adaptations ?? this.adaptations,
+      origin: extra.origin ?? this.origin,
     });
   }
 
@@ -295,6 +300,8 @@ export class ModelError extends Error {
       message: this.message,
       retryable: this.retryable,
       ...(this.category === undefined ? {} : { category: this.category }),
+      ...(this.attempts === undefined ? {} : { attempts: this.attempts }),
+      ...(this.origin === undefined ? {} : { origin: this.origin }),
     };
   }
 }

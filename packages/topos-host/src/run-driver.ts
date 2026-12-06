@@ -42,6 +42,8 @@ import { chatModelDefaultsOf } from './model-defaults.js';
 import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
 import { assertInputImageRoute, hasInputImages } from './input-images.js';
 import { userTurnFrame } from './session-frames.js';
+import { runTransportFor } from './run-transport.js';
+import { beginTurnChanges, type TurnChangesHandle } from './turn-changes/turn-recorder.js';
 
 /**
  * 本宿主给一次运行定的**三份预算**。
@@ -390,6 +392,7 @@ async function startPreparedAgent(
   pluginRun: ActivePluginRunContributions,
   run: ReturnType<typeof beginRun>,
   sessionCtx: ReturnType<typeof openSessionContext>,
+  changes: TurnChangesHandle,
 ): Promise<void> {
   await assertInputImageRoute(submit, agent);
   const frame = hasInputImages(submit) ? userTurnFrame(submit.text, submit.at) : undefined;
@@ -439,6 +442,8 @@ async function startPreparedAgent(
             () => host.dropJournal(submit.sessionId),
             () => run.dispose(),
             () => sessionCtx.dispose(),
+            // 本轮改动先落盘再报空闲：界面在回到空闲时去取改动卡（U07）。
+            () => changes.finish(),
             () =>
               host.emitStatus(
                 submit.sessionId,
@@ -508,14 +513,25 @@ const startRun: RunDriver = async (host, submit) => {
   const sessionCtx = openSessionContext(workspace, { sessionId: submit.sessionId });
   const run = beginRun(sessionCtx, { runId });
   let pluginRun: ActivePluginRunContributions | undefined;
+  let changes: TurnChangesHandle | undefined;
   try {
+    // 写前观察者按轮留下改前内容（U07）；派生运行从这份配置展开，写入同样记在这一轮上。
+    const sessionId = submit.sessionId;
+    changes = await beginTurnChanges(host, { workspace, sessionId, runId, mode: 'observed' });
     /*
      * **把原因原样传下去**。`run.abort()` 不带原因的话，用户按停、会话归档、宿主收场
      * 在中止信号上完全同形，而界面对中止是静默的——后两种在屏幕上就成了"莫名结束"。
      */
     host.sessions.bindAbort(submit.sessionId, (reason) => run.abort(reason));
-    const transport = transportFor(host, parts);
     const journal = host.journalOf(submit.sessionId, runId);
+    // 失败贴出处、模型组按四类失败换源（U01）；换源那一行进过程记录。
+    const transport = await runTransportFor(
+      host,
+      submit,
+      parts,
+      (one) => transportFor(host, one),
+      (event) => host.emitFrame(submit.sessionId, journal.event(event)),
+    );
     /*
      * 提问通道**先拿出来**：安装类工具、桌面外观、插件交互与派生运行派发
      * 确认全都要用它，而这几处用的**必须是同一个**——另造一份，弹窗会走一条界面不
@@ -602,6 +618,7 @@ const startRun: RunDriver = async (host, submit) => {
       ...permissionSlotOf(host, submit, journal),
       ask,
       events,
+      workspaceWriteObserver: changes.observer,
     };
     pluginRun = await activateScopedPluginRun(
       host,
@@ -626,21 +643,37 @@ const startRun: RunDriver = async (host, submit) => {
     const agent = createAgent(run, attachedConfig);
     await pluginRun.ready(agent, attachedConfig);
     pluginGeneration.assertCurrent();
-    await startPreparedAgent(host, submit, agent, journal, pluginRun, run, sessionCtx);
+    await startPreparedAgent(host, submit, agent, journal, pluginRun, run, sessionCtx, changes);
   } catch (error) {
-    await settleCleanup(
-      [
-        () => pluginRun?.close(),
-        () => host.requests.dropSession(submit.sessionId),
-        () => host.dropJournal(submit.sessionId),
-        () => run.dispose(),
-        () => sessionCtx.dispose(),
-      ],
-      { primary: error, message: 'Host 运行装配失败，且运行层未能完整释放。' },
-    );
+    await releaseAssembly(host, submit.sessionId, error, { pluginRun, changes, run, sessionCtx });
     throw error;
   }
 };
+
+/** 这一轮装配失败：已经拿到手的运行层资源逐件放掉，本轮改动快照不落盘。 */
+function releaseAssembly(
+  host: ToposHost,
+  sessionId: string,
+  error: unknown,
+  held: {
+    readonly pluginRun: ActivePluginRunContributions | undefined;
+    readonly changes: TurnChangesHandle | undefined;
+    readonly run: ReturnType<typeof beginRun>;
+    readonly sessionCtx: ReturnType<typeof openSessionContext>;
+  },
+): Promise<void> {
+  return settleCleanup(
+    [
+      () => held.pluginRun?.close(),
+      () => held.changes?.discard(),
+      () => host.requests.dropSession(sessionId),
+      () => host.dropJournal(sessionId),
+      () => held.run.dispose(),
+      () => held.sessionCtx.dispose(),
+    ],
+    { primary: error, message: 'Host 运行装配失败，且运行层未能完整释放。' },
+  );
+}
 
 /**
  * 真模型循环。覆盖率不计：需要活的传输，测试用注入的 driver。

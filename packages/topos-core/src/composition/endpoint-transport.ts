@@ -12,6 +12,9 @@ import { classifyFailure } from '../model/retry.js';
 import type { FailureCategory, ModelTransport } from '../model/types.js';
 import type { UsageField } from '../model/usage.js';
 
+/** 组合根包装传输层（换源、贴出处）时按同一张分级表归类失败，不另写一份判据。 */
+export { classifyFailure };
+
 /** 端点类渠道的线上协议。本机客户端不走端点，不在其列。 */
 export const ENDPOINT_PROTOCOLS = ['openai-compatible', 'anthropic-messages'] as const;
 export type EndpointProtocol = (typeof ENDPOINT_PROTOCOLS)[number];

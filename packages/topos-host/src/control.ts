@@ -76,6 +76,7 @@ import { SANDBOX_OPTIONS } from './types.js';
 import { SYSTEM_SERVICE_METHODS } from './system-services-rpc.js';
 import { q1TaskMethods } from './q1-task-rpc.js';
 import { taskMethods } from './task-rpc.js';
+import { turnChangeMethods } from './turn-changes-rpc.js';
 
 /**
  * `signal` 是**调用方**的中止信号（控制面连接断开即中止）；目前只有 `plugin.call` 把它
@@ -120,6 +121,7 @@ const METHODS: Record<string, MethodHandler> = {
   ...localCatalogMethods,
   ...SYSTEM_SERVICE_METHODS,
   ...taskMethods,
+  ...turnChangeMethods,
   ...q1TaskMethods,
   'storage.protection.publish': (host, params, signal) =>
     publishStorageProtection(host, signal, params),

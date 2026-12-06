@@ -40,6 +40,7 @@ import {
 } from '../tools/index.js';
 
 import type { AgentEventSink } from '../loop/index.js';
+import { observedWorkspaceFs, type WorkspaceWriteObserver } from './workspace-write-observer.js';
 
 /**
  * 一条工具贡献拿得到的东西。
@@ -253,6 +254,11 @@ export interface ToolSuiteConfig {
    * 逼出来的（「主会话会主动停止，导致派出去的成员全部被杀了」）。
    */
   readonly background?: BackgroundProcesses | undefined;
+  /**
+   * 工作区文件落盘之前的观察者（`workspace-write-observer.ts`）。宿主据它按轮留下改前内容；
+   * 不给即写入路径一字不变。
+   */
+  readonly workspaceWriteObserver?: WorkspaceWriteObserver | undefined;
   /**
    * 命令工具讲哪种方言。缺省按 `platform` 取（win32 → PowerShell）。
    *
@@ -565,7 +571,7 @@ export function createToolSuite(
     policy,
     cwd: session.scope.cwd,
     resolver: runtime.pathResolver,
-    fs: runtime.workspaceFs,
+    fs: observedWorkspaceFs(runtime.workspaceFs, config.workspaceWriteObserver),
     blobs: runtime.blobs,
     /*
      * **两个宿主事实，两条边界各要一个**（`tools/guard.ts` 的 `guardWritePath`）：

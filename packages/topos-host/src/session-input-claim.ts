@@ -260,6 +260,8 @@ export async function claimSessionInput(
   host.emitStatus(sessionId, 'running');
   if (!result.holdSession && holder === undefined) {
     beginClaimTurn(host, sessionId, claim, turnRunId);
+    // 改前快照就绪之后才放执行方开写（U07）。
+    await claim.turn?.changes;
   }
   try {
     result.start();

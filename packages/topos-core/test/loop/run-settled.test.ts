@@ -12,6 +12,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { runAgentLoop } from '@/loop/run';
+import { ModelError } from '@/model/types';
 import type { RunFinishedEvent } from '@/protocol/events';
 import { deriveMessages } from '@/session/derive';
 import type { RunSettledEvent, SessionEvent } from '@/session/types';
@@ -163,6 +164,32 @@ describe('会话日志里的运行收场记录', () => {
     const settled = settledOf(await fixture.records());
     expect(settled[0]?.status).toBe('error');
     expect(settled[0]?.errorCode).toBe('MODEL_UNAUTHORIZED');
+  });
+
+  /**
+   * U01：重启后失败块要说得出「哪个来源、什么类别」，于是收场记录带完整错误，
+   * 而且传输层贴上的出处一路不丢（重试引擎补尝试次数时也不许把它洗掉）。
+   */
+  it('失败收场落完整错误：类别、出处与尝试次数，与 run.finished 同一份', async () => {
+    const origin = { sourceKey: 'src-a', sourceTitle: '来源甲', model: 'm-1' };
+    fixture = await makeLoopFixture([
+      { throws: new ModelError('MODEL_UNAUTHORIZED', '密钥无效', { category: 'auth', origin }) },
+    ]);
+
+    await runAgentLoop({
+      runId: 'run-settled-origin',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      events: fixture.sink,
+      input: userInput('你好'),
+    });
+
+    const settled = settledOf(await fixture.records())[0];
+    expect(settled?.error?.category).toBe('auth');
+    expect(settled?.error?.origin).toEqual(origin);
+    expect(settled?.error?.attempts).toBe(1);
+    expect(finishedOf(fixture)[0]?.error).toEqual(settled?.error);
   });
 
   it('被中止的运行落 interruptedBy，且与 run.finished 那条是同一个值', async () => {

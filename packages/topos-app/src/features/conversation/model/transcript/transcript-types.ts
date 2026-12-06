@@ -1,5 +1,5 @@
 import type { Presentation } from '../../../../shared/lib/presentation.js';
-import type { ApprovalCandidate, AgentRequest } from '@topos/core/protocol';
+import type { ApprovalCandidate, AgentRequest, FailureOrigin } from '@topos/core/protocol';
 
 export type GuiRowKind =
   | 'text'
@@ -195,6 +195,11 @@ export interface GuiRow {
    */
   readonly repeats?: number | undefined;
   /**
+   * 模型失败的结构化事实（协议 14/15：类别、尝试次数、出处）。失败块据它给出
+   * 「发生了什么 · 为什么 · 下一步」；缺席即老端或非模型失败，按未归类呈现。
+   */
+  readonly failure?: RunFailureFacts | undefined;
+  /**
    * 这一行**自己说它该长什么样**（`presentation.ts`）。
    *
    * 只有本端不认识的事件才有：它们没有 app 侧的专用组件可走，而通用渲染器需要的
@@ -267,6 +272,13 @@ export interface FrameContext {
  */
 export interface FoldBatch {
   seen?: Set<string>;
+}
+
+/** 一次模型失败带来的结构化事实；只收界面要用的三样。 */
+export interface RunFailureFacts {
+  readonly category?: string | undefined;
+  readonly attempts?: number | undefined;
+  readonly origin?: FailureOrigin | undefined;
 }
 
 export type TranscriptBlock =
