@@ -66,6 +66,27 @@
 - [ ] X7a 远程 MCP 支持 SSE
 - [ ] X11 真机核实工具桥把插件工具交给引擎
 
+### A7 引擎工具桥
+
+- [x] 记忆四件工具对会话工具访问开放（清单 `sessionAccess`，协议 1.16）
+- [x] MCP 运行期工具对会话工具访问开放：新增领域无关声明 `declares.runToolSessionAccess`（协议 1.19）；
+      插件运行层按对象身份记下运行附件新加的工具扩展产出的工具，宿主据所有者清单判开放，自报归属不作数；
+      MCP 插件声明它。审批、边界、来源标识与浏览器工具同一条路。
+- [x] 工具桥图像结果：会话工具访问新增收图档（`imageInput`），结局按平台循环同一判据（格式 + 单张 5 MiB）
+      随附图字节；本机引擎声明收图并转成 MCP `image` 内容。超限不交图，只留工具自己的正文（不新增文字）。
+- [ ] 真机验证（不消耗额度的部分可先做；跑真 CLI 须用户同意消耗 Codex / Claude 额度）：
+  1. `pnpm --filter "@topos/host^..." build` 后启动桌面端，设置里启用「外部工具集成」，添加一台本地 stdio
+     MCP 服务（如 `npx -y @modelcontextprotocol/server-everything`），连接测试通过并启用。
+  2. 新建任务，模型选 Claude Code（本机）；让它列出可用工具：应出现 `mcp__topos_tools__mcp_<服务器 id>`
+     （按需加载）或 `mcp__topos_tools__mcp__<服务器 id>__<工具>`（全量加载）与 `mcp__topos_tools__memory_*`。
+  3. 让它调用一件 MCP 工具与 `memory_search`：平台出审批卡（来源显示 Claude Code），允许后结果回到引擎。
+  4. 启用浏览器自动化，让它对任一页面 `screenshot`：引擎回复应描述截图内容（证明模型收到图），
+     而不是 `BROWSER_IMAGE_UNSUPPORTED`。
+  5. 换 Codex 重复 2–4。
+  6. 反证：在 MCP 插件清单临时去掉 `runToolSessionAccess` 重建后，步骤 2 不再出现 MCP 工具。
+- 已知口子：Codex 对 MCP 图像内容是否交给所选模型取决于 Codex 版本与模型能力，未真机核实；
+  MCP 运行期工具只在单元与宿主夹具上验证（真实 MCP 插件与宿主的对接靠同一份对象身份推断，未跑真服务）。
+
 ## B 期：新增界面或文字（初稿与文字清单批准后实现）
 
 - [x] UX 初稿与新文字清单就绪（单独提交）：34 屏 U01–U34（`specs/usability/spec.md`，v1 初稿）、新文字 183 条（`copy.md`，全部待批）、截图 `assets/u??-v1-{light,dark,narrow}.png`（`drafts/render.mjs` 生成，回执 `drafts/captures-v1.json`）
