@@ -395,6 +395,21 @@
   flex: 1;
 }
 
+/* 「已归档」视图的组头：与工作区组头同一档字重与颜色。 */
+.archivedHead {
+  margin: 0;
+  padding: 8px 10px 4px;
+  color: var(--sidebar-text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+/* 状态各档与「已归档」之间的分隔：后者换的是列表来源，不是又一种状态。 */
+.filterDivider {
+  margin: 4px 6px;
+  border-top: 1px solid hsl(var(--border));
+}
+
 .filterCheck {
   flex: none;
   color: hsl(var(--tone));

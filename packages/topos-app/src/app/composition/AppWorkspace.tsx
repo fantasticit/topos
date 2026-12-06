@@ -432,6 +432,7 @@ export function AppWorkspace(props: AppProps) {
                 {...workspaceManagement}
                 onSelectWorkspace={handleSelectWorkspace}
                 onCreateWorkspace={handleCreateWorkspace}
+                archivedPort={settingsPorts.archived}
                 {...sidebarHandlers(actions, (sessions) =>
                   dispatch({ type: 'sessions', sessions }),
                 )}

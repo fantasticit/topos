@@ -53,8 +53,9 @@ function dateOf(value: number): string {
 function ArchivedRow(props: {
   readonly row: ArchivedTaskRow;
   readonly busy: boolean;
+  readonly compact: boolean;
   readonly onRestore: (row: ArchivedTaskRow) => void;
-  readonly onRemove: (row: ArchivedTaskRow) => void;
+  readonly onRemove?: ((row: ArchivedTaskRow) => void) | undefined;
 }) {
   const { row } = props;
   const shown = archivedTitleOf(row);
@@ -82,12 +83,17 @@ function ArchivedRow(props: {
    * 一次无匹配的搜索（列表确实是重新出现的）。
    */
   return (
-    <div className={styles.row} data-enter="true" data-testid={`archived-row-${row.sessionId}`}>
+    <div
+      className={styles.row}
+      data-enter="true"
+      data-compact={String(props.compact)}
+      data-testid={`archived-row-${row.sessionId}`}
+    >
       <span className={styles.who}>
         <span className={styles.name} data-untitled={String(shown.untitled)}>
           <MentionText text={shown.text} />
         </span>
-        <span className={styles.meta}>{metaOf(row)}</span>
+        {props.compact ? null : <span className={styles.meta}>{metaOf(row)}</span>}
       </span>
       <span className={styles.acts}>
         {/*
@@ -95,27 +101,32 @@ function ArchivedRow(props: {
          * 不该长得比无损的那个更显眼；两枚的可读名字都带上任务标题，否则读屏软件听到的
          * 是一排一模一样的「永久删除」。
          */}
+        {props.onRemove === undefined ? null : (
+          <Button
+            type="text"
+            htmlType="button"
+            className={styles.iconBtn ?? ''}
+            aria-label={`永久删除任务：${spoken}`}
+            disabled={props.busy}
+            icon={<Trash size={14} />}
+            onClick={() => {
+              props.onRemove?.(row);
+            }}
+          />
+        )}
         <Button
-          type="text"
           htmlType="button"
-          className={styles.iconBtn ?? ''}
-          aria-label={`永久删除任务：${spoken}`}
-          disabled={props.busy}
-          icon={<Trash size={14} />}
-          onClick={() => {
-            props.onRemove(row);
-          }}
-        />
-        <Button
-          htmlType="button"
+          type={props.compact ? 'text' : 'default'}
+          size={props.compact ? 'small' : 'middle'}
+          data-archived-restore={row.sessionId}
           aria-label={`恢复任务：${spoken}`}
           disabled={props.busy}
-          icon={<ArrowCounterClockwise size={14} />}
+          icon={props.compact ? undefined : <ArrowCounterClockwise size={14} />}
           onClick={() => {
             props.onRestore(row);
           }}
         >
-          恢复
+          {props.compact ? '恢复任务' : '恢复'}
         </Button>
       </span>
     </div>
@@ -132,19 +143,28 @@ export function ArchivedTaskRows(props: {
   readonly busyId: string | null;
   readonly nameOf: (workspaceId: string) => string;
   readonly onRestore: (row: ArchivedTaskRow) => void;
-  readonly onRemove: (row: ArchivedTaskRow) => void;
+  /** 不给即不画删除钮（侧栏那一档，永久删除留在设置页里过确认）。 */
+  readonly onRemove?: ((row: ArchivedTaskRow) => void) | undefined;
+  /** 侧栏那一档：只留标题与「恢复」，不写时刻。 */
+  readonly compact?: boolean | undefined;
 }) {
+  const compact = props.compact === true;
   const rowOf = (row: ArchivedTaskRow) => (
     <ArchivedRow
       key={row.sessionId}
       row={row}
       busy={props.busyId === row.sessionId}
+      compact={compact}
       onRestore={props.onRestore}
       onRemove={props.onRemove}
     />
   );
   if (!props.grouped) {
-    return <div className={styles.rows}>{props.rows.map(rowOf)}</div>;
+    return (
+      <div className={styles.rows} data-compact={String(compact)}>
+        {props.rows.map(rowOf)}
+      </div>
+    );
   }
   return (
     <>

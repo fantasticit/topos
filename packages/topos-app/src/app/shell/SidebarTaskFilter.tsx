@@ -1,4 +1,5 @@
 import {
+  Archive,
   ChevronDown as CaretDown,
   MessageCircleMore as ChatCircleDots,
   Check,
@@ -10,45 +11,57 @@ import {
 } from '@topos/ui/icons.js';
 import { Button } from '@topos/ui/controls.js';
 import { Popover } from 'antd';
-import type { ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import styles from '@/shared/ui/sidebar.module.css';
 
-/** 列表标题只负责状态筛选。 */
+/**
+ * 侧栏任务视图：按状态筛，或换成「已归档」那一份列表。
+ *
+ * 「已归档」不是状态——它换掉的是整份列表的来源（宿主的归档清单），所以与状态各档之间
+ * 用分隔线隔开，排在最后。
+ */
+export type SidebarTaskView = 'all' | UiSession['phase'] | 'archived';
+
+/** 列表标题负责状态筛选与已归档视图。 */
 export function SidebarTaskFilter(props: {
-  phase: 'all' | UiSession['phase'];
+  phase: SidebarTaskView;
   loading: boolean;
-  onPhase(phase: 'all' | UiSession['phase']): void;
+  /** 能不能看已归档任务（没连上后台服务时没有这一档）。 */
+  archivedAvailable?: boolean;
+  onPhase(phase: SidebarTaskView): void;
 }) {
+  const [open, setOpen] = useState(false);
+  const choose = (value: SidebarTaskView) => {
+    props.onPhase(value);
+    setOpen(false);
+  };
   return (
     <Popover
       placement="bottomLeft"
       trigger="click"
+      open={open}
+      onOpenChange={setOpen}
       content={
         <div className={styles.taskFilters} data-task-filters="true">
-          {SESSION_FILTERS.map((filter) => {
-            const Icon = filter.Icon;
-            const active = props.phase === filter.value;
-            return (
-              <Button
-                key={filter.value}
-                type="text"
-                size="small"
-                block
-                icon={<Icon size={14} />}
-                data-task-filter={filter.value}
-                data-active={String(active)}
-                data-tone={filter.tone}
-                aria-pressed={active}
-                onClick={() => {
-                  props.onPhase(filter.value);
-                }}
-              >
-                <span className={styles.filterLabel}>{filter.label}</span>
-                {active ? <Check className={styles.filterCheck} size={14} /> : null}
-              </Button>
-            );
-          })}
+          {SESSION_FILTERS.map((filter) => (
+            <FilterButton
+              key={filter.value}
+              filter={filter}
+              active={props.phase === filter.value}
+              onClick={choose}
+            />
+          ))}
+          {props.archivedAvailable === true ? (
+            <>
+              <div className={styles.filterDivider} role="separator" />
+              <FilterButton
+                filter={ARCHIVED_FILTER}
+                active={props.phase === 'archived'}
+                onClick={choose}
+              />
+            </>
+          ) : null}
         </div>
       }
     >
@@ -62,19 +75,61 @@ export function SidebarTaskFilter(props: {
         data-filter-active={String(props.phase !== 'all')}
         aria-busy={props.loading}
       >
-        <span>{SESSION_FILTERS.find((filter) => filter.value === props.phase)?.label}</span>
+        <span>{labelOf(props.phase)}</span>
         <CaretDown size={14} />
       </Button>
     </Popover>
   );
 }
 
-const SESSION_FILTERS: readonly {
-  value: 'all' | UiSession['phase'];
+interface FilterOption {
+  value: SidebarTaskView;
   label: string;
   Icon: ComponentType<{ size?: number }>;
   tone: 'slate' | 'blue' | 'amber' | 'rose' | 'green';
-}[] = [
+}
+
+function FilterButton(props: {
+  filter: FilterOption;
+  active: boolean;
+  onClick: (value: SidebarTaskView) => void;
+}) {
+  const { filter, active } = props;
+  const Icon = filter.Icon;
+  return (
+    <Button
+      type="text"
+      size="small"
+      block
+      icon={<Icon size={14} />}
+      data-task-filter={filter.value}
+      data-active={String(active)}
+      data-tone={filter.tone}
+      aria-pressed={active}
+      onClick={() => {
+        props.onClick(filter.value);
+      }}
+    >
+      <span className={styles.filterLabel}>{filter.label}</span>
+      {active ? <Check className={styles.filterCheck} size={14} /> : null}
+    </Button>
+  );
+}
+
+function labelOf(view: SidebarTaskView): string | undefined {
+  return view === 'archived'
+    ? ARCHIVED_FILTER.label
+    : SESSION_FILTERS.find((filter) => filter.value === view)?.label;
+}
+
+const ARCHIVED_FILTER: FilterOption = {
+  value: 'archived',
+  label: '已归档',
+  Icon: Archive,
+  tone: 'slate',
+};
+
+const SESSION_FILTERS: readonly FilterOption[] = [
   { value: 'all', label: '全部任务', Icon: FunnelSimple, tone: 'slate' },
   { value: 'running', label: '进行中', Icon: CircleNotch, tone: 'blue' },
   { value: 'queued', label: '排队中', Icon: Clock, tone: 'blue' },

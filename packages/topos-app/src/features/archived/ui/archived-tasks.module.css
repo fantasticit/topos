@@ -202,3 +202,38 @@
   min-height: 140px;
   padding: 16px;
 }
+
+/*
+ * 侧栏那一档（U23）：与任务行同一种密度——不画外框与行间线，任何窗宽下都是单行
+ * （侧栏自己就是窄的，设置页那条 640px 断点的竖排不适用）。「恢复任务」悬停或键盘聚焦
+ * 到这一行时才现身，与任务行的归档钮同一条规矩。
+ */
+.rows[data-compact='true'] {
+  border: 0;
+}
+
+.row[data-compact='true'] {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 0;
+  border-radius: var(--radius-panel);
+}
+
+.row[data-compact='true'] .acts {
+  width: auto;
+  opacity: 0;
+  transition: opacity var(--motion);
+}
+
+.row[data-compact='true']:hover .acts,
+.row[data-compact='true']:focus-within .acts {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row[data-compact='true'] .acts {
+    transition: none;
+  }
+}
