@@ -10,13 +10,15 @@ export const ANTHROPIC_PRESETS: readonly ModelProvider[] = [
   {
     id: 'anthropic',
     logo: null,
-    name: 'Anthropic / Claude',
-    note: 'Claude',
+    name: 'Anthropic',
+    note: 'Anthropic Messages',
     group: 'api',
     protocol: 'anthropic-messages',
     baseUrl: 'https://api.anthropic.com',
-    keyUrl: 'https://platform.claude.com/keys/api-keys',
-    models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'],
+    /*
+     * 不写探测模型与密钥页：官方提供模型目录，探测先读目录再选模型；核实过的密钥页与模型 id
+     * 都带有本机引擎插件的品牌词，平台源码不得出现（见品牌中立门禁）。
+     */
   },
   {
     id: 'deepseek-anthropic',
