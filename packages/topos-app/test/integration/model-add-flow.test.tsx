@@ -98,8 +98,11 @@ function writes(action: { mock: { calls: unknown[][] } }): readonly string[] {
     );
 }
 
+/** 有来源时是「刷新模型」，没有来源时是空态主按钮；两者都打开同一个向导。 */
+const ADD_ENTRY = '[data-model-add], [data-model-add-source]';
+
 async function connectDeepSeek(user: UserEvent) {
-  await user.click(document.querySelector('[data-model-add]')!);
+  await user.click(document.querySelector(ADD_ENTRY)!);
   await user.click(document.querySelector('[data-model-provider="deepseek"]')!);
   await user.type(document.querySelector('[data-model-api-key]')!, 'sk-test');
   await user.click(document.querySelector('[data-model-connect]')!);
@@ -142,7 +145,7 @@ describe('添加模型', () => {
         onModelAction={action}
       />,
     );
-    await user.click(document.querySelector('[data-model-add]')!);
+    await user.click(document.querySelector(ADD_ENTRY)!);
     await waitFor(() =>
       expect(document.querySelector('[data-model-provider="local-fixture"]')).not.toBeNull(),
     );
@@ -185,7 +188,7 @@ describe('添加模型', () => {
         onModelAction={action}
       />,
     );
-    await user.click(document.querySelector('[data-model-add]')!);
+    await user.click(document.querySelector(ADD_ENTRY)!);
     await user.click(document.querySelector('[data-model-provider="openai"]')!);
     await user.type(
       await waitForElement('[data-model-manual-id]'),
@@ -259,6 +262,34 @@ describe('添加模型', () => {
     });
   });
 
+  it('没有来源时不出现「刷新模型」，空态主按钮打开添加向导第 1 步', async () => {
+    const user = userEvent.setup();
+    render(
+      <ModelCenter
+        models={[]}
+        channels={[]}
+        currentModelId={null}
+        onModelAction={actionWith([])}
+      />,
+    );
+    expect(document.querySelector('[data-model-add]')).toBeNull();
+    await user.click(document.querySelector('[data-model-add-source]')!);
+    expect(document.querySelector('[data-model-provider="deepseek"]')).not.toBeNull();
+  });
+
+  it('有来源时空态不再给添加入口，「刷新模型」读取当前来源', async () => {
+    render(
+      <ModelCenter
+        models={[]}
+        channels={[CHANNEL]}
+        currentModelId={null}
+        onModelAction={actionWith([])}
+      />,
+    );
+    expect(document.querySelector('[data-model-add-source]')).toBeNull();
+    expect(document.querySelector('[data-model-add]')).not.toBeNull();
+  });
+
   it('探测之后取消，什么都不写', async () => {
     const user = userEvent.setup();
     const action = actionWith([CHAT]);
@@ -283,7 +314,7 @@ describe('添加模型', () => {
       />,
     );
 
-    await user.click(document.querySelector('[data-model-add]')!);
+    await user.click(document.querySelector(ADD_ENTRY)!);
     await user.click(document.querySelector('[data-model-provider="deepseek"]')!);
     const connect = () => document.querySelector('[data-model-connect]') as HTMLButtonElement;
     expect(connect().disabled).toBe(true);
@@ -304,7 +335,7 @@ describe('添加模型', () => {
       />,
     );
 
-    await user.click(document.querySelector('[data-model-add]')!);
+    await user.click(document.querySelector(ADD_ENTRY)!);
     await user.click(document.querySelector('[data-model-provider="openai"]')!);
 
     await waitFor(() =>
@@ -532,7 +563,7 @@ describe('添加模型', () => {
       />,
     );
 
-    await user.click(document.querySelector('[data-model-add]')!);
+    await user.click(document.querySelector(ADD_ENTRY)!);
     await user.click(document.querySelector('[data-model-provider="openai"]')!);
     await user.click(document.querySelector('[data-model-dialog-cancel]')!);
     finish({ entries: [CHAT] });
@@ -593,7 +624,7 @@ describe('添加模型', () => {
       />,
     );
 
-    await user.click(document.querySelector('[data-model-add]')!);
+    await user.click(document.querySelector(ADD_ENTRY)!);
     await user.click(document.querySelector('[data-model-provider="custom"]')!);
     await user.type(document.querySelector('[data-model-channel-name]')!, 'OpenAI');
     await user.type(document.querySelector('[data-model-channel-base-url]')!, '127.0.0.1:9');

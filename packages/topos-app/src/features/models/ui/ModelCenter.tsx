@@ -204,21 +204,38 @@ export function ModelCenter(props: {
             )}
           </p>
         </div>
-        <Button
-          type="default"
-          icon={<Plus size={14} aria-hidden="true" />}
-          data-model-add="true"
-          disabled={disabled}
-          onClick={() => setAdding(currentChannel === undefined ? {} : { channel: currentChannel })}
-        >
-          刷新模型
-        </Button>
+        {/* 「刷新模型」只在已有来源时出现；没有来源时由空态的主按钮打开添加向导。 */}
+        {props.channels.length === 0 ? null : (
+          <Button
+            type="default"
+            icon={<Plus size={14} aria-hidden="true" />}
+            data-model-add="true"
+            disabled={disabled}
+            onClick={() =>
+              setAdding(currentChannel === undefined ? {} : { channel: currentChannel })
+            }
+          >
+            刷新模型
+          </Button>
+        )}
       </header>
       <div className={styles.tabBody}>
         {props.models.length === 0 ? (
           <EmptyState
             title="添加第一个模型"
             description={`选择提供商并填写 API 密钥，${BRAND_NAME}会自动读取可用模型及其能力。`}
+            action={
+              props.channels.length === 0 ? (
+                <Button
+                  type="primary"
+                  data-model-add-source="true"
+                  disabled={disabled}
+                  onClick={() => setAdding({})}
+                >
+                  添加模型来源
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
           <ModelLibrary

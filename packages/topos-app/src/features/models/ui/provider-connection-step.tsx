@@ -49,7 +49,10 @@ export function ProviderStep(props: {
   onExisting: (channel: ListedModelChannel) => void;
   onConnect: (draft: ConnectionDraft) => void;
 }) {
-  const presets = [...byLocalReadiness(props.localProviders), ...presetProviders()];
+  /* 与插件来源同 id 的内置预设由插件接管，不出两张卡。 */
+  const presets = [...byLocalReadiness(props.localProviders), ...presetProviders()].filter(
+    (one) => !props.contributed?.some((choice) => choice.id === one.id),
+  );
   const [query, setQuery] = useState('');
   const [providerId, setProviderId] = useState<string | undefined>(
     props.initialProviderId ?? 'deepseek',

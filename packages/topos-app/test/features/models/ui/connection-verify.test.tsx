@@ -156,7 +156,7 @@ it('识别不出时提示一次，再点按 OpenAI 兼容继续', async () => {
   await waitFor(() => expect(called(run, 'model.catalog.probe')).toHaveLength(1));
   expect(called(run, 'model.endpoint.detect')).toHaveLength(1);
   /* 缺省形状即 OpenAI 兼容（宿主按缺省处理）。 */
-  expect(called(run, 'model.catalog.probe')[0]![1]['protocol']).not.toBe('anthropic-messages');
+  expect(called(run, 'model.catalog.probe')[0]![1]?.['protocol']).not.toBe('anthropic-messages');
 });
 
 it('本机程序按就绪程度排序，只有已装且已登录的带就绪标记', async () => {

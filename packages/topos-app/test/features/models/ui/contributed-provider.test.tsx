@@ -30,11 +30,11 @@ it('从贡献类型自动检测并通过供应商登记接口提交，不走旧�
   render(
     <ProviderAddDialog
       providers={[provider]}
-      channels={[]}
       initialKind="sample"
       run={run}
       onClose={() => undefined}
       onSaved={saved}
+      onApi={vi.fn()}
     />,
   );
   await waitFor(() =>
@@ -128,62 +128,19 @@ it('详情开关更新选择器偏好，获取动作携带供应商身份并取�
   );
 });
 
-it('供应商选择接入同一密钥表单，并把实际输入交给来源保存接口', async () => {
-  const saved = vi.fn();
-  const run = vi.fn(async () => ({ id: 'api-source' }));
-  render(
-    <ProviderAddDialog providers={[]} channels={[]} run={run} onClose={vi.fn()} onSaved={saved} />,
-  );
-  const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'OpenAI' }));
-  await waitFor(() =>
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '供应商名称' })),
-  );
-  const address = screen.getByRole('textbox', { name: '服务地址' }) as HTMLInputElement;
-  await user.clear(address);
-  await user.type(address, 'http://127.0.0.1:9010/v1');
-  await user.type(screen.getByLabelText('API 密钥'), 'private-test-key');
-  await user.click(screen.getByRole('button', { name: '保存供应商' }));
-  await waitFor(() => expect(saved).toHaveBeenCalledWith('api-source'));
-  expect(run).toHaveBeenCalledWith(
-    'model.channel.upsert',
-    expect.objectContaining({
-      providerId: 'openai',
-      baseUrl: 'http://127.0.0.1:9010/v1',
-      auth: 'bearer',
-      apiKey: 'private-test-key',
-    }),
-  );
-  expect(run).toHaveBeenCalledTimes(1);
-});
-
-it('返回选择后切换兼容服务，重新填写地址与凭据，不继承上一供应商密钥', async () => {
-  const run = vi.fn(async () => ({ id: 'custom-source' }));
+it('API 服务不在这里直接保存：选中即交回统一添加向导，不写盘', async () => {
+  const run = vi.fn(async (_method: string) => ({ id: 'api-source' }));
+  const onApi = vi.fn();
   render(
     <ProviderAddDialog
       providers={[]}
-      channels={[]}
       run={run}
       onClose={vi.fn()}
       onSaved={vi.fn()}
+      onApi={onApi}
     />,
   );
-  const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'OpenAI' }));
-  await user.type(screen.getByLabelText('API 密钥'), 'previous-secret');
-  await user.click(screen.getByRole('button', { name: '更换' }));
-  await user.click(document.querySelector('[data-model-provider="custom"]')!);
-  expect((screen.getByLabelText('API 密钥') as HTMLInputElement).value).toBe('');
-  await user.type(screen.getByLabelText('供应商名称'), '私有网关');
-  await user.type(screen.getByLabelText('服务地址'), 'http://127.0.0.1:9001/v1');
-  await user.click(screen.getByLabelText('认证方式'));
-  await user.click(screen.getByTitle('无需认证'));
-  await user.click(screen.getByRole('button', { name: '保存供应商' }));
-  expect(run).toHaveBeenCalledWith('model.channel.upsert', {
-    displayName: '私有网关',
-    providerId: 'custom',
-    protocol: 'openai-compatible',
-    baseUrl: 'http://127.0.0.1:9001/v1',
-    auth: 'none',
-  });
+  await userEvent.setup().click(document.querySelector('[data-model-provider="openai"]')!);
+  expect(onApi).toHaveBeenCalledWith('openai');
+  expect(run.mock.calls.some(([method]) => method === 'model.channel.upsert')).toBe(false);
 });

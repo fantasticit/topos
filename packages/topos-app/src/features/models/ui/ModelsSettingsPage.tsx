@@ -1,5 +1,8 @@
-import { ProviderChoices } from './ProviderChoices.js';
+import { contributedChoices } from './ProviderChoices.js';
 import { ProviderLogo } from './ProviderLogo.js';
+import { EmptyState } from '../../../shared/ui/EmptyState.js';
+import { ModelAddDialog } from './model-add-dialog.js';
+import { CORE_MODEL_PURPOSE_OPTIONS } from '../model/model-purpose-options.js';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Dropdown } from 'antd';
 import {
@@ -26,7 +29,13 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
   const state = useModelSettings(port.run, props.visible);
   const contributions = useContributedProviders(port.run, props.visible);
   const [initialKind, setInitialKind] = useState<string>();
-  const [initialApi, setInitialApi] = useState<string>();
+  /** 统一添加向导：API 服务与本机程序都从这里加，先验证再保存。 */
+  const [wizard, setWizard] = useState<{ readonly initialProviderId?: string }>();
+  const openContributed = (kind: string) => {
+    setWizard(undefined);
+    setInitialKind(kind);
+    setCreating(true);
+  };
   const [connections, setConnections] = useState<Record<string, string>>({});
   const reportConnection = useCallback(
     (id: string, status: string) => setConnections((current) => ({ ...current, [id]: status })),
@@ -96,9 +105,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
           ],
           onClick: ({ key }) => {
             if (key === 'add') {
-              setInitialKind(undefined);
-              setInitialApi(undefined);
-              setCreating(true);
+              setWizard({});
             } else {
               setDialog(key as 'file' | 'local' | 'link' | 'export' | 'share');
             }
@@ -218,20 +225,19 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
         <div className={styles.body}>
           {source === undefined ? (
             <div className={styles.empty}>
-              <strong>尚未添加供应商</strong>
-              <p className={styles.muted}>选择供应商并填写连接信息，即可使用模型。</p>
-              <ProviderChoices
-                providers={contributions.providers}
-                onProvider={(kind) => {
-                  setInitialKind(kind);
-                  setInitialApi(undefined);
-                  setCreating(true);
-                }}
-                onApi={(id) => {
-                  setInitialKind(undefined);
-                  setInitialApi(id);
-                  setCreating(true);
-                }}
+              <EmptyState
+                title="添加第一个模型"
+                description="选择供应商并填写连接信息，即可使用模型。"
+                action={
+                  <ActionButton
+                    emphasis="primary"
+                    data-model-add-source="true"
+                    disabled={port.run === undefined}
+                    onClick={() => setWizard({})}
+                  >
+                    添加模型来源
+                  </ActionButton>
+                }
               />
               {management}
             </div>
@@ -279,14 +285,32 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
         <ProviderAddDialog
           providers={contributions.providers}
           initialKind={initialKind}
-          initialApi={initialApi}
           run={port.run}
-          channels={port.channels}
           onClose={() => setCreating(false)}
           onSaved={(id) => {
             setCreating(false);
             setSource(id);
           }}
+          onApi={(id) => {
+            setCreating(false);
+            setWizard({ initialProviderId: id });
+          }}
+        />
+      ) : null}
+      {wizard !== undefined && port.run !== undefined ? (
+        <ModelAddDialog
+          channels={port.channels}
+          models={port.models}
+          currentModelId={port.currentModelId}
+          purposeOptions={port.purposeOptions ?? CORE_MODEL_PURPOSE_OPTIONS}
+          run={port.run}
+          initialProviderId={wizard.initialProviderId}
+          contributed={contributedChoices(contributions.providers)}
+          onContributed={openContributed}
+          onClose={() => setWizard(undefined)}
+          onReadFailed={() => undefined}
+          onReadSucceeded={() => undefined}
+          onSaved={setSource}
         />
       ) : null}
       {(dialog === 'file' || dialog === 'link' || dialog === 'local') && port.run !== undefined ? (

@@ -182,3 +182,28 @@ it('供应商排序和模型开关以真实修订提交，切换供应商保持�
   await user.click(screen.getByRole('button', { name: /连接二 0 个模型/ }));
   expect(container.querySelector('[data-model-profile="profile-one"]')).toBeNull();
 });
+
+it('没有来源时空态主按钮打开统一添加向导；选 API 服务不会绕过验证直接保存', async () => {
+  const run = vi.fn(modelResponse);
+  render(
+    <ModelSettingsProvider value={{ run, models: [], currentModelId: null, channels: [] }}>
+      <ModelsSettingsPage
+        tab="model"
+        section={undefined}
+        visible
+        navigate={() => undefined}
+        setDirty={() => undefined}
+      />
+    </ModelSettingsProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(document.querySelector('[data-model-add-source]')!);
+  expect(document.querySelector('[data-model-add-dialog]')).not.toBeNull();
+  await user.click(document.querySelector('[data-model-provider="openai"]')!);
+  await user.type(document.querySelector('[data-model-api-key]')!, 'sk-test');
+  await user.click(document.querySelector('[data-model-connect]')!);
+  await waitFor(() =>
+    expect(run.mock.calls.some(([method]) => method === 'model.channel.probe')).toBe(true),
+  );
+  expect(run.mock.calls.some(([method]) => method === 'model.channel.upsert')).toBe(false);
+});
