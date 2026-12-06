@@ -1,4 +1,4 @@
-import type { ModelProvider } from './model-providers.js';
+import type { ModelProvider } from './model-provider.js';
 
 /*
  * 地址、模型、凭证放法与密钥页逐条取自厂商官方文档；核实记录（URL 与日期）见
