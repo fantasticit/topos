@@ -60,6 +60,7 @@ import {
 } from '@/features/conversation/ui/transcript/plugin-card-context.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
 import { TurnProcessSummary } from '@/features/conversation/ui/transcript/TurnProcessSummary.js';
+import { railPhaseOf } from '@/features/conversation/model/transcript/process-rail.js';
 import { ConversationOutline } from '@/features/conversation/ui/transcript/ConversationOutline.js';
 import { useOutlineJump } from '@/features/conversation/ui/transcript/use-outline-jump.js';
 import { FileRow, FileShelf } from '@/features/conversation/ui/transcript/FileShelf.js';
@@ -656,11 +657,17 @@ const AssistantTurn = memo(function AssistantTurn(props: {
   const meta = props.rows.find((row) => row.speaker !== undefined);
   /* **这一段的主人**：本产品自己的 agent，或另一个进程（`speaker` 有值）。 */
   const owner = speaker === undefined ? 'host' : 'speaker';
-  const processRows = completedProcessRowsOf(props.rows, state, runStatus, props.pendingIds);
-  const summarized = processRows.length > 0;
+  const summarized =
+    completedProcessRowsOf(props.rows, state, runStatus, props.pendingIds).length > 0;
+  /*
+   * **处理记录在运行中与完成后是同一条导轨**（U02，用户裁决 Q1=A）：只要这一轮有过程行就
+   * 画它，过程行不再逐张卡片铺在正文里、完成时也不再整体塌缩——那一刻只换头部摘要。
+   */
+  const processRows = props.rows.filter(isProcessRow);
+  const railed = processRows.length > 0;
   const footerRows = props.rows.filter((row) => row.view?.placement === 'footer');
   const contentRows = props.rows.filter(
-    (row) => row.view?.placement !== 'footer' && (!summarized || !isProcessRow(row)),
+    (row) => row.view?.placement !== 'footer' && !isProcessRow(row),
   );
   const surfaceView: SurfaceView = {
     replying: REPLYING_STATES.has(state),
@@ -705,10 +712,19 @@ const AssistantTurn = memo(function AssistantTurn(props: {
           data-assistant-body="true"
           data-wallpaper-surface={compactMessage(identity, text, props.rows)}
         >
-          {summarized ? (
-            <TurnProcessSummary count={processRows.length} durationMs={durationMs}>
-              {assistantSurface(processRows, surfaceView)}
-            </TurnProcessSummary>
+          {railed ? (
+            <TurnProcessSummary
+              turnKey={props.rows[0]?.id ?? ''}
+              rows={processRows}
+              phase={railPhaseOf({
+                replying: surfaceView.replying,
+                cancelled: state === 'cancelled',
+                runStatus,
+              })}
+              durationMs={durationMs}
+              renderOther={(rows) => assistantSurface(rows, surfaceView)}
+              onOpenLibrary={props.onOpenLibrary}
+            />
           ) : null}
           {assistantSurface(contentRows, surfaceView)}
           {assistantSurface(footerRows, surfaceView)}
@@ -752,7 +768,8 @@ const AssistantTurn = memo(function AssistantTurn(props: {
                 marker={{ 'data-copy-row': copyId }}
               />
             )}
-            {durationMs === undefined || summarized ? null : (
+            {/* 有处理记录时耗时已在它的头部（「已工作 {t}」），同一份内容只出现一次。 */}
+            {durationMs === undefined || railed ? null : (
               <span className={styles.duration} data-assistant-duration={String(durationMs)}>
                 {durationTextOf(durationMs)}
               </span>

@@ -7,7 +7,7 @@
  * 处理记录计数、处理记录内的工具行与卡片行、全页卡片行。
  */
 import { afterEach, expect, it } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { pluginEventType } from '@topos/plugin-contract';
 import { replayEvents } from '@topos/core';
 import { createServerJournal, unknownAgentEvent, type AgentEvent } from '@topos/core/protocol';
@@ -118,10 +118,8 @@ function measure(transcript: Transcript, phase: 'running' | 'idle') {
     />,
   );
   const root = view.container;
+  // 处理记录缺省展开到动作档（U02），不必点开。
   const summary = root.querySelector('[data-turn-process-summary]');
-  if (summary !== null) {
-    fireEvent.click(summary);
-  }
   const counted = {
     count: summary?.getAttribute('data-process-count') ?? null,
     processTools: root.querySelectorAll('[data-turn-process-content] [data-row="tool"]').length,
@@ -133,7 +131,7 @@ function measure(transcript: Transcript, phase: 'running' | 'idle') {
   return counted;
 }
 
-it('运行中各时点：无处理记录入口，脚注只出现一次，工具行数与已到达数一致', () => {
+it('运行中各时点：工具已在处理记录导轨里，脚注只出现一次且在导轨之外', () => {
   const frames = realOrder();
   // 截到：脚注后、工具 1 开始后、工具 1 结束后、工具 2 结束后（正文定稿前）。
   const checkpoints = [
@@ -144,7 +142,10 @@ it('运行中各时点：无处理记录入口，脚注只出现一次，工具�
   ];
   for (const point of checkpoints) {
     const seen = measure(live(frames.slice(0, point.through)), 'running');
-    expect(seen.count).toBeNull();
+    // 运行中与完成后是同一条导轨（U02）：有工具就有处理记录，没有就不伪造。
+    expect(seen.count).toBe(point.tools === 0 ? null : String(point.tools));
+    expect(seen.processTools).toBe(point.tools);
+    expect(seen.processViews).toBe(0);
     expect(seen.views).toBe(1);
     expect(seen.tools).toBe(point.tools);
   }
