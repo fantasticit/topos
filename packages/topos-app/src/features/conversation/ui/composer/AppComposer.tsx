@@ -1132,8 +1132,6 @@ export function AppComposer(props: {
                         <ComposerModel
                           bindOpen={address.bindModelMenu}
                           onChange={chooseModel}
-                          configuration={props.thinkingControl}
-                          thinkingValue={props.thinkingValue}
                           models={props.models ?? []}
                           currentModelId={props.currentModelId ?? null}
                           onSelect={(profileId) => {
@@ -1143,6 +1141,8 @@ export function AppComposer(props: {
                             props.dispatch({ type: 'open-settings', pane: 'model' });
                           }}
                         />
+                        {/* 思考档位常驻在模型按钮右侧（U12），不再藏进模型菜单。 */}
+                        {props.thinkingControl}
                       </NativeControls>
                       <ComposerToolbarSlot />
                       <ComposerActionSlot />
@@ -1280,8 +1280,6 @@ function AnsweringComposer(props: {
                     <ComposerModel
                       bindOpen={address.bindModelMenu}
                       onChange={props.onModelChange}
-                      configuration={props.thinkingControl}
-                      thinkingValue={props.thinkingValue}
                       models={props.models}
                       currentModelId={props.currentModelId}
                       onSelect={(profileId) => {
@@ -1291,6 +1289,7 @@ function AnsweringComposer(props: {
                         props.dispatch({ type: 'open-settings', pane: 'model' });
                       }}
                     />
+                    {props.thinkingControl}
                     {/*
                      * **不在跑就不摆**：这一摆没有编辑器，圆钮既没得停也没得发，
                      * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——

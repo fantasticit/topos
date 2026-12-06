@@ -1,10 +1,21 @@
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
+/* 工具条上的思考档位：与权限那枚胶囊同一外观，只显示图标与档名。 */
+.pill {
+  flex: none;
 }
-.title {
-  color: var(--text-readable-secondary);
-  font-size: var(--fs-xs);
+
+.panel {
+  min-width: 160px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 勾号占固定宽度：选中与未选中的档名对齐，选中态不只靠底色。 */
+.check {
+  display: inline-flex;
+  width: 14px;
+  flex: none;
 }
