@@ -286,6 +286,68 @@
   }
 }
 
+/* 设置项级搜索：结果在窄窗下同样纵向排列，分组标题不收起。 */
+.searchResults {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.searchGroupTitle {
+  margin: 12px 12px 4px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.searchResults button {
+  justify-content: flex-start;
+  min-height: 36px;
+  border-radius: var(--radius-pill);
+  font-weight: 400;
+}
+.searchResults button.searchItem {
+  height: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding-block: 6px;
+  border-radius: 10px;
+  white-space: normal;
+  text-align: start;
+}
+.searchItem small {
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-xs);
+}
+.searchResults button[data-search-active='true'] {
+  background: var(--surface-row-selected);
+}
+.searchEmpty {
+  margin: 10px 4px;
+  color: var(--text-readable-secondary);
+  font-size: var(--fs-sm);
+}
+
+/* 搜索命中的控件：焦点色描边 1.2 秒后淡出；减少动态效果时保持到焦点离开。 */
+.content :global([data-settings-flash]) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  animation: settingsItemFlash 1.2s ease-out forwards;
+}
+@keyframes settingsItemFlash {
+  0%,
+  70% {
+    outline-color: var(--focus-ring);
+  }
+  100% {
+    outline-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .content :global([data-settings-flash]) {
+    animation: none;
+  }
+}
+
 :global(html[data-bg-image='on']) .sidebar {
   border-inline-end: 1px solid var(--wallpaper-card-border);
 }

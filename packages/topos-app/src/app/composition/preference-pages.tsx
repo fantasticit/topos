@@ -11,6 +11,7 @@ import {
 } from '@/features/preferences/index.js';
 import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
+import { KEEP_AWAKE_TITLE } from '@topos/ui/shared/lib/keep-awake-copy.js';
 import { ActionButton, SelectionDialog, SettingsGroup, SettingsRow } from '@topos/ui/v6.js';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import type { AppSettingsProps } from './app-settings-props.js';
@@ -162,6 +163,18 @@ export const PREFERENCE_SETTINGS_PAGES = defineSettingsPages([
     description: '通知、应用行为与离开电脑时的工作方式',
     group: 'preferences',
     order: 10,
+    items: [
+      { id: 'system-notifications', title: '系统通知', keywords: ['通知', '提醒'] },
+      { id: 'task-notifications', title: '任务通知', keywords: ['通知', '后台'] },
+      { id: 'autostart', title: '登录后自动启动', keywords: ['开机', '启动'] },
+      { id: 'keep-awake', title: KEEP_AWAKE_TITLE, keywords: ['锁屏', '休眠'] },
+      { id: 'focus-guard', title: '切回窗口时防止误触', keywords: ['窗口', '误触'] },
+      { id: 'privacy-screen', title: '隐私屏', keywords: ['遮挡', '隐私'] },
+      { id: 'idle-cover', title: '闲置时自动遮挡', keywords: ['闲置', '隐私'] },
+      { id: 'idle-minutes', title: '闲置时间', keywords: ['闲置', '分钟'] },
+      { id: 'startup-page', title: '启动页面', keywords: ['启动'] },
+      { id: 'send-mode', title: '发送方式', keywords: ['回车', '快捷键'] },
+    ],
     component: GeneralPage,
   },
   {

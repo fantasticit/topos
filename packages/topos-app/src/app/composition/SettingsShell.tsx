@@ -13,6 +13,14 @@ import styles from './app-settings.module.css';
 import { flatSettingsItems } from './settings-nav.js';
 import { settingsNavIcon } from './settings-nav-icon.js';
 import { PageToolbar } from '@topos/ui/shared/ui/PageToolbar.js';
+import {
+  SettingsSearchResults,
+  settingsItemHits,
+  useSearchCursor,
+  useSettingsItemFocus,
+  type SettingsItemHit,
+  type SettingsItemTarget,
+} from './settings-item-search.js';
 
 export interface SettingsShellProps {
   readonly open: boolean;
@@ -115,6 +123,8 @@ export function SettingsShell(props: SettingsShellProps) {
     }
   }, [props.tab, props.open, section, props.section]);
   useSettingsFocus(props.open, content, () => guarded(props.onClose));
+  const [itemTarget, setItemTarget] = useState<SettingsItemTarget>();
+  useSettingsItemFocus(content, props.tab, props.open ? itemTarget : undefined);
   useEffect(() => {
     const available = new Set(props.nav.flatMap((group) => group.items.map((item) => item.key)));
     for (const tab of dirty.current) {
@@ -126,6 +136,7 @@ export function SettingsShell(props: SettingsShellProps) {
   }, [props.nav, draftId]);
   const shownPages = props.open && !visited.includes(props.tab) ? [...visited, props.tab] : visited;
   const needle = query.trim().toLocaleLowerCase();
+  const itemHits = settingsItemHits(props.nav, needle);
   const navigation = flatSettingsItems(props.nav)
     .filter(
       (item) =>
@@ -139,6 +150,22 @@ export function SettingsShell(props: SettingsShellProps) {
       ...item,
       group: props.nav.find((group) => group.items.some((one) => one.key === item.key)),
     }));
+  const pickPage = (key: SettingsPane) =>
+    guarded(() => navigate(key, settingsSearchSection(key, query)));
+  const pickItem = (hit: SettingsItemHit) =>
+    guarded(() => {
+      navigate(hit.tab);
+      setItemTarget((previous) => ({ tab: hit.tab, id: hit.id, seq: (previous?.seq ?? 0) + 1 }));
+    });
+  const cursor = useSearchCursor(itemHits.length + navigation.length, query, (index) => {
+    const hit = itemHits[index];
+    const page = navigation[index - itemHits.length];
+    if (hit !== undefined) {
+      pickItem(hit);
+    } else if (page !== undefined) {
+      pickPage(page.key);
+    }
+  });
   return (
     <section
       className={styles.shell}
@@ -156,6 +183,7 @@ export function SettingsShell(props: SettingsShellProps) {
               label="搜索设置"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={cursor.onKeyDown}
               placeholder="搜索设置"
               aria-label="搜索设置"
             />
@@ -171,12 +199,23 @@ export function SettingsShell(props: SettingsShellProps) {
             }}
             aria-label="设置栏目"
           >
-            <SettingsNavigationEntries
-              items={navigation}
-              active={props.tab}
-              parent={current?.parent}
-              onPick={(key) => guarded(() => navigate(key, settingsSearchSection(key, query)))}
-            />
+            {needle === '' ? (
+              <SettingsNavigationEntries
+                items={navigation}
+                active={props.tab}
+                parent={current?.parent}
+                onPick={pickPage}
+              />
+            ) : (
+              <SettingsSearchResults
+                items={itemHits}
+                pages={navigation}
+                active={cursor.active}
+                current={props.tab}
+                onPickItem={pickItem}
+                onPickPage={pickPage}
+              />
+            )}
           </nav>
         </aside>
         <section className={styles.body}>
@@ -241,6 +280,7 @@ export function SettingsShell(props: SettingsShellProps) {
                       key={tab}
                       hidden={tab !== props.tab}
                       inert={tab !== props.tab}
+                      data-settings-page={tab}
                       className={`${styles.page} ${styles.track}`}
                     >
                       {Page === undefined ? props.renderPage(tab) : <Page {...context} />}

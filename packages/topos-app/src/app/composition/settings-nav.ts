@@ -3,6 +3,7 @@ import type {
   SettingsPageRegistration,
   SettingsPane,
   SettingsGroupId,
+  SettingsSearchItem,
 } from '@/shared/lib/settings-page.js';
 export type { SettingsPane, SettingsGroupId } from '@/shared/lib/settings-page.js';
 import {
@@ -38,6 +39,8 @@ export interface SettingsNavItem {
   readonly icon?: ReactNode;
   readonly order?: number | undefined;
   readonly keywords?: readonly string[];
+  /** 本页可被搜索直达的设置项。 */
+  readonly items?: readonly SettingsSearchItem[];
   readonly parent?: SettingsPane;
   /** 只有插件那一格带：右栏要用它挂隔离界面。 */
   readonly surface?: PluginCatalogSurface | undefined;
@@ -133,6 +136,7 @@ export function settingsNavOf(
             ...(page.parent === undefined ? {} : { parent: page.parent }),
             ...(page.icon === undefined ? {} : { icon: page.icon }),
             ...(page.keywords === undefined ? {} : { keywords: page.keywords }),
+            ...(page.items === undefined ? {} : { items: page.items }),
           })),
       ].sort(settingsItemOrder),
       ...plugins

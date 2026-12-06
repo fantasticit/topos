@@ -21,7 +21,17 @@ export interface SettingsPageRegistration {
   /** 二级页仍可搜索及直达；缺省显示为一级导航。 */
   readonly parent?: SettingsPane;
   readonly keywords?: readonly string[];
+  /** 条目级搜索项：命中后跳到本页，并聚焦带同名 `searchId` 的设置行里的控件。 */
+  readonly items?: readonly SettingsSearchItem[];
   readonly component: ComponentType<SettingsPageContext>;
+}
+
+/** 一个可被搜索直达的设置项。`title` 用界面上的真实名字。 */
+export interface SettingsSearchItem {
+  /** 与设置行的 `searchId` 一致，只需在本页内唯一。 */
+  readonly id: string;
+  readonly title: string;
+  readonly keywords?: readonly string[];
 }
 export function defineSettingsPages(
   ...modules: readonly (readonly SettingsPageRegistration[])[]
