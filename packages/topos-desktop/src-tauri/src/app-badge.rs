@@ -27,7 +27,7 @@ fn badge_value(count: u32) -> Option<i64> {
 
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 const DOT_SIZE: u32 = 16;
-/// 与系统通知角标同一种警示红（Windows 任务栏不跟随应用主题，系统徽标也是这一档）。
+/// 与系统通知角标同一种警示红（Windows 任务栏不随界面的亮暗配色变化，系统徽标也是这一档）。
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 const DOT_RGB: [u8; 3] = [0xD9, 0x30, 0x25];
 
