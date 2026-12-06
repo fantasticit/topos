@@ -41,6 +41,8 @@ export interface LaunchInput {
 const LAUNCH_TIMEOUT_MS = 20_000;
 const PAGE_ARRIVAL_MS = 10_000;
 const TEXT_TIMEOUT_MS = 5_000;
+/** 截图的 JPEG 质量：只截视口，这一档常见窗口下在几百 KB 以内，远低于随请求发送的上限。 */
+const SCREENSHOT_QUALITY = 70;
 /** 交给用户的那个标签页的起始页：浏览器自己的新标签页，地址栏已聚焦，用户直接输入网址。 */
 const USER_START_URL = 'chrome://newtab/';
 
@@ -154,6 +156,17 @@ function wrapPage(page: Page, id: string, openerId: string | undefined): DriverP
     onClosed: (listener) => {
       page.on('close', listener);
     },
+    screenshot: async (timeout) =>
+      new Uint8Array(
+        await guarded(
+          page.screenshot({
+            type: 'jpeg',
+            quality: SCREENSHOT_QUALITY,
+            mask: [page.locator('iframe, frame')],
+            timeout,
+          }),
+        ),
+      ),
   };
 }
 

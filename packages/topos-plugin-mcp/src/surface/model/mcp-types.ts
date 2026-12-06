@@ -35,6 +35,8 @@ export type McpServerRow = McpStdioRow | McpHttpRow;
 export interface McpListing {
   readonly version: 1;
   readonly servers: readonly McpServerRow[];
+  /** 各服务器最近一次连接诊断（连接测试或运行时失败），只在读取清单时带回。 */
+  readonly statuses?: Readonly<Record<string, McpTestResult>> | undefined;
 }
 
 export interface McpTestResult {

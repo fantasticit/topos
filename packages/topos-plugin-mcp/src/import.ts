@@ -57,10 +57,6 @@ function importServer(name: string, raw: unknown): McpServerConfig {
   if (value === undefined) {
     throw new Error('服务器配置必须是对象。');
   }
-  const declaredTransport = value.type ?? value.transport;
-  if (declaredTransport === 'sse') {
-    throw new Error('不支持已弃用的 HTTP+SSE 传输。');
-  }
   const hasCommand = typeof value.command === 'string';
   const hasUrl = typeof value.url === 'string';
   if (hasCommand === hasUrl) {
@@ -88,7 +84,12 @@ function importStdio(name: string, value: Record<string, unknown>): McpServerCon
 
 function importHttp(name: string, value: Record<string, unknown>): McpServerConfig {
   const declared = value.type ?? value.transport;
-  if (declared !== undefined && declared !== 'http' && declared !== 'streamable-http') {
+  if (
+    declared !== undefined &&
+    declared !== 'http' &&
+    declared !== 'streamable-http' &&
+    declared !== 'sse'
+  ) {
     throw new Error('无法识别 HTTP 传输类型。');
   }
   return {
@@ -96,6 +97,8 @@ function importHttp(name: string, value: Record<string, unknown>): McpServerConf
     transport: 'streamable-http',
     url: String(value.url),
     ...secretMapField('headers', value.headers),
+    // 已弃用的 HTTP+SSE 传输：连接时改用 SDK 的 SSE 客户端传输（`sdk-connection.ts`）。
+    ...(declared === 'sse' ? { legacySse: true } : {}),
   };
 }
 

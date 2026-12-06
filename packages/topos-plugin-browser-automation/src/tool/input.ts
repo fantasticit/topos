@@ -15,6 +15,7 @@ export const BROWSER_ACTIONS = [
   'snapshot',
   'act',
   'read',
+  'screenshot',
   'wait',
   'upload',
   'handoff',
@@ -54,6 +55,7 @@ export type BrowserInput =
       readonly maxChars?: number;
       readonly offset?: number;
     }
+  | { readonly action: 'screenshot'; readonly tabId: string }
   | {
       readonly action: 'wait';
       readonly tabId: string;
@@ -130,6 +132,7 @@ const SHAPES: Readonly<Record<Exclude<BrowserActionName, 'act'>, Shape>> = {
       offset: integer(0, LIMITS.offset),
     },
   },
+  screenshot: { required: TAB },
   wait: {
     required: TAB,
     optional: {
@@ -253,6 +256,7 @@ const DESCRIPTIONS = {
     'open: open url in a new tab. navigate: load url in an existing tab. tabs: list this ' +
     'session’s tabs. close: close a tab. snapshot: get the page structure with element refs. ' +
     'act: perform one interaction on an element ref. read: get the visible page text. ' +
+    'screenshot: see the visible part of the page as an image (only when you accept images). ' +
     'wait: wait for text or an element to appear or disappear. ' +
     'upload: put one workspace file into a file input element. ' +
     'handoff: ask the user to do a step themselves in the browser window (sign in, ' +

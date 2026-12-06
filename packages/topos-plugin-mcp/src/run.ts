@@ -9,6 +9,11 @@ import { mcpToolIntegration } from './tool-extension.js';
 import { openMcpRuntime } from './runtime.js';
 import { planMcpRunPreparation } from './preparation.js';
 import {
+  recordMcpRuntimeStatuses,
+  recordMcpServerFailure,
+  statusRecordingFactory,
+} from './server-status.js';
+import {
   mcpApprovalMatcher,
   migratedMcpApprovalRuleId,
   readMcpWorkspaceApprovalIds,
@@ -36,21 +41,31 @@ export const mcpRunContribution = runContribution({
       runtime: workspace.process,
       ...(context.extensionSlots === undefined ? {} : { extensionSlots: context.extensionSlots }),
     };
+    const root = mcpIntegrationRoot(workspace.process, workspace.userId);
+    const docs = workspace.process.docs;
+    const serverOf = (id: string) => config.servers.find((server) => server.id === id);
     const runtime = await openMcpRuntime(config, {
       workspaceRoot: workspace.scope.root,
       environment: context.environment,
       input: context.input,
       signal: context.run.signal,
-      clientFactory: managedMcpClientFactory(
-        platform,
-        connectorRegistryOf(platform),
-        mcpIntegrationRoot(workspace.process, workspace.userId),
+      clientFactory: statusRecordingFactory(
+        managedMcpClientFactory(platform, connectorRegistryOf(platform), root),
+        (server, message) =>
+          keepStatus(recordMcpServerFailure(docs, root, server, 'call', message)),
       ),
     });
+    keepStatus(recordMcpRuntimeStatuses(docs, root, config, runtime));
     emitDiagnostics(context, runtime.diagnostics);
-    const integration = mcpToolIntegration(runtime, (diagnostic) =>
-      emitDiagnostics(context, [diagnostic]),
-    );
+    const integration = mcpToolIntegration(runtime, (diagnostic) => {
+      const server = serverOf(diagnostic.serverId);
+      if (server !== undefined) {
+        keepStatus(
+          recordMcpServerFailure(docs, root, server, diagnostic.phase, diagnostic.message),
+        );
+      }
+      emitDiagnostics(context, [diagnostic]);
+    });
     const base = context.config;
     return {
       config: {
@@ -62,6 +77,13 @@ export const mcpRunContribution = runContribution({
     };
   },
 });
+
+/** 诊断落盘不挡运行：写不进去只留一行错误输出，与运行准备那份提示记录同一条规矩。 */
+function keepStatus(write: Promise<void>): void {
+  write.catch((error: unknown) => {
+    process.stderr.write(`MCP 连接状态未能保存：${String(error)}\n`);
+  });
+}
 
 function capabilityEnabled(raw: string | undefined): boolean {
   if (raw === undefined) {

@@ -68,6 +68,39 @@ describe('定位本机浏览器', () => {
     );
   });
 
+  it('macOS 没有 Chrome / Chromium 时依次认 Edge、Brave；Chrome 在时仍优先 Chrome', () => {
+    const edge = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge';
+    const brave = '/Users/someone/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
+    expect(locateBrowser(input([brave, edge]))).toEqual({
+      kind: 'found',
+      executable: edge,
+      source: 'standard',
+    });
+    expect(locateBrowser(input([brave]))).toMatchObject({ executable: brave, source: 'standard' });
+    expect(locateBrowser(input([edge, MAC_CHROME]))).toMatchObject({ executable: MAC_CHROME });
+  });
+
+  it('Windows 认 ProgramFiles 与用户级安装目录下的 Edge、Brave', () => {
+    const windows = (present: readonly string[]) =>
+      input(present, {
+        platform: 'win32',
+        env: {
+          ProgramFiles: 'C:\\Program Files',
+          'ProgramFiles(x86)': 'C:\\Program Files (x86)',
+          LOCALAPPDATA: 'C:\\Users\\someone\\AppData\\Local',
+        },
+      });
+    const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+    const brave =
+      'C:\\Users\\someone\\AppData\\Local\\BraveSoftware\\Brave-Browser\\Application\\brave.exe';
+    expect(locateBrowser(windows([edge]))).toMatchObject({ executable: edge, source: 'standard' });
+    expect(locateBrowser(windows([brave]))).toMatchObject({
+      executable: brave,
+      source: 'standard',
+    });
+    expect(locateBrowser(windows([brave, edge]))).toMatchObject({ executable: edge });
+  });
+
   it('Linux 先查标准路径再查 PATH 上的常见名', () => {
     const linux = (present: readonly string[]) =>
       input(present, { platform: 'linux', env: { PATH: '/snap/bin' } });
@@ -82,5 +115,11 @@ describe('定位本机浏览器', () => {
     expect(browserNameOf(MAC_CHROME)).toBe('Google Chrome');
     expect(browserNameOf(MAC_CHROMIUM)).toBe('Chromium');
     expect(browserNameOf('C:\\Apps\\Other\\browser.exe')).toBe('browser');
+    expect(browserNameOf('C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe')).toBe(
+      'Microsoft Edge',
+    );
+    expect(
+      browserNameOf('C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe'),
+    ).toBe('Brave');
   });
 });

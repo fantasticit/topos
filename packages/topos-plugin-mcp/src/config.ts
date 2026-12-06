@@ -122,6 +122,9 @@ function httpOf(
     ...(value.allowInsecureHttp === undefined
       ? {}
       : { allowInsecureHttp: booleanOf(value.allowInsecureHttp, `${label}明文 HTTP 开关`) }),
+    ...(value.legacySse === undefined
+      ? {}
+      : { legacySse: booleanOf(value.legacySse, `${label} SSE 传输开关`) }),
   };
 }
 

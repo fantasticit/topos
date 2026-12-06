@@ -76,7 +76,18 @@ function listingOf(raw: unknown): McpListing {
   if (value.version !== 1 || !Array.isArray(value.servers)) {
     throw new Error('桌面服务返回的 MCP 配置无法识别。请更新应用并重新打开「插件 → MCP 服务」。');
   }
-  return { version: 1, servers: value.servers.map(serverOf) };
+  const statuses = optionalRecordOf(value.statuses);
+  return {
+    version: 1,
+    servers: value.servers.map(serverOf),
+    ...(statuses === undefined
+      ? {}
+      : {
+          statuses: Object.fromEntries(
+            Object.entries(statuses).map(([id, status]) => [id, testResultOf(status)]),
+          ),
+        }),
+  };
 }
 
 function serverOf(raw: unknown): McpServerRow {
