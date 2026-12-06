@@ -150,7 +150,7 @@
         },
         {
           "id": "browser-automation-live",
-          "title": "浏览器",
+          "title": "浏览器自动化",
           "icon": "globe",
           "slot": "conversation-tab",
           "layout": "page",
