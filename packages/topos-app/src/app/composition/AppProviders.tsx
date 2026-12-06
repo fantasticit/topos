@@ -4,6 +4,8 @@ import { chooseJsonFile, fileDialogInvoke } from '@/platform/desktop/desktop-sys
 const readJsonFile = () => chooseJsonFile(window);
 import { SurfaceContextsProvider, type SurfaceContexts } from '@/app/routing/surface-retention.js';
 import { desktopOpenerOf, openDesktopLink } from '@/platform/desktop/open-link.js';
+import { defaultAppOpenerOf } from '@/platform/desktop/open-with-default-app.js';
+import { DefaultAppOpenerProvider } from '@topos/ui/shared/ui/DefaultAppOpenerProvider.js';
 import { folderPickerOf } from '@/platform/desktop/pick-folder.js';
 import { createAvatarSource } from '@/platform/host/avatar-source.js';
 import type { AvatarRef } from '@/shared/lib/avatar-source.js';
@@ -69,6 +71,8 @@ export function AppProviders(props: {
           },
     [props.onOpenLocalPage],
   );
+  // 桌面壳里才有；作为上下文的值往下传，身份钉住。
+  const openWithDefaultApp = useMemo(() => defaultAppOpenerOf(window), []);
   const brandIcons = useMemo(
     () => brandIconMapOf(props.pluginCatalog ?? []),
     [props.pluginCatalog],
@@ -103,49 +107,51 @@ export function AppProviders(props: {
   const theme = useSurfaceAntdTheme(props.scheme, props.typeSize, props.surface, props.wallpaper);
   return (
     <ExternalLinkProvider open={openLink}>
-      <ConfigProvider
-        getPopupContainer={themePopupContainer}
-        locale={zhCN}
-        theme={theme}
-        button={BUTTON_CONFIG}
-      >
-        {/*
-         * **命令式浮层的 holder 挂在这里**，紧贴 `ConfigProvider` 之内。
-         *
-         * 提示条与确认框此前走 antd 的静态方法，那是另起的一棵 React 树，拿不到上面
-         * 这份主题：暗色档下量到的是黑字压在深色面上、主按钮是 antd 缺省的蓝。挂上
-         * 这一层之后 `appMessage()` / `appModal()` 交出的是上下文里那一份实例，整份
-         * 主题（含用户自定义配色）自动跟上。论证在 `@topos/ui` 的 `app-statics.tsx`。
-         */}
-        <AppStatics>
-          <NavigationGuardDialog />
-          <FolderPickerProvider pick={folderPicker} pickWithError={folderPickerWithError}>
-            <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
-              <BrandIconProvider icons={brandIcons}>
-                <FilePageTitleProvider title={filePageTitle}>
-                  <SurfaceAppearanceIntentProvider
-                    value={{
-                      scheme: props.scheme,
-                      backgroundImage: props.wallpaper ? 'on' : 'off',
-                    }}
-                  >
-                    <SurfaceContextsProvider value={props.surfaceContexts ?? null}>
-                      <JsonFileReaderProvider
-                        read={fileDialogInvoke(window) ? readJsonFile : undefined}
-                      >
-                        <ModelRuntimeProvider bridge={bridge} channels={props.modelChannels}>
-                          {props.children}
-                        </ModelRuntimeProvider>
-                      </JsonFileReaderProvider>
-                    </SurfaceContextsProvider>
-                  </SurfaceAppearanceIntentProvider>
-                </FilePageTitleProvider>
-              </BrandIconProvider>
-            </AgentAvatarProvider>
-            <FolderBrowserModal browser={browser} />
-          </FolderPickerProvider>
-        </AppStatics>
-      </ConfigProvider>
+      <DefaultAppOpenerProvider open={openWithDefaultApp}>
+        <ConfigProvider
+          getPopupContainer={themePopupContainer}
+          locale={zhCN}
+          theme={theme}
+          button={BUTTON_CONFIG}
+        >
+          {/*
+           * **命令式浮层的 holder 挂在这里**，紧贴 `ConfigProvider` 之内。
+           *
+           * 提示条与确认框此前走 antd 的静态方法，那是另起的一棵 React 树，拿不到上面
+           * 这份主题：暗色档下量到的是黑字压在深色面上、主按钮是 antd 缺省的蓝。挂上
+           * 这一层之后 `appMessage()` / `appModal()` 交出的是上下文里那一份实例，整份
+           * 主题（含用户自定义配色）自动跟上。论证在 `@topos/ui` 的 `app-statics.tsx`。
+           */}
+          <AppStatics>
+            <NavigationGuardDialog />
+            <FolderPickerProvider pick={folderPicker} pickWithError={folderPickerWithError}>
+              <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
+                <BrandIconProvider icons={brandIcons}>
+                  <FilePageTitleProvider title={filePageTitle}>
+                    <SurfaceAppearanceIntentProvider
+                      value={{
+                        scheme: props.scheme,
+                        backgroundImage: props.wallpaper ? 'on' : 'off',
+                      }}
+                    >
+                      <SurfaceContextsProvider value={props.surfaceContexts ?? null}>
+                        <JsonFileReaderProvider
+                          read={fileDialogInvoke(window) ? readJsonFile : undefined}
+                        >
+                          <ModelRuntimeProvider bridge={bridge} channels={props.modelChannels}>
+                            {props.children}
+                          </ModelRuntimeProvider>
+                        </JsonFileReaderProvider>
+                      </SurfaceContextsProvider>
+                    </SurfaceAppearanceIntentProvider>
+                  </FilePageTitleProvider>
+                </BrandIconProvider>
+              </AgentAvatarProvider>
+              <FolderBrowserModal browser={browser} />
+            </FolderPickerProvider>
+          </AppStatics>
+        </ConfigProvider>
+      </DefaultAppOpenerProvider>
     </ExternalLinkProvider>
   );
 }
