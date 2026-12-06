@@ -3,6 +3,7 @@ import {
   SdkErrorCode,
   SdkHttpError,
   SUPPORTED_PROTOCOL_VERSIONS,
+  SSEClientTransport,
   StreamableHTTPClientTransport,
   type Tool as RemoteTool,
   type Transport,
@@ -22,6 +23,10 @@ export async function connectWithLegacyFallback(
   server: McpServerConfig,
   options: McpClientFactoryOptions,
 ): Promise<McpClientSession> {
+  if (server.transport === 'streamable-http' && server.legacySse === true) {
+    // 只提供 HTTP+SSE 的都是旧时代的服务器：不做新协议探测，直接按旧协议协商。
+    return connectSdkMcpClient(server, options, 'legacy');
+  }
   try {
     return await connectSdkMcpClient(server, options, 'auto');
   } catch (error) {
@@ -101,10 +106,11 @@ function transportOf(server: McpServerConfig, options: McpClientFactoryOptions):
     headers.Authorization = `Bearer ${resolveSecret(server.bearer, options.environment)}`;
   }
   const credentialed = Object.keys(headers).length > 0;
-  return new StreamableHTTPClientTransport(url, {
-    requestInit: { headers },
-    fetch: boundedMcpFetch(url.origin, credentialed),
-  });
+  const http = { requestInit: { headers }, fetch: boundedMcpFetch(url.origin, credentialed) };
+  // SSE 传输的事件流与每条消息都经同一个受限 fetch，请求头两处都带。
+  return server.legacySse === true
+    ? new SSEClientTransport(url, http)
+    : new StreamableHTTPClientTransport(url, http);
 }
 
 function requestOptions(server: McpServerConfig, signal: AbortSignal | undefined) {

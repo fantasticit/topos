@@ -216,6 +216,8 @@ function materializeHttp(
     ...(draft.allowInsecureHttp === undefined
       ? {}
       : { allowInsecureHttp: draft.allowInsecureHttp }),
+    // 草稿不带传输细分：编辑一台旧式 SSE 服务器时沿用已存的标记。
+    ...(existing?.legacySse === true ? { legacySse: true } : {}),
   };
 }
 

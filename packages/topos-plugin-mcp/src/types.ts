@@ -54,6 +54,11 @@ export interface McpHttpServerConfig extends McpServerCommon {
   readonly bearer?: McpSecretValue | undefined;
   readonly headers?: Readonly<Record<string, McpSecretValue>> | undefined;
   readonly allowInsecureHttp?: boolean | undefined;
+  /**
+   * 这台服务器只提供已弃用的 HTTP+SSE 传输（GET 打开事件流、POST 发消息）。来自导入
+   * `type: "sse"` 的配置；编辑时保留，不经界面切换。
+   */
+  readonly legacySse?: boolean | undefined;
 }
 
 export type McpServerConfig = McpStdioServerConfig | McpHttpServerConfig;

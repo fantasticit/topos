@@ -362,7 +362,7 @@ describe('topos mcp 完整管理流程', () => {
         env: {},
         homedir: target.homedir,
         readStdin: async () =>
-          '{"mcpServers":{"unsupported":{"type":"sse","url":"https://127.0.0.1/events"}}}',
+          '{"mcpServers":{"unsupported":{"type":"websocket","url":"https://127.0.0.1/events"}}}',
       },
     );
 

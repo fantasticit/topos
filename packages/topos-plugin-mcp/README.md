@@ -72,7 +72,7 @@
 
 ## 限制与注意事项
 
-- 只支持 `stdio` 与 `streamable-http` 两种传输，其它取值视为配置无效。
+- 只支持 `stdio` 与 `streamable-http` 两种传输，其它取值视为配置无效。已弃用的 HTTP+SSE 传输仅经导入（`type: "sse"`）接入：存为 `streamable-http` 并带 `legacySse: true`，连接时改用官方 SDK 的 SSE 客户端传输、按旧协议协商；编辑时沿用该标记，界面不提供切换。SSE 事件流与其它 HTTP 响应同受 8 MiB 累计上限约束，一次连接内事件流累计超过上限即断开。
 - 配置版本号不是 `1`、服务器列表不是数组或 `id` 重复时，整份配置判为无效。
 
 ## 开发
