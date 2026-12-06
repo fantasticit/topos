@@ -3,6 +3,7 @@ import { useSessionIdentity } from '../session-presentation-context.js';
 import { IdentityAvatar } from '@topos/ui/v6.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { ImageRevealContext } from '@topos/ui/shared/ui/ProgressiveImage.js';
+import { ImageZoomGroup } from '@topos/ui/shared/ui/ImageZoomGroup.js';
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { FailureBlock } from './FailureBlock.js';
 import { TurnChangesCard } from './TurnChangesCard.js';
@@ -61,6 +62,9 @@ import {
 } from '@/features/conversation/ui/transcript/plugin-card-context.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
 import { TurnProcessSummary } from '@/features/conversation/ui/transcript/TurnProcessSummary.js';
+import { railPhaseOf } from '@/features/conversation/model/transcript/process-rail.js';
+import { ConversationOutline } from '@/features/conversation/ui/transcript/ConversationOutline.js';
+import { useOutlineJump } from '@/features/conversation/ui/transcript/use-outline-jump.js';
 import { FileRow, FileShelf } from '@/features/conversation/ui/transcript/FileShelf.js';
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
 import { MessageCopyButton } from '@/features/conversation/ui/transcript/MessageCopyButton.js';
@@ -287,18 +291,27 @@ function TranscriptPaneView(props: {
     return () => onNavigator(null);
   }, [blocks, onNavigator, scrollToKey, transcriptRows]);
   const scrollPaneRef = props.scrollPaneRef;
+  const [paneNode, setPaneNode] = useState<HTMLDivElement | null>(null);
   const setScrollPane = useCallback(
     (node: HTMLDivElement | null) => {
       setPane(node);
+      setPaneNode(node);
       scrollPaneRef?.(node);
     },
     [scrollPaneRef, setPane],
   );
+  const jumpToTurn = useOutlineJump(paneNode, scrollToKey, virtual.visibleItems);
   return (
     <TurnChangesProvider>
       <ImageRevealContext.Provider value>
         <LatestCardsProvider latest={latestCards}>
           <section data-view="transcript" className={styles.transcriptLayout}>
+            <ConversationOutline
+              blocks={blocks}
+              activeId={virtual.activeKey}
+              container={paneNode}
+              onNavigate={jumpToTurn}
+            />
             <div
               className={styles.conversationPane}
               data-scroll-pane="true"
@@ -472,6 +485,8 @@ const UserTurn = memo(function UserTurn(props: {
       data-row={row.kind}
       data-role="user"
       data-outline-target={row.id}
+      // 对话目录跳转后焦点落在这里（U03）；不进 Tab 序列。
+      tabIndex={-1}
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
     >
@@ -666,11 +681,17 @@ const AssistantTurn = memo(function AssistantTurn(props: {
   const meta = props.rows.find((row) => row.speaker !== undefined);
   /* **这一段的主人**：本产品自己的 agent，或另一个进程（`speaker` 有值）。 */
   const owner = speaker === undefined ? 'host' : 'speaker';
-  const processRows = completedProcessRowsOf(props.rows, state, runStatus, props.pendingIds);
-  const summarized = processRows.length > 0;
+  const summarized =
+    completedProcessRowsOf(props.rows, state, runStatus, props.pendingIds).length > 0;
+  /*
+   * **处理记录在运行中与完成后是同一条导轨**（U02，用户裁决 Q1=A）：只要这一轮有过程行就
+   * 画它，过程行不再逐张卡片铺在正文里、完成时也不再整体塌缩——那一刻只换头部摘要。
+   */
+  const processRows = props.rows.filter(isProcessRow);
+  const railed = processRows.length > 0;
   const footerRows = props.rows.filter((row) => row.view?.placement === 'footer');
   const contentRows = props.rows.filter(
-    (row) => row.view?.placement !== 'footer' && (!summarized || !isProcessRow(row)),
+    (row) => row.view?.placement !== 'footer' && !isProcessRow(row),
   );
   const surfaceView: SurfaceView = {
     replying: REPLYING_STATES.has(state),
@@ -680,94 +701,108 @@ const AssistantTurn = memo(function AssistantTurn(props: {
     ...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile }),
   };
   return (
-    <article
-      className={cx(styles.assistant, speaker !== undefined && styles.speakerTurn)}
-      data-role="assistant"
-      data-agent-identity={Boolean(identity)}
-      data-compact-message={compactMessage(identity, text, props.rows)}
-      data-outline-target={props.rows[0]?.id}
-      data-turn-owner={owner}
-      data-turn-state={state}
-      {...(speaker === undefined ? {} : { 'data-speaker-turn': speaker })}
-      {...(meta?.speakerLabel === undefined ? {} : { 'data-turn-label': meta.speakerLabel })}
-      {...(state === 'settled' ? {} : { 'data-speaker-state': state })}
-    >
-      <TurnHead
-        state={state}
-        speaker={speaker}
-        whose={meta?.speakerLabel}
-        product={meta?.speakerProduct}
-        project={meta?.speakerWhere}
-        {...(state === 'settled' ? {} : { label: turnLabelOf(state, props.rows) })}
-        showState={!summarized}
-        waitingForText={
-          state === 'thinking' &&
-          props.phase === 'running' &&
-          textRows.length === 0 &&
-          !props.rows.some(isProcessRow)
-        }
-      />
-      <div
-        className={styles.body}
-        data-assistant-body="true"
-        data-wallpaper-surface={compactMessage(identity, text, props.rows)}
+    // 正文图片点开放大，同一轮的多张图在放大层里可切换（U06）。
+    <ImageZoomGroup>
+      <article
+        className={cx(styles.assistant, speaker !== undefined && styles.speakerTurn)}
+        data-image-zoom-group="true"
+        data-role="assistant"
+        data-agent-identity={Boolean(identity)}
+        data-compact-message={compactMessage(identity, text, props.rows)}
+        data-outline-target={props.rows[0]?.id}
+        data-turn-owner={owner}
+        data-turn-state={state}
+        {...(speaker === undefined ? {} : { 'data-speaker-turn': speaker })}
+        {...(meta?.speakerLabel === undefined ? {} : { 'data-turn-label': meta.speakerLabel })}
+        {...(state === 'settled' ? {} : { 'data-speaker-state': state })}
       >
-        {summarized ? (
-          <TurnProcessSummary count={processRows.length} durationMs={durationMs}>
-            {assistantSurface(processRows, surfaceView)}
-          </TurnProcessSummary>
-        ) : null}
-        {assistantSurface(contentRows, surfaceView)}
-        {assistantSurface(footerRows, surfaceView)}
-        {/*
-         * **等了多久。** 取的是 `run.finished` 的 `usage.wallMs`——**整次运行的墙钟**，
-         * 从 agent 开跑到收场，**含工具执行时间**；那正是用户实际等的那段。改成
-         * "模型请求的墙钟"会让一次跑了两分钟工具的运行显示成三秒，而屏幕上毫无破绽。
-         *
-         * 没有就不摆：历史回放的收场帧带的是投影现编的 0（`session/replay.ts`），
-         * 投影那一层已经把它拦下了。
-         */}
-        {files.length === 0 ? null : (
-          <section
-            className={styles.turnArtifacts}
-            data-turn-session-files="true"
-            data-turn-session-file-count={String(
-              files.filter((row) => row.overflow === undefined).length,
-            )}
-            aria-label="本轮产物"
-          >
-            <FileShelf
-              rows={files}
+        <TurnHead
+          state={state}
+          speaker={speaker}
+          whose={meta?.speakerLabel}
+          product={meta?.speakerProduct}
+          project={meta?.speakerWhere}
+          {...(state === 'settled' ? {} : { label: turnLabelOf(state, props.rows) })}
+          showState={!summarized}
+          waitingForText={
+            state === 'thinking' &&
+            props.phase === 'running' &&
+            textRows.length === 0 &&
+            !props.rows.some(isProcessRow)
+          }
+        />
+        <div
+          className={styles.body}
+          data-assistant-body="true"
+          data-wallpaper-surface={compactMessage(identity, text, props.rows)}
+        >
+          {railed ? (
+            <TurnProcessSummary
+              turnKey={props.rows[0]?.id ?? ''}
+              rows={processRows}
+              phase={railPhaseOf({
+                replying: surfaceView.replying,
+                cancelled: state === 'cancelled',
+                runStatus,
+              })}
+              durationMs={durationMs}
+              renderOther={(rows) => assistantSurface(rows, surfaceView)}
               onOpenLibrary={props.onOpenLibrary}
-              onOpenFile={props.onOpenFile}
-              onRetrieve={props.onRetrieve}
-              sidePreviewId={props.sidePreviewId}
-              onCloseSidePreview={props.onCloseSidePreview}
             />
-          </section>
-        )}
-        {props.turnRunId === undefined ? null : <TurnChangesCard runId={props.turnRunId} />}
-      </div>
-      {copyId === undefined && durationMs === undefined ? null : (
-        <div className={styles.actions} data-row-actions="true">
-          {copyId === undefined ? null : (
-            <MessageCopyButton
-              text={text}
-              messageId={copyId}
-              allowComment={props.allowComment}
-              label="复制这条回复"
-              copiedLabel="已复制这条回复"
-              marker={{ 'data-copy-row': copyId }}
-            />
+          ) : null}
+          {assistantSurface(contentRows, surfaceView)}
+          {assistantSurface(footerRows, surfaceView)}
+          {/*
+           * **等了多久。** 取的是 `run.finished` 的 `usage.wallMs`——**整次运行的墙钟**，
+           * 从 agent 开跑到收场，**含工具执行时间**；那正是用户实际等的那段。改成
+           * "模型请求的墙钟"会让一次跑了两分钟工具的运行显示成三秒，而屏幕上毫无破绽。
+           *
+           * 没有就不摆：历史回放的收场帧带的是投影现编的 0（`session/replay.ts`），
+           * 投影那一层已经把它拦下了。
+           */}
+          {files.length === 0 ? null : (
+            <section
+              className={styles.turnArtifacts}
+              data-turn-session-files="true"
+              data-turn-session-file-count={String(
+                files.filter((row) => row.overflow === undefined).length,
+              )}
+              aria-label="本轮产物"
+            >
+              <FileShelf
+                rows={files}
+                onOpenLibrary={props.onOpenLibrary}
+                onOpenFile={props.onOpenFile}
+                onRetrieve={props.onRetrieve}
+                sidePreviewId={props.sidePreviewId}
+                onCloseSidePreview={props.onCloseSidePreview}
+              />
+            </section>
           )}
-          {durationMs === undefined || summarized ? null : (
-            <span className={styles.duration} data-assistant-duration={String(durationMs)}>
-              {durationTextOf(durationMs)}
-            </span>
-          )}
+          {props.turnRunId === undefined ? null : <TurnChangesCard runId={props.turnRunId} />}
         </div>
-      )}
-    </article>
+        {copyId === undefined && durationMs === undefined ? null : (
+          <div className={styles.actions} data-row-actions="true">
+            {copyId === undefined ? null : (
+              <MessageCopyButton
+                text={text}
+                messageId={copyId}
+                allowComment={props.allowComment}
+                label="复制这条回复"
+                copiedLabel="已复制这条回复"
+                marker={{ 'data-copy-row': copyId }}
+              />
+            )}
+            {/* 有处理记录时耗时已在它的头部（「已工作 {t}」），同一份内容只出现一次。 */}
+            {durationMs === undefined || railed ? null : (
+              <span className={styles.duration} data-assistant-duration={String(durationMs)}>
+                {durationTextOf(durationMs)}
+              </span>
+            )}
+          </div>
+        )}
+      </article>
+    </ImageZoomGroup>
   );
 });
 

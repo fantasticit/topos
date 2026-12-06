@@ -2,15 +2,25 @@
   min-width: 0;
 }
 
-.toggle {
+/* 头部：开关（箭头 + 一句摘要）在前，失败数与「跳到失败步骤」跟在后面，窄窗自动换行。 */
+.header {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 2px;
+}
+
+.toggle {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  min-height: 40px;
-  padding: 6px 4px;
+  min-height: 32px;
+  padding: 4px;
   border: 0;
-
+  border-radius: var(--radius-control);
   color: hsl(var(--foreground) / 0.62);
   cursor: pointer;
   transition:
@@ -28,67 +38,55 @@
   outline-offset: var(--focus-offset);
 }
 
-.state {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-
-.duration {
-  font-size: var(--fs-2xs);
-  font-variant-numeric: tabular-nums;
-  color: hsl(var(--foreground) / 0.45);
-}
-
 .overview {
   min-width: 0;
   overflow: hidden;
   font-size: var(--fs-xs);
-  color: hsl(var(--foreground) / 0.48);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.56);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.caret {
-  transition: transform var(--motion);
+/* 失败步数：✕ 形状与文字先说，色调最后说一遍。 */
+.failed {
+  display: inline-flex;
+  gap: 2px;
+  font-size: var(--fs-xs);
+  color: hsl(var(--tone-rose));
+  white-space: nowrap;
 }
 
-.caretOpen {
-  transform: rotate(180deg);
+.jump:global(.ant-btn) {
+  height: auto;
+  padding: 0;
+  font-size: var(--fs-xs);
 }
 
 .content {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 0 4px 14px;
+  gap: 4px;
+  padding: 6px 0 4px 12px;
   border-left: 1px solid hsl(var(--border));
-  margin-left: 8px;
+  margin-left: 10px;
+}
+
+.empty {
+  margin: 0;
+  padding: 3px 6px;
+  font-size: var(--fs-sm);
+  color: var(--conversation-secondary);
 }
 
 @media (max-width: 520px) {
-  .toggle {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .duration {
-    justify-self: start;
-  }
-
   .overview {
-    grid-column: 1 / 3;
-    grid-row: 2;
     white-space: normal;
-  }
-
-  .caret {
-    grid-column: 3;
-    grid-row: 1 / 3;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toggle,
-  .caret {
+  .toggle {
     transition: none;
   }
 }

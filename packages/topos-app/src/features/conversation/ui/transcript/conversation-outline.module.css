@@ -1,183 +1,125 @@
-.outline {
+/*
+ * 对话目录（U03）。宽窗：正文右沿一列刻度，悬停 / 聚焦时在刻度左侧弹出目录；
+ * 窄窗：顶栏「对话目录」按钮打开同一份列表。颜色全部走主题 token。
+ */
+.rail {
   position: absolute;
   top: 50%;
-  left: 8px;
+  right: 8px;
+  z-index: var(--z-raised);
   display: flex;
   align-items: center;
-  justify-content: center;
-  z-index: var(--z-raised);
-  width: 40px;
-  height: 200px;
-  max-height: calc(100% - 60px);
   transform: translateY(-50%);
-  pointer-events: none;
 }
 
 /*
- * macOS 的 48px 标题栏覆盖在工作区上方、不参与正文布局。目录若只按容器 50% 定位，
- * 相对标题栏下方真正可见的正文区会向上偏 24px；补回半个标题栏高度后才是视觉中心。
- * Windows 的标题栏按正常流占位，不进入这条分支。
+ * macOS 的 48px 标题栏覆盖在工作区上方、不参与正文布局。只按容器 50% 定位会相对真正
+ * 可见的正文区向上偏 24px；补回半个标题栏高度后才是视觉中心。
  */
-:global(html[data-platform='macos'][data-titlebar='overlay']) .outline {
+:global(html[data-platform='macos'][data-titlebar='overlay']) .rail {
   top: calc(50% + 24px);
 }
 
-.track {
+.ticks {
   display: flex;
-  width: 40px;
-  height: 100%;
+  max-height: min(60dvh, 420px);
   flex-direction: column;
-  align-items: center;
-  justify-content: safe center;
-  gap: 4px;
+  align-items: flex-end;
+  gap: 2px;
   overflow-y: auto;
-  padding: 10px 0;
-  background: transparent;
-  pointer-events: auto;
+  padding: 6px 0;
 }
 
-.anchor {
-  position: relative;
+.tick {
   display: flex;
-  width: 40px;
-  height: 8px;
+  width: 28px;
+  height: 10px;
   flex-shrink: 0;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: flex-end;
   padding: 0;
   background: transparent;
-  cursor: pointer;
 }
 
-:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover).anchor,
-:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):active).anchor {
+:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover).tick,
+:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):active).tick {
   background: transparent;
   box-shadow: none;
 }
 
+.tick:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
 .mark {
-  width: 8px;
+  width: 10px;
   height: 2px;
   border-radius: var(--radius-pill);
-  background: hsl(var(--foreground) / 0.22);
+  background: hsl(var(--foreground) / 0.24);
   transition:
     width var(--motion),
     background-color var(--motion);
 }
 
-.outline:not([data-outline-interacting='true']) .anchor[aria-current='location'] .mark {
-  background: hsl(var(--foreground) / 0.56);
-}
-
-.anchor[data-outline-proximity='0'] .mark {
-  width: 28px;
-  background: hsl(var(--foreground));
-}
-
-.anchor[data-outline-proximity='1'] .mark {
+/* 当前轮加长、加深：形状（长度）先说一遍，深浅再说一遍。 */
+.tick[aria-current='location'] .mark {
   width: 18px;
-  background: hsl(var(--foreground) / 0.68);
+  background: hsl(var(--foreground) / 0.72);
 }
 
-.anchor[data-outline-proximity='2'] .mark {
-  width: 12px;
-  background: hsl(var(--foreground) / 0.44);
-}
-
-.anchor[data-outline-proximity='3'] .mark {
-  background: hsl(var(--foreground) / 0.28);
-}
-
-:global(:root) .anchor:focus-visible {
-  background: transparent;
-}
-
-.tooltip {
-  position: fixed;
-  z-index: var(--z-overlay);
-  width: min(260px, 55vw);
-  max-height: 5em;
-  overflow: hidden;
-  padding: 9px 12px;
-  border-radius: 8px;
+.tick:hover .mark,
+.tick:focus-visible .mark {
   background: hsl(var(--foreground));
-  color: hsl(var(--background));
-  font-size: var(--fs-xs);
-  line-height: 1.4;
-  text-align: left;
-  white-space: normal;
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
 }
 
-.tooltip[data-visible='true'] {
-  visibility: visible;
-  opacity: 1;
-}
-
-/* 内容轴外没有完整轨道时，目录让位给正文；它不能靠单侧留白把主阅读轴推歪。 */
-@container (max-width: 1040px) {
-  .outline {
-    display: none;
-  }
-}
-
-.compact {
-  display: none;
-  grid-row: 1;
-  position: relative;
-  justify-self: end;
-  z-index: var(--z-raised);
-  margin: 4px var(--space-page-inline) 0;
-}
-
-.compactList {
-  position: absolute;
-  inset-block-start: calc(100% + 4px);
-  inset-inline-end: 0;
-  width: min(300px, calc(100vw - 32px));
-  max-height: min(340px, 48dvh);
+.panel,
+.list {
+  width: min(320px, calc(100vw - 32px));
+  max-height: min(360px, 52dvh);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 5px;
-  border: 1px solid hsl(var(--border));
+  padding: 6px;
+  border: 1px solid var(--surface-border);
   border-radius: var(--radius-control);
   background: var(--surface-overlay);
   box-shadow: var(--shadow-md);
 }
 
-.compactItem {
+.panel {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.panelTitle {
+  margin: 4px 8px 6px;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-xs);
+}
+
+.item {
   display: flex;
   width: 100%;
+  min-width: 0;
   min-height: var(--control-h-sm);
   height: auto;
   justify-content: flex-start;
   text-align: start;
-  gap: 12px;
-  white-space: nowrap;
-  min-width: 0;
 }
 
-.compactItem[aria-current='location'] {
+.item[data-highlighted='true'] {
+  background: var(--surface-row-hover);
+}
+
+.item[aria-current='location'] {
   background: var(--surface-row-selected);
   font-weight: 600;
 }
 
-@container (max-width: 1040px) {
-  .compact {
-    display: block;
-  }
-}
-
-.header {
-  position: relative;
-  display: flex;
-}
-.header .compactList {
-  inset-inline-end: 0;
-  inset-inline-start: auto;
-  top: 100%;
+.item[data-empty='true'] {
+  color: hsl(var(--muted-foreground));
 }
 
 .itemSummary {
@@ -187,8 +129,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.compactItem time {
-  flex: none;
-  color: hsl(var(--muted-foreground));
-  font-size: var(--fs-xs);
+
+.menu {
+  position: relative;
+  display: flex;
+  justify-self: end;
+  grid-row: 1;
+  z-index: var(--z-raised);
+}
+
+.list {
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
 }

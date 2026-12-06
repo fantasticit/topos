@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
+import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
 import {
   Streamdown,
@@ -17,6 +18,8 @@ import { createLazyCodePlugin } from './lazy-code-plugin.js';
 import { createLazyMermaidPlugin } from './lazy-mermaid-plugin.js';
 import { isFigureParagraph } from './markdown-figure.js';
 import { liveSegmentsOf } from './markdown-live-segments.js';
+import { BlockMath, InlineMath, isInlineMath } from './markdown-math.js';
+import { remarkCurrencyDollar } from './markdown-math-remark.js';
 import { LOCAL_REFERENCE_TAG, rehypeLocalReferences } from './markdown-local-references.js';
 import {
   remarkAgentLineBreaks,
@@ -67,8 +70,21 @@ const LIVE_PLUGINS = {};
  * 的比较器不看 `mermaid` 配置，只看 `plugins` 的身份——只留一份的话，切换深浅色时它
  * 跳过重渲，已经画出来的图停在旧主题（`markdown-mermaid-scheme.test.tsx`）。
  */
-const STATIC_PLUGINS_LIGHT = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
-const STATIC_PLUGINS_DARK = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
+/*
+ * 块级公式（`$$…$$`，U04）经代码块的自定义渲染器画：只挂在定稿表上，流式中与代码块一样
+ * 先显示源码，整轮收场时才渲染——与「流式中代码块不上色」同一条裁决。
+ */
+const MATH_RENDERERS = [{ language: 'math', component: BlockMath }];
+const STATIC_PLUGINS_LIGHT = {
+  code: CODE_PLUGIN,
+  mermaid: MERMAID_PLUGIN,
+  renderers: MATH_RENDERERS,
+};
+const STATIC_PLUGINS_DARK = {
+  code: CODE_PLUGIN,
+  mermaid: MERMAID_PLUGIN,
+  renderers: MATH_RENDERERS,
+};
 
 /**
  * **默认那两条要自己带上。**
@@ -83,6 +99,9 @@ const STATIC_PLUGINS_DARK = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
 const REMARK_PLUGINS = [
   remarkCjkFriendly,
   ...Object.values(defaultRemarkPlugins),
+  // 公式语法（U04）；紧接着把被误认成公式的金额退回文字，再交给软换行那一条。
+  remarkMath,
+  remarkCurrencyDollar,
   remarkAgentLineBreaks,
   remarkDropEmptyCode,
   /*
@@ -315,7 +334,7 @@ const DIAGRAM_FONT = 'var(--font), ui-sans-serif, system-ui, sans-serif';
 const COMPONENTS = {
   p: MarkdownParagraph,
   li: MentionListItem,
-  inlineCode: MentionInlineCode,
+  inlineCode: MarkdownInlineCode,
   /*
    * **链接必须自己接管。** Streamdown 默认把它渲染成一个带 Tailwind 类的
    * `<button>`——本仓没有 Tailwind，那串类不生效；而按钮的点击会
@@ -484,6 +503,15 @@ function MarkdownParagraph(props: ParagraphProps): ReactNode {
   }
   const marked = { ...props, 'data-md-figure': '' } as ParagraphProps;
   return <MentionParagraph {...marked} />;
+}
+
+/** 行内代码：`remark-math` 产出的行内公式（`code.language-math`）交给公式渲染，其余照旧。 */
+function MarkdownInlineCode(props: React.ComponentProps<typeof MentionInlineCode>): ReactNode {
+  return isInlineMath(props.className) ? (
+    <InlineMath>{props.children}</InlineMath>
+  ) : (
+    <MentionInlineCode {...props} />
+  );
 }
 
 function PlainEmailLink(props: React.ComponentProps<typeof MarkdownLink>) {

@@ -17,7 +17,6 @@ export function ProcessCard<Row extends ProcessRowView>(props: {
   onOpenLibrary?: (() => void) | undefined;
 }) {
   const row: ProcessRowView = props.row;
-  const page = quotedPageTitle(useFilePageTitle());
   const title = processTitle(row);
   const summary = processSummary(row);
   return (
@@ -28,7 +27,7 @@ export function ProcessCard<Row extends ProcessRowView>(props: {
       {...(summary === undefined ? {} : { summary })}
       {...(row.status === undefined ? {} : { state: processState(row.status) })}
       pinned={props.children}
-      expandable={hasDetail(row)}
+      expandable={hasProcessDetail(row)}
       attrs={{
         'data-row': row.kind,
         // 色调只出档位名，色值在 tokens.css 里按亮暗两套定义。
@@ -48,6 +47,25 @@ export function ProcessCard<Row extends ProcessRowView>(props: {
         'data-fail-reason': row.reason,
       }}
     >
+      <ProcessEvidence row={row} onOpenLibrary={props.onOpenLibrary} />
+    </ProcessShell>
+  );
+}
+
+/**
+ * 一次过程**展开后看得到的证据**：收场原因、输出 / 入参正文、在文件页打开的入口。
+ *
+ * 过程卡的折叠区与处理记录导轨点开一行时摆的是同一份，判据也同一份
+ * （{@link hasProcessDetail}）——两处各写一份的下场是一边有入口、一边没有。
+ */
+export function ProcessEvidence(props: {
+  row: ProcessRowView;
+  onOpenLibrary?: (() => void) | undefined;
+}): ReactNode {
+  const row = props.row;
+  const page = quotedPageTitle(useFilePageTitle());
+  return (
+    <>
       <FailureReason row={row} />
       <ProcessDetail row={row} />
       {row.locator === undefined || page === undefined ? null : (
@@ -61,7 +79,7 @@ export function ProcessCard<Row extends ProcessRowView>(props: {
           在{page}中打开
         </Button>
       )}
-    </ProcessShell>
+    </>
   );
 }
 
@@ -103,7 +121,7 @@ function processSummary(row: ProcessRowView): string | undefined {
  * React 元素（甚至是含 `undefined` 的数组），它只是**渲染出** `null`。靠它推，
  * 结论恒为"可展开"，于是没有输出的工具照样摆一个点开是空的箭头。
  */
-function hasDetail(row: ProcessRowView): boolean {
+export function hasProcessDetail(row: ProcessRowView): boolean {
   // 原因那一块也是内容。不算进来的话，一次只有原因、没有输出的失败会被判成"没东西
   // 可展开"，`ProcessShell` 于是连折叠区都不渲染——原因写到了行上，还是上不了屏。
   if (failureReasonOf(row) !== undefined) {

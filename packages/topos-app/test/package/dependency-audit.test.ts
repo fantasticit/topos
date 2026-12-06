@@ -79,6 +79,14 @@ const ALLOW = [
   'mammoth',
   'xlsx',
 
+  /*
+   * `remark-math` / `katex`：回复正文里的数学公式（U04）。前者只是语法扩展（几 KB）；
+   * KaTeX 连同样式表与字体只在第一次真有公式要画时动态加载（`shared/ui/markdown-math.tsx`），
+   * 不进首屏主包。
+   */
+  'katex',
+  'remark-math',
+
   'react',
   'react-dom',
   'streamdown',

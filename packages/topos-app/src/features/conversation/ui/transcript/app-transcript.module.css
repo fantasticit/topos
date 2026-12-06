@@ -59,6 +59,17 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
+  border-radius: var(--radius-control);
+}
+
+/* 对话目录跳转后焦点落在这一轮（U03）：只在键盘可见焦点时画环，鼠标点目录不留框。 */
+.userTurn:focus {
+  outline: none;
+}
+
+.userTurn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 4px;
 }
 
 /*
