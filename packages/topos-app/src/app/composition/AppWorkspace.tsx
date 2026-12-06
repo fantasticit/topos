@@ -561,6 +561,7 @@ export function AppWorkspace(props: AppProps) {
                       transcript.lastSeq,
                     )}
                     lastError={live.lastError}
+                    connected={live.connected}
                     onSend={handleSend}
                     onStop={handleStop}
                     onAnswer={handleAnswer}

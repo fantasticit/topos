@@ -61,6 +61,8 @@ export function ModelCenter(props: {
   currentModelId?: string | null | undefined;
   purposeOptions?: readonly ModelPurposeOption[] | undefined;
   onModelAction?: ModelAction | undefined;
+  /** 外部请求直接打开当前来源的编辑（失败块「修改密钥」）；值变一次开一次。 */
+  editRequest?: string | undefined;
 }) {
   const { onModelAction } = props;
   const currentModelId = props.currentModelId ?? null;
@@ -69,6 +71,17 @@ export function ModelCenter(props: {
   const defaultSelection = useDefaultModelSelection(onModelAction);
   const [adding, setAdding] = useState<AddTarget>();
   const [editingChannel, setEditingChannel] = useState<ListedModelChannel>();
+  const [seenEdit, setSeenEdit] = useState<string>();
+  if (props.editRequest !== seenEdit) {
+    const requested = props.channels.find((one) => one.id === props.channelId);
+    // 来源列表还没读到时先不记账，读到后再开；本机程序来源没有可编辑的密钥。
+    if (props.editRequest === undefined || requested !== undefined) {
+      setSeenEdit(props.editRequest);
+      if (requested !== undefined && !disabled && requested.protocol !== 'local-client') {
+        setEditingChannel(requested);
+      }
+    }
+  }
   const [profileEditor, setProfileEditor] = useState<ProfileEditorTarget>();
   const [openModelId, setOpenModelId] = useState<string>();
   const [removing, setRemoving] = useState<ModelRemovalTarget>();

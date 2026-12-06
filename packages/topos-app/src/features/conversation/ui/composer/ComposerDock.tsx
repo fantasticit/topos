@@ -41,7 +41,11 @@ import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { cx } from '@/shared/lib/cx.js';
 import type { SlashCommand } from '@/shared/lib/slash.js';
-import { buildPayload } from '@/shared/lib/slash.js';
+import { buildPayload, modelChoice, type ComposerPayload } from '@/shared/lib/slash.js';
+import { usePublishFailureRecovery } from '@/features/conversation/ui/transcript/failure-recovery-context.js';
+import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
+
+const NO_ROWS: readonly GuiRow[] = [];
 import styles from '@/shared/ui/layout.module.css';
 import type { ComposerActivity } from './ComposerSendButton.js';
 import { ComposerThinking } from './ComposerThinking.js';
@@ -91,6 +95,10 @@ export interface ComposerDockProps {
    */
   readonly commands?: readonly SlashCommand[] | undefined;
   readonly onSend: (payload: ReturnType<typeof buildPayload>) => void;
+  /** 后台服务是否在线；失败块据它禁用「重试」（U01）。缺省视为在线。 */
+  readonly connected?: boolean | undefined;
+  /** 本会话的转录行；失败块「重试」据它找回失败那一轮的原指令。 */
+  readonly recoveryRows?: readonly GuiRow[] | undefined;
   readonly onStop: () => void;
   readonly onAnswer: (payload: RequestAnswer) => void;
   readonly onSelectWorkspace: (workspaceId: string) => void;
@@ -273,6 +281,57 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
     : undefined;
   // 选中引擎行时底栏换成四档、提交带 `permission`；没选即 `undefined`，两处都照旧。
   const enginePermission = useEngineComposerPermission(composerKey, address.engine);
+  const send = (payload: ComposerPayload) => {
+    const images =
+      payload.imageAttachmentPaths ??
+      (props.queue?.editing?.hasImageAttachments === true ? [] : undefined);
+    if (props.queue?.onCommitEdit(payload.text, images) === true) {
+      return;
+    }
+    const annotations = annotationsFor(address, notes.current);
+    const selected = choice.selection;
+    const modelSelection =
+      selected?.kind === 'profile'
+        ? {
+            ...selected,
+            ...(payload.thinkingValue === undefined
+              ? {}
+              : { thinkingValue: payload.thinkingValue }),
+          }
+        : selected;
+    props.onSend({
+      ...withEnginePermission(payload, enginePermission),
+      ...(annotations === undefined ? {} : { annotations }),
+      ...(modelSelection === undefined ? {} : { modelSelection }),
+      inputId: crypto.randomUUID(),
+    });
+    notes.current = new Map();
+  };
+  // 失败块的「重试」走同一条提交路径，带上此刻的模型选择与权限档（U01）。
+  usePublishFailureRecovery({
+    connected: props.connected !== false,
+    rows: props.recoveryRows ?? NO_ROWS,
+    openSettings: (section) =>
+      props.dispatch({
+        type: 'open-settings',
+        pane: 'model',
+        ...(section === undefined ? {} : { section }),
+      }),
+    send: async (text) => {
+      await Promise.resolve(
+        send(
+          buildPayload({
+            workspaceId: state.workspaceId,
+            sandboxMode: state.sandboxMode,
+            text,
+            ...modelChoice(props.currentModelId),
+            ...(thinking.value === undefined ? {} : { thinkingValue: thinking.value }),
+          }),
+        ),
+      );
+    },
+    openModelMenu: () => address.openModelMenu?.() === true,
+  });
   if (placement === 'hidden') {
     return null;
   }
@@ -358,32 +417,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                   })}
               workspaces={props.workspaces}
               dispatch={props.dispatch}
-              onSend={(payload) => {
-                const images =
-                  payload.imageAttachmentPaths ??
-                  (props.queue?.editing?.hasImageAttachments === true ? [] : undefined);
-                if (props.queue?.onCommitEdit(payload.text, images) === true) {
-                  return;
-                }
-                const annotations = annotationsFor(address, notes.current);
-                const selected = choice.selection;
-                const modelSelection =
-                  selected?.kind === 'profile'
-                    ? {
-                        ...selected,
-                        ...(payload.thinkingValue === undefined
-                          ? {}
-                          : { thinkingValue: payload.thinkingValue }),
-                      }
-                    : selected;
-                props.onSend({
-                  ...withEnginePermission(payload, enginePermission),
-                  ...(annotations === undefined ? {} : { annotations }),
-                  ...(modelSelection === undefined ? {} : { modelSelection }),
-                  inputId: crypto.randomUUID(),
-                });
-                notes.current = new Map();
-              }}
+              onSend={send}
               addonsTop={props.addonsTop}
               addonsBottom={props.addonsBottom}
               busy={runInFlight(props.current?.phase)}

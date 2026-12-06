@@ -31,6 +31,7 @@ export function AppComposerDock({
       {...props}
       activity={composerActivityOf(props.current, runs, transcriptRows)}
       inputHistory={inputHistory}
+      recoveryRows={transcriptRows}
       retryPrompt={failedInputOf(
         transcriptRows,
         props.current?.failedUserFrameId,

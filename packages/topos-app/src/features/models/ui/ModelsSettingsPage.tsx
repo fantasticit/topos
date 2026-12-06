@@ -14,6 +14,7 @@ import type { ListedModelChannel } from '@/platform/host/contracts/model-listing
 import { useModelSettingsPort } from '../application/model-settings-context.js';
 import { useModelSettings } from '../application/use-model-settings.js';
 import { errorMessage, orderedChannels } from '../model/model-management.js';
+import { modelSourceOfSection } from '../model/model-source-section.js';
 import { ModelCenter } from './ModelCenter.js';
 import { ModelExchangeDialog } from './ModelExchangeDialog.js';
 import { ModelExportDialog } from './ModelExportDialog.js';
@@ -35,7 +36,16 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
   // 插件来源由详情页实时上报；API 来源读宿主持久化的探测结论。
   const connectionOf = (channel: ListedModelChannel): string | undefined =>
     connections[channel.id] ?? channel.connection?.status;
-  const [sourceChoice, setSource] = useState<string>();
+  // 失败块直达某个来源（U01）：分节标识变一次就定位一次，之后用户自己点别的来源不被拽回。
+  const target = modelSourceOfSection(props.section);
+  const [sourceChoice, setSource] = useState<string | undefined>(target?.sourceKey);
+  const [seenSection, setSeenSection] = useState(props.section);
+  if (props.section !== seenSection) {
+    setSeenSection(props.section);
+    if (target !== undefined) {
+      setSource(target.sourceKey);
+    }
+  }
   const [sorting, setSorting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
@@ -258,6 +268,7 @@ export function ModelsSettingsPage(props: SettingsPageContext) {
                   onModelAction={port.run}
                   purposeOptions={port.purposeOptions}
                   channelId={source.id}
+                  editRequest={target?.edit === true ? props.section : undefined}
                   presentation={state.settings}
                   onPresentation={(patch) => void update(patch)}
                 />

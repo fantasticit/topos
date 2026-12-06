@@ -4,7 +4,7 @@ import { IdentityAvatar } from '@topos/ui/v6.js';
 import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { ImageRevealContext } from '@topos/ui/shared/ui/ProgressiveImage.js';
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
-import { Alert } from 'antd';
+import { FailureBlock } from './FailureBlock.js';
 import { Terminal, TriangleAlert as Warning } from '@topos/ui/icons.js';
 import {
   memo,
@@ -977,17 +977,8 @@ function NoticeRow(props: { row: GuiRow }) {
    * 而用户随即学会了一起无视——真出事那次也一并被无视。
    */
   if (props.row.status === 'error') {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        className={styles.notice ?? ''}
-        {...attrs}
-        // 次数在这一支也要写出来：连着炸了三次和炸了一次是两回事，
-        // 而合并之后只剩最后那一条正文。
-        title={`${text}${times}`}
-      />
-    );
+    // 三段式失败块（U01）。次数照旧写进标题：连着炸了三次和炸了一次是两回事。
+    return <FailureBlock row={props.row} times={times} />;
   }
   return (
     <div className={styles.noticeLine} {...attrs}>

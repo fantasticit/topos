@@ -11,3 +11,4 @@ export {
 } from '@/features/models/model/model-purpose-options.js';
 
 export { keepsModelCatalog } from './model-action-refresh.js';
+export { modelSourceOfSection, modelSourceSection } from './model-source-section.js';
