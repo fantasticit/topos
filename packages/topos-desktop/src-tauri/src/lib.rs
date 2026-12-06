@@ -59,6 +59,8 @@ mod deep_link;
 mod main_window_state;
 #[path = "summary-window.rs"]
 mod summary_window;
+#[path = "task-window.rs"]
+mod task_window;
 #[cfg(target_os = "windows")]
 #[path = "windows-notifications.rs"]
 mod windows_notifications;
@@ -118,6 +120,8 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "open_task_window",
   "desktop_navigation_ready",
   "desktop_set_badge",
+  "desktop_task_window_open",
+  "desktop_task_window_title",
   "pick_path",
   "pick_file",
   "pick_upload_files",
@@ -172,8 +176,9 @@ fn set_window_shortcut(app: AppHandle, binding: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn toggle_fullscreen(app: AppHandle) -> Result<(), String> {
-  shortcuts::toggle_fullscreen(&app)
+fn toggle_fullscreen(window: tauri::WebviewWindow) -> Result<(), String> {
+  // 切的是按下快捷键的那扇窗口：任务窗口（U20）里按，不该让主窗口全屏。
+  shortcuts::toggle_fullscreen(&window)
 }
 
 #[tauri::command]
@@ -618,6 +623,18 @@ async fn open_with_default_app(app: AppHandle, request: tauri::ipc::Request<'_>)
 #[tauri::command]
 fn open_task_window(app: AppHandle, workspace_id: String, session_id: String) -> Result<(), String> {
   open_task::open_task(&app, workspace_id, session_id)
+}
+
+/// 在新窗口打开任务（U20）：同一条任务已开着窗口时把它带到面前，不开第二扇。
+#[tauri::command]
+async fn desktop_task_window_open(app: AppHandle, workspace_id: String, session_id: String, title: String) -> Result<(), String> {
+  task_window::open(&app, workspace_id, session_id, title).await
+}
+
+/// 任务窗口的标题跟着任务名走。只认任务窗口自己。
+#[tauri::command]
+fn desktop_task_window_title(window: tauri::WebviewWindow, title: String) -> Result<(), String> {
+  task_window::retitle(&window, &title)
 }
 
 /// 程序坞角标 / 任务栏覆盖图标：未查看任务的数量（0 即撤掉）。
@@ -2014,6 +2031,8 @@ pub fn run() {
       open_task_window,
       desktop_navigation_ready,
       desktop_set_badge,
+      desktop_task_window_open,
+      desktop_task_window_title,
       pick_path,
       pick_file,
       pick_upload_files,
@@ -2100,7 +2119,11 @@ pub fn run() {
       Ok(())
     })
     .on_window_event(|window, event| {
-      if matches!(event, WindowEvent::Destroyed) { window_lifecycle::forget(window.label()); content_placement::forget(window.label()); }
+      if matches!(event, WindowEvent::Destroyed) {
+        window_lifecycle::forget(window.label());
+        content_placement::forget(window.label());
+        task_window::forget(window.app_handle(), window.label());
+      }
       if window.label() == "desktop-summary" {
         if let WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); let _ = window.hide(); }
         if matches!(event, WindowEvent::Focused(false)) { let _ = window.hide(); }

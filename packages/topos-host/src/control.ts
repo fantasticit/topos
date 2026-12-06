@@ -306,17 +306,23 @@ const METHODS: Record<string, MethodHandler> = {
   'session.list-archived': (host, params) =>
     listArchivedTasks(host, optionalString(params, 'workspaceId')),
   'session.unarchive': (host, params) =>
-    unarchiveTask(host, {
-      sessionId: requiredString(params, 'sessionId'),
-      workspaceId: requiredString(params, 'workspaceId'),
-    }),
+    sessionsChanged(
+      host,
+      unarchiveTask(host, {
+        sessionId: requiredString(params, 'sessionId'),
+        workspaceId: requiredString(params, 'workspaceId'),
+      }),
+    ),
   'session.delete-archived': (host, params) =>
-    deleteArchivedTask(host, {
-      sessionId: requiredString(params, 'sessionId'),
-      workspaceId: requiredString(params, 'workspaceId'),
-    }),
+    sessionsChanged(
+      host,
+      deleteArchivedTask(host, {
+        sessionId: requiredString(params, 'sessionId'),
+        workspaceId: requiredString(params, 'workspaceId'),
+      }),
+    ),
   'session.purge-archived': (host, params) =>
-    purgeArchivedTasks(host, optionalString(params, 'workspaceId')),
+    sessionsChanged(host, purgeArchivedTasks(host, optionalString(params, 'workspaceId'))),
   // 强制接管：抢一把被别端握着的会话锁。**用户显式点头才走这条**，见 `takeoverSession`。
   'session.takeover': (host, params) => host.takeoverSession(requiredString(params, 'sessionId')),
   'session.submit': (host, params) => submitFrom(host, params, sandboxOf(params)),
@@ -488,8 +494,24 @@ async function archiveSessionFrom(
   host: ToposHost,
   params: Record<string, unknown>,
 ): Promise<{ archived: true }> {
-  await host.archiveSession(requiredString(params, 'sessionId'));
-  return { archived: true };
+  return sessionsChanged(
+    host,
+    host
+      .archiveSession(requiredString(params, 'sessionId'))
+      .then(() => ({ archived: true as const })),
+  );
+}
+
+/**
+ * 任务清单变了（归档、恢复、永久删除）：成功之后广播一次失效。
+ *
+ * 同一个后台服务可能同时连着好几扇窗口（主窗口与只放一条任务的任务窗口）；发起的那扇
+ * 自己会重读，别的窗口只能靠这一条才知道。失败的不广播——清单没变。
+ */
+async function sessionsChanged<T>(host: ToposHost, done: Promise<T>): Promise<T> {
+  const result = await done;
+  host.emitCatalog('sessions');
+  return result;
 }
 
 /**

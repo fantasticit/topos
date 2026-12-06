@@ -25,6 +25,7 @@ export interface AppShortcuts {
   readonly switchTask: AppShortcutBinding;
   readonly renameTask: AppShortcutBinding;
   readonly archiveTask: AppShortcutBinding;
+  readonly openInWindow: AppShortcutBinding;
 }
 
 export const DEFAULT_APP_SHORTCUTS: AppShortcuts = {
@@ -49,6 +50,7 @@ export const DEFAULT_APP_SHORTCUTS: AppShortcuts = {
   switchTask: 'modifier|Digit1',
   renameTask: 'modifier|shift|KeyR',
   archiveTask: 'modifier|shift|Backspace',
+  openInWindow: 'modifier|shift|KeyO',
 };
 
 /**

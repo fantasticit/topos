@@ -102,6 +102,11 @@ export interface ComposerDockProps {
   readonly recoveryRows?: readonly GuiRow[] | undefined;
   /** 与后台服务的连接断了：发送键停用，草稿留在原处（说明在正文区顶部横幅里，这里不重复）。 */
   readonly sendOffline?: boolean | undefined;
+  /**
+   * 输入整块停用（任务在别处被归档或删除，U20）：给出说明那段文字的 id，读屏经它读到原因。
+   * 草稿留在原处。
+   */
+  readonly inputLockedBy?: string | undefined;
   readonly onStop: () => void;
   readonly onAnswer: (payload: RequestAnswer) => void;
   readonly onSelectWorkspace: (workspaceId: string) => void;
@@ -377,7 +382,9 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
               retryPrompt={canRestoreRun(props.current) ? props.retryPrompt : undefined}
               draftKey={JSON.stringify([state.workspaceId, state.currentSessionId])}
               history={props.inputHistory}
-              {...lockProps(props.holder?.gate, sendHeld || props.sendOffline === true)}
+              {...(props.inputLockedBy === undefined
+                ? lockProps(props.holder?.gate, sendHeld || props.sendOffline === true)
+                : { lock: 'input' as const, lockDescription: props.inputLockedBy })}
               workspaceId={state.workspaceId}
               sandboxMode={state.sandboxMode}
               placement={placement}

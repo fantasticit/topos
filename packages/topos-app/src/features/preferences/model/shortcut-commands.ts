@@ -16,6 +16,7 @@ export const SHORTCUT_COMMANDS: readonly {
   { id: 'switchTask', label: '切换到侧栏第 1–9 个任务' },
   { id: 'renameTask', label: '重命名当前任务' },
   { id: 'archiveTask', label: '归档当前任务' },
+  { id: 'openInWindow', label: '在新窗口打开当前任务' },
   { id: 'toggleSidebar', label: '收起或展开侧边栏', scope: '调整左侧导航显示' },
   { id: 'toggleSessionFiles', label: '切换右侧会话文件面板', scope: '查看当前任务的文件' },
   { id: 'focusComposer', label: '聚焦输入框', scope: '返回消息输入区域' },

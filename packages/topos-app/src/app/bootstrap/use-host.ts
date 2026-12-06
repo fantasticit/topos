@@ -23,11 +23,13 @@ function bootstrapFailureAction(error: unknown): LiveAction {
 export function useHostRuntime(
   injected: HostBridge | undefined,
   liveDispatch: (action: LiveAction) => void,
+  /** 登记给宿主的窗口种类：主窗口，或只放一条任务的任务窗口（U20）。 */
+  kind: 'main' | 'task' = 'main',
 ): HostBridge | undefined {
   const [bridge, setBridge] = useState<HostBridge | undefined>(injected);
   useWindowLifecycle(
     bridge,
-    'main',
+    kind,
     () =>
       liveDispatch({
         type: 'error',

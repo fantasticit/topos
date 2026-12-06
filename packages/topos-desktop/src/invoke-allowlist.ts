@@ -46,6 +46,8 @@ export const INVOKE_ALLOWLIST = [
   'open_task_window',
   'desktop_navigation_ready',
   'desktop_set_badge',
+  'desktop_task_window_open',
+  'desktop_task_window_title',
   'pick_path',
   'pick_file',
   'pick_upload_files',

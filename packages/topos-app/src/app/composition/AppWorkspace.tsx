@@ -23,11 +23,10 @@ import { WorkspaceRoutes } from '@/app/composition/WorkspaceRoutes.js';
 import { PluginFeedbackLayer } from '@/app/composition/PluginFeedback.js';
 import {
   composerPlacementOf,
-  conversationTaskHandlerOf,
   submitErrorOf,
   workspaceRevealProps,
 } from '@/app/composition/app-flows.js';
-import { collaborationTaskHandlerOf } from '@/app/composition/collaboration-task-flow.js';
+import { launchHandlersOf } from '@/app/composition/collaboration-task-flow.js';
 import { settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
 import { WorkspaceOverlays } from '@/app/composition/WorkspaceOverlays.js';
 import { liveFallbacks } from '@/app/composition/live-fallbacks.js';
@@ -40,7 +39,9 @@ import { SubmitError } from '@/features/conversation/index.js';
 import { modelPurposeOptionsOf } from '@/features/models/model/index.js';
 import { useMemo, useReducer } from 'react';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
-import { initialStateFrom, reduceApp } from '@/app/composition/app-state.js';
+import { reduceApp } from '@/app/composition/app-state.js';
+import { useTaskWindowDispatch, workspaceInitialState } from './task-window.js';
+import { useTaskWindowShell } from './use-task-window-shell.js';
 import {
   desktopPreferencePortsOf,
   useDesktopPreferenceSynchronization,
@@ -89,15 +90,19 @@ import { useSurfaceContexts } from './use-surface-contexts.js';
  * 记忆几个端口——那会让端口的身份跟着每一次渲染变。
  */
 const NO_WORKSPACES = [] as const;
+const NO_NEW_TASK = async (): Promise<void> => undefined;
 
 export function AppWorkspace(props: AppProps) {
   // 初始值走惰性那一档：写成实参的话它每帧都求值一遍（含一次存储读取），再被丢掉。
-  const [state, rawDispatch] = useReducer(reduceApp, props.initial, initialStateFrom);
+  const [state, reduce] = useReducer(reduceApp, props, workspaceInitialState);
+  // 任务窗口（U20）只看它那一条：换任务、离开对话页、新建之类的动作在这一层丢掉。
+  const rawDispatch = useTaskWindowDispatch(reduce, props.taskWindow);
+  const mainWindow = props.taskWindow === undefined;
   const [live, dispatchLive] = useReducer(reduceLive, undefined, emptyLive);
   const dispatch = useGuardedAppDispatch(rawDispatch, state, live.pluginCatalog);
   // 实时派发：帧到达时按需把画面跟到那条会话（判据见该 hook）。
   const liveDispatch = useFollowingLiveDispatch(state, dispatchLive, dispatch);
-  const bridge = useHostRuntime(props.bridge, liveDispatch);
+  const bridge = useHostRuntime(props.bridge, liveDispatch, mainWindow ? 'main' : 'task');
   const { workspaceService, preferenceService, catalogService, conversationService } =
     useAppServices(bridge);
   /*
@@ -231,22 +236,9 @@ export function AppWorkspace(props: AppProps) {
    *
    * **没有召唤能力就不给这个口子**（没连上宿主），于是那条通栏根本不摆。
    */
-  const createConversation = conversationTaskHandlerOf({
-    bridge,
-    workspaceId: state.workspaceId,
-    workspaces: live.workspaces,
-    dispatch,
-    dispatchLive,
-    onSummon: summon.onSummon,
-  });
-  const collaborationTask = collaborationTaskHandlerOf({
-    bridge,
-    state,
-    currentModelId,
-    workspaces: live.workspaces,
-    dispatch,
-    dispatchLive,
-    onSummonInSession: summon.onSummonInSession,
+  const { createConversation, collaborationTask } = launchHandlersOf({
+    ...{ bridge, state, currentModelId, workspaces: live.workspaces, dispatch, dispatchLive },
+    summon,
   });
   // 通道没连上时这几样各自降级成什么，理由逐条写在 `live-fallbacks.ts`。
   const { modelChannels, pagePreview } = liveFallbacks(live);
@@ -277,6 +269,7 @@ export function AppWorkspace(props: AppProps) {
   // 安全、归档这几格与诊断一样由设置页按需读取。
   const settingsPorts = useSettingsPorts(bridge, state.workspaceId, liveDispatch, workspaces);
   const sidebarTasks = useSidebarTasks({
+    mainWindow,
     bridge,
     state,
     sessions,
@@ -313,6 +306,9 @@ export function AppWorkspace(props: AppProps) {
     dispatchLive,
     onSend: props.onSend,
   });
+  // 新建任务属于主窗口：任务窗口里的 ⌘N、启动页偏好都不建任务。
+  const newTask = mainWindow ? handleNativeNew : NO_NEW_TASK;
+  const taskShell = useTaskWindowShell(props.taskWindow, live, current);
   // 身份稳定的那几样派生值，理由在 `use-root-derivations.ts`。
   // 本会话的文件与打开它们的口子，一律按 owner 路由（`use-conversation-files.ts`）。
   const fileState = useConversationFileState(bridge, live, props, transcript, {
@@ -336,12 +332,12 @@ export function AppWorkspace(props: AppProps) {
     onStop: handleStop,
     ...{ current, dispatch, taskCommands: sidebarTasks.taskCommands },
     state: { ...state, sessions },
-    onNew: handleNativeNew,
+    onNew: newTask,
   });
   const fileColumn = useWorkspaceFileColumn(state, bridge);
   const holder = useWorkspaceHolderGate(
     { bridge, state, live, current, dispatch, dispatchLive },
-    () => handleNativeNew(),
+    () => newTask(),
   );
   return (
     <PluginInputRequestSurfaces bridge={bridge} catalog={live.pluginCatalog}>
@@ -358,10 +354,10 @@ export function AppWorkspace(props: AppProps) {
         onOpenLocalPage={onOpenLocalPage}
         surfaceContexts={useSurfaceContexts(live)}
       >
-        <AutomaticUpdateScheduler />
-        <WorkspacePreferences {...{ bridge, state, dispatch, onNew: handleNativeNew, live }} />
+        {mainWindow ? <AutomaticUpdateScheduler /> : null}
+        <WorkspacePreferences {...{ bridge, state, dispatch, onNew: newTask, live }} />
         <TaskWorkspaceServices
-          {...{ bridge, appearance, workspaces, models, activeRoute: state.route }}
+          {...{ bridge, appearance, workspaces, models, activeRoute: state.route, mainWindow }}
           navigate={handleBrowseHistory}
           runtimeControls={props.taskRuntimeControls}
           sidebarCollapsed={navigation.sidebarCollapsed}
@@ -384,31 +380,35 @@ export function AppWorkspace(props: AppProps) {
             compactSidebarOpen={navigation.compactSidebarOpen}
             onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
             titlebarTools={
-              <ShellNavigationTools
-                hidden={state.overlay === 'settings' || configCrumb !== undefined}
-                state={{ ...state, sessions }}
-                catalog={live.pluginCatalog}
-                {...{ dispatch, workspaces }}
-                navigate={handleBrowseHistory}
-                collapsed={navigation.sidebarCollapsed}
-                actions={navigation.commands}
-              />
+              mainWindow && (
+                <ShellNavigationTools
+                  hidden={state.overlay === 'settings' || configCrumb !== undefined}
+                  state={{ ...state, sessions }}
+                  catalog={live.pluginCatalog}
+                  {...{ dispatch, workspaces }}
+                  navigate={handleBrowseHistory}
+                  collapsed={navigation.sidebarCollapsed}
+                  actions={navigation.commands}
+                />
+              )
             }
             sidebar={
-              <AppSidebar
-                displayName={live.userName}
-                additionalNav={pluginNav}
-                loading={!live.bootstrapped}
-                state={navigation.sidebarState}
-                dispatch={dispatch}
-                workspaces={workspaces}
-                onNew={handleNativeNew}
-                {...workspaceManagement}
-                onSelectWorkspace={handleSelectWorkspace}
-                onCreateWorkspace={handleCreateWorkspace}
-                archivedPort={settingsPorts.archived}
-                {...sidebarTasks.sidebarProps}
-              />
+              mainWindow && (
+                <AppSidebar
+                  displayName={live.userName}
+                  additionalNav={pluginNav}
+                  loading={!live.bootstrapped}
+                  state={navigation.sidebarState}
+                  dispatch={dispatch}
+                  workspaces={workspaces}
+                  onNew={handleNativeNew}
+                  {...workspaceManagement}
+                  onSelectWorkspace={handleSelectWorkspace}
+                  onCreateWorkspace={handleCreateWorkspace}
+                  archivedPort={settingsPorts.archived}
+                  {...sidebarTasks.sidebarProps}
+                />
+              )
             }
             overlays={
               <>
@@ -482,17 +482,23 @@ export function AppWorkspace(props: AppProps) {
                 {...fileColumn.attachmentPreviewProps}
                 {...fileState.openSurfaceProps(dispatch)}
                 header={({ inspectorOpen, onToggleInspector, overlayActions }) => (
-                  <WorkspaceHeader
-                    connected={live.connected}
-                    {...identityProps(live.pluginCatalog, bridge, appearance)}
-                    surfaceOwnsHeading={pluginRoute.headingOwner === 'surface'}
-                    {...(pluginRoute.title === undefined ? {} : { routeTitle: pluginRoute.title })}
-                    subpage={configCrumb}
-                    current={current}
-                    navigation={{ state }}
-                    {...{ inspectorOpen, onToggleInspector }}
-                    overlayActions={overlayActions}
-                  />
+                  <>
+                    <WorkspaceHeader
+                      connected={live.connected}
+                      {...identityProps(live.pluginCatalog, bridge, appearance)}
+                      surfaceOwnsHeading={pluginRoute.headingOwner === 'surface'}
+                      {...(pluginRoute.title === undefined
+                        ? {}
+                        : { routeTitle: pluginRoute.title })}
+                      subpage={configCrumb}
+                      current={current}
+                      navigation={{ state }}
+                      {...{ inspectorOpen, onToggleInspector }}
+                      overlayActions={overlayActions}
+                      trailing={taskShell.trailing}
+                    />
+                    {taskShell.banner}
+                  </>
                 )}
                 composer={
                   <AppComposerDock
@@ -569,6 +575,7 @@ export function AppWorkspace(props: AppProps) {
                      * 空数组，每一条插件命令都会被判成"未注册"然后原样发给模型，且不报错。
                      */
                     commands={live.pluginCommands.commands}
+                    inputLockedBy={taskShell.inputLockedBy}
                   />
                 }
                 error={

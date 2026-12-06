@@ -15,15 +15,20 @@ import type { AppAction, AppState } from './app-state.js';
 import type { HostActions } from './host-actions.js';
 import type { LiveAction } from './live-state.js';
 import { useTaskRowActions } from './use-task-row-actions.js';
+import { useTaskWindows } from './use-task-windows.js';
 import { useUnviewedSessions } from './use-unviewed-sessions.js';
 
 /**
  * 主窗口侧栏任务行的那一整份（U18 / U19 / U22）：未查看集合与角标、行上的整理动作、
  * 既有的归档 / 打开文件夹回调（`sidebarHandlers`），以及侧栏任务那几条快捷键。
  *
- * 「正在看」= 主窗口当前打开的那条（在对话页上时）。
+ * 「正在看」= 主窗口当前打开的那条（在对话页上时），加上开着任务窗口的那几条（U20）。
+ *
+ * 任务窗口里同样装配这一份（同一个组合根），但它没有侧栏：`mainWindow` 为否时不碰角标、
+ * 不订任务窗口名单、不给「在新窗口打开」。
  */
 export function useSidebarTasks(props: {
+  readonly mainWindow?: boolean | undefined;
   readonly bridge: HostBridge | undefined;
   readonly state: Pick<AppState, 'workspaceId' | 'currentSessionId' | 'route' | 'appShortcuts'>;
   readonly sessions: readonly UiSession[];
@@ -32,9 +37,14 @@ export function useSidebarTasks(props: {
   readonly dispatch: (action: AppAction) => void;
 }) {
   const { state, actions, dispatch, sessions } = props;
+  const mainWindow = props.mainWindow !== false;
+  const { windowed, openInWindow } = useTaskWindows(mainWindow, props.dispatchLive);
   const current = state.route === 'transcript' ? state.currentSessionId : null;
-  const viewing = useMemo(() => new Set(current === null ? [] : [current]), [current]);
-  const { unviewed, markRead } = useUnviewedSessions(sessions, viewing, true);
+  const viewing = useMemo(
+    () => new Set(current === null ? windowed : [current, ...windowed]),
+    [current, windowed],
+  );
+  const { unviewed, markRead } = useUnviewedSessions(sessions, viewing, mainWindow);
   const rowActions = useTaskRowActions(props.bridge, state.workspaceId, props.dispatchLive);
   const [renameRequest, setRenameRequest] = useState<TaskRowControls['renameRequest']>();
   const consumeRenameRequest = useCallback(() => setRenameRequest(undefined), []);
@@ -44,11 +54,20 @@ export function useSidebarTasks(props: {
       ...rowActions,
       isUnviewed: (sessionId: string) => unviewed.has(sessionId),
       markRead,
+      openInWindow,
       shortcutLabels,
       renameRequest,
       consumeRenameRequest,
     }),
-    [rowActions, unviewed, markRead, shortcutLabels, renameRequest, consumeRenameRequest],
+    [
+      rowActions,
+      unviewed,
+      markRead,
+      openInWindow,
+      shortcutLabels,
+      renameRequest,
+      consumeRenameRequest,
+    ],
   );
   const handlers = useMemo(
     () => sidebarHandlers(actions, (next) => dispatch({ type: 'sessions', sessions: next })),
@@ -95,8 +114,14 @@ export function useSidebarTasks(props: {
           dispatch({ type: 'select-session', sessionId: target });
         }
       },
+      openInWindow: () => {
+        const target = sessions.find((one) => one.sessionId === selected);
+        if (target !== undefined) {
+          openInWindow?.(target);
+        }
+      },
     }),
-    [sessions, unviewed, selected, rowActions, handlers, dispatch],
+    [sessions, unviewed, selected, rowActions, handlers, dispatch, openInWindow],
   );
   return { sidebarProps, unviewed, taskRowControls, taskCommands };
 }
@@ -108,6 +133,9 @@ function rowShortcutLabels(shortcuts: AppShortcuts): Partial<Record<TaskRowShort
   }
   if (shortcuts.archiveTask !== 'none') {
     labels.archive = shortcutLabel(shortcuts.archiveTask);
+  }
+  if (shortcuts.openInWindow !== 'none') {
+    labels.openInWindow = shortcutLabel(shortcuts.openInWindow);
   }
   return labels;
 }

@@ -24,7 +24,13 @@ it('U22 一条「第 1 个」的绑定管 1–9；修饰键不同或数字 0 都
 });
 
 it('U22 新增的缺省键位彼此、与既有命令都不冲突', () => {
-  for (const id of ['nextAttention', 'switchTask', 'renameTask', 'archiveTask'] as const) {
+  for (const id of [
+    'nextAttention',
+    'switchTask',
+    'renameTask',
+    'archiveTask',
+    'openInWindow',
+  ] as const) {
     expect(
       conflictingCommand(DEFAULT_APP_SHORTCUTS, id, DEFAULT_APP_SHORTCUTS[id]),
     ).toBeUndefined();
@@ -37,6 +43,7 @@ it('U22 按下绑定键各自派给对应的任务命令', () => {
     renameTask: vi.fn(),
     archiveTask: vi.fn(),
     switchTask: vi.fn(),
+    openInWindow: vi.fn(),
   } satisfies TaskShortcutCommands;
   renderHook(() =>
     useAppShortcuts({
@@ -55,6 +62,8 @@ it('U22 按下绑定键各自派给对应的任务命令', () => {
   fireEvent.keyDown(window, key('KeyR', { shiftKey: true }));
   fireEvent.keyDown(window, key('Backspace', { shiftKey: true }));
   fireEvent.keyDown(window, key('Digit4'));
+  fireEvent.keyDown(window, key('KeyO', { shiftKey: true }));
+  expect(commands.openInWindow).toHaveBeenCalledTimes(1);
   expect(commands.nextAttention).toHaveBeenCalledTimes(1);
   expect(commands.renameTask).toHaveBeenCalledTimes(1);
   expect(commands.archiveTask).toHaveBeenCalledTimes(1);
