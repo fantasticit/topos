@@ -13,7 +13,7 @@
 - 核心源路径、Vitest 目标、BDD 影响范围与冒烟集统一登记在 `control/rules/core-modules.json`。新增或移动核心逻辑时更新登记。安全守卫、插件边界、跨包审计和已登记的专用验收继续按各自机制触发。 [rubric:architecture#R3] [step:tests/affected-receipt]
 - 核心行为改变且原测试不能守住时执行 Red → Green → Refactor → Wire。非核心改动也要提供真实入口上的可观察结果；经得住现有测试时复用它，不为每个源文件新建测试。 [rubric:behavior#end-to-end-wire] [rubric:behavior#discriminating-evidence]
 - BDD 场景写在 `e2e/features/`，每个流程只保留主场景及有独立风险的失败分支；真实组合根、存储与订阅参与验收，模型传输在边界替换，数据写入独立临时目录。零场景和未定义步骤均为失败。外部联调、桌面真机与打包证据继续独立提供。 [step:tests/bdd-selection] [rubric:behavior#end-to-end-wire]
-- 核心逻辑改动或迁移关键用例时，用一处会破坏目标行为的手工变异检验断言，记录失败用例数并逐字节还原。覆盖率作为诊断工具；不按包级覆盖率决定默认门禁。 [rubric:behavior#discriminating-evidence]
+- 核心逻辑改动或迁移关键用例时，用一处会破坏目标行为的手工变异检验断言，记录失败用例数并逐字节还原（细则见 `tdd-workflow.md`「变异测试」）。覆盖率作为诊断工具；不按包级覆盖率决定默认门禁。 [rubric:behavior#discriminating-evidence]
 
 | 时机     | 命令与范围                                                                                                                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

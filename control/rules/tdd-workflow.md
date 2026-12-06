@@ -1,7 +1,3 @@
----
-inclusion: always
----
-
 # TDD 工作流（AI 执行指令）
 
 核心行为新增或修改时，按 [测试看护](testing.md) 的范围应用 Red → Green → Refactor → Wire。核心范围外优先复用现有证据或执行可复现的人工验收。
@@ -31,12 +27,14 @@ inclusion: always
 4. Wire：把新代码接进产线 + 退役旧路径（强制）
    - Vitest 单元测试全绿 ≠ 功能在产线生效。新组件如果没有真实调用方，旧组件如果没显式退役，代码就只是堆在仓库里，旧路径继续跑生产。
    - 完成 Refactor 之后、声明任务完成之前，必须额外做三件事：
-     1. **接入调用方**：在产线代码路径里（controller / gateway / hook / service）显式 import + 调用新组件，产生可被 grep 追踪的引用。`new XxxBridge` / `xxxService.method(...)` 必须出现在**非测试文件**里。
+     1. **接入调用方**：在产线代码路径里（组合根、宿主 RPC、插件贡献、界面组件）显式 import + 调用新代码，产生可被 grep 追踪的引用。新符号必须出现在**非测试文件**里。
      2. **退役旧路径**：列出新组件取代的旧符号 / 旧文件 / 旧字段，同 PR 删除，或写下后续删除 PR 编号。不允许"两套并存等以后清"。
      3. **真实环境冒烟**：从真实 CLI、宿主公开入口或产品界面触发行为，核对可观察结果；按测试看护规则选择 BDD、精确测试或人工记录。
    - 接入产线（产生产线引用）+ 退役旧路径（同 PR 删除或记录后续删除 PR 编号）两步都做完，功能才算完成；任一缺失都不算。
 
 ## 禁止行为
+
+以下前五条适用于核心范围（见 [测试看护](testing.md)）；Wire 相关各条适用于所有改动。
 
 - ❌ 先写实现再补测试
 - ❌ 一次写完所有测试再实现
@@ -44,9 +42,9 @@ inclusion: always
 - ❌ 在 Refactor 阶段添加新功能
 - ❌ 跳过 Red 阶段直接写实现代码
 - ❌ "新组件 + 单元测试全绿" 就标完成，产线引用为 0
-- ❌ "WS gateway 增 xxx 消息类型" 但 emit 路径仍发旧消息
-- ❌ "前端新建 XxxBridge" 但 `grep "new XxxBridge"` 在 src 下 0 命中（只在 test 里）
-- ❌ 单元测试手动构造跨边界消息（WS payload / API request）替代真实端到端验证
+- ❌ "新增一种会话事件" 但写入路径仍发旧事件
+- ❌ "新增一个工具" 但 `grep` 在 src 下只找到定义、没有注册它的插件贡献（只在 test 里用）
+- ❌ 单元测试手动构造跨边界消息（线上帧 / RPC 请求）替代真实端到端验证
 
 ## Wire 阶段 grep 自检
 
@@ -54,13 +52,13 @@ PR 收尾前必须自查（命令模板，按实际符号替换）：
 
 ```bash
 # 1. 新东西至少有一个产线引用（**不是只有测试在用**）
-grep -rn "reclaimOrphanJobs" packages/*/src --include="*.ts" --include="*.tsx" \
+grep -rn "<新符号>" packages/*/src --include="*.ts" --include="*.tsx" \
   | grep -v ".test.ts"
 # 期望：≥ 1 行命中（非测试文件）。这条抓的正是"写完了但没人调"——
 # 本仓库真的出现过：orphanJobsOf 有实现、有用例、有导出，全仓零调用者。
 
 # 2. 旧路径已下线
-grep -rn "spillText" packages/*/src --include="*.ts" | grep -v ".test.ts"
+grep -rn "<旧符号>" packages/*/src --include="*.ts" | grep -v ".test.ts"
 # 期望：0 命中
 ```
 
@@ -75,14 +73,14 @@ grep -rn "spillText" packages/*/src --include="*.ts" | grep -v ".test.ts"
 AI 写测试时必须遵循以下原则：
 
 1. 每个测试必须验证一个有意义的业务行为，而不是验证实现细节
-   - ✅ `should reject drag into uncategorized column when field is required`
+   - ✅ `should refuse a frame whose protocol major version differs`
    - ❌ `should be defined`
    - ❌ `should return default value`
    - ❌ `should call function with correct arguments`（除非调用本身就是业务行为）
 
 2. 测试名称必须描述业务场景，不是代码结构
-   - ✅ `should merge global filter with widget filter using AND`
-   - ❌ `should call mergeFilters`
+   - ✅ `should rebuild the model request from the session log alone`
+   - ❌ `should call the projection helper`
 
 3. 禁止写以下类型的无效测试：
    - 仅验证对象存在（`toBeDefined`）
@@ -97,14 +95,14 @@ AI 写测试时必须遵循以下原则：
 
 实践教训：AI 容易写一堆「断言文案对不对、CSS 颜色对不对」的测试，覆盖率好看，但真实业务交互逻辑没有断言守住，逻辑一改就错而测试照绿。硬性要求：
 
-- **禁止在单元测试里断言静态文案字符串、CSS 颜色 / 类名、像素布局**等表现层细节（视觉回归交给 `visual-diff`，不在单测里测）。这类断言不约束行为，是噪音之源。
+- **禁止在单元测试里断言静态文案字符串、CSS 颜色 / 类名、像素布局**等表现层细节（视觉回归交给可复现的人工验收与真机证据，见 `ux-design-workflow.md`，不在单测里测）。这类断言不约束行为，是噪音之源。
   - ❌ `expect(btn.textContent).toBe('确定')` / `expect(el).toHaveStyle('color: #1677ff')`
   - ✅ `expect(onConfirm).toHaveBeenCalledWith({ slot: 'accent1' })`（点击后真实发生了什么）
-  - **已机检**：`toHaveStyle` / `toHaveClass` / `toHaveTextContent` 由 `topos/no-presentation-assertion` 在两个包硬 `error` 拦截；整条全弱断言由 `topos/no-weak-test` 拦截。`expect(x.textContent).toBe(...)` 这类断言动态计算值的仍靠人审（机检易误报，刻意不纳入）。详见 `coding-standards.md` §1.7「测试质量 lint」。
+  - **已机检**：`toHaveStyle` / `toHaveClass` / `toHaveTextContent` 由 `topos/no-presentation-assertion` 硬 `error` 拦截（各包 `.eslintrc.cjs` 启用）；整条全弱断言由 `topos/no-weak-test` 拦截。`expect(x.textContent).toBe(...)` 这类断言动态计算值的仍靠人审（机检易误报，刻意不纳入）。详见 `coding-standards.md` §1.7「测试质量 lint」。
 - **交互逻辑测行为不测实现**：用 Testing Library 的 `userEvent` 驱动真实用户动作（点击 / 输入 / 拖拽），断言**状态变化 / 回调入参 / DOM 结果**，而不是内部函数被调了几次。
 - **把可测逻辑从组件里抽出来**：色彩解析、selector、reducer、命令处理等纯逻辑抽成 `.ts` 纯函数，对它们写表驱动单测——这也是变异测试（见下）能真正咬住的层。
 
-### 变异测试：把"禁止垃圾测试"变成可机检（强制目标）
+### 变异测试：把"禁止垃圾测试"变成可检验（唯一正文）
 
 行覆盖率只问「这行执行了吗」，挡不住没断言的测试。变异测试（Stryker）对源码做语义改动（`>`→`>=`、删语句、`true`→`false`、改 payload），看测试是否因此变红——**存活的变异 = 测试没守住的行为缺口**，正是上面"垃圾测试"的客观度量。
 
@@ -114,6 +112,8 @@ AI 写测试时必须遵循以下原则：
 - 看到存活变异不要靠加 `expect(...).toBeDefined()` 凑杀，要补**真正断言被改行为**的用例。
 
 ## Bugfix 特殊流程
+
+适用于核心范围内的缺陷；核心范围外的缺陷按 `sumi-bugfix` 先取证、复现，再用现有证据或可复现的人工验收确认。
 
 1. 先理解 bug 的根因
 2. 写一个能精确复现 bug 的测试用例

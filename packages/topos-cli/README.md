@@ -10,7 +10,7 @@ Topos 的命令行入口。
 
 它是协议最简单的一个消费者——两天能接完，而且它天然具备 Web 端很晚才有的东西：一个真正的应答通道。等 Web 全部接完才发现帧设计有问题，代价是两端返工。
 
-**协议 v1 冻结的前置条件，就是它被命令行真实消费过一次。**
+（历史：协议 v1 冻结的前置条件，就是它被命令行真实消费过一次。v1 已于 2026-10 断代，当前协议版本以 `@topos/core` 的 `src/protocol/version.ts` 为准。）
 
 ## 当前进度
 
@@ -33,17 +33,23 @@ topos                         **进入持续会话**（需要交互终端）：�
                               后一轮看得见前一轮；详见下节
 topos run [任务]              给了任务就跑一次性；不给任务等同于裸 topos
                               交互执行；无终端时自动转非交互
-  -p <文件>                   从文件读取任务
+  -p, --prompt-file <文件>     从文件读取任务
   --json                      帧以 JSON 行输出到标准输出（**蕴含非交互**）
   --interactive / --no-interactive
   --max-turns <N>             轮数预算
+  --budget-ms <N>             单次非交互运行的时间预算（毫秒），缺省不限时
   --session <id>              续用一个会话
   --transport inproc|stdio    默认同进程（仍走完整编解码）
 topos replay <sessionId>      从会话日志重建并渲染一次运行
 topos report <runId>          把一次运行的现场打包成一个归档（已脱敏）
   --out <文件>                写到指定路径，缺省 ./topos-report-<runId>.json
   --include-files             连工作区文件正文一起打包（**缺省不含**）
+topos init                    配置向导（需要交互终端）
 topos doctor                  自检：端点连通性、沙箱后端与强制完整性、各插件自检项
+topos expert list             列出本工作区看得见的专家
+topos expert show <名>        打印这份专家的配置正文
+topos daemon start|status|stop|uninstall
+                              后台服务（即 `@topos/host`）的客户端
 topos ws list|use <id>|new <id>
 topos <插件命令> …            已启用插件提供的顶层命令，
                               参数与子命令由插件自己解析；`topos --help` 末尾列出当前可用的那些
@@ -55,13 +61,17 @@ topos --version / --help
 通用的会话宿主（终端交互、单轮驱动、帧渲染）与按插件签发的进程附件；旧的
 `topos run` 插件参数兼容入口已随协议 v2 删除，现在按未知选项报参数错误。
 
+插件从两处加载：`<TOPOS_HOME>/plugins` 下的本地插件总会被读；随仓插件只在设置了
+`TOPOS_PLUGIN_CATALOG_ROOT` 时加载，该目录在仓库根由 `pnpm plugin:catalog --profile cli --output <目录>`
+生成（选哪些插件见 `distribution/topos-plugin-bundles.json` 的 `cli` profile）。没设它时，随仓插件提供的命令不会出现在 `topos --help` 里。
+
 ### 预览提供方由本包接，而不是核心自带
 
 核心提供了文本摘录的实现（取前若干行，不需要格式知识）但**不替部署方装上**：
 摘录会为每次发布把内容整个读一遍，那笔开销该由宿主决定要不要花。命令行决定花——
 换来的是插件详情命令里那几行摘录，以及产出卡片上的第一眼判断。
 认识具体格式的提供方（PDF 页数、图片缩略图）一个都不在这里：那些要拖依赖，
-而依赖白名单只允许终端渲染库。要接就由部署方实现 `PreviewProvider` 传给 `createProcessContext`。
+而依赖白名单里的第三方包只允许终端渲染库。要接就由部署方实现 `PreviewProvider` 传给 `createProcessContext`。
 
 ### 退出码
 
@@ -82,21 +92,23 @@ topos --version / --help
 
 ### 环境变量
 
-| 变量                         | 作用                                                                                            |
-| ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| `TOPOS_HOME`                 | `AGENT_HOME` 位置，缺省 `~/.topos`                                                              |
-| `TOPOS_USER`                 | 用户标识，缺省 `local`                                                                          |
-| `TOPOS_WORKSPACE`            | 本次用哪个工作区。**压过 `ws use` 选中的那个**                                                  |
-| `TOPOS_MODEL_BASE_URL`       | 端点根地址（形如 `…/v1`）                                                                       |
-| `TOPOS_MODEL_API_KEY`        | 凭证                                                                                            |
-| `TOPOS_MODEL`                | 模型名                                                                                          |
-| `TOPOS_MODEL_FILL_USAGE`     | 声明该端点**确实不回传**的用量字段，逗号分隔；简写 `cache` = 缓存读写两项。**缺省不补零**，见下 |
-| `TOPOS_MODEL_CONTEXT_WINDOW` | 模型上下文窗口（token）。**不配就不显示百分比**，见「窗口用量」                                 |
-| `TOPOS_MODEL_USAGE_SCOPE`    | 输入用量口径：`cache-included` / `cache-excluded`。**不配就不给合计**——两种口径差一个数量级     |
-| `TOPOS_SANDBOX_MODE`         | 缺省 `workspace-write`（不是 `danger-full-access`）                                             |
-| `TOPOS_SANDBOX_ENFORCEMENT`  | 部署要求的强制完整性，缺省 `partial`                                                            |
-| `TOPOS_SHELL`                | agent 跑命令用哪个壳（**绝对路径**；调用形态跟着方言走）。见下                                  |
-| `TOPOS_ASCII=1`              | 符号降级到纯 ASCII                                                                              |
+| 变量                         | 作用                                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------ |
+| `TOPOS_HOME`                 | `AGENT_HOME` 位置；不设时读引导文件 `~/.topos/home.json`（`topos init` 写入），再缺省 `~/.topos` |
+| `TOPOS_USER`                 | 用户标识，缺省 `local`                                                                           |
+| `TOPOS_WORKSPACE`            | 本次用哪个工作区。**压过 `ws use` 选中的那个**                                                   |
+| `TOPOS_MODEL_BASE_URL`       | 端点根地址（形如 `…/v1`）                                                                        |
+| `TOPOS_MODEL_API_KEY`        | 凭证                                                                                             |
+| `TOPOS_MODEL`                | 模型名                                                                                           |
+| `TOPOS_MODEL_FILL_USAGE`     | 声明该端点**确实不回传**的用量字段，逗号分隔；简写 `cache` = 缓存读写两项。**缺省不补零**，见下  |
+| `TOPOS_MODEL_CONTEXT_WINDOW` | 模型上下文窗口（token）。**不配就不显示百分比**，见「窗口用量」                                  |
+| `TOPOS_MODEL_USAGE_SCOPE`    | 输入用量口径：`cache-included` / `cache-excluded`。**不配就不给合计**——两种口径差一个数量级      |
+| `TOPOS_SANDBOX_MODE`         | 缺省 `danger-full-access`；审批层独立于它，见「无人值守的审批条件」                              |
+| `TOPOS_SANDBOX_ENFORCEMENT`  | 部署要求的强制完整性，缺省 `partial`                                                             |
+| `TOPOS_SHELL`                | agent 跑命令用哪个壳（**绝对路径**；调用形态跟着方言走）。见下                                   |
+| `TOPOS_HOST_ENTRY`           | 后台服务程序文件的完整路径，仅在自定义安装位置、`topos daemon` 找不到它时才需要                  |
+| `TOPOS_PLUGIN_CATALOG_ROOT`  | 随仓插件目录（含 `plugin-catalog.json`）。不设就只加载 `<TOPOS_HOME>/plugins` 下的本地插件       |
+| `TOPOS_ASCII=1`              | 符号降级到纯 ASCII                                                                               |
 
 **`TOPOS_SHELL` 与 Windows 上的壳。** Unix 上缺省 `/bin/bash --norc -c`。Windows 上缺省是 **PowerShell**，按 `C:\Program Files\PowerShell\7\pwsh.exe` → `PATH` 里的 `pwsh.exe` → `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` 的顺序取第一个存在的。**最后那条随系统出厂**，所以不需要装任何东西，也不捆绑任何东西。
 
@@ -296,7 +308,7 @@ $ grep -c "/Users/"            site.json   → 0
 pnpm -F @topos/cli test
 ```
 
-跨进程集成测试（真的 `spawn` 一个 Node 进程）在 `test/transport/stdio.test.ts`。它跑在 `pnpm -F @topos/cli test` 里，因而也跑在仓库根的 `pnpm run test` 里——**进 CI 不需要额外配置**。
+跨进程集成测试（真的 `spawn` 一个 Node 进程）在 `test/transport/stdio.test.ts`。它跑在 `pnpm -F @topos/cli test` 里，因而也跑在仓库根的 `pnpm run test` 里，不需要额外配置。CI 只在桌面端发版流水线（`.github/workflows/desktop-release.yml` 的 `gate` 作业）里跑 `pnpm -r run test`；PR 上不跑测试。
 
 ## TUI 的四条纪律
 
@@ -321,7 +333,7 @@ o ? grep confine                 45ms
 
 | 平台                       | 状态                                                              |
 | -------------------------- | ----------------------------------------------------------------- |
-| macOS（arm64, Node 22.17） | **已实测**：475 条全过，含跨进程 stdio；另有 5 条对真端点的冒烟   |
+| macOS（arm64, Node 22.17） | **已实测**：默认套件含跨进程 stdio；另有对真端点的冒烟            |
 | macOS（arm64, Node 20.20） | **已实测**，但停在更早的一次提交上（当时 154 条全过），此后未重测 |
 | Linux                      | **未实测**。无平台相关代码路径，预期可用，但没跑过就是没跑过      |
 | Windows                    | **未实测**，见下                                                  |
@@ -402,7 +414,7 @@ pnpm -F @topos/cli test:live
 - **当时想做什么**：工具收尾那一行写上工具名（`o Bash 完成`）。
 - **当时为什么表达不了**：`ToolFinishedEvent` 只有 `callId` / `kind` / `status` / `durationMs` / `error`。协议注释明写重复携带 `kind` 是因为「断线续传后客户端可能没见过对应的 `tool.started`」——**那个理由对 `name` 一字不差地成立**，但 `name` 没被重复。
 - **当时怎么将就的**：按 `callId` 自己记住名字（TUI 与纯文本打印器各记一份）。续传后才接进来的客户端记不住，只能退回打印 `call_00_NYrRfDCVk0no…`——一串对人毫无意义的标识。
-- **现在**：字段是**必填**（协议次版本 3 → 4）。本包接上它之后少了一块状态：纯文本打印器整张 `callId → 名字` 的表连同它的生命周期问题（何时删、会不会随会话长度长大）一起删掉了。`topos replay` 也顺带修好了——会话日志里本来就有工具名（`ToolResultEvent.name`），此前没投影出去，于是重放出来的每一行工具都只剩一个调用标识。
+- **现在**：字段是**必填**（协议 v1 时期的一次次版本增补，v2 原样保留）。本包接上它之后少了一块状态：纯文本打印器整张 `callId → 名字` 的表连同它的生命周期问题（何时删、会不会随会话长度长大）一起删掉了。`topos replay` 也顺带修好了——会话日志里本来就有工具名（`ToolResultEvent.name`），此前没投影出去，于是重放出来的每一行工具都只剩一个调用标识。
 
 ### 3. 「该端点不回传哪几项用量」没有随部署走的声明位
 
@@ -410,7 +422,7 @@ pnpm -F @topos/cli test:live
 - **为什么表达不了**：`parseUsage` 四项缺一即 `MODEL_USAGE_MISSING`——**这条规矩我完全赞同**，三项对齐、一项归零的账单最难查。`normalizeTransportUsage` 也确实留了 `fill` 声明位。但那个声明只能在**装配传输层的那一刻**给出，而宿主此刻对端点一无所知：它只拿到了一个地址。
 - **实测形态**：真端点第一次调用即 `MODEL_USAGE_MISSING（cacheWriteTokens）`。一次**模型都已经答完**的运行，死在了记账上，退出码 1。
 - **当前如何将就**：命令行加了 `TOPOS_MODEL_FILL_USAGE`，把声明位摆到部署方手上，缺省仍然不补零。这是宿主该干的活，落点合理；但**任何一个新宿主都会先撞一次这堵墙**，且报错文案里没有一个字提示该去声明什么。
-- **注意**：这不是协议帧的问题，是运行时装配面的问题，因此**不阻塞协议 v1 冻结**。
+- **注意**：这不是协议帧的问题，是运行时装配面的问题。
 
 ### 4. 跨度只有位置，没有发射面
 
@@ -478,11 +490,16 @@ pnpm -F @topos/cli test:live
 
 运行时依赖是**逐个点名的白名单**（`test/package/dependency-audit.test.ts`）：
 
-| 包            | 版本      | 理由                                                 |
-| ------------- | --------- | ---------------------------------------------------- |
-| `@topos/core` | workspace | 协议与运行时本体                                     |
-| `ink`         | `^7.1.1`  | **渲染库**（design D2.5）：flexbox 布局 + 声明式重绘 |
-| `react`       | `19.2.8`  | ink 的宿主运行时，随它一同进来                       |
+| 包                       | 版本      | 理由                                                        |
+| ------------------------ | --------- | ----------------------------------------------------------- |
+| `@topos/core`            | workspace | 协议与运行时本体                                            |
+| `@topos/doctor`          | workspace | 环境自检：`topos doctor` 与现场导出共用同一份探测           |
+| `@topos/experts`         | workspace | 随仓预制的专家与专家团：资产 + 一个读取函数，是依赖不是插件 |
+| `@topos/plugin-contract` | workspace | 插件清单契约：启用策略直接读它                              |
+| `@topos/plugin-runtime`  | workspace | 统一插件运行时；组合根不读取任何具体插件实现                |
+| `@topos/plugin-node-api` | workspace | 受信插件共用的平台运行资源协议                              |
+| `ink`                    | `^7.1.1`  | **渲染库**（design D2.5）：flexbox 布局 + 声明式重绘        |
+| `react`                  | `19.2.8`  | ink 的宿主运行时，随它一同进来                              |
 
 `ink` 钉在 7（Node `>=22`）：与渲染库 engines 对齐；**不启用** `alternateScreen`，滚动交给终端。
 
@@ -494,9 +511,9 @@ pnpm -F @topos/cli test:live
 
 **Node ≥ 22。** `engines` 写作 `>=22` 而不是锁死 `22.x`——24 同样在支持范围内。
 
-这个下限**不是我们挑的，是 ink 的**：它带着 yoga 的原生绑定和自己的 react-reconciler，Node 版本不够时是**加载即崩**，不是功能降级。所以本包不"抄"一个版本号，而是让 `engines` 与装好的那份 ink 声明的 `engines` **逐字相等**，由 `test/package/dependency-audit.test.ts` 读 `node_modules/ink/package.json` 比对。升了 ink 却忘了改 `engines`，会在 CI 里红——而不是在用户的机器上崩。
+这个下限**不是我们挑的，是 ink 的**：它带着 yoga 的原生绑定和自己的 react-reconciler，Node 版本不够时是**加载即崩**，不是功能降级。所以本包不"抄"一个版本号，而是让 `engines` 与装好的那份 ink 声明的 `engines` **逐字相等**，由 `test/package/dependency-audit.test.ts` 读 `node_modules/ink/package.json` 比对。升了 ink 却忘了改 `engines`，会在本包测试里红——而不是在用户的机器上崩。
 
-仓库其余包用 React 18，pnpm 的隔离安装下两者共存；本包独立发布后，React 19 只是它自己的依赖。
+本包与 `@topos/app` 钉的是同一版 React（`19.2.8`）；本包独立发布后，React 只是它自己的依赖。
 
 ### 为什么钉在 ink 7
 
@@ -521,7 +538,7 @@ pnpm -F @topos/cli test:live
 | 20.x        | **不再支持**（ink 7 engines） |
 | 18.x        | 加载即失败                    |
 
-> 仓库 CI（`.github/workflows/ci.yml`）固定 `node-version: 22`，与 `@topos/cli` 声明下限对齐。
+> 桌面端发版流水线（`.github/workflows/desktop-release.yml`）固定 `NODE_VERSION: '22.17.0'`，与 `@topos/cli` 声明下限对齐。
 
 ## 开发命令
 
@@ -532,15 +549,17 @@ pnpm -F @topos/cli test:live
 后台任务需要预先在安全中心配置范围明确的允许规则，或使用任务支持的预批准；如需自动裁决，可显式切换到自主模式。拒绝规则和内核强制保护在自主模式下仍生效。命令通配规则同时适用于交互和后台任务，仍绑定 Shell、工作目录及沙箱模式。
 
 ```
-pnpm -F @topos/cli test          # 481 条，含真跨进程集成测试；**不碰任何端点**
+pnpm -F @topos/cli test          # 含真跨进程集成测试；**不碰任何端点**
 pnpm -F @topos/cli typecheck
 pnpm -F @topos/cli lint
 pnpm -F @topos/cli build
-pnpm -F @topos/cli test:coverage # 棘轮 95/90/95/95，只许上调
+pnpm -F @topos/cli test:coverage # 覆盖率报告；vitest.config.ts 当前未设阈值
 pnpm -F @topos/cli test:live     # 对真端点的冒烟：**要花钱**，缺凭证自动跳过
 ```
 
-## 关于冻结协议 v1
+## 关于冻结协议 v1（历史）
+
+> 本节是协议 v1 冻结时本包给出的结论，保留它是因为审批链的验证方式与仍开着的缺口对 v2 同样成立。v1 已于 2026-10 断代，当前版本见 `@topos/core` 的 `src/protocol/version.ts`。
 
 冻结与否不由本包决定。但作为协议的第一个真实消费者，本包这一轮把最后一块只被替身验过的地方走完了，因此可以给一个明确的结论：
 
@@ -552,4 +571,4 @@ pnpm -F @topos/cli test:live     # 对真端点的冒烟：**要花钱**，缺�
 2. **本轮的真实审批没有撞出任何"协议表达不了"的东西。** 撞出来的两条都在协议之外：一条是本包自己的排版缺陷（审批面板长路径下画成碎字，已修），另一条是注入的那张边界表把 `./x` 当成绝对路径（测试夹具的正则，已修）。协议这一侧，`PermissionRequest` 的结构化字段够界面直接渲染，四态一一对应、没有任何一对需要合并，`BoundaryViolation.enforcedBy` 也确实用上了。
 3. **仍开着的三条缺口都不动线上结构。** `TOPOS_MODEL_FILL_USAGE`（缺口 3）属于运行时装配面；跨度（缺口 4）与包版本（缺口 5）分别是"路径有了但没人写"和"转出面上少一个常量"。三条都可以在 v1 之后按次版本或包内变更处理。
 
-**一句提醒，不构成反对**：本轮走通的是 `path.outside` 一种边界。另外四种（`network.egress` / `delete.bulk` / `host.tool` / `quota`）仍然只有替身验过——它们的字段形状与 `path.outside` 同构，界面按 `kind` 分流的那段代码是共用的，因此我认为风险很低；但如实说出来比让人以为五种都跑过要好。
+**一句提醒，不构成反对**：当时在真端点上走通的只有 `path.outside` 一种边界，其余种类只有替身验过——它们的字段形状与 `path.outside` 同构，界面按 `kind` 分流的那段代码是共用的，因此风险判断为很低。边界种类此后有增加，当前全集见 `@topos/core` 的 `src/protocol/requests.ts`（`BOUNDARY_VIOLATION_KINDS`）；其余种类是否已在真端点上走过，本节不作结论。

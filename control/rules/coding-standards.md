@@ -1,7 +1,3 @@
----
-inclusion: always
----
-
 # 代码规范和开发标准
 
 本文档定义了项目的全局开发规范，所有代码修改和新增功能都必须遵循这些规则。
@@ -10,42 +6,30 @@ inclusion: always
 
 ### 规则
 
-所有文件命名必须使用 **kebab-case**（小写字母，单词之间用连字符 `-` 分隔）。
-
-### 适用范围
-
-- ✅ 前端代码文件
-- ✅ 后端代码文件
-- ✅ 测试文件
-- ✅ 配置文件
-- ✅ 文档文件
+所有文件命名必须使用 **kebab-case**（小写字母，单词之间用连字符 `-` 分隔），适用于源代码、测试、配置与文档文件。
 
 ### 正确示例
 
 ```
-✅ op-executor.service.ts
-✅ metrics.controller.ts
-✅ realtime-integration.ts
-✅ op-queue.test.ts
-✅ user-history.service.spec.ts
+✅ desktop-config.ts
+✅ seams.ts
+✅ cleanup.test.ts
+✅ conversation-switch.test.tsx
 ✅ coding-standards.md
 ```
 
 ### 错误示例
 
 ```
-❌ OpExecutor.service.ts (PascalCase)
-❌ metricsController.ts (camelCase)
-❌ RealtimeIntegration.ts (PascalCase)
-❌ OpQueue.test.ts (PascalCase)
-❌ UserHistory.service.spec.ts (PascalCase)
+❌ DesktopConfig.ts (PascalCase)
+❌ desktopConfig.ts (camelCase)
+❌ Cleanup.test.ts (PascalCase)
 ❌ CodingStandards.md (PascalCase)
 ```
 
 ### 特殊情况
 
-- 类型定义文件：`op-types.ts`（不是 `OpTypes.ts`）
-- **React 组件文件**：使用 **PascalCase**，如 `GridCanvas.tsx`、`AddColumnForm.tsx`（这是 React 社区约定，是对一般 kebab-case 规则的例外）
+- **React 组件文件**：使用 **PascalCase**，如 `CapabilityPane.tsx`、`AppSidebar.tsx`（这是 React 社区约定，是对一般 kebab-case 规则的例外）
 - 配置文件：`vitest.config.ts`（不是 `VitestConfig.ts`）
 
 ### 迁移策略
@@ -55,9 +39,9 @@ inclusion: always
 1. 新文件必须遵循规范
 2. 修改现有文件时，建议同时重命名（使用 `git mv` 并更新所有 import 引用）
 
-## 1.5. 函数圈复杂度与单函数行数（强制）
+## 1.5. 函数圈复杂度与行数（强制）
 
-以下约束适用于**业务与库代码**（`*.ts` / `*.tsx` 中的实现）。其它仓库若复用本规范，应通过 ESLint 同步这两条，以便人审与机审一致。
+以下约束适用于**业务与库代码**（`*.ts` / `*.tsx` 中的实现），由 `.eslintrc.base.cjs` 按文件类型落地。
 
 ### 规则 1.5.1：圈复杂度（Cyclomatic Complexity）
 
@@ -82,21 +66,15 @@ inclusion: always
 - **单个文件在去除注释、去除仅含空白字符的行之后，有效代码行数不得超过 500 行**（`.ts` 与 `.tsx` 同标准——巨型 React 组件正是要防的对象）。
 - 与 ESLint 规则 `max-lines` 对齐，配置为：`['error', { max: 500, skipBlankLines: true, skipComments: true }]`，位于 `.eslintrc.base.cjs`。
 - 一个文件逼近 500 行，通常意味着它承担了过多职责。应**按关注点拆成多个内聚模块**（各自单一职责、清晰接口、可独立理解与测试），必要时保留原文件为入口 `re-export`，保持对外 API 不变。
-- **测试文件**关闭本限制（长用例常见，与 `max-lines-per-function` 一致）。
 - **存量豁免（ratchet，仅缩不增）**：规则引入时已超阈的文件，在对应包的 `.eslintrc.cjs` `overrides` 里按**具体文件路径**列出并 `'max-lines': 'off'`。这是一份**技术债登记表**，约束是单向的：
   - **只允许缩小**——文件重构到 500 行以内后，**必须删除**其豁免条目；
   - **禁止新增**——任何新文件、任何新增的超阈文件都不得进入该清单，一律受 500 行上限约束；
   - 已有拆分 PR 的存量文件，其豁免条目在文件缩小后即为无害空操作，合并后清理。
-- 桶文件（如 `packages/sdk/src/index.ts`，纯 `re-export` 聚合）可长期豁免，但仍应避免在其中写业务逻辑。
+- 桶文件（如 `packages/topos-core/src/index.ts`，纯 `re-export` 聚合）可长期豁免，但仍应避免在其中写业务逻辑。
 
-### ESLint 与例外
+### 测试文件的例外
 
-- **backend**、**cli** 包内对 `.ts` 文件的行数限制（≤ 100）和圈复杂度限制（≤ 20）默认开启为 **error**。
-- **frontend** 包内：
-  - `.ts` 文件：行数限制 ≤ 100，圈复杂度 ≤ 20
-  - `.tsx` 文件：关闭行数限制，圈复杂度 ≤ 30
-- **测试文件**（`*.test.ts`、`*.test.tsx`、`*.spec.ts` 等）关闭 `max-lines-per-function`（测试用例常故意写长）；**圈复杂度**在测试中默认不单独放宽，仍鼓励保持清晰；若确有需要可在单文件用注释按需关闭并注明原因。
-- 其它工程复制本规范时，请复制相同 ESLint 片段或等价配置。
+- **测试文件**（`*.test.ts`、`*.test.tsx`、`test/` 下的文件等）关闭 `max-lines-per-function` 与 `max-lines`（测试用例常故意写长）；**圈复杂度**在测试中不单独放宽，仍鼓励保持清晰；若确有需要可在单文件用注释按需关闭并注明原因。
 
 ## 1.6. 代码风格（强制，ESLint + Prettier 落地）
 
@@ -121,47 +99,17 @@ inclusion: always
 - `eslint.style-rules.cjs`：上述风格规则片段（`styleRules` / `quoteRule` / `consoleOff`）
 - `.eslintrc.base.cjs`：共享基础配置（含 §1.5 复杂度/行数 + 本节风格 + `.tsx`/测试/脚本 override），各包 `.eslintrc.cjs` 仅 `extends` 它并补 parser/env/插件差异
 - `.prettierrc`：格式化（`singleQuote` / `semi` / `printWidth: 100` 等），与上述风格一致
-- 提交拦截：`.husky/pre-commit` → `lint-staged`（仅检查暂存文件，`--fix` 自动修可修项，剩余违规阻断提交）
 
-## 1.7. 强制执行层（机器强制 + 上下文 / 人审兜底）
+## 1.7. 机器强制的规则组
 
-**机器强制的有两类**：ESLint、占位内容校验（禁占位域名 / 邮箱 / 非环回 IP:端口，见 §1.8）。
-ESLint 一层涵盖三组规则：代码风格 11 条 + 圈复杂度 / 行数（见 §1.5、§1.6），以及**测试质量规则**
-（自定义插件 `eslint-plugin-topos`，见下「测试质量 lint」）；§1.8 的占位内容兼由同插件规则
-`topos/no-placeholder-domain` 与脚本 `tools/check-no-placeholder.mjs` 双重落地。共享校验脚本
-`tools/verify-files.mjs` 封装这些，各层都调用它或等价命令：
+机器强制的有两类：ESLint 与占位内容校验（§1.8）。ESLint 一层除代码风格 11 条与复杂度 / 行数（§1.5、§1.6）外，还有以下规则组，完整配置以 `.eslintrc.base.cjs` 与各包 `.eslintrc.cjs` 为准：
 
-| 层               | 触发                               | 机制                                                                                                                                                                                  | 覆盖                             |
-| ---------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Git 提交         | `git commit`                       | `.husky/pre-commit` → `lint-staged`（`eslint --fix` + `prettier --write` + `check-no-placeholder`，仅暂存文件）                                                                       | **所有人，工具无关（最终防线）** |
-| Claude Code      | 每次 Edit/Write 后                 | `PostToolUse` hook 跑 `tools/verify-hook.mjs`（从负载取被编辑文件，**仅校验该文件**再委托 `verify-files.mjs`），失败 `exit 2` 把错误回灌给模型                                        | Claude                           |
-| Claude Code      | 每次 Bash 执行前                   | `PreToolUse` hook 跑 `tools/guard-git-branch.mjs`，拦截「在 main 上 commit / push」（`ALLOW_MAIN_GIT=1` 放行），`exit 2` 回灌原因                                                     | Claude                           |
-| Codex            | 每次 Bash 执行前                   | `.codex/hooks.json` 复用 `guard-git-branch.mjs`                                                                                                                                       | Codex                            |
-| Codex            | 每次 apply_patch / Edit / Write 后 | `.codex/hooks.json` 的 `PostToolUse` 跑 `tools/verify-hook.mjs`                                                                                                                       | Codex                            |
-| 回归门禁（本地） | `git push`                         | `.husky/pre-push` 先打印执行计划；Windows 原生环境执行受影响包类型检查（无该脚本则跑包测试）与本次行为用例，不启动 POSIX/WSL 套件；其他平台保留包级契约。漏分类时在任何命令启动前阻断 | 所有人                           |
-| 人工             | 随时                               | `pnpm verify`（改动文件）/ `pnpm lint` / `pnpm check:no-placeholder`                                                                                                                  | 所有人                           |
+- **测试质量 lint**（自定义插件 `tools/eslint-plugin-topos`，自带 RuleTester 行为测试 `index.test.cjs`，由各包 `.eslintrc.cjs` 对测试文件启用）：`topos/no-weak-test`（整条测试的断言全是 `toBeDefined` / `toBeTruthy` / `toBeFalsy`）、`topos/no-presentation-assertion`（断言 `toHaveStyle` / `toHaveClass` / `toHaveTextContent`）。为什么与仍靠人审的部分见 `tdd-workflow.md`「测试质量要求」。
+- **模型可见文本禁内部词**：`topos/no-internal-jargon-in-model-text`，扫各包 `src/`，词表在 `tools/eslint-plugin-topos/internal-jargon-patterns.cjs`。
+- **产线禁引测试夹具**：`src/` 不得引用 `@topos/core/testing`（`no-restricted-imports`）。
+- **占位内容**：`topos/no-placeholder-domain`，见 §1.8。
 
-**服务器上只有一层**：`.github/workflows/pr-report-gate.yml` 核对 PR 报告评论与真机附件
-（`tools/check-pr-report.mjs`），**不跑上面那张表里的任何一行**——`pre-commit` 与 `pre-push`
-仍是本地钩子，绕过它们只要一个 `--no-verify`。受影响测试的回执（`pnpm verify:affected`，
-`tools/affected-tests-receipt.mjs`）让 Sumi 评审能引用本机测试结果，但它证明的也只是本机跑过。
-这些门禁的强制力仍依赖「没有人绕过本地钩子」这条纪律。**这不是可以默认的假设，是一笔明知的欠账。**
-
-**插件边界门禁（`@topos/plugin-acceptance` 的 `test/package/`）**：平台不含插件知识、插件不反向侵入平台，
-两个方向都由这一组用例机检——平台标识与显示名词表从全部 `toposPlugin` manifest 自动抽取、插件路径与存储布局与
-插件间引用扫描覆盖全部 manifest 包（含连接器与消息通道）。逐条门禁、通用词白名单、豁免表的写法与「只许缩短、
-必须仍命中」的规矩见 `control/rules/plugin-boundary.md`；它们随 `pnpm --filter @topos/plugin-acceptance exec vitest run test/package` 运行。
-
-**变异测试**：本仓库**不跑 Stryker**，用的是**手工变异检验**——改坏一处实现、跑用例、看红了几条、
-逐字节还原。它比 Stryker 慢，但能针对性地问「这条断言到底守着什么」，而 Stryker 只给一个分数。
-判据不变：**测试有效性看变异分数不看行覆盖率**（见 §3）。落地方式是纪律，不是机器。
-
-**测试质量 lint（机器强制，随 ESLint 落地）**：自定义插件 `tools/eslint-plugin-topos` 把
-「禁止垃圾测试」从散文变成机检，对测试文件生效（自带 RuleTester 行为测试 `index.test.cjs`）：
-
-- `no-weak-test`：整条测试的断言**全是弱断言**（`toBeDefined` / `toBeTruthy` / `toBeFalsy`）即报错。当前生效：**两个包全覆盖**。
-- `no-presentation-assertion`：断言**表现层**（`toHaveStyle` / `toHaveClass` / `toHaveTextContent`）即报错。当前生效：**两个包全覆盖**。
-- 仍靠人审（机检误报率高、刻意不纳入）：断言是否**充分约束业务行为**、只验 `toHaveBeenCalled`（无参）、断言动态计算值的渲染文本。
+这些规则在哪一层、由哪个钩子触发，见 `git-workflow.md`「提交 / 推送前的自动校验」。插件与平台边界另有一组门禁，见 `plugin-boundary.md`。
 
 **机器管不到的部分（靠上下文加载 + 人审）**，**不要误以为「hook 没报错 = 合规」**：
 
@@ -175,7 +123,7 @@ ESLint 一层涵盖三组规则：代码风格 11 条 + 圈复杂度 / 行数（
 
 ## 1.8. 禁止占位内容（占位域名 / 邮箱 / 非环回 IP:端口，强制）
 
-正式代码（`packages/topos-core` 与 `packages/topos-cli` 的 `src/` 与 `test/` 下的 `.ts` / `.tsx`，**含注释与字符串字面量**）中，**禁止**出现可能被误读为真实域名或邮箱的占位符，例如：
+正式代码（`packages/*/src` 与 `packages/*/test` 下的 `.ts` / `.tsx`，**含注释与字符串字面量**）中，**禁止**出现可能被误读为真实域名或邮箱的占位符，例如：
 
 - 域名：`example.com`、`example.org`、`wa.example.com`、`https://example.com` 等
 - 邮箱：`admin@example.com`、`user@foo.com`、`zhangsan@example.com` 等
@@ -197,21 +145,21 @@ ESLint 一层涵盖三组规则：代码风格 11 条 + 圈复杂度 / 行数（
 
 **落地（机器强制，唯一事实源）**：检测正则集中在 `tools/eslint-plugin-topos/placeholder-patterns.cjs`，由两处共用，避免漂移——
 
-- ESLint 规则 `topos/no-placeholder-domain`（扫字符串字面量 / 模板 / JSX 文本 / 注释），随 `pnpm run lint`、lint-staged 的 `eslint --fix`、各端保存 hook 生效；自带 RuleTester 行为测试（`tools/eslint-plugin-topos/index.test.cjs`）。
-- 脚本 `tools/check-no-placeholder.mjs`（按行扫源码文本，捕获 `eslint-disable` 绕过场景）：挂 root `pnpm check:no-placeholder`、lint-staged 业务源码 glob、CI 一个 step，并并入统一入口 `tools/verify-files.mjs`。
+- ESLint 规则 `topos/no-placeholder-domain`（扫字符串字面量 / 模板 / JSX 文本 / 注释），随 `pnpm run lint`、lint-staged 的 `eslint --fix`、编辑后校验钩子生效；自带 RuleTester 行为测试（`tools/eslint-plugin-topos/index.test.cjs`）。
+- 脚本 `tools/check-no-placeholder.mjs`（按行扫源码文本，捕获 `eslint-disable` 绕过场景）：挂 root `pnpm check:no-placeholder`、lint-staged 业务源码 glob、Sumi 项目插件 `topos/no-placeholder`，并并入统一入口 `tools/verify-files.mjs`。
 
-> 注意：ESLint 行内 `// eslint-disable-next-line topos/no-placeholder-domain` 可压制规则，但 `check-no-placeholder.mjs` 不认该指令——提交 / CI 仍会拦截，不要用 disable 绕过本规则。
+> 注意：ESLint 行内 `// eslint-disable-next-line topos/no-placeholder-domain` 可压制规则，但 `check-no-placeholder.mjs` 不认该指令——提交时仍会拦截，不要用 disable 绕过本规则。
 
 ## 2. 测试文件规范
 
 ### 规则 2.1：测试文件位置
 
-**两个包统一**：测试放 `test/` 子目录，目录结构**镜像** `src/`。
+**所有包统一**：测试放 `test/` 子目录，目录结构**镜像** `src/`。
 
 ```
 packages/topos-core/
-  ├── src/work/tree.ts
-  └── test/work/tree.test.ts            ✅ 镜像 src/ 的位置
+  ├── src/composition/cleanup.ts
+  └── test/composition/cleanup.test.ts   ✅ 镜像 src/ 的位置
 ```
 
 镜像而不是就近的理由：`src/` 是要发布的，`test/` 不是（`package.json` 的 `files` 只列 `dist`）。
@@ -223,72 +171,55 @@ packages/topos-core/
 
 ```typescript
 // ✅ 正确：使用 @/ 别名（路径与文件位置无关）
-import { applyWorkOperation } from '@/work/tree';
-import { createMemoryStore } from '@/memory/store';
+import { settleCleanup } from '@/composition/cleanup.js';
 
 // ❌ 错误：使用相对路径（文件移动后会断）
-import { applyWorkOperation } from '../../src/work/tree';
+import { settleCleanup } from '../../src/composition/cleanup.js';
 ```
 
 ### 错误示例
 
 ```
 ❌ 测试与源文件平级
-packages/topos-core/src/work/
-  ├── tree.ts
-  └── tree.test.ts                     ❌ 应放在 test/work/tree.test.ts
+packages/topos-core/src/composition/
+  ├── cleanup.ts
+  └── cleanup.test.ts                  ❌ 应放在 test/composition/cleanup.test.ts
 
 ❌ 单独的 __tests__ 目录
-packages/topos-core/src/work/__tests__/
-  └── tree.spec.ts                     ❌ 统一用 test/ 镜像目录 + *.test.ts
+packages/topos-core/src/composition/__tests__/
+  └── cleanup.spec.ts                  ❌ 统一用 test/ 镜像目录 + *.test.ts
 
 ❌ 测试用相对路径 import
-packages/topos-core/test/work/tree.test.ts
-  import { applyWorkOperation } from '../../src/work/tree'   ❌ 应使用 @/work/tree
+packages/topos-core/test/composition/cleanup.test.ts
+  import { settleCleanup } from '../../src/composition/cleanup.js'   ❌ 应使用 @/composition/cleanup.js
 ```
 
-### 规则 2.2：新功能必须有测试
+### 规则 2.2：何时新增测试
 
 是否新增测试由 [测试看护](testing.md) 决定。**创建 / 实现时机、Red → Green → Refactor → Wire 流程见 `tdd-workflow.md`**，本节只规定测试的命名、框架与位置，不重复 TDD 流程。
 
-### 测试文件命名规范
+### 测试文件命名与框架
 
-- **所有测试**：统一使用 `*.test.ts` 或 `*.test.tsx`（使用 Vitest）
-  - 运行时示例：`tree.test.ts`
-  - 命令行渲染示例：`repl-app.test.tsx`
-
-### 测试框架规范
-
-- **统一使用 Vitest**：前后端、共享代码都使用 Vitest 作为测试框架
-- **原因**：
-  - 统一的测试体验和 API
-  - 更快的测试执行速度
-  - 更好的 TypeScript 支持
-  - 与 Vite 生态系统集成
-- **迁移策略**：
-  - 新测试文件必须使用 Vitest（`*.test.ts`）
-  - 现有 Jest 测试（`*.spec.ts`）逐步迁移到 Vitest
-  - 迁移时重命名：`*.spec.ts` → `*.test.ts`
+- **所有测试**：统一使用 `*.test.ts` 或 `*.test.tsx`，统一使用 Vitest
+  - 示例：`cleanup.test.ts`、`conversation-switch.test.tsx`
 
 ### 规则 2.3：修改功能必须确保测试通过
 
-改动功能代码后必须验证受影响行为；禁止提交导致测试失败的代码，禁止注释 / skip 失败测试。**回归影响范围如何判定、要跑哪些调用方的测试见 `tdd-workflow.md`「回归防护」**，本节不重复。
+改动功能代码后必须验证受影响行为；禁止提交导致测试失败的代码，禁止注释 / skip 失败测试。**回归影响范围如何判定、要跑哪些测试见 `testing.md`**，本节不重复。
 
-## 3. 测试有效性：变异分数 > 行覆盖率
+## 3. 测试有效性
 
-**行覆盖率只证明「这行被执行过」，不证明「测试约束了它的行为」。** 本项目以**变异分数（mutation score）**为测试有效性的主门禁；行覆盖率仅作参考、用于发现「整段没测到」的盲区，**不作合并门禁，不得为凑数字补测试**。
-
-变异测试的工具 / 命令 / CI 门禁 / 当前生效范围，以及「别测表现层、禁止垃圾测试」的具体清单，统一见 `tdd-workflow.md`「测试质量要求」与「变异测试」两节。只覆盖有独立风险的正常、边界、错误或并发场景（前端测试设计细则见 `frontend-testing-guidelines.md`）。
+测试有效性以手工变异检验与能否识别失败判定，覆盖率只作诊断，不作合并门禁，不得为凑数字补测试。细则见 `testing.md` 与 `tdd-workflow.md`「变异测试」。
 
 ## 4. 违规处理
 
 ### 违规类型
 
 1. **文件命名不规范**：必须重命名
-2. **缺少测试文件**：必须补充测试
+2. **核心范围内缺少测试**（按 `testing.md`）：必须补充测试
 3. **测试未通过**：必须修复
 4. **测试无效**（存在存活变异 / 垃圾断言）：补能杀死变异的断言；删除只验文案 / 颜色 / `toBeDefined` 的无效测试（见 §3）
-5. **圈复杂度大于 20** 或 **单函数有效代码行超过 100**：必须拆分或重构（见「1.5. 函数圈复杂度与单函数行数」）
+5. **圈复杂度或单函数有效代码行超过 §1.5 的阈值**：必须拆分或重构
 
 ### 处理流程
 
@@ -300,7 +231,7 @@ packages/topos-core/test/work/tree.test.ts
 ## 5. 核心原则速记
 
 1. **文件命名**：kebab-case（React 组件 PascalCase 例外）
-2. **测试位置**：后端就近平级、前端同目录 `test/` 子目录，import 一律 `@/` 别名
+2. **测试位置**：`test/` 镜像 `src/`，import 一律 `@/` 别名
 3. **测试框架**：统一 Vitest
 4. **测试有效性**：看目标变异能否被识别，不追覆盖率数字（细则见 `tdd-workflow.md`）
 5. **复杂度 / 行数 / 风格**：由 ESLint + Prettier 机器强制（§1.5 / §1.6 / §1.7）

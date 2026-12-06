@@ -2,7 +2,7 @@
 
 > 您的桌面办公搭子。
 
-Tauri 2 薄壳：系统 WebView + 捆绑的 Node sidecar（`@topos/host`）。与 `@topos/cli` **平齐、不共享 daemon**。
+Tauri 2 薄壳：系统 WebView + 捆绑的 Node sidecar（`@topos/host`）。与 `@topos/cli` **平齐**：一台机器只有一个后台服务，就是 `@topos/host`；`topos daemon start|status|stop|uninstall` 是它的客户端，与桌面应用、开机自启走同一个程序。
 
 ## 体积目标
 
@@ -31,7 +31,7 @@ Linux 依赖 **webkit2gtk**，安装说明见发行注记；不为它回退 Elec
 
 ## 导出对照 `topos report`
 
-现场导出仍走 CLI：`topos report --run <runId>`。桌面只负责呈现与驱动 sidecar。
+现场导出仍走 CLI：`topos report <runId>`。桌面只负责呈现与驱动 sidecar。
 
 ## 打包
 
@@ -41,15 +41,18 @@ pnpm exec tauri build --config "$(node scripts/product-name.mjs config)"
 pnpm exec tauri build --target x86_64-apple-darwin --config "$(node scripts/product-name.mjs config)"
 ```
 
-`beforeBuildCommand` 会依次构建 `@topos/core` / `@topos/host` / `@topos/app`，
-再由 `scripts/build-sidecar.mjs` 铺出 sidecar：
+`beforeBuildCommand` 是 `node ./scripts/prepare-bundle.mjs`：先构建 sidecar 的依赖闭包与
+桌面发行策略（`distribution/topos-plugin-bundles.json` 的 `desktop` profile）选中的插件，
+再构建 `@topos/app`，最后由 `scripts/build-sidecar.mjs` 铺出：
 
 - `src-tauri/binaries/topos-host-<三元组>` —— **Node 本体**，进 `externalBin`，
   最终躺在 `Contents/MacOS/topos-host`；
-- `src-tauri/sidecar/` —— host 与 core 的包树，进 `resources`，
-  最终躺在 `Contents/Resources/sidecar/`。
+- `src-tauri/sidecar/` —— host 依赖闭包的包树，进 `resources`，
+  最终躺在 `Contents/Resources/sidecar/`；
+- `src-tauri/plugin-catalog/` —— 发行策略选中的插件与 `plugin-catalog.json`，进 `resources`。
+  插件不靠 host 的依赖闭包进包。
 
-两处都是构建产物，已在 `.gitignore` 里。
+三处都是构建产物，已在 `.gitignore` 里。三步都有增量缓存；`--rebuild` 或 `TOPOS_REBUILD=1` 强制全量。
 
 **为什么铺一棵包树而不是打单文件**：`@topos/core` 的 `prompts/` 与 `assets/`
 靠 `import.meta.url` 回推 `../../` 定位。打平了，系统提示词整份装配不出来。
@@ -102,6 +105,6 @@ file -b src-tauri/binaries/topos-host-x86_64-pc-windows-msvc.exe
 
 ## 本机联调
 
-1. `pnpm --filter @topos/host exec topos-host --home <dir>`
+1. 构建 `@topos/host` 后运行 `node packages/topos-host/bin/topos-host.mjs --home <dir>`（入口加载的是 `dist/`）
 2. 在界面配模型档案
 3. 新建工作区 → 两会话并行一句 → 审批卡片出现在对应会话的转录里
