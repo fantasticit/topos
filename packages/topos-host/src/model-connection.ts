@@ -109,7 +109,7 @@ type ProbeTarget = Pick<ModelChannel, 'protocol' | 'baseUrl' | 'auth' | 'credent
 async function probe(
   target: ProbeTarget,
   apiKey: string,
-  model: string,
+  model: string | undefined,
 ): Promise<Omit<ChannelConnection, 'checkedAt'>> {
   const result = await probeEndpointGeneration(
     {
@@ -144,7 +144,7 @@ export async function probeDraftChannel(
   return probe(
     { ...target, protocol: target.protocol ?? 'openai-compatible' },
     target.apiKey,
-    requiredString(params, 'remoteModelId'),
+    optionalString(params, 'remoteModelId'),
   );
 }
 

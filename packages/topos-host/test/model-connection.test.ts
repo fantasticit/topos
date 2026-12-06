@@ -199,4 +199,16 @@ describe('添加前的连接探测', () => {
       ).resolves.toMatchObject({ status: 'failed', category: 'network' });
     });
   });
+
+  it('没指定模型时先读目录；目录就拒绝了密钥则直接给鉴权失败，不再发生成', async () => {
+    const server = await endpoint('good');
+    await withHost(async (host) => {
+      const withoutModel = { ...draft(server.baseUrl, 'bad'), remoteModelId: undefined };
+      await expect(rpc(host, 'model.channel.probe', withoutModel)).resolves.toMatchObject({
+        status: 'failed',
+        category: 'auth',
+      });
+      expect(server.bodies).toEqual([expect.objectContaining({ url: '/v1/models' })]);
+    });
+  });
 });

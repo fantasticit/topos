@@ -64,17 +64,27 @@ const REACHED_CODES: ReadonlySet<string> = new Set(['MODEL_RESPONSE_INVALID']);
  *
  * 读 `/models` 证明不了凭据能用：不少端点的目录是公开的，错的密钥照样读得到列表。
  * 只试一次，不走重试——探测要的是此刻的结论，不是把请求做成功。
+ *
+ * 不给模型时先读目录取第一个：目录读取本身就被拒（不少端点读目录也要鉴权）时，
+ * 按同一张分级表直接下结论，不再发生成；目录为空则如实给「未通过、无类别」。
  */
 export async function probeEndpointGeneration(
   options: EndpointTransportOptions,
-  model: string,
+  model?: string,
 ): Promise<EndpointProbeResult> {
   try {
     const transport = createEndpointTransport(options);
     if (transport.completePrompt === undefined) {
       return { reached: false };
     }
-    await transport.completePrompt({ model, prompt: 'ping', maxOutputTokens: 1 }, { attempt: 1 });
+    const target = model ?? (await transport.listModels?.({ attempt: 1 }))?.[0]?.id ?? undefined;
+    if (target === undefined) {
+      return { reached: false };
+    }
+    await transport.completePrompt(
+      { model: target, prompt: 'ping', maxOutputTokens: 1 },
+      { attempt: 1 },
+    );
     return { reached: true };
   } catch (error: unknown) {
     const { category, error: classified } = classifyFailure(error);
