@@ -1,7 +1,7 @@
 import { resumeContentFollow } from '@/features/conversation/ui/transcript/scroll-reading-anchor.js';
 import { Button } from '@topos/ui/controls.js';
 import { ChevronDown as CaretDown } from '@topos/ui/icons.js';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 import {
   followPinned,
@@ -12,7 +12,7 @@ import styles from '@/features/conversation/ui/transcript/scroll-to-latest.modul
 
 export function ScrollToLatest(props: {
   readonly pane: HTMLElement | null;
-  /** 内容长高了。**贴底才跟**——人往上翻着看历史时不打断他。 */
+  /** 内容长高了。**跟随中才跟**——人往上翻着看历史时不打断他（判据见 `scroll-follow.ts`）。 */
   readonly stickKey?: number | string;
   /**
    * **用户自己刚说了一句话。** 这个键一变就无条件回到底部，不看他此刻翻到了哪里。
@@ -27,39 +27,26 @@ export function ScrollToLatest(props: {
   readonly jumpKey?: string | undefined;
 }) {
   const [pinned, setPinned] = useState(true);
-  const pinnedRef = useRef(true);
   const pane = props.pane;
   useLayoutEffect(() => {
     if (pane === null) {
-      pinnedRef.current = true;
       setPinned(true);
       return undefined;
     }
-    return watchPinned(
-      pane,
-      (next) => {
-        pinnedRef.current = next;
-        setPinned(next);
-      },
-      () => pinnedRef.current,
-    );
+    return watchPinned(pane, setPinned);
   }, [pane]);
   useLayoutEffect(() => {
     if (pane === null) {
       return;
     }
     resumeContentFollow(pane);
-    const next = followPinned(pane, pinnedRef.current);
-    pinnedRef.current = next;
-    setPinned(next);
+    followPinned(pane);
   }, [props.stickKey, pane]);
   useLayoutEffect(() => {
     if (pane === null || props.jumpKey === undefined) {
       return;
     }
     pinToBottom(pane);
-    pinnedRef.current = true;
-    setPinned(true);
   }, [props.jumpKey, pane]);
   if (pane === null || pinned) {
     return null;
@@ -72,11 +59,7 @@ export function ScrollToLatest(props: {
       data-scroll-latest="true"
       aria-label="滚动到最新"
       icon={<CaretDown size={16} />}
-      onClick={() => {
-        pinToBottom(pane);
-        pinnedRef.current = true;
-        setPinned(true);
-      }}
+      onClick={() => pinToBottom(pane)}
     />
   );
 }

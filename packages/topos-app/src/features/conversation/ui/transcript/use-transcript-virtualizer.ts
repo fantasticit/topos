@@ -13,6 +13,11 @@ import {
   resumeContentFollow,
   watchReadingExpansion,
 } from '@/features/conversation/ui/transcript/scroll-reading-anchor.js';
+import {
+  attachFollowIntent,
+  isFollowing,
+  setFollowing,
+} from '@/features/conversation/ui/transcript/scroll-follow.js';
 
 const FALLBACK_VIEWPORT_HEIGHT = 800;
 const OVERSCAN_PX = 800;
@@ -138,7 +143,6 @@ function useVirtualViewport(
   }));
   refs.viewport.current = viewport;
   const initializedRef = useRef(false);
-  const previousTotalRef = useRef(totalSize);
   const canvasMargin = useCallback(() => {
     const pane = refs.pane.current;
     const canvas = refs.canvas.current;
@@ -166,6 +170,7 @@ function useVirtualViewport(
       return undefined;
     }
     const stopReading = watchReadingExpansion(pane);
+    const stopIntent = attachFollowIntent(pane);
     let frame = 0;
     const update = (): void => {
       if (frame !== 0) {
@@ -179,6 +184,7 @@ function useVirtualViewport(
     resize?.observe(pane);
     return () => {
       stopReading();
+      stopIntent();
       pane.removeEventListener('scroll', update);
       resize?.disconnect();
       if (frame !== 0) {
@@ -200,11 +206,8 @@ function useVirtualViewport(
       return;
     }
     const height = pane.clientHeight || FALLBACK_VIEWPORT_HEIGHT;
-    const previousTotal = previousTotalRef.current;
-    const wasAtVirtualBottom =
-      refs.viewport.current.top + height >= previousTotal - POSITION_EPSILON_PX;
-    previousTotalRef.current = totalSize;
-    if (initializedRef.current && (!wasAtVirtualBottom || isReadingExpansion(pane))) {
+    // 是否跟随只问 `scroll-follow.ts` 那一个状态源，不在这里另按距离判一次。
+    if (initializedRef.current && (!isFollowing(pane) || isReadingExpansion(pane))) {
       readViewport();
       return;
     }
@@ -405,6 +408,8 @@ function useVirtualNavigation(
       if (pane === null || item === undefined) {
         return;
       }
+      // 跳到某一条就是「我要看这里」：解除跟随，流式内容不再把视图拽回底部。
+      setFollowing(pane, false);
       pendingRef.current = key;
       const top = Math.max(0, item.start - refs.viewport.current.height / 2 + item.size / 2);
       if (!setVirtualTop(top)) {
