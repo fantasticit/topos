@@ -20,6 +20,7 @@
 - **运行贡献**：`mcp.runtime`
   - 准备阶段：所选专家包的 `extensions["@topos/plugin-mcp"].services` 声明了所需服务、且该服务未配置或工具不可用时，经 `setup-request` 请求用户配置，连接通过后继续原任务，也可跳过。同一会话只提示一次（`src/preparation.ts`、`src/requirements.ts`）。
   - 挂接阶段：打开已启用服务器的连接，把工具并入本次运行，并为它们装上审批边界；无法连接的服务器被隔离，并发出 `MCP_SERVER_UNAVAILABLE` 警告通知（`src/run.ts`）。
+  - 连接诊断落盘：连接测试结果、运行时连不上 / 发现失败 / 撞名隔离、工具调用在连接层失败（调用方取消的除外），都写进当前用户集成目录下的 `mcp-server-status.json`；运行时重新连上只清掉先前的未通过。记录带连接配置摘要，配置一改即不再采信；`mcp.list` 随清单返回 `statuses`，设置页打开时按连接测试结果同样展示（`src/server-status.ts`）。
   - 服务器发起的表单与 URL 两类信息征询（elicitation）转为平台的用户输入请求（`src/elicitation.ts`）。
 - **扩展槽（provided）**：`@topos/plugin-mcp.connectors`（`cardinality: many`，`scope: process`）— 供托管连接器提供方登记连接器定义（接入方式为 OAuth、分步流程或凭据表单三种之一）；设置页按通用视图渲染，不识别具体提供方标识（`src/connectors/types.ts`）。
 

@@ -8,6 +8,7 @@ import { assertManagedGeneration, managedGeneration } from './managed-session.js
 import { redactMcpConfig } from './redact.js';
 import { stableJson } from './result.js';
 import { openMcpRuntime } from './runtime.js';
+import { recordMcpServerStatus } from './server-status.js';
 import type { McpConfigDoc, McpServerConfig } from './types.js';
 
 export function isMcpRuntimeControl(method: string): boolean {
@@ -25,6 +26,7 @@ export async function handleMcpRuntimeControl(
   const generation = managedGeneration(root, id);
   const testedServer = await configuredServer(context, id);
   const test = await testConfiguredServer(context, testedServer, generation);
+  await recordMcpServerStatus(requiredRuntime(context).docs, root, testedServer, test);
   if (method === 'mcp.test') {
     return test;
   }

@@ -14,6 +14,7 @@ import { closeManagedSessions } from './managed-session.js';
 import { connectorRegistryOf } from './managed-client.js';
 import { managedControl } from './managed-control.js';
 import { redactMcpConfig } from './redact.js';
+import { readMcpServerStatuses } from './server-status.js';
 import { stableJson } from './result.js';
 import { mcpServerDraftOf } from './draft.js';
 import type { McpConfigDoc } from './types.js';
@@ -37,7 +38,12 @@ export async function handleMcpConfigControl(
     );
   }
   if (method === 'mcp.list') {
-    return redactMcpConfig(await readMcpConfig(runtime.docs));
+    const config = await readMcpConfig(runtime.docs);
+    const root = mcpControlIntegrationRoot(context);
+    return {
+      ...redactMcpConfig(config),
+      statuses: await readMcpServerStatuses(runtime.docs, root, config),
+    };
   }
   return managedControl(runtime.docs, () => mutateMcpConfigControl(context, method, params));
 }

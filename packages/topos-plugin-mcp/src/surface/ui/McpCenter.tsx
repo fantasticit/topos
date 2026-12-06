@@ -102,7 +102,7 @@ export function McpCenter(props: {
         if (loadRequestRef.current === request) {
           testCoordinatorRef.current.invalidate();
           setServers(next.servers);
-          setTests({});
+          setTests(next.statuses ?? {});
         }
       } catch (cause) {
         if (loadRequestRef.current === request) {
