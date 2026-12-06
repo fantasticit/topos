@@ -36,6 +36,15 @@ export interface ExternalSessionInputContext extends ExternalSessionInputPorts {
   /** 经平台提问；插件收场（quiesce）时本地以 cancelled 兑现，不让执行链挂住。 */
   ask(session: PluginSessionRef, request: InputRequest): Promise<PluginSessionAnswer>;
   /**
+   * 执行方在本轮里向用户提问（E5）：`signal` 中止（原生侧撤回、本轮结束）或插件收场时平台收卡、
+   * 以 cancelled 兑现。停着期间计入 {@link asking}，答复后相位的处理同 {@link askPermission}。
+   */
+  askQuestion(
+    session: PluginSessionRef,
+    request: InputRequest,
+    signal: AbortSignal,
+  ): Promise<PluginSessionAnswer>;
+  /**
    * 经平台申请一次越界权限；插件收场（quiesce）时撤回还在等的申请，收场之后直接抛错、不出卡。
    * 停着期间计入 {@link asking}；答复后本插件仍持有且再无停着的提问时，相位回到运行中。
    */
@@ -138,6 +147,15 @@ function guardedToolAccess(
   };
 }
 
+/** 在平台可能停着卡的那一段里执行；结束（无论结局）即离场。 */
+async function during<T>(leave: () => void, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } finally {
+    leave();
+  }
+}
+
 export function createExternalSessionInputContext(
   ports: ExternalSessionInputPorts,
 ): ExternalSessionInputContext {
@@ -180,18 +198,23 @@ export function createExternalSessionInputContext(
         adjust(session.sessionId, -1);
       }
     },
+    askQuestion: async (session, request, signal) =>
+      closing.signal.aborted
+        ? CANCELLED
+        : during(waiting(session), () =>
+            ports.control.ask(session, request, {
+              signal: AbortSignal.any([signal, closing.signal]),
+            }),
+          ),
     async askPermission(session, request, signal) {
       if (closing.signal.aborted) {
         throw new Error(PLUGIN_CLOSING);
       }
-      const leave = waiting(session);
-      try {
-        return await ports.control.askPermission(session, request, {
+      return during(waiting(session), () =>
+        ports.control.askPermission(session, request, {
           signal: AbortSignal.any([signal, closing.signal]),
-        });
-      } finally {
-        leave();
-      }
+        }),
+      );
     },
     tools(session, options) {
       if (closing.signal.aborted) {

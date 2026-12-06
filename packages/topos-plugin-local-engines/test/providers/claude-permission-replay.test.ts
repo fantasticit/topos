@@ -53,7 +53,11 @@ function answer(decision: PluginPermissionAnswer['decision'], input: unknown) {
   };
 }
 
-function hostPort(reply: Reply, owned = () => true) {
+function hostPort(
+  reply: Reply,
+  owned = () => true,
+  question: ProviderPermissionPort['question'] = async () => ({ outcome: 'unavailable' }),
+) {
   const asked: ProviderPermissionRequest[] = [];
   const signals: AbortSignal[] = [];
   const port: ProviderPermissionPort = {
@@ -63,6 +67,7 @@ function hostPort(reply: Reply, owned = () => true) {
       signals.push(signal);
       return reply(request, signal);
     },
+    question,
   };
   return { port, asked, signals };
 }
@@ -201,11 +206,46 @@ describe('Claude 越界询问档：canUseTool 经宿主卡（录制回放）', (
   });
 });
 
+describe('Claude 向用户提问（E5）经真实 SDK', () => {
+  it('AskUserQuestion 经平台提问卡作答：allow，答案按题干回填进 answers', async () => {
+    const question = vi.fn(async () => ({ outcome: 'answered' as const, choiceId: '1' }));
+    const host = hostPort(
+      async () => answer('allowed-once', {}),
+      () => true,
+      question,
+    );
+    const input = {
+      questions: [
+        {
+          question: '用哪种格式？',
+          header: '格式',
+          options: [{ label: '甲' }, { label: '乙' }],
+          multiSelect: false,
+        },
+      ],
+    };
+    const { cli, responses } = replaying([
+      { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input, tool_use_id: 't-q' },
+    ]);
+    const adapter = createClaudeAdapter(cli, {});
+    await adapter.run(engineTurn(host.port));
+    await adapter.dispose?.();
+    expect(host.asked).toEqual([]);
+    expect(question).toHaveBeenCalledTimes(1);
+    expect(responses).toEqual([
+      expect.objectContaining({
+        behavior: 'allow',
+        updatedInput: { ...input, answers: { '用哪种格式？': '乙' } },
+      }),
+    ]);
+  });
+});
+
 describe('Claude 越界询问档：不出卡就拒绝的那些', () => {
-  it('提问类工具：deny，不申请', async () => {
+  it('流程类工具：deny，不申请', async () => {
     const host = hostPort(async () => answer('allowed-once', {}));
     const { cli, responses } = replaying([
-      { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: {}, tool_use_id: 't-q' },
+      { subtype: 'can_use_tool', tool_name: 'ExitPlanMode', input: {}, tool_use_id: 't-q' },
     ]);
     const adapter = createClaudeAdapter(cli, {});
     await adapter.run(engineTurn(host.port));

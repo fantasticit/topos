@@ -83,7 +83,7 @@ export async function executeInstruction(
   };
   let result: ProviderResult;
   try {
-    result = await options.workspace.exclusive(current.directory, signal, async () => {
+    result = await options.workspace.exclusive(current.id, signal, async () => {
       if (signal.aborted) {
         return { status: 'cancelled' };
       }

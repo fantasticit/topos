@@ -36,5 +36,6 @@ export function enginePermissionPort(
     owned: () => host.owns(session),
     ask: (request, signal) =>
       host.askPermission(session, { ...request, sandboxMode, requester }, signal),
+    question: (request, signal) => host.askQuestion(session, request, signal),
   } satisfies ProviderPermissionPort);
 }

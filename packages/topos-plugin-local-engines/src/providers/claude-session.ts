@@ -144,8 +144,11 @@ function configOf(turn: ProviderTurn, tools: readonly ProviderToolDescriptor[]):
  * 工作区外的写入、经符号链接解析到工作区外的写入与越界命令都会来问，所以工作区内改文件不出卡。
  * 自动档仍是原生 `auto`：分类器拿不准的才来问（`slices/p3-e.md` §2）。
  *
- * 有工具服务（`bridge`）时只挂这一个服务、逐件放行它的工具，并让程序只用传入的服务
- * （`strictMcpConfig`）；没有时这三样都不设，与不桥接工具时完全一样。
+ * 有工具服务（`bridge`）时挂上这一个服务并逐件放行它的工具；没有时两样都不设。**不设
+ * `strictMcpConfig`**（X4，2026-12-05 用户裁决）：用户全局（`~/.claude.json`）与项目（`.mcp.json`）里
+ * 配好的服务照常加载，与工具桥并存，它们的工具仍经 `canUseTool` 出卡。服务名撞了工具桥的
+ * `topos_tools` 时，按 Claude Code 对 `--mcp-config` 传入项与磁盘配置的合并规则，以传入的工具桥为准
+ * （据 CLI 的合并顺序推断，未在真机上构造同名冲突实测）。
  */
 export function claudeSessionOptions(
   turn: ProviderTurn,
@@ -186,7 +189,6 @@ export function claudeSessionOptions(
       : {
           mcpServers: { [TOOL_BRIDGE_SERVER]: bridge.server },
           allowedTools: [...bridge.allowedTools],
-          strictMcpConfig: true,
         }),
   };
 }

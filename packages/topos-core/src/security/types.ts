@@ -207,6 +207,17 @@ export interface ApprovalSubject {
    * 两个置位处：执行方的越界申请恒置位；管线按工具声明的 `userOnceOf` 逐次置位。
    */
   readonly userOnce?: true | undefined;
+  /**
+   * **人工当场放行时可选「本次任务期间」。** 只与 {@link userOnce} 同用，放宽它的两处：
+   *
+   *  - 候选在「允许一次」之外多一档会话级允许，匹配目标与这一次的目标相同；目标是逐次入参摘要
+   *    （`exact-call`）时不给——那种目标下一次几乎不会再命中，给了就是一个名不副实的选项；
+   *  - 本会话的允许规则（用户在这条会话里当场选过的会话级授权）命中即放行，来源记允许规则。
+   *
+   * 长期（工作区 / 用户级）允许规则、任务预批准、审批模式与完全访问仍不代放行；只读执行方仍直接拒绝。
+   * 置位处：执行方的越界申请（宿主的会话控制端口）。
+   */
+  readonly userSessionGrant?: true | undefined;
   /** 这一次调用要做什么的一句话（工具声明的 `actionOf`，已规整为单行并截断）；原样进请求与中央审计。 */
   readonly action?: string | undefined;
   /** 工具的展示名（`Tool.uiPresentation.title`）；原样带进请求，供界面取卡片标题。 */

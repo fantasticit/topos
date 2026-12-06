@@ -150,13 +150,22 @@ export interface ProviderPermissionPort {
   /** 平台此刻是否仍认这条会话归本插件；不归就不该再来问。 */
   owned(): boolean;
   /**
-   * 申请一次（只出「允许一次」与「取消审批」）。`signal` 中止即撤回卡片、以 cancelled 结算；
-   * 端口已失效、归属已失或形状不合法时抛错，调用方按拒绝处理。
+   * 申请一次（卡上是「允许一次」、目标稳定时加「本次任务期间」，与「取消审批」；答复的 `scope`
+   * 说明放行范围）。`signal` 中止即撤回卡片、以 cancelled 结算；端口已失效、归属已失或形状不合法时
+   * 抛错，调用方按拒绝处理。
    */
   ask(
     request: ProviderPermissionRequest,
     signal: AbortSignal,
   ): Promise<import('@topos/plugin-node-api').PluginPermissionAnswer>;
+  /**
+   * 执行方在本轮里向用户提问（E5），出平台现成的提问卡。`signal` 中止即收卡、以 cancelled 结算；
+   * 插件收场后同样以 cancelled 结算。端口失效或归属已失时抛错，调用方按「没有提问通道」处理。
+   */
+  question(
+    request: import('@topos/core').InputRequest,
+    signal: AbortSignal,
+  ): Promise<import('@topos/plugin-node-api').PluginSessionAnswer>;
 }
 
 export interface ProviderUsage {

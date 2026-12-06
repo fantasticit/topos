@@ -8,7 +8,7 @@ function workspaceOf(prepare: WorkspaceManager['prepare']): WorkspaceManager {
   return {
     prepare,
     async materialize() {},
-    exclusive: async (_directory, _signal, action) => action(),
+    exclusive: async (_taskId, _signal, action) => action(),
   };
 }
 
