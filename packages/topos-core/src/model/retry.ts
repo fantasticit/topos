@@ -8,6 +8,7 @@
  * | 网络中断、流中途断开 | 连接错误码 | 重试；已收到的增量不重复交付（见 `stream.ts`） |
  * | 请求超限 | 400 且文本指向上下文超长 | **不盲目重试**：先裁剪历史再重试一次 |
  * | 鉴权 / 配置错误 | 401 / 403 / 404 | **不重试**，立即以可读原因终止 |
+ * | 额度耗尽 | 402，或端点的余额耗尽码（先于 429 判） | **不重试**：等多久余额都不会回来 |
  * | 沙箱不可用 | `SANDBOX_UNAVAILABLE` | **fail-closed**，终止，绝不降级为不受限执行 |
  * | 输出退化 | 流上认出周期重复（`degenerate.ts`） | 中止本次生成，**只重试一次** |
  *
@@ -58,6 +59,7 @@ export const RETRY_POLICIES: Readonly<Record<FailureCategory, CategoryPolicy>> =
     adaptation: 'disable-streaming',
   },
   auth: { strategy: 'none', maxRetries: 0 },
+  'quota-exhausted': { strategy: 'none', maxRetries: 0 },
   'not-found': { strategy: 'none', maxRetries: 0 },
   'sandbox-unavailable': { strategy: 'fail-closed', maxRetries: 0 },
   // 只试一次：同一个请求再退化一次，说明是这个模型在这段上下文上的稳定行为，
@@ -83,6 +85,7 @@ const CODE_CATEGORIES: Readonly<Record<string, FailureCategory>> = {
   MODEL_NETWORK: 'network',
   MODEL_CONTEXT_OVERFLOW: 'context-overflow',
   MODEL_UNAUTHORIZED: 'auth',
+  MODEL_QUOTA_EXHAUSTED: 'quota-exhausted',
   MODEL_NOT_FOUND: 'not-found',
   MODEL_STREAMING_UNSUPPORTED: 'streaming-unsupported',
   MODEL_CACHE_UNSUPPORTED: 'cache-unsupported',
@@ -104,6 +107,12 @@ const CODE_CATEGORIES: Readonly<Record<string, FailureCategory>> = {
   server_error: 'overloaded',
   invalid_api_key: 'auth',
   model_not_found: 'not-found',
+  // 余额耗尽。OpenAI 以 429 + `insufficient_quota` 报，月之暗面以 429 + 类型
+  // `exceeded_current_quota_error` 报：都必须先于「429 即限流」命中，否则会被退避重试五次。
+  insufficient_quota: 'quota-exhausted',
+  exceeded_current_quota_error: 'quota-exhausted',
+  // Anthropic Messages 的余额类错误类型（402 `billing_error`）；流中途没有状态码时它就是全部判据。
+  billing_error: 'quota-exhausted',
 };
 
 /** 类别没有自带码时用的缺省码。 */
@@ -115,6 +124,7 @@ const CATEGORY_CODES: Readonly<Record<FailureCategory, string>> = {
   'cache-unsupported': 'MODEL_CACHE_UNSUPPORTED',
   'streaming-unsupported': 'MODEL_STREAMING_UNSUPPORTED',
   auth: 'MODEL_UNAUTHORIZED',
+  'quota-exhausted': 'MODEL_QUOTA_EXHAUSTED',
   'not-found': 'MODEL_NOT_FOUND',
   'sandbox-unavailable': 'SANDBOX_UNAVAILABLE',
   'degenerate-output': 'MODEL_DEGENERATE_OUTPUT',
@@ -128,6 +138,9 @@ function fieldOf(value: unknown, key: string): unknown {
 }
 
 function categoryForStatus(status: number, message: string): FailureCategory {
+  if (status === 402) {
+    return 'quota-exhausted';
+  }
   if (status === 429) {
     return 'rate-limit';
   }
@@ -152,15 +165,23 @@ function categoryForStatus(status: number, message: string): FailureCategory {
   return 'fatal';
 }
 
+function registeredCategory(key: string | undefined): FailureCategory | undefined {
+  return key === undefined || !Object.hasOwn(CODE_CATEGORIES, key)
+    ? undefined
+    : CODE_CATEGORIES[key];
+}
+
 function categoryOf(
   code: string | undefined,
+  type: string | undefined,
   status: number | undefined,
   message: string,
 ): {
   category: FailureCategory;
   fromStatus: boolean;
 } {
-  const byCode = code === undefined ? undefined : CODE_CATEGORIES[code];
+  // 码优先；码认不出时再看端点的错误类型——有的端点只在类型里说「余额耗尽」。
+  const byCode = registeredCategory(code) ?? registeredCategory(type);
   if (byCode !== undefined) {
     return { category: byCode, fromStatus: false };
   }
@@ -191,12 +212,14 @@ export function classifyFailure(value: unknown): ClassifiedFailure {
   }
   const rawCode = fieldOf(value, 'code');
   const code = typeof rawCode === 'string' && rawCode !== '' ? rawCode : undefined;
+  const rawType = fieldOf(value, 'type');
+  const type = typeof rawType === 'string' && rawType !== '' ? rawType : undefined;
   const rawStatus = fieldOf(value, 'status');
   const status = typeof rawStatus === 'number' ? rawStatus : undefined;
   const rawRetryAfter = fieldOf(value, 'retryAfterMs');
   const message = value instanceof Error ? value.message : String(value);
 
-  const { category, fromStatus } = categoryOf(code, status, message);
+  const { category, fromStatus } = categoryOf(code, type, status, message);
   const init: ModelErrorInit = {
     status,
     retryAfterMs: typeof rawRetryAfter === 'number' ? rawRetryAfter : undefined,

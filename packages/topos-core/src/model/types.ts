@@ -82,6 +82,11 @@ export const FAILURE_CATEGORIES = [
   'cache-unsupported',
   'streaming-unsupported',
   'auth',
+  /**
+   * 账户额度或余额耗尽（402，或端点的余额耗尽码）。与限流同为 429 时也优先归到这里：
+   * 限流等一会儿就好，余额耗尽等多久都不会好，退避重试只会拖长用户的等待。
+   */
+  'quota-exhausted',
   'not-found',
   'sandbox-unavailable',
   /** 模型输出陷入逐字节的周期重复（判据在 `degenerate.ts`）。 */
@@ -187,6 +192,7 @@ export const MODEL_ERROR_CODES = [
   'MODEL_CONTEXT_OVERFLOW',
   'MODEL_BAD_REQUEST',
   'MODEL_UNAUTHORIZED',
+  'MODEL_QUOTA_EXHAUSTED',
   'MODEL_NOT_FOUND',
   'MODEL_USAGE_MISSING',
   /**
@@ -284,7 +290,12 @@ export class ModelError extends Error {
 
   /** 转成协议层的结构化错误，宿主可直接消费。 */
   toToposError(): ToposError {
-    return { code: this.code, message: this.message, retryable: this.retryable };
+    return {
+      code: this.code,
+      message: this.message,
+      retryable: this.retryable,
+      ...(this.category === undefined ? {} : { category: this.category }),
+    };
   }
 }
 

@@ -451,6 +451,27 @@ describe('loop/run 终止原因', () => {
       'MODEL_UNAUTHORIZED',
     ]);
   });
+
+  it('余额耗尽一次即终止，失败类别随运行终态帧送到宿主', async () => {
+    fixture = await makeLoopFixture([
+      { throws: { status: 429, code: 'insufficient_quota', message: '余额不足' } },
+      textStep('不该走到这里'),
+    ]);
+
+    const result = await runAgentLoop({
+      runId: 'run-quota',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      events: fixture.sink,
+      input: userInput('你好'),
+    });
+
+    expect(result.status).toBe('error');
+    expect(finishedEvents(fixture).map((event) => event.error)).toEqual([
+      expect.objectContaining({ code: 'insufficient_quota', category: 'quota-exhausted' }),
+    ]);
+  });
 });
 
 describe('loop/run 请求装配', () => {

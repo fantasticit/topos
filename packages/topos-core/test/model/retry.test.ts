@@ -116,11 +116,13 @@ describe('model/retry 错误分级', () => {
       code: 'MODEL_RATE_LIMITED',
       message: '限流',
       retryable: true,
+      category: 'rate-limit',
     });
     expect(classifyFailure(httpFailure(401, '无效凭证')).error.toToposError()).toEqual({
       code: 'MODEL_UNAUTHORIZED',
       message: '无效凭证',
       retryable: false,
+      category: 'auth',
     });
   });
 
@@ -149,6 +151,7 @@ describe('model/retry 错误分级', () => {
         'network',
         'not-found',
         'overloaded',
+        'quota-exhausted',
         'rate-limit',
         'sandbox-unavailable',
         'streaming-unsupported',
@@ -261,6 +264,45 @@ describe('model/retry 重试执行', () => {
     expect(delays).toEqual([]);
     expect(retries).toEqual([]);
     expect(isModelError(thrown, 'MODEL_UNAUTHORIZED')).toBe(true);
+  });
+
+  it('余额耗尽：429 带 insufficient_quota 不当限流退避，一次即终止', async () => {
+    const { sleep, delays } = recordingSleep();
+    const quota = Object.assign(new Error('You exceeded your current quota'), {
+      status: 429,
+      code: 'insufficient_quota',
+    });
+
+    const { attempts, thrown } = await runFailing(quota, { sleep });
+
+    expect(attempts).toBe(1);
+    expect(delays).toEqual([]);
+    expect(isModelError(thrown)).toBe(true);
+    expect((thrown as ModelError).category).toBe('quota-exhausted');
+    // 端点自己的码原样保留（D3 铁律），类别是独立的一条轴。
+    expect((thrown as ModelError).code).toBe('insufficient_quota');
+  });
+
+  it('余额耗尽：402 与只带类型的额度标识同样不重试，且类别随错误帧送到宿主', async () => {
+    const { sleep } = recordingSleep();
+    const byStatus = await runFailing(httpFailure(402, 'Insufficient Balance'), { sleep });
+    const byType = await runFailing(
+      Object.assign(new Error('suspended'), { status: 429, type: 'exceeded_current_quota_error' }),
+      { sleep },
+    );
+    const midStream = await runFailing(
+      Object.assign(new Error('billing'), { code: 'billing_error' }),
+      { sleep },
+    );
+
+    for (const run of [byStatus, byType, midStream]) {
+      expect(run.attempts).toBe(1);
+      expect((run.thrown as ModelError).toToposError()).toMatchObject({
+        category: 'quota-exhausted',
+        retryable: false,
+      });
+    }
+    expect((byStatus.thrown as ModelError).code).toBe('MODEL_QUOTA_EXHAUSTED');
   });
 
   it('模型不存在同样不重试', async () => {

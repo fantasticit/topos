@@ -72,6 +72,11 @@ export interface ToposError {
   readonly message: string;
   /** 是否值得重试；缺省视为不可重试。 */
   readonly retryable?: boolean;
+  /**
+   * 协议次版本 14 起：模型失败的分级类别（`FailureCategory` 的取值，如 `quota-exhausted`）。
+   * `code` 保留端点原码、彼此不可比，类别才是宿主分流修复动作的稳定判据。老端忽略即可。
+   */
+  readonly category?: string;
 }
 
 /**

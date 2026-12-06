@@ -68,8 +68,10 @@ export const PROTOCOL_MAJOR_VERSION = 2;
  * - **13**：`PermissionRequest` 增加可选操作说明 `action`（工具给出的一句话，单行、有长度上限）、
  *   单次放行标记 `userOnce`（这张卡只能允许一次）与工具展示名 `toolTitle`；`SecurityAuditEvent`
  *   增加可选 `action`。老端忽略即按普通审批卡呈现（标题仍取 `toolName`，没有操作说明一行）。
+ * - **14**：结构化错误 `ToposError` 增加可选 `category`（模型失败的分级类别，含新增的
+ *   `quota-exhausted`）。老端忽略即按 `code` 与 `retryable` 呈现。
  */
-export const PROTOCOL_MINOR_VERSION = 13;
+export const PROTOCOL_MINOR_VERSION = 14;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;
