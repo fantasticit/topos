@@ -10,7 +10,7 @@ import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscr
 afterEach(cleanup);
 
 const IMAGE_A = 'http://127.0.0.1:4173/duration.png';
-const IMAGE_B = 'http://127.0.0.1:4173/memory.png';
+const IMAGE_B = 'http://127.0.0.1:4173/layout.png';
 
 function rows(): GuiRow[] {
   return [
