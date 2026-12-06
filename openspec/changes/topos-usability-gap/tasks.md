@@ -61,6 +61,8 @@
 
 - [x] UX 初稿与新文字清单就绪（单独提交）：34 屏 U01–U34（`specs/usability/spec.md`，v1 初稿）、新文字 183 条（`copy.md`，全部待批）、截图 `assets/u??-v1-{light,dark,narrow}.png`（`drafts/render.mjs` 生成，回执 `drafts/captures-v1.json`）
 - [ ] 用户逐屏、逐条文字批准，并对 `spec.md`「待用户决定」Q1–Q10 作出选择（未批准前不开始 B 期界面实现）
+- [x] 按 2026-12-05 裁决改稿 v2（初稿）：U13（Q4=B）、U17（Q6=A）、U34（Q10=B，加 Webhook 触发）出 v2 图稿 `assets/u{13,17,34}-v2-*.png`（回执 `drafts/captures-v2.json`）；U28 作废（Q7=C）；新文字 T192–T223 追加至 `copy.md`
+- [ ] 用户批准 v2 新文字 T192–T223，并对 `spec.md` 新增的 Q11–Q13 作出选择
 - C4 / S1 / S3 失败后的恢复动作（重试、去设置、换模型）与模型组自动换源
 - C5 长任务过程卡的展开与收起
 - C7b 对话目录
