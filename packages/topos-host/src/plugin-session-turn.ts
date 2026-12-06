@@ -15,11 +15,17 @@ import { emptyUsage, type RunStatus } from '@topos/core/protocol';
 
 import type { ToposHost } from './host.js';
 import { turnJournalOf } from './plugin-session-presenter.js';
+import { beginTurnChanges, type TurnChangesHandle } from './turn-changes/turn-recorder.js';
 
 export interface ClaimTurn {
   readonly runId: string;
   readonly workspaceId: string;
   readonly startedAt: number;
+  /**
+   * 这一轮的改前快照（U07）。认领者的写入不经平台端口，平台在轮首给工作区拍快照、轮末比对；
+   * 调用方须在认领者 `start` 之前等它就绪，否则先落盘的改动会被算进「改前」。
+   */
+  readonly changes: Promise<TurnChangesHandle | undefined>;
 }
 
 /** 认领启动前开这一轮：在插件呈现帧所用的同一本账上发运行开始帧。 */
@@ -33,7 +39,11 @@ export function openClaimTurn(
     sessionId,
     turnJournalOf(host, sessionId, runId).event({ type: 'run.started', runId, sessionId }),
   );
-  return { runId, workspaceId, startedAt: Date.now() };
+  const changes = host
+    .workspaceOf(workspaceId)
+    .then((workspace) => beginTurnChanges(host, { workspace, sessionId, runId, mode: 'snapshot' }))
+    .catch(() => undefined);
+  return { runId, workspaceId, startedAt: Date.now(), changes };
 }
 
 /** 收这一轮：写 `run.settled`，再发运行结束帧。写不进日志也照发终态，不让界面停在运行中。 */
@@ -44,6 +54,8 @@ export async function closeClaimTurn(
   claimedBy: string,
   status: RunStatus,
 ): Promise<void> {
+  // 改动先落盘再记收场：界面在收到结束帧时去取改动卡。
+  await (await turn.changes)?.finish();
   const at = Date.now();
   const usage = { ...emptyUsage(), wallMs: Math.max(0, at - turn.startedAt) };
   const settled: SessionEvent = {
