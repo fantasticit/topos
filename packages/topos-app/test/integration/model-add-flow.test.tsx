@@ -218,7 +218,16 @@ describe('添加模型', () => {
     await user.click(saveButton());
 
     await waitFor(() => expect(document.querySelector('[data-model-add-dialog]')).toBeNull());
-    expect(writes(action)).toEqual(['model.channel.upsert', 'model.profile.create-many']);
+    // 保存之后对默认模型做一次连接探测，探测落在刚建好的来源上。
+    expect(writes(action)).toEqual([
+      'model.channel.upsert',
+      'model.profile.create-many',
+      'model.channel.verify',
+    ]);
+    expect(action).toHaveBeenCalledWith('model.channel.verify', {
+      channelId: 'new-channel',
+      remoteModelId: 'deepseek-flash',
+    });
     const [, params] = (action.mock.calls as Call[]).find(
       ([method]) => method === 'model.profile.create-many',
     )!;
@@ -294,7 +303,13 @@ describe('添加模型', () => {
     );
     await user.click(await waitForElement('[data-model-select-all]'));
     await user.click(saveButton());
-    await waitFor(() => expect(writes(action)).toEqual(['model.profile.create-many']));
+    await waitFor(() =>
+      expect(writes(action)).toEqual(['model.profile.create-many', 'model.channel.verify']),
+    );
+    expect(action).toHaveBeenCalledWith('model.channel.verify', {
+      channelId: CHANNEL.id,
+      remoteModelId: CHAT.id,
+    });
     expect(action).toHaveBeenCalledWith('model.profile.create-many', {
       profiles: [expect.objectContaining({ channelId: CHANNEL.id, remoteModelId: CHAT.id })],
     });

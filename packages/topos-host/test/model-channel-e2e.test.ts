@@ -209,4 +209,82 @@ describe('模型渠道真实接线冒烟', () => {
     expect(paths).toEqual(['/v1/models', '/v1/chat/completions', '/v1/embeddings']);
     expect(authorizations).toEqual(['Bearer smoke-key', 'Bearer smoke-key', 'Bearer smoke-key']);
   });
+
+  it('Anthropic Messages 渠道：目录与对话都走 Messages 形状，凭证只经 x-api-key', async () => {
+    const seen: { path: string; key: unknown; bearer: unknown; version: unknown }[] = [];
+    const events = [
+      {
+        type: 'message_start',
+        message: { id: 'msg_1', usage: { input_tokens: 1, output_tokens: 0 } },
+      },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: '好' } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } },
+      { type: 'message_stop' },
+    ];
+    const server = createServer((request, response) => {
+      seen.push({
+        path: request.url ?? '',
+        key: request.headers['x-api-key'],
+        bearer: request.headers.authorization,
+        version: request.headers['anthropic-version'],
+      });
+      if (request.url === '/v1/models') {
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({ data: [{ id: 'messages-model', display_name: '甲' }] }));
+        return;
+      }
+      if (request.url === '/v1/messages') {
+        response.writeHead(200, { 'content-type': 'text/event-stream' });
+        response.end(
+          events.map((one) => `event: ${one.type}\ndata: ${JSON.stringify(one)}\n\n`).join(''),
+        );
+        return;
+      }
+      response.writeHead(404).end();
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (address === null || typeof address === 'string') {
+      throw new Error('测试服务没有端口');
+    }
+
+    await withHost(async (host) => {
+      const channel = await rpc(host, 'model.channel.upsert', {
+        displayName: '消息形状',
+        providerId: 'custom',
+        protocol: 'anthropic-messages',
+        baseUrl: `http://127.0.0.1:${String(address.port)}`,
+        auth: 'bearer',
+        apiKey: 'messages-key',
+      });
+      const channelId = (channel as { result: { id: string } }).result.id;
+      const catalog = await rpc(host, 'model.catalog.list', { channelId });
+      expect(catalog).toMatchObject({ result: { entries: [{ id: 'messages-model' }] } });
+      await rpc(host, 'model.profile.create-many', {
+        profiles: [
+          {
+            channelId,
+            displayName: '对话',
+            remoteModelId: 'messages-model',
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+            defaults: {},
+            fillUsage: ['cacheReadTokens', 'cacheWriteTokens'],
+          },
+        ],
+        defaultProfileIndex: 0,
+      });
+      await openWorkspace(host);
+      await host.createSession('s-messages', 'w1');
+      await waitForIdle(host, 's-messages');
+    });
+
+    expect(seen.map((one) => one.path)).toEqual(['/v1/models', '/v1/messages']);
+    expect(seen.every((one) => one.key === 'messages-key' && one.bearer === undefined)).toBe(true);
+    expect(seen.every((one) => one.version === '2023-06-01')).toBe(true);
+  });
 });

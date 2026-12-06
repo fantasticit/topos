@@ -115,6 +115,10 @@ export async function completePromptResponses(
     stream: false,
     store: false,
     ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
+    // Responses 接口拒收低于 16 的输出上限，最小生成只能压到这里。
+    ...(request.maxOutputTokens === undefined
+      ? {}
+      : { max_output_tokens: Math.max(16, request.maxOutputTokens) }),
   };
   const text = resultOf(deps, await createResponse(deps, body, context), request.model).text;
   if (typeof text !== 'string' || text.trim() === '') {

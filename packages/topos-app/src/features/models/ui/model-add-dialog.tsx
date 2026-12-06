@@ -153,6 +153,18 @@ export function ModelAddDialog(props: {
       connection.kind === 'new' && connection.draft.protocol === 'local-client'
         ? connection.draft
         : undefined;
+    /*
+     * 保存后对默认模型做一次最小生成探测，结论由宿主记为来源的连接状态。
+     * 探测结果不拦保存：模型已经写进配置，失败只体现在来源状态上。
+     */
+    const verifyAfterSave = async (remoteModelId: string | undefined) => {
+      const channelId =
+        connection.kind === 'existing' ? connection.channel.id : savedChannelId.current;
+      if (local !== undefined || channelId === undefined || remoteModelId === undefined) {
+        return;
+      }
+      await props.run('model.channel.verify', { channelId, remoteModelId }).catch(() => undefined);
+    };
     void (local === undefined ? channelIdFor(connection) : Promise.resolve(''))
       .then((channelId) =>
         props.run('model.profile.create-many', {
@@ -171,6 +183,7 @@ export function ModelAddDialog(props: {
           ...(defaultProfileIndex === undefined ? {} : { defaultProfileIndex }),
         }),
       )
+      .then(() => verifyAfterSave(profiles[defaultProfileIndex ?? 0]?.remoteModelId))
       .then(close)
       .catch((error: unknown) => setSaveError(messageOf(error)))
       .finally(() => setSaving(false));

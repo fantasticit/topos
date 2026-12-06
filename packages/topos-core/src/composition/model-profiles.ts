@@ -20,8 +20,13 @@ export interface ModelChannel {
   readonly id: string;
   readonly displayName: string;
   readonly providerId?: string | undefined;
-  readonly protocol: 'openai-compatible' | 'local-client';
+  /** 端点说哪种线上形状；`local-client` 不走端点。按协议挑适配器见 `endpoint-transport.ts`。 */
+  readonly protocol: 'openai-compatible' | 'anthropic-messages' | 'local-client';
   readonly baseUrl: string;
+  /**
+   * 需不需要凭证。凭证怎么放由协议决定：OpenAI 形状走 `Authorization: Bearer`，
+   * Anthropic Messages 形状走 `x-api-key`。
+   */
   readonly auth: 'bearer' | 'none';
 }
 
@@ -204,8 +209,8 @@ export function validateModelChannel(channel: ModelChannel): void {
     return;
   }
   requireNonEmpty(channel.baseUrl, '渠道端点');
-  if (channel.protocol !== 'openai-compatible') {
-    throw new TypeError('当前仅支持 OpenAI 兼容协议。');
+  if (channel.protocol !== 'openai-compatible' && channel.protocol !== 'anthropic-messages') {
+    throw new TypeError('当前仅支持 OpenAI 兼容与 Anthropic Messages 协议。');
   }
   let endpoint: URL;
   try {
@@ -459,7 +464,7 @@ function resolvedModelProfile(
       ...profile,
       baseUrl: channel.baseUrl,
       auth: channel.auth,
-      ...(channel.protocol === 'local-client' ? { protocol: channel.protocol } : {}),
+      ...(channel.protocol === 'openai-compatible' ? {} : { protocol: channel.protocol }),
       ...(channel.providerId === undefined ? {} : { providerId: channel.providerId }),
     },
     apiKey,

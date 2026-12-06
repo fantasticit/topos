@@ -310,3 +310,66 @@ describe('静态声明解释器安全与事务', () => {
     });
   });
 });
+
+describe('摘要型来源的协议受支持时直接可导入', () => {
+  const messages = parseLocalModelSources({
+    version: 1,
+    sources: [
+      {
+        ...sources[0],
+        mapping: {
+          ...sources[0]!.mapping,
+          protocol: 'anthropic-messages',
+          defaultEndpoint: 'http://127.0.0.1:7',
+        },
+      },
+    ],
+  });
+
+  async function scanWith(home: string, exchange: ModelExchange, env: Record<string, string>) {
+    await mkdir(join(home, '.source-a'), { recursive: true });
+    await writeFile(join(home, '.source-a/settings.json'), JSON.stringify({ env }));
+    return (await scanLocalModelSources({ home, env: {} }, exchange, messages))[0]!;
+  }
+
+  it('静态凭据落成 Messages 来源，确认后协议、地址、模型与密钥都写入；原文件不改', async () => {
+    await withModelHost(async (host, home) => {
+      const exchange = new ModelExchange(host.process.docs, host.userId);
+      const scan = await scanWith(home, exchange, {
+        ENDPOINT: 'http://127.0.0.1:9',
+        TOKEN: 'private-static',
+        MODEL: 'remote',
+      });
+      expect(scan).toMatchObject({ status: 'ready' });
+      expect(JSON.stringify(scan)).not.toContain('private-static');
+      await exchange.confirm(scan.drafts[0]!.draftId, {
+        includeCredentials: true,
+        defaultProfileRef: 'remote',
+      });
+      const doc = await readModelDoc(host.process.docs);
+      expect(doc.channels).toEqual([
+        expect.objectContaining({ protocol: 'anthropic-messages', baseUrl: 'http://127.0.0.1:9' }),
+      ]);
+      expect(doc.profiles).toEqual([expect.objectContaining({ remoteModelId: 'remote' })]);
+      expect(Object.values(doc.channelSecrets)).toEqual(['private-static']);
+      expect(await readFile(join(home, '.source-a/settings.json'), 'utf8')).toContain(
+        'private-static',
+      );
+    });
+  });
+
+  it('没写端点用声明的缺省地址；动态凭据不当密钥', async () => {
+    await withModelHost(async (host, home) => {
+      const exchange = new ModelExchange(host.process.docs, host.userId);
+      const fallback = await scanWith(home, exchange, { TOKEN: 'private-static' });
+      expect(fallback).toMatchObject({ status: 'ready' });
+      expect(fallback.drafts[0]!.items[0]).toMatchObject({
+        protocol: 'anthropic-messages',
+        safeEndpoint: 'http://127.0.0.1:7',
+        hasCredential: true,
+      });
+      const dynamic = await scanWith(home, exchange, { TOKEN: '${SECRET}' });
+      expect(dynamic).toMatchObject({ status: 'needs-input', drafts: [] });
+    });
+  });
+});

@@ -192,13 +192,27 @@ function asModelChannels(value: unknown): ListedModelChannel[] {
           : {}),
         displayName: channel.displayName,
         ...(typeof channel.providerId === 'string' ? { providerId: channel.providerId } : {}),
-        protocol: channel.protocol === 'local-client' ? 'local-client' : 'openai-compatible',
+        protocol:
+          channel.protocol === 'local-client' || channel.protocol === 'anthropic-messages'
+            ? channel.protocol
+            : 'openai-compatible',
         baseUrl: channel.baseUrl,
         auth: channel.auth === 'none' ? 'none' : 'bearer',
         apiKeySet: channel.apiKeySet === true,
+        ...connectionOf(channel.connection),
       },
     ];
   });
+}
+
+function connectionOf(raw: unknown): Pick<ListedModelChannel, 'connection'> {
+  if (typeof raw !== 'object' || raw === null) {
+    return {};
+  }
+  const { status, category } = raw as Record<string, unknown>;
+  return status === 'connected' || status === 'failed'
+    ? { connection: { status, ...(typeof category === 'string' ? { category } : {}) } }
+    : {};
 }
 
 function providerMetadata(raw: unknown): ListedModelChannel['provider'] {

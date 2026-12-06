@@ -64,7 +64,8 @@ describe('发行静态模型来源接线', () => {
       expect(scan).toMatchObject([
         {
           source: 'claude-code',
-          status: 'unsupported-protocol',
+          // 平台已有 Messages 传输层：静态端点与凭据齐全的摘要型来源直接可导入。
+          status: 'ready',
           configuration: {
             endpoint: 'http://127.0.0.1:9',
             models: ['summary-model'],

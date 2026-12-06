@@ -55,6 +55,7 @@ async function plantSharedProfile(
     readonly thinking?: unknown;
     readonly contextWindow?: number;
     readonly inputModalities?: readonly string[];
+    readonly protocol?: 'openai-compatible' | 'anthropic-messages';
   } = {},
 ): Promise<void> {
   const env = { [ENV_KEYS.home]: temp.home };
@@ -66,7 +67,7 @@ async function plantSharedProfile(
         {
           id: 'c1',
           displayName: '共用渠道',
-          protocol: 'openai-compatible',
+          protocol: overrides.protocol ?? 'openai-compatible',
           baseUrl: 'http://127.0.0.1:8080',
           auth: overrides.auth ?? 'bearer',
         },
@@ -160,6 +161,15 @@ describe('命令行读共用的模型档案', () => {
       apiKey: 'sk-共用',
       model: '共用模型',
     });
+  });
+
+  it('共用渠道是 Anthropic Messages 时端点带上协议；环境变量临时换端点时不继承', async () => {
+    const temp = home();
+    await plantSharedProfile(temp, { protocol: 'anthropic-messages' });
+
+    expect((await settingsOf(temp)).endpoint).toMatchObject({ protocol: 'anthropic-messages' });
+    const changed = await settingsOf(temp, { [ENV_KEYS.baseUrl]: 'http://127.0.0.1:9090' });
+    expect(changed.endpoint).not.toHaveProperty('protocol');
   });
 
   it.each(['chat', 'unclassified'] as const)(
