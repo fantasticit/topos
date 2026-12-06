@@ -171,6 +171,17 @@
   border-radius: var(--radius-chip);
 }
 
+/* 回复正文里可放大的图（U06）：悬停显示放大光标，键盘聚焦画焦点环。 */
+.markdown-flow [data-image-zoomable] {
+  cursor: zoom-in;
+}
+
+.markdown-flow [data-image-zoomable]:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--radius-chip);
+}
+
 /* ── 行内代码 ─────────────────────────────────────────────── */
 
 .markdown-flow code {

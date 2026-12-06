@@ -1,4 +1,12 @@
-import type { ComponentProps, ReactNode } from 'react';
+import {
+  useContext,
+  useState,
+  type ComponentProps,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
+import { ImageZoomContext } from './ImageZoomGroup.js';
 import { ProgressiveImage } from './ProgressiveImage.js';
 
 /**
@@ -35,8 +43,16 @@ import { ProgressiveImage } from './ProgressiveImage.js';
  * 一并抹掉（实测只有 `title` 这类白名单属性活得下来）。
  */
 export function MarkdownImage(props: ComponentProps<'img'> & { node?: unknown }): ReactNode {
+  const zoom = useContext(ImageZoomContext);
+  const [failed, setFailed] = useState(false);
   const rest = { ...props };
   delete rest.node;
+  /*
+   * **在可放大的组里，图片就是一颗按钮**（U06，`ImageZoomGroup`）。加载失败的图退回
+   * 普通图片：点开一张裂图没有任何可看的。
+   */
+  const zoomable = zoom !== undefined && !failed && Boolean(props.src);
+  const open = (image: HTMLImageElement) => zoom?.open(image);
   /*
    * `loading="lazy"` 摆在展开之前：一份 README 里徽章能有几十枚，一次全开请求会把首屏
    * 挤满；写在前面是为了让调用方仍然覆盖得掉。
@@ -48,6 +64,25 @@ export function MarkdownImage(props: ComponentProps<'img'> & { node?: unknown })
       {...rest}
       alt={props.alt ?? ''}
       data-md-image=""
+      onError={(event) => {
+        setFailed(true);
+        props.onError?.(event);
+      }}
+      {...(zoomable
+        ? {
+            role: 'button',
+            tabIndex: 0,
+            'aria-label': props.alt ? `查看大图：${props.alt}` : '查看大图',
+            'data-image-zoomable': '',
+            onClick: (event: MouseEvent<HTMLImageElement>) => open(event.currentTarget),
+            onKeyDown: (event: KeyboardEvent<HTMLImageElement>) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                open(event.currentTarget);
+              }
+            },
+          }
+        : {})}
     />
   );
 }
