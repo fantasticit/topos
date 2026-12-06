@@ -7,8 +7,7 @@
  *
  * **直接走 `fetch`，不引官方 SDK**：要对接的大多是兼容端点，请求头必须由我们钉死——
  * `anthropic-version` 固定为各家都认的 `2023-06-01`，凭证缺省走 `x-api-key`，部署方声明
- * `credentialHeader: 'authorization'` 时改走 `Authorization: Bearer`（与 Claude Code 的
- * `ANTHROPIC_AUTH_TOKEN` 同一种放法，不少中转只认这一种）。SDK 会按自己的版本
+ * `credentialHeader: 'authorization'` 时改走 `Authorization: Bearer`（不少中转只认这一种）。SDK 会按自己的版本
  * 抬高版本头，并从环境变量里捡凭证，两者对兼容端点都是隐患。
  *
  * **端点由部署方指定**：`baseUrl` 取根地址（形如 `https://api.anthropic.com`，与客户端常见的

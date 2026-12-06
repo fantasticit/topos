@@ -34,8 +34,7 @@ export interface ModelChannel {
   readonly auth: 'bearer' | 'none';
   /**
    * 仅 Anthropic Messages 形状：凭证放 `x-api-key`（缺省）还是 `Authorization: Bearer`。
-   * 两种放法各有端点只认其一，导入时按来源字段选定（如 Claude Code 的 `ANTHROPIC_AUTH_TOKEN`
-   * 走 Bearer、`ANTHROPIC_API_KEY` 走 `x-api-key`）。
+   * 两种放法各有端点只认其一，导入时按来源配置里凭证所在的字段选定。
    */
   readonly credentialHeader?: AnthropicCredentialHeader | undefined;
 }
