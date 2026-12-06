@@ -66,6 +66,11 @@ function rowOf(value: unknown): ComposerEngineModel | undefined {
   }
   const brandIcon = text(source.brandIcon, 256);
   const sourceKind = text(source.sourceKind, 256);
+  // 新任务默认档只认该行可用档之一；不在其中即当没声明。
+  const defaultPermission =
+    typeof source.defaultPermission === 'string' && levels.includes(source.defaultPermission)
+      ? source.defaultPermission
+      : undefined;
   return {
     ...(fields as { [K in keyof typeof fields]: string }),
     ...(brandIcon === undefined ? {} : { brandIcon }),
@@ -73,6 +78,7 @@ function rowOf(value: unknown): ComposerEngineModel | undefined {
     ...capabilitiesOf(source.capabilities),
     ready: source.ready,
     permissionLevels: [...new Set(levels)],
+    ...(defaultPermission === undefined ? {} : { defaultPermission }),
   };
 }
 

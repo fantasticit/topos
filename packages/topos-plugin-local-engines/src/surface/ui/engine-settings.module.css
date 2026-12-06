@@ -159,9 +159,68 @@
 }
 
 .actions :global(.ant-btn):focus-visible,
-.lede :global(.ant-btn):focus-visible {
+.lede :global(.ant-btn):focus-visible,
+.confirmActions :global(.ant-btn):focus-visible {
   outline: 2px solid hsl(var(--foreground) / 0.6);
   outline-offset: 2px;
+}
+
+/* 新任务的默认权限（U17 v2）：一张独立卡片，标题与说明在左，下拉在右。 */
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+}
+
+.settingRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.settingTitle {
+  font-weight: 500;
+  color: hsl(var(--foreground));
+}
+
+.permissionSelect {
+  flex: none;
+  min-width: 132px;
+}
+
+.permissionOption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: normal;
+}
+
+.permissionHint {
+  font-size: var(--fs-xs);
+  color: var(--text-readable-secondary);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--surface-border);
+}
+
+.confirm p {
+  margin: 0;
+}
+
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 /* 窄窗（与设置壳同一断点）：按钮换到名称下方，左缘与名称对齐。 */
@@ -173,6 +232,10 @@
   .actions {
     flex-basis: 100%;
     padding-left: 44px;
+  }
+
+  .settingRow {
+    flex-wrap: wrap;
   }
 }
 

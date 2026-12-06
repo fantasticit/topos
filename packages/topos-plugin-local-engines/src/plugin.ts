@@ -17,7 +17,12 @@ import {
   EXTERNAL_ENGINE_QUOTA_METHODS,
 } from './quota/engine-quota-control.js';
 import { createUsageLimitControl, USAGE_LIMIT_METHOD } from './quota/usage-limit-control.js';
-import { LOCAL_ENGINES_CATALOG_METHOD, localEnginesCatalogControl } from './catalog-control.js';
+import {
+  DEFAULT_PERMISSION_METHOD,
+  defaultPermissionControl,
+  LOCAL_ENGINES_CATALOG_METHOD,
+  localEnginesCatalogControl,
+} from './catalog-control.js';
 import { createTaskTopic, LOCAL_ENGINES_TASKS_TOPIC } from './task-topic.js';
 import { SURFACE_IDS } from './surface/ids.js';
 import { localEnginesInputTransform } from './input-transform.js';
@@ -87,6 +92,8 @@ const plugin: ToposPluginModule = Object.freeze({
     registrar.register('control', EXTERNAL_READINESS_METHOD, externalReadinessControl);
     // 设置页与恢复行读的目录，以及任务变化主题。
     registrar.register('control', LOCAL_ENGINES_CATALOG_METHOD, localEnginesCatalogControl);
+    // 设置页「新任务的默认权限」（E9）的写入口。
+    registrar.register('control', DEFAULT_PERMISSION_METHOD, defaultPermissionControl);
     registrar.register(
       'topic',
       LOCAL_ENGINES_TASKS_TOPIC,

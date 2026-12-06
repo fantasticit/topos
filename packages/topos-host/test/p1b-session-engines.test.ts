@@ -279,6 +279,37 @@ describe('session.engines.list', () => {
     );
   });
 
+  it('行上的新任务默认档：在收窄后的档位之内才转交，否则不带；不是档位词按不合规拒收', async () => {
+    const f = fixture();
+    f.install(A, unclaimed);
+    f.install(B, unclaimed);
+    const row = { displayName: '示例模型', sourceId: 's', sourceTitle: '来源', ready: true };
+    f.listed.set(A.id, [
+      { ...row, ref: 'a-1', defaultPermission: 'native-auto' },
+      // 「只读」不在甲的声明上限里：默认档也跟着不成立。
+      { ...row, ref: 'a-2', defaultPermission: 'read-only' },
+    ]);
+    f.listed.set(B.id, [{ ...row, ref: 'b-1', defaultPermission: 'unknown-level' }]);
+    await withHost(
+      async (host) => {
+        await prepared(host);
+        const result = await rpc(host, 'session.engines.list', { workspaceId: 'w1' });
+        const rows = result.models as readonly Record<string, unknown>[];
+        expect([
+          rows.map((one) => [one.ref, one.defaultPermission]),
+          (result.failures as readonly { owner: string }[]).map((one) => one.owner),
+        ]).toEqual([
+          [
+            ['a-1', 'native-auto'],
+            ['a-2', undefined],
+          ],
+          [B.id],
+        ]);
+      },
+      { pluginContributions: f.registry, pluginCatalog: CATALOG },
+    );
+  });
+
   it('一家列表抛错或回了不合规的行：只缺它自己并带回稳定错误码，另一家照常', async () => {
     for (const broken of [new Error('目录读取失败'), [{ ref: '', displayName: 'x' }]]) {
       const f = fixture();

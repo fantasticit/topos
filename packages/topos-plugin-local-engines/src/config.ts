@@ -1,4 +1,5 @@
 import { mutateSystemConfig, readSystemConfig, type DocStore } from '@topos/core';
+import { SESSION_ENGINE_PERMISSIONS, type SessionEnginePermission } from '@topos/plugin-contract';
 import type { AgentProfile } from './ports.js';
 import type { AgentAvailability, AgentAvailabilityState } from './check.js';
 import { record } from './providers/shared.js';
@@ -18,6 +19,11 @@ export interface ExternalAgentConfig {
    * 可能卸载了、换了路径、退了登录。因此每条都带着 `checkedAt`。
    */
   readonly checks: readonly AgentAvailability[];
+  /**
+   * 用户在设置页定的**新任务默认权限档**（E9）；缺席即从未改过，按平台缺省档（越界询问）走。
+   * 只影响之后新建的任务：已有任务的档位记在各自的会话绑定上。
+   */
+  readonly defaultPermission?: SessionEnginePermission;
 }
 
 const AVAILABILITY_STATES: readonly AgentAvailabilityState[] = [
@@ -46,7 +52,23 @@ export function externalConfigOf(
   if (value.version !== 1) {
     throw new Error('Agent 运行时配置版本或档案列表无效。');
   }
-  return { version: 1, checks: checksOf(value.checks) };
+  // 认不出的档位当没写：这一格坏了只该回到缺省档，不该让整份配置读不出来。
+  const level = (SESSION_ENGINE_PERMISSIONS as readonly unknown[]).includes(value.defaultPermission)
+    ? (value.defaultPermission as SessionEnginePermission)
+    : undefined;
+  return {
+    version: 1,
+    checks: checksOf(value.checks),
+    ...(level === undefined ? {} : { defaultPermission: level }),
+  };
+}
+
+/** 设置新任务的默认权限档（E9）。 */
+export async function setDefaultPermission(
+  docs: DocStore,
+  level: SessionEnginePermission,
+): Promise<ExternalAgentConfig> {
+  return updateExternalConfig(docs, (config) => ({ ...config, defaultPermission: level }));
 }
 
 /**

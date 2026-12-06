@@ -39,7 +39,11 @@ export interface ExternalCheck extends Availability {
 export interface ExternalAgentCatalog {
   readonly profiles: readonly ExternalProfile[];
   readonly checks: readonly ExternalCheck[];
+  /** 新任务的默认权限档（E9）；用户从未改过即缺席。 */
+  readonly defaultPermission?: SessionEnginePermission | undefined;
 }
+
+export type SessionEnginePermission = import('@topos/plugin-contract').SessionEnginePermission;
 
 /** 本插件界面取数的口子（`data/port.ts`）。 */
 export interface LocalEnginesPort {
@@ -62,6 +66,8 @@ export interface LocalEnginesPort {
   watch?(changed: () => void): () => void;
   /** 这款引擎上一轮撞了账号用量上限的登记；没有或读不到即 `undefined`（读不到不冒充上限）。 */
   usageLimit?(engineId: string): Promise<UsageLimit | undefined>;
+  /** 设置新任务的默认权限档（E9）；交回落盘后的那一档。 */
+  setDefaultPermission?(level: SessionEnginePermission): Promise<SessionEnginePermission>;
 }
 
 /** 用量上限登记（切片 C4-1）：与用户运行时同一份形状。 */

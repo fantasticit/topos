@@ -306,7 +306,8 @@
         "local-engines.engines.codex.quota",
         "local-engines.engines.claude.quota",
         "local-engines.usage-limit",
-        "local-engines.list"
+        "local-engines.list",
+        "local-engines.default-permission.set"
       ],
       "topics": [
         "local-engines.tasks.changed"
