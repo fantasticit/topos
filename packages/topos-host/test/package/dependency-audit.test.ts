@@ -103,6 +103,8 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-runtime',
   // 所有受信插件共用的平台运行资源协议；不是某个插件的实现。
   '@topos/plugin-node-api',
+  // 只读解析用户本机模型配置里的 TOML（Codex `config.toml`）；纯 JS、零依赖，不碰网络与文件写入。
+  'smol-toml',
 ];
 
 const runtimeDeps = [
