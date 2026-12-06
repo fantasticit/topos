@@ -11,7 +11,10 @@
 import type { OriginGate, TabView } from '../kernel/types.js';
 
 interface SessionState {
-  /** 标签页最近一次看到的站点；不是 http / https 页面时为 null。 */
+  /**
+   * 标签页最近一次看到的站点；不是 http / https 页面时为 null。按最近一次被单独看到的先后排列，
+   * 最后一个就是智能体最近在用的那个标签页（U30 的实时画面取它）。
+   */
   readonly tabs: Map<string, string | null>;
   /** 正在执行的那次调用获准访问的站点。 */
   granted: string | undefined;
@@ -55,15 +58,26 @@ export function createSessionSites() {
     },
     /** 记下标签页此刻所在的站点。 */
     observe(sessionId: string, tab: TabView): void {
-      stateOf(sessionId).tabs.set(tab.id, tab.origin);
+      const known = stateOf(sessionId).tabs;
+      known.delete(tab.id);
+      known.set(tab.id, tab.origin);
     },
-    /** 用一次列举的结果整体替换：已经不在的标签页随之忘掉。 */
+    /** 用一次列举的结果整体替换：已经不在的标签页随之忘掉，还在的保持原来的先后。 */
     observeAll(sessionId: string, tabs: readonly TabView[]): void {
       const known = stateOf(sessionId).tabs;
-      known.clear();
-      for (const tab of tabs) {
-        known.set(tab.id, tab.origin);
+      const listed = new Map(tabs.map((tab) => [tab.id, tab.origin]));
+      for (const id of [...known.keys()]) {
+        if (!listed.has(id)) {
+          known.delete(id);
+        }
       }
+      for (const [id, origin] of listed) {
+        known.set(id, origin);
+      }
+    },
+    /** 智能体最近在用的标签页；本会话没有已知的标签页时没有。 */
+    lastTabOf(sessionId: string): string | undefined {
+      return [...(sessions.get(sessionId)?.tabs.keys() ?? [])].at(-1);
     },
     forgetTab(sessionId: string, tabId: string): void {
       sessions.get(sessionId)?.tabs.delete(tabId);

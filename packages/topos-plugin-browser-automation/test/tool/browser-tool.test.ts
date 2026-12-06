@@ -409,6 +409,7 @@ describe('内核错误码到工具结果', () => {
       read: fail,
       wait: fail,
       screenshot: fail,
+      peek: fail,
       endSession: async () => undefined,
       clearData: fail,
       importCookies: fail,

@@ -18,6 +18,7 @@ import type {
   ToolEffect,
   ToolResult,
 } from '@topos/core';
+import type { LivePause } from '../authority/live-pause.js';
 import { checkSite, matcherOfOrigin, originOfMatcher } from '../authority/site.js';
 import type { SensitiveRefs } from '../authority/sensitive-refs.js';
 import type { SessionSites } from '../authority/session-sites.js';
@@ -86,6 +87,8 @@ export interface BrowserToolDeps {
    * 同步地问副作用。拿不准时必须答否。
    */
   readonly pageReadsUnapproved: () => boolean;
+  /** 用户在实时画面上「暂停并接管」（U30）：暂停期间本会话的调用在执行前等待。 */
+  readonly pause: LivePause;
 }
 
 /** 校验过的一次调用，以及它涉及的站点（不碰页面内容的动作没有）。 */
@@ -245,6 +248,8 @@ async function run(
   input: BrowserInput,
   context: ToolContext,
 ): Promise<ToolResult> {
+  // 用户暂停了：等交还；运行被停止时不再等，后续按取消信号结算。
+  await deps.pause.wait(deps.sessionId, context.signal);
   const access = await deps.kernel();
   if ('unavailable' in access) {
     return unavailableFailure(access.unavailable);

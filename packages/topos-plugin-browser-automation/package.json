@@ -93,7 +93,10 @@
         "browser-automation.sites.list",
         "browser-automation.sites.revoke",
         "browser-automation.import.sources",
-        "browser-automation.import.run"
+        "browser-automation.import.run",
+        "browser-automation.live.frame",
+        "browser-automation.live.pause",
+        "browser-automation.live.resume"
       ],
       "toolApprovalAccess": true,
       "readiness": {
@@ -144,6 +147,17 @@
           "layout": "inline",
           "entry": "dist/surface-app/handoff/index.html",
           "lifecycle": "runtime"
+        },
+        {
+          "id": "browser-automation-live",
+          "title": "浏览器",
+          "icon": "globe",
+          "slot": "conversation-tab",
+          "layout": "page",
+          "lifecycle": "runtime",
+          "execution": "embedded",
+          "entry": "dist/surface-app/embedded.js",
+          "order": 300
         }
       ],
       "events": [],

@@ -11,6 +11,7 @@
 import path from 'node:path';
 import type { ProcessContext, ToolExtension } from '@topos/core';
 import { sensitiveRefs, type SensitiveRefs } from './authority/sensitive-refs.js';
+import { livePause, type LivePause } from './authority/live-pause.js';
 import { sessionSites, type SessionSites } from './authority/session-sites.js';
 import { sitePolicies, type SitePolicies } from './authority/site-policies.js';
 import { createBrowserDetector, type BrowserDetector, type BrowserStatus } from './detect.js';
@@ -38,9 +39,12 @@ export interface BrowserRuntimeDeps {
   readonly createKernel: (input: LocalKernelInput) => BrowserKernel;
   /** 各用户此刻生效的网站访问审批（U33）。 */
   readonly policies: SitePolicies;
+  /** 用户在实时画面上暂停的会话（U30）。 */
+  readonly pause: LivePause;
 }
 
 const DEFAULT_DEPS: BrowserRuntimeDeps = {
+  pause: livePause,
   policies: sitePolicies,
   detector: browserDetector,
   kernels: browserKernels,
@@ -116,6 +120,7 @@ export function browserToolExtension(overrides: Partial<BrowserRuntimeDeps> = {}
         brake: deps.brake,
         handoffDeadline: deps.handoffDeadline,
         pageReadsUnapproved: () => deps.policies.of(userId) === 'interactions',
+        pause: deps.pause,
       }),
     ];
   };

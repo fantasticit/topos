@@ -99,6 +99,12 @@ export interface ReadResult extends TabResult {
   readonly content?: ReadContent;
 }
 
+/** 实时画面的一帧：标签页地址与视口截图（JPEG）。 */
+export interface TabFrame {
+  readonly url: string;
+  readonly image: Uint8Array;
+}
+
 /** 视口截图：JPEG 字节，内嵌框架已遮住。站点未放行时没有。 */
 export interface ScreenshotResult extends TabResult {
   readonly image?: Uint8Array;
@@ -211,6 +217,12 @@ export interface BrowserKernel {
   ): Promise<TabResult>;
   /** 截当前视口；截图前后都过站点闸门，截到一半页面去了未放行的站点就不给图。 */
   screenshot(sessionId: string, tabId: string, signal?: AbortSignal): Promise<ScreenshotResult>;
+  /**
+   * 给用户看的实时画面（U30）：该会话那个标签页此刻的视口截图（内嵌框架同样遮住）与地址。不排在
+   * 会话队列里、不过站点闸门（看的人是用户本人，不交给模型），不算一次使用（不推迟空闲回收），
+   * 浏览器没在运行时不启动。标签页不属于该会话或已不在报 `BROWSER_TAB_NOT_FOUND`。
+   */
+  peek(sessionId: string, tabId: string): Promise<TabFrame>;
   /** 关掉这个会话的全部标签页。 */
   endSession(sessionId: string): Promise<void>;
   /**

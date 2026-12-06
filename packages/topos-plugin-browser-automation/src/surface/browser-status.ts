@@ -142,6 +142,21 @@ export function importCloseHintOf(browser: string): string {
 export function importedOf(sites: number): string {
   return `已导入 ${String(sites)} 个网站的登录状态。`;
 }
+/** 实时画面·操作中状态行（T167）。 */
+export const LIVE_OPERATING = '智能体正在操作此页面';
+/** 实时画面·新鲜度（T168）。 */
+export function liveAgeOf(seconds: number): string {
+  return `画面更新于 ${String(seconds)} 秒前`;
+}
+/** 实时画面·暂停按钮（T169）。 */
+export const LIVE_PAUSE_ACTION = '暂停并接管';
+/** 实时画面·已暂停（T170）。 */
+export const LIVE_PAUSED = '已暂停，您可以在浏览器窗口中操作。';
+/** 实时画面·交还按钮（T171）。 */
+export const LIVE_RESUME_ACTION = '交还给智能体';
+/** 实时画面·空态（T172）。 */
+export const LIVE_IDLE = '智能体当前没有在操作浏览器。';
+
 /** 导入失败（T166）。 */
 export function importFailedOf(browser: string): string {
   return `导入未完成：无法读取 ${browser} 的资料。请关闭该浏览器的所有窗口后重试。`;

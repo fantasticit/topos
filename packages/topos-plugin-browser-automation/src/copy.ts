@@ -20,6 +20,9 @@ export function leftSiteNote(site: string): string {
   return `页面已跳转到 ${site}，该网站尚未授权，内容未返回。`;
 }
 
+/** 对话右侧实时画面页签的标题（U30 初稿页签头，沿用主应用已有页签名「浏览器」）。 */
+export const LIVE_TITLE = '浏览器';
+
 /** 接管卡·标题（16）。 */
 export const HANDOFF_TITLE = '需要您在浏览器中完成操作';
 

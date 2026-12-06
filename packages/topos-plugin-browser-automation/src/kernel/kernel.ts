@@ -27,7 +27,7 @@ import {
 import { createRefClock } from './refs.js';
 import { createSerialQueue } from './serial-queue.js';
 import { createTabRegistry, type Tab, type TabRegistry } from './tab-registry.js';
-import type { BrowserKernel, BrowserKernelOptions, TabResult, TabView } from './types.js';
+import type { BrowserKernel, BrowserKernelOptions, TabFrame, TabResult, TabView } from './types.js';
 
 const DEFAULTS = {
   actionTimeoutMs: 5_000,
@@ -62,6 +62,21 @@ async function revealTab(registry: TabRegistry, sessionId: string, tabId: string
     await tab.page.bringToFront();
   } catch (error) {
     throw new BrowserKernelError('BROWSER_OPEN_FAILED', detailOf(error));
+  }
+}
+
+/** 实时画面的一帧；登记里没有（含浏览器没在运行）即标签页不存在。 */
+async function peekTab(
+  registry: TabRegistry,
+  sessionId: string,
+  tabId: string,
+  timeoutMs: number,
+): Promise<TabFrame> {
+  const tab = registry.get(sessionId, tabId);
+  try {
+    return { url: tab.page.url(), image: await tab.page.screenshot(timeoutMs) };
+  } catch (error) {
+    throw new BrowserKernelError('BROWSER_ACTION_FAILED', detailOf(error));
   }
 }
 
@@ -204,6 +219,8 @@ export function createBrowserKernel(options: BrowserKernelOptions): BrowserKerne
       ),
     screenshot: (sessionId, tabId, signal) =>
       onTab(sessionId, tabId, signal, (tab, scoped) => screenshotTab(scoped, tab)),
+    // 不进会话队列、不经 `idle.track`：看画面不是使用，不该让浏览器常驻。
+    peek: (sessionId, tabId) => peekTab(registry, sessionId, tabId, context.actionTimeoutMs),
     endSession: (sessionId) =>
       queue.run(sessionId, async () => {
         for (const tab of registry.ofSession(sessionId)) {
