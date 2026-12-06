@@ -11,6 +11,12 @@ import { announceConnection, usePluginConnection } from '../application/use-plug
 import { openExternalLink } from '@/platform/desktop/open-link.js';
 import styles from './plugin-management.module.css';
 
+interface ConnectionConfiguration {
+  readonly id: string;
+  readonly title: string;
+  readonly open: () => void;
+}
+
 export function connectionStateLabel(value: PluginConnectionStatus) {
   return {
     connected: '已连接',
@@ -25,6 +31,7 @@ export function PluginConnection(props: {
   title: string;
   connection: PluginConnectionDeclaration;
   bridge: PluginManagementBridge | undefined;
+  configurations?: readonly ConnectionConfiguration[];
 }) {
   const enabled = props.connection.kind !== 'none';
   const status = usePluginConnection(props.bridge, props.pluginId, enabled);
@@ -106,6 +113,9 @@ export function PluginConnection(props: {
     (field) => field.required && !(values[field.key] ?? '').trim(),
   );
   const connected = status.value?.state === 'connected';
+  const configurations = props.configurations ?? [];
+  const requiresConfiguration = status.value?.state === 'unavailable' && configurations.length > 0;
+  const description = status.value?.reason ?? props.connection.description;
   const disconnect = async () => {
     if (!props.bridge) {
       return;
@@ -145,11 +155,11 @@ export function PluginConnection(props: {
           throw new Error('无法打开授权页面。');
         }
         setWaiting(true);
-      } else {
+      } else if (nextStatus.state === 'connected') {
         setOpen(false);
-        if (nextStatus.state === 'connected') {
-          announceConnection(props.bridge, props.pluginId);
-        }
+        announceConnection(props.bridge, props.pluginId);
+      } else {
+        setFailed(true);
       }
     } catch {
       if (attempt.current) {
@@ -162,6 +172,9 @@ export function PluginConnection(props: {
     }
   };
   let actionLabel = status.value?.state === 'needs-config' ? '配置' : '连接';
+  if (requiresConfiguration) {
+    actionLabel = '配置连接';
+  }
   if (connected) {
     actionLabel = '断开';
   }
@@ -186,7 +199,15 @@ export function PluginConnection(props: {
           data-connection-primary
           disabled={!props.bridge || !status.value || busy}
           loading={busy}
-          onClick={() => (connected ? void disconnect() : setOpen(true))}
+          onClick={() => {
+            if (connected) {
+              void disconnect();
+            } else if (requiresConfiguration && configurations.length === 1) {
+              configurations[0]!.open();
+            } else {
+              setOpen(true);
+            }
+          }}
         >
           {actionLabel}
         </ActionButton>
@@ -218,7 +239,7 @@ export function PluginConnection(props: {
               void connect();
             }}
           >
-            {props.connection.description ? <p>{props.connection.description}</p> : null}
+            {description ? <p>{description}</p> : null}
             {waiting ? <p role="status">请在系统浏览器中完成授权，此页面会自动更新。</p> : null}
             {(props.connection.fields ?? []).map((field) => (
               <TextField
@@ -246,6 +267,16 @@ export function PluginConnection(props: {
               </ActionButton>
             ) : null}
             {failed ? <p role="alert">未能完成连接，请检查配置后重试。</p> : null}
+            <ConnectionConfigurations
+              required={requiresConfiguration}
+              failed={failed}
+              entries={configurations}
+              onOpen={(entry) =>
+                void cancel()
+                  .then(entry.open)
+                  .catch(() => setFailed(true))
+              }
+            />
             <DialogFooter>
               <ActionButton
                 disabled={busy}
@@ -253,7 +284,7 @@ export function PluginConnection(props: {
               >
                 {waiting ? '取消授权' : '取消'}
               </ActionButton>
-              {waiting ? null : (
+              {waiting || requiresConfiguration ? null : (
                 <ActionButton
                   emphasis="primary"
                   htmlType="submit"
@@ -268,5 +299,29 @@ export function PluginConnection(props: {
         </AppModal>
       ) : null}
     </section>
+  );
+}
+
+function ConnectionConfigurations(props: {
+  readonly required: boolean;
+  readonly failed: boolean;
+  readonly entries: readonly ConnectionConfiguration[];
+  readonly onOpen: (entry: ConnectionConfiguration) => void;
+}) {
+  if (!props.required && !props.failed) {
+    return null;
+  }
+  return (
+    <div className={styles.actions}>
+      {props.entries.map((entry) => (
+        <ActionButton
+          key={entry.id}
+          data-connection-configuration={entry.id}
+          onClick={() => props.onOpen(entry)}
+        >
+          打开{entry.title}
+        </ActionButton>
+      ))}
+    </div>
   );
 }
