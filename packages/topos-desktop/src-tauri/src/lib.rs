@@ -47,6 +47,8 @@ mod startup_diagnostics;
 mod system_preferences;
 #[path = "file-dialogs.rs"]
 mod file_dialogs;
+#[path = "default-app.rs"]
+mod default_app;
 #[path = "open-task.rs"]
 mod open_task;
 #[path = "deep-link.rs"]
@@ -110,6 +112,7 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "read_json_file",
   "save_text_file",
   "open_directory",
+  "open_with_default_app",
   "open_task_window",
   "desktop_navigation_ready",
   "pick_path",
@@ -587,6 +590,26 @@ async fn save_text_file(app: AppHandle, name: String, text: String) -> Result<bo
 #[tauri::command]
 async fn open_directory(app: AppHandle, path: String, parent: bool) -> Result<(), String> {
   file_dialogs::open_directory(&app, path, parent)
+}
+
+/// 把页面交来的文件内容写成缓存目录里的只读副本，再交给系统默认应用。
+///
+/// 内容走原始字节（`InvokeBody::Raw`），不经 JSON 数组或 base64 膨胀；名字装在同一段
+/// 字节的开头（格式与三道闸见 `default-app.rs`）。系统找不到能打开的应用时返回错误。
+#[tauri::command]
+async fn open_with_default_app(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+  let tauri::ipc::InvokeBody::Raw(body) = request.body() else {
+    return Err("打开请求不完整。".into());
+  };
+  let (name, content) = default_app::split_payload(body)?;
+  let content = content.to_vec();
+  let cache = app.path().app_cache_dir().map_err(|error| error.to_string())?;
+  let target = tauri::async_runtime::spawn_blocking(move || default_app::write_copy(&cache, &name, &content))
+    .await
+    .map_err(|error| error.to_string())??;
+  tauri_plugin_opener::OpenerExt::opener(&app)
+    .open_path(target.to_string_lossy().into_owned(), None::<&str>)
+    .map_err(|error| format!("无法打开：{error}"))
 }
 
 #[tauri::command]
@@ -1978,6 +2001,7 @@ pub fn run() {
       read_json_file,
       save_text_file,
       open_directory,
+      open_with_default_app,
       open_task_window,
       desktop_navigation_ready,
       pick_path,
