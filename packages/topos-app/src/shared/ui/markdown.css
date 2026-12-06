@@ -171,6 +171,30 @@
   border-radius: var(--radius-chip);
 }
 
+/* ── 数学公式（U04） ─────────────────────────────────────────── */
+
+/* 块级公式：宽公式在自己的框里横向滚动，不撑破正文列。 */
+.markdown-flow [data-math='block'] {
+  margin: 0.9em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.markdown-flow [data-math] .katex {
+  color: inherit;
+}
+
+/* 解析失败的说明：低一档的说明文字，紧跟在原文之后。 */
+.markdown-flow [data-math-note] {
+  margin: 0.3em 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--fs-xs);
+}
+
+.markdown-flow [data-math='inline'] [data-math-note] {
+  margin-inline-start: 0.4em;
+}
+
 /* 回复正文里可放大的图（U06）：悬停显示放大光标，键盘聚焦画焦点环。 */
 .markdown-flow [data-image-zoomable] {
   cursor: zoom-in;
