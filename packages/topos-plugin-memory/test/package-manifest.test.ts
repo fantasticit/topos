@@ -30,6 +30,24 @@ it('四件工具都声明完整展示 descriptor', async () => {
   ]);
 });
 
+it('四件工具都对会话工具访问开放：不声明的话，由别的插件执行的会话里用不到记忆', async () => {
+  const manifest = JSON.parse(await readFile(path.join(process.cwd(), 'package.json'), 'utf8'))
+    .toposPlugin as {
+    readonly protocol: string;
+    readonly declares: { readonly tools: readonly { id: string; sessionAccess?: unknown }[] };
+  };
+
+  expect(manifest.declares.tools.map((tool) => [tool.id, tool.sessionAccess])).toEqual([
+    ['memory_write', true],
+    ['memory_search', true],
+    ['memory_update', true],
+    ['memory_remove', true],
+  ]);
+  // 工具的会话访问标记自协议 1.16 起才认。
+  const [major, minor] = manifest.protocol.split('.').map(Number);
+  expect(major === 1 && minor! >= 16).toBe(true);
+});
+
 it('记忆把工作项执行器声明为可选依赖，缺席时仍可降级激活', async () => {
   const manifest = JSON.parse(await readFile(path.join(process.cwd(), 'package.json'), 'utf8')) as {
     readonly toposPlugin: {
