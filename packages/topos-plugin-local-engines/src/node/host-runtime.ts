@@ -20,8 +20,6 @@ import { CodexHosts } from '../providers/codex-thread.js';
 import { CodexToolBridge } from '../providers/codex-tool-bridge.js';
 import { createLocalEnginesTaskChangeFeed } from '../task-change-feed.js';
 import type { ExternalTask } from '../task-types.js';
-import { prepareCodexHome, withCodexHome } from './codex-home.js';
-import { codexHomeOf } from './data-dirs.js';
 import { createNodeProcessSupervisor } from './supervisor.js';
 import { createNodeWorkspaceManager } from './workspace.js';
 
@@ -152,11 +150,11 @@ function taskChangeFeed(epoch: string) {
 /** 本插件的长生命周期 runtime 由 owner 构造；组合根只实现这里列出的窄端口。 */
 export function createExternalOwnedRuntime(options: ExternalOwnedRuntimeOptions) {
   const processes = ownedProcessAccess(options.processes);
-  // 常驻进程、单轮执行、额度与常驻进程上的列模型都经这一个监督口起 Codex，私有目录在这一处带上。
-  const codexHome = codexHomeOf(options.context.layout, options.userId);
-  const supervisor = withCodexHome(processes.supervisor, () =>
-    prepareCodexHome(codexHome, options.env),
-  );
+  /*
+   * 常驻进程、单轮执行、额度与常驻进程上的列模型都经这一个监督口起程序，环境照宿主原样继承：
+   * Codex 读用户自己的配置目录（用户的 MCP、技能、AGENTS.md 照常生效），工具桥另按线程配置挂上。
+   */
+  const supervisor = processes.supervisor;
   const environment = cleanEnvironment(options.env);
   const sessions = createExternalSessionPool({
     openWorkspace: options.openWorkspace,

@@ -128,7 +128,7 @@ const toolStarts = (events: readonly ProviderEvent[]) =>
   events.filter((event) => event.kind === 'tool' && event.phase === 'start');
 
 describe('Claude Code 引擎会话：挂不挂进程内工具服务', () => {
-  it('轮次带两件工具的端口：只挂本服务，两件工具逐件放行，且只用传入的服务', async () => {
+  it('轮次带两件工具的端口：挂本服务、两件工具逐件放行，用户自己配的服务照常加载', async () => {
     const cli = answering();
     const adapter = createClaudeAdapter(cli, {});
     const result = await adapter.run(engineTurn({ tools: fakeToolsPort([PAGE, NOTE]) }));
@@ -139,7 +139,8 @@ describe('Claude Code 引擎会话：挂不挂进程内工具服务', () => {
       claudeBridgedName('page_open'),
       claudeBridgedName('note_add'),
     ]);
-    expect(launch!.args).toContain('--strict-mcp-config');
+    // X4：不再以 strict 模式屏蔽用户全局与项目里的 MCP 配置，工具桥与之并存。
+    expect(launch!.args).not.toContain('--strict-mcp-config');
     expect(announcedServers(cli.processes[0]!)).toEqual([TOOL_BRIDGE_SERVER]);
   });
 

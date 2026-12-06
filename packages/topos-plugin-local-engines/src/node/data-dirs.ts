@@ -19,11 +19,6 @@ export function externalInputsRootOf(layout: UserLayout, userId: string): string
   return path.join(dirOf(layout, userId), 'inputs');
 }
 
-/** 本插件启动的 Codex 用的私有 `CODEX_HOME`（见 `codex-home.ts`）。 */
-export function codexHomeOf(layout: UserLayout, userId: string): string {
-  return path.join(dirOf(layout, userId), 'codex-home');
-}
-
 /** 任务事件日志的目录。 */
 export function externalEventsDirOf(layout: UserLayout, userId: string): string {
   return path.join(dirOf(layout, userId), 'events');

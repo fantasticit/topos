@@ -120,7 +120,11 @@ const TOOL_TIMEOUT_SEC = 600;
  *
  *  - `plugins`：引擎自带的电脑操作无条件关（已裁决）。
  *  - `mcp_servers`：只在这一轮挂了工具桥时给。`default_tools_approval_mode: approve` 让引擎这一层
- *    对本服务不征询、不代审、不拦截，审批只剩平台闸门一道。
+ *    对本服务不征询、不代审、不拦截，审批只剩平台闸门一道。线程配置是叠在用户配置之上的一层，
+ *    嵌套表按键合并：用户 `config.toml` 里自己的服务照常保留（`spike-engines.md` §4.4 的
+ *    mixed-forms 实测：用户的 `node_repl` 与线程级注入的服务并存）。用户若也配了同名的
+ *    `topos_tools`，这里给出的几格覆盖它的同名格——以工具桥为准；但用户那一项若是另一种传输
+ *    （例如 `command`），两种传输并存会让这一轮 `thread/start` 报错，这一情形没有实测。
  */
 function codexConfig(
   access: ExternalAccess | undefined,
