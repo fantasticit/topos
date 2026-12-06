@@ -5,6 +5,8 @@ import { useWaitIndicator } from '@topos/ui/shared/ui/use-wait-indicator.js';
 import { ImageRevealContext } from '@topos/ui/shared/ui/ProgressiveImage.js';
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { FailureBlock } from './FailureBlock.js';
+import { TurnChangesCard } from './TurnChangesCard.js';
+import { TurnChangesProvider } from './turn-changes-context.js';
 import { Terminal, TriangleAlert as Warning } from '@topos/ui/icons.js';
 import {
   memo,
@@ -240,8 +242,14 @@ function TranscriptPaneView(props: {
     props.historicalRunIds,
     sessionFiles,
   ]);
-  const { blocks, durationByRowId, statusByRowId, finishedAtByRowId, historicalFilesByBlock } =
-    layout;
+  const {
+    blocks,
+    durationByRowId,
+    statusByRowId,
+    finishedAtByRowId,
+    runIdByRowId,
+    historicalFilesByBlock,
+  } = layout;
   const phase = props.session?.phase ?? SETTLED;
   const pendingIds = useMemo(
     () => pendingRequests?.map((item) => item.id) ?? NO_VALUES,
@@ -287,95 +295,98 @@ function TranscriptPaneView(props: {
     [scrollPaneRef, setPane],
   );
   return (
-    <ImageRevealContext.Provider value>
-      <LatestCardsProvider latest={latestCards}>
-        <section data-view="transcript" className={styles.transcriptLayout}>
-          <div
-            className={styles.conversationPane}
-            data-scroll-pane="true"
-            data-primary-scroll-region="true"
-            ref={setScrollPane}
-          >
-            <div className={styles.list}>
-              {/*
-               * **少显示了就得说出来，且要说在正文之前。**
-               *
-               * 这一份文件表是带上限拉回来的（组合根的会话查询）。不说的话，
-               * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
-               * 任何办法分辨那是被截断了还是根本没生成。
-               */}
-              <FileTruncationNotice
-                surface="transcript"
-                shown={sessionFiles.length}
-                omitted={props.filesOmitted ?? 0}
-              />
-              <div
-                className={styles.virtualCanvas}
-                data-transcript-virtual-canvas="true"
-                ref={virtual.setCanvas}
-                style={{ height: virtual.totalSize }}
-              >
-                {virtual.visibleItems.map((item) => {
-                  const block = blocks[item.index];
-                  if (block === undefined) {
-                    return null;
-                  }
-                  const historicalStatus =
-                    block.kind === 'assistant'
-                      ? firstDefined(block.rows, statusByRowId)
-                      : undefined;
-                  return (
-                    <VirtualTurn
-                      key={item.key}
-                      item={item}
-                      last={item.index === blocks.length - 1}
-                      measure={virtual.measureElement}
-                    >
-                      <MessageTimeSeparator blocks={blocks} index={item.index} />
-                      {block.kind === 'user' ? (
-                        <UserTurn
-                          row={block.row}
-                          today={today}
-                          {...(onOpenFile === undefined ? {} : { onOpenFile })}
-                        />
-                      ) : (
-                        <AssistantTurn
-                          rows={block.rows}
-                          allowComment={blocks
-                            .slice(0, item.index)
-                            .some((one) => one.kind === 'user')}
-                          today={today}
-                          phase={turnPhaseOf(
-                            block.rows,
-                            item.index === blocks.length - 1,
-                            phase,
-                            historicalStatus,
-                          )}
-                          pendingIds={pendingIds}
-                          outcomes={outcomes}
-                          historicalDurationMs={firstDefined(block.rows, durationByRowId)}
-                          historicalStatus={historicalStatus}
-                          historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
-                          historicalFiles={
-                            historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? NO_VALUES
-                          }
-                          onOpenLibrary={onOpenLibrary}
-                          {...(onOpenFile === undefined ? {} : { onOpenFile: onOpenFile })}
-                          {...(onRetrieve === undefined ? {} : { onRetrieve })}
-                          {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
-                          onCloseSidePreview={closeSidePreview}
-                        />
-                      )}
-                    </VirtualTurn>
-                  );
-                })}
+    <TurnChangesProvider>
+      <ImageRevealContext.Provider value>
+        <LatestCardsProvider latest={latestCards}>
+          <section data-view="transcript" className={styles.transcriptLayout}>
+            <div
+              className={styles.conversationPane}
+              data-scroll-pane="true"
+              data-primary-scroll-region="true"
+              ref={setScrollPane}
+            >
+              <div className={styles.list}>
+                {/*
+                 * **少显示了就得说出来，且要说在正文之前。**
+                 *
+                 * 这一份文件表是带上限拉回来的（组合根的会话查询）。不说的话，
+                 * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
+                 * 任何办法分辨那是被截断了还是根本没生成。
+                 */}
+                <FileTruncationNotice
+                  surface="transcript"
+                  shown={sessionFiles.length}
+                  omitted={props.filesOmitted ?? 0}
+                />
+                <div
+                  className={styles.virtualCanvas}
+                  data-transcript-virtual-canvas="true"
+                  ref={virtual.setCanvas}
+                  style={{ height: virtual.totalSize }}
+                >
+                  {virtual.visibleItems.map((item) => {
+                    const block = blocks[item.index];
+                    if (block === undefined) {
+                      return null;
+                    }
+                    const historicalStatus =
+                      block.kind === 'assistant'
+                        ? firstDefined(block.rows, statusByRowId)
+                        : undefined;
+                    return (
+                      <VirtualTurn
+                        key={item.key}
+                        item={item}
+                        last={item.index === blocks.length - 1}
+                        measure={virtual.measureElement}
+                      >
+                        <MessageTimeSeparator blocks={blocks} index={item.index} />
+                        {block.kind === 'user' ? (
+                          <UserTurn
+                            row={block.row}
+                            today={today}
+                            {...(onOpenFile === undefined ? {} : { onOpenFile })}
+                          />
+                        ) : (
+                          <AssistantTurn
+                            rows={block.rows}
+                            allowComment={blocks
+                              .slice(0, item.index)
+                              .some((one) => one.kind === 'user')}
+                            today={today}
+                            phase={turnPhaseOf(
+                              block.rows,
+                              item.index === blocks.length - 1,
+                              phase,
+                              historicalStatus,
+                            )}
+                            pendingIds={pendingIds}
+                            outcomes={outcomes}
+                            historicalDurationMs={firstDefined(block.rows, durationByRowId)}
+                            historicalStatus={historicalStatus}
+                            historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
+                            turnRunId={turnRunIdOf(block.rows, runIdByRowId)}
+                            historicalFiles={
+                              historicalFilesByBlock.get(block.rows[0]?.id ?? '') ?? NO_VALUES
+                            }
+                            onOpenLibrary={onOpenLibrary}
+                            {...(onOpenFile === undefined ? {} : { onOpenFile: onOpenFile })}
+                            {...(onRetrieve === undefined ? {} : { onRetrieve })}
+                            {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
+                            onCloseSidePreview={closeSidePreview}
+                          />
+                        )}
+                      </VirtualTurn>
+                    );
+                  })}
+                </div>
+                {props.footer}
               </div>
-              {props.footer}
             </div>
-          </div>
-        </section>
-      </LatestCardsProvider>
-    </ImageRevealContext.Provider>
+          </section>
+        </LatestCardsProvider>
+      </ImageRevealContext.Provider>
+    </TurnChangesProvider>
   );
 }
 
@@ -403,6 +414,17 @@ function blockKeyForRow(
     }
   }
   return undefined;
+}
+
+/** 这一轮的原运行标识：回放的轮按历史对齐取，实时的轮取帧头上的标识（回放现编的不算）。 */
+function turnRunIdOf(
+  rows: readonly GuiRow[],
+  historical: ReadonlyMap<string, string>,
+): string | undefined {
+  return (
+    firstDefined(rows, historical) ??
+    rows.find((row) => row.runId !== undefined && !row.runId.startsWith('replay-'))?.runId
+  );
 }
 
 function firstDefined<T>(rows: readonly GuiRow[], values: ReadonlyMap<string, T>): T | undefined {
@@ -619,6 +641,8 @@ const AssistantTurn = memo(function AssistantTurn(props: {
   historicalStatus?: string | undefined;
   historicalFinishedAt?: number | undefined;
   historicalFiles?: readonly GuiRow[] | undefined;
+  /** 这一轮的原运行标识：本轮改动卡（U07）按它取记录。 */
+  turnRunId?: string | undefined;
 }) {
   const identity = useSessionIdentity();
   const textRows = props.rows.filter((row) => row.kind === 'text');
@@ -722,6 +746,7 @@ const AssistantTurn = memo(function AssistantTurn(props: {
             />
           </section>
         )}
+        {props.turnRunId === undefined ? null : <TurnChangesCard runId={props.turnRunId} />}
       </div>
       {copyId === undefined && durationMs === undefined ? null : (
         <div className={styles.actions} data-row-actions="true">

@@ -29,6 +29,8 @@ export function transcriptLayoutOf(input: TranscriptLayoutInput) {
   const durationByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.durations);
   const statusByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.statuses);
   const finishedAtByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.finishedAts);
+  // 回放行带的是投影现编的轮次标识；本轮改动卡（U07）要的是原运行标识。
+  const runIdByRowId = assistantValuesByRowIdOf(blocks, historicalIndexes, input.runIds);
   const dedupeIdsByRun = dedupeIdsByRunOf(collapsed.rows, collapsed.folded);
   /*
    * 实时那一路已经标成旧版的文件，回放补行里也不该再出现：两路说的是同一份文件。
@@ -44,7 +46,14 @@ export function transcriptLayoutOf(input: TranscriptLayoutInput) {
     files,
     dedupeIdsByRun,
   );
-  return { blocks, durationByRowId, statusByRowId, finishedAtByRowId, historicalFilesByBlock };
+  return {
+    blocks,
+    durationByRowId,
+    statusByRowId,
+    finishedAtByRowId,
+    runIdByRowId,
+    historicalFilesByBlock,
+  };
 }
 
 /**

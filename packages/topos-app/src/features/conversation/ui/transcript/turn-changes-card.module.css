@@ -1,0 +1,192 @@
+/*
+ * U07 本轮改动卡。颜色只用主题 token；增删由「+ / −」字符与色调共同表达，状态由文字与
+ * 「!」「↺」形状表达，不只靠颜色。
+ */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  color: hsl(var(--foreground));
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.meta {
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--subtle));
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.files {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file {
+  min-width: 0;
+  border-top: 1px solid hsl(var(--border) / 0.6);
+}
+
+.file:first-child {
+  border-top: 0;
+}
+
+.fileRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-xs);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--motion);
+}
+
+.fileRow:hover {
+  background: hsl(var(--foreground) / 0.035);
+}
+
+.fileRow:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.glyph {
+  flex: none;
+  width: 1em;
+  color: hsl(var(--subtle));
+}
+
+.path {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-chip);
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+  color: hsl(var(--subtle));
+}
+
+.stats {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.added {
+  color: hsl(var(--tone-green));
+}
+
+.removed {
+  color: hsl(var(--danger));
+}
+
+/* 展开：内容延迟一拍淡入，锚点行不动（通用约定：180–240ms，cubic-bezier(.2,0,0,1)）。 */
+.diff {
+  padding: 4px 0 8px;
+  animation: reveal 200ms cubic-bezier(0.2, 0, 0, 1) 50ms both;
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.failure {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--tone-rose) / 0.35);
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone-rose) / 0.06);
+}
+
+.failureTitle {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.failureGlyph {
+  flex: none;
+  color: hsl(var(--tone-rose));
+  font-weight: 700;
+}
+
+.confirm {
+  margin: 0;
+  line-height: var(--leading-message);
+}
+
+/* 减少动态效果：撤掉补间与位移，展开内容改由左侧竖线绑定所属的那一行。 */
+@media (prefers-reduced-motion: reduce) {
+  .diff {
+    animation: none;
+    padding-inline-start: 8px;
+    border-inline-start: 2px solid hsl(var(--border));
+  }
+}
+
+:global(html[data-motion='reduce']) .diff {
+  animation: none;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid hsl(var(--border));
+}

@@ -9,3 +9,5 @@ export {
 } from './file-preview.js';
 export type { FileExplanation } from './file-explanation.js';
 export { retrievePayloadOf, thumbnailPayloadOf } from './retrieve-payload.js';
+/** 逐行差异的计数：改动摘要「+增 −删」与 DiffView 画出来的是同一份。 */
+export { textDiff } from './text-diff.js';
