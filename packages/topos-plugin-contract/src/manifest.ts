@@ -99,6 +99,7 @@ const CONTRIBUTION_KEYS = [
   'sessionInputs',
   'sessionContexts',
   'sessionToolAccess',
+  'runToolSessionAccess',
   'toolApprovalAccess',
   'sessionEngines',
   'summonProviders',

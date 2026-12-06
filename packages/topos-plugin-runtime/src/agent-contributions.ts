@@ -30,6 +30,7 @@ import {
   managePluginRunAttachments,
 } from './run-attachment-lifecycle.js';
 import { restoreTrustedRunConfig, trustedRunConfig } from './run-config-invariants.js';
+import { createRunToolOwnerLedger } from './run-tool-owners.js';
 import {
   assertPluginContributionGenerationActive,
   capturePluginContributionGenerationSnapshot,
@@ -59,6 +60,11 @@ export interface ActivePluginRunContributions {
   readonly config: PluginRunAttachmentContext['config'];
   ready(agent: { readonly tools: readonly Tool[] }, config: AgentConfig): Promise<void>;
   close(): Promise<void>;
+  /**
+   * 这件工具对象由哪个插件的运行附件在运行期装配（见 `run-tool-owners.ts`）；注册面盖过章的工具、
+   * 平台内置工具与别处来的对象都是 `undefined`。
+   */
+  runToolOwnerOf(tool: Tool): string | undefined;
 }
 
 export interface PlannedPluginRunPreparations {
@@ -253,6 +259,7 @@ export async function activatePluginRunContributions(
   void _ignored;
   const trusted = trustedRunConfig(bindRunExtensionSlots(context.config, context.extensionSlots));
   let config = trusted;
+  const runToolOwners = createRunToolOwnerLedger();
   const attachments: PluginRunAttachment[] = [];
   const records = (registry?.list('run') ?? []).filter(
     (record) => enabledPluginIds === undefined || enabledPluginIds.has(record.plugin.id),
@@ -292,7 +299,11 @@ export async function activatePluginRunContributions(
       );
       assertPluginContributionGenerationActive(registry, record.plugin, record);
       assertRunExtensionSlotsPreserved(attachment.config, context.extensionSlots, record.plugin.id);
-      config = restoreTrustedRunConfig(trusted, attachment.config, record.plugin.id);
+      config = runToolOwners.record(
+        config,
+        restoreTrustedRunConfig(trusted, attachment.config, record.plugin.id),
+        record.plugin.id,
+      );
     }
   } catch (error) {
     const rollbackErrors = await closePluginRunAttachmentErrors(attachments);
@@ -305,7 +316,10 @@ export async function activatePluginRunContributions(
     }
     throw error;
   }
-  return managePluginRunAttachments(config, attachments);
+  return Object.freeze({
+    ...managePluginRunAttachments(config, attachments),
+    runToolOwnerOf: runToolOwners.ownerOf,
+  });
 }
 
 /** 先完成无交互的轻量规划，再由组合根决定是否把等待任务放到运行预算之外。 */

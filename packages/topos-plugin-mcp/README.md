@@ -7,6 +7,7 @@
 - **工具**：清单不声明固定工具。运行时按已启用服务器报告的工具动态生成：
   - `toolLoading: 'eager'` — 每件远程工具一件工具，名为 `mcp__<服务器 id>__<远程工具名>`；远程名含非常规字符或总长超过 64 时规整并附加摘要后缀（`src/tool-name.ts`）。
   - `toolLoading: 'deferred'`（缺省）— 整台服务器折成一件入口工具 `mcp_<服务器 id>`，入参 `action` 取 `describe`（取工具说明与入参，只读本地已取回的元数据）或 `call`（调用工具）（`src/gateway.ts`）。
+  - 清单声明了 `runToolSessionAccess: true`（协议 1.19）：上述运行期工具对认领会话的插件代会话执行方开放，调用仍走同一套审批与边界。
 - **控制方法（control）**：
   - 配置管理：`mcp.list`、`mcp.upsert`、`mcp.remove`、`mcp.set-enabled`、`mcp.import`
   - 连接：`mcp.test`（连接测试）、`mcp.activate`（测试通过后启用；测试期间配置若被改动则取消启用）

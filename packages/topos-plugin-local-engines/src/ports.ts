@@ -114,9 +114,14 @@ export interface ProviderTurn {
 /** 一件可桥接给本机程序的工具：字段取自平台端口给的那一份，原样。 */
 export type ProviderToolDescriptor = import('@topos/plugin-node-api').PluginSessionToolDescriptor;
 
+/** MCP 工具结果里本插件用到的两种内容：文字与图像（`data` 是 base64）。 */
+export type ProviderToolContent =
+  | { readonly type: 'text'; readonly text: string }
+  | { readonly type: 'image'; readonly data: string; readonly mimeType: string };
+
 /** MCP 工具结果的形状（`CallToolResult` 里本插件用到的两格）。 */
 export interface ProviderToolResult {
-  readonly content: readonly { readonly type: 'text'; readonly text: string }[];
+  readonly content: readonly ProviderToolContent[];
   readonly isError: boolean;
   /**
    * 端口给出的结局是取消（工具自报取消、或被撤回）。不交给程序：适配器据它把引擎会话里那一行

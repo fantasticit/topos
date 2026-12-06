@@ -78,10 +78,20 @@ export function bridgedToolsOf(descriptors: readonly ProviderToolDescriptor[]): 
 /**
  * 只有 `ok` 不是错误；被拒、取消与工具失败的正文都是平台给的那一句，原样交给模型。取消对模型仍是
  * 错误结果（这一步没有做成），另记一笔 `cancelled`，只给适配器给那一行定形用。
+ *
+ * 结局随附的图（平台已按单张上限与格式核过）翻成 MCP 图像内容排在正文之后；超限或取不到的图平台
+ * 不交，模型看到的只有工具自己的正文。
  */
 export function mcpToolResult(outcome: PluginSessionToolOutcome): ProviderToolResult {
   return {
-    content: [{ type: 'text', text: outcome.result.output }],
+    content: [
+      { type: 'text', text: outcome.result.output },
+      ...(outcome.images ?? []).map((image) => ({
+        type: 'image' as const,
+        data: image.base64,
+        mimeType: image.mediaType,
+      })),
+    ],
     isError: outcome.status !== 'ok',
     ...(outcome.status === 'cancelled' ? { cancelled: true as const } : {}),
   };
