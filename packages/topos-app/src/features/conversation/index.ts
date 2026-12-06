@@ -31,6 +31,7 @@ export {
 export { PluginPresenceProvider } from '@/features/conversation/ui/transcript/plugin-card-context.js';
 export { revealPluginCard } from '@/features/conversation/ui/transcript/reveal-card.js';
 export { ScrollToLatest } from '@/features/conversation/ui/transcript/ScrollToLatest.js';
+export { latestReplyKeyOf } from '@/features/conversation/ui/transcript/unread-replies.js';
 
 export { RequestInteractionProvider } from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
 

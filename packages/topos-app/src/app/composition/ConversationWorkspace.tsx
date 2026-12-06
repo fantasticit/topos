@@ -11,6 +11,7 @@ import {
   RequestInteractionProvider,
   useTranscriptPreviewResize,
   ScrollToLatest,
+  latestReplyKeyOf,
   TranscriptPane,
   ThumbnailSourceProvider,
   type ThumbnailSource,
@@ -549,6 +550,7 @@ function ConversationWorkspaceContent(props: ConversationWorkspaceProps) {
                         pane={view.pane}
                         stickKey={props.transcript.lastSeq}
                         jumpKey={userSignal}
+                        replyKey={latestReplyKeyOf(props.transcript.rows)}
                       />
                     </>
                   ) : null}
