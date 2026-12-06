@@ -109,6 +109,16 @@ export interface ProviderTurn {
    * 挂任何工具服务，行为与此前相同。
    */
   readonly tools?: ProviderToolsPort;
+  /**
+   * 插话入口（U08）。常驻会话的适配器在这一轮真正跑起来之后 `bind` 一个投递函数、收场时解绑；
+   * 用户在这一轮进行中插话即经它交给本机程序。没有它、或这一刻没绑上，插话由平台退回排队。
+   */
+  readonly steer?: ProviderSteerPort;
+}
+
+/** 见 {@link ProviderTurn.steer}。`deliver` 答 `true` 即本机程序已收下这一句。 */
+export interface ProviderSteerPort {
+  bind(deliver: (text: string) => Promise<boolean>): () => void;
 }
 
 /** 一件可桥接给本机程序的工具：字段取自平台端口给的那一份，原样。 */

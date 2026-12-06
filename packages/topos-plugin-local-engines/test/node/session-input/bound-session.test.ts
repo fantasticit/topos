@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PluginSessionPresenter } from '@topos/plugin-node-api';
 import { createBoundSessionInputs } from '@/node/session-input/bound-session.js';
+import { createEngineSteering } from '@/node/session-input/engine-steer.js';
 import type { ExternalSessionInputContext } from '@/node/session-input/context.js';
 import { CodexEvents } from '@/providers/codex-events.js';
 import { EventDelivery } from '@/providers/shared.js';
@@ -18,7 +19,7 @@ function fixture(provider: ExternalProvider = 'codex', profileId = 'codex') {
     } as PluginSessionPresenter,
     hold: () => false,
   } as unknown as ExternalSessionInputContext;
-  const inputs = createBoundSessionInputs(host);
+  const inputs = createBoundSessionInputs(host, createEngineSteering());
   const task = {
     id: 'task-a',
     sessionId: 'session-a',

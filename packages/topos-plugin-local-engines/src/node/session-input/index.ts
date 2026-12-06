@@ -33,6 +33,7 @@ import { heldByThisPlugin, sessionBusy } from './claim-gate.js';
 import { lastTurnRanHere } from './last-turn.js';
 import { createExternalSessionInputContext, type ExternalSessionInputPorts } from './context.js';
 import { enginePermissionPort } from './engine-permission.js';
+import { createEngineSteering } from './engine-steer.js';
 import { engineToolsPort } from './engine-tools.js';
 import { publishHeldQueues } from './held-queues.js';
 import { actOnExternalQueue } from './queue.js';
@@ -43,7 +44,8 @@ export const EXTERNAL_SESSION_PROJECTION_ID = 'local-engines-session';
 
 export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
   const host = createExternalSessionInputContext(ports);
-  const bound = createBoundSessionInputs(host);
+  const steering = createEngineSteering();
+  const bound = createBoundSessionInputs(host, steering);
   const sourceChanged = createSessionSourceNotifier(ports.userId, ports.onSessionSourceChanged);
   return Object.freeze({
     async claim(context: PluginSessionInputContext): Promise<PluginSessionInputClaim> {
@@ -74,6 +76,8 @@ export function createExternalSessionInputs(ports: ExternalSessionInputPorts) {
     permissionFor: (task: ExternalTask) => enginePermissionPort(host, task),
     /** 引擎会话执行方这一轮可用的会话工具（`engine-tools.ts`）。 */
     toolsFor: (task: ExternalTask, turn: string) => engineToolsPort(host, task, turn),
+    /** 引擎会话这一轮的插话入口（`engine-steer.ts`）。 */
+    steerFor: (task: ExternalTask) => steering.portFor(task),
     /** 按轮执行：最近一轮是不是本插件的引擎跑的（会话展示据此决定投不投引擎绑定）。 */
     async lastTurnRanHere(session: PluginSessionRef): Promise<boolean> {
       const runtime = ports.runtime();
@@ -225,6 +229,10 @@ export function withSessionInputs(
     abortConversations: () => inputs?.quiesce(),
     ...(inputs === undefined
       ? {}
-      : { permissionFor: inputs.permissionFor, toolsFor: inputs.toolsFor }),
+      : {
+          permissionFor: inputs.permissionFor,
+          toolsFor: inputs.toolsFor,
+          steerFor: inputs.steerFor,
+        }),
   };
 }

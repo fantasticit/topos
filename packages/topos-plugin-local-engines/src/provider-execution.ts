@@ -27,6 +27,8 @@ export async function executeProvider(
   await options.audit(getTask(), 'local-engines.start', 'succeeded');
   const permission = options.permissionFor?.(getTask());
   const tools = options.toolsFor?.(getTask(), instruction.id);
+  // 插话只给常驻会话：每轮新起进程的那条路这一轮进行中接不住第二句。
+  const steer = persistent ? options.steerFor?.(getTask()) : undefined;
   return await adapter.run({
     profile: task.profile,
     cwd: task.directory.cwd,
@@ -42,5 +44,6 @@ export async function executeProvider(
     ...(task.access === undefined ? {} : { access: task.access }),
     ...(permission === undefined ? {} : { permission }),
     ...(tools === undefined ? {} : { tools }),
+    ...(steer === undefined ? {} : { steer }),
   });
 }
