@@ -27,6 +27,7 @@ import {
   type AutomationRunView,
 } from '../model/automation-view.js';
 import { AutomationMissedNote } from './AutomationFacts.js';
+import { isWebhookRunKey } from '@topos/plugin-automation';
 import { AutomationEditorRoute, NewAutomationButton } from './AutomationEditorRoute.js';
 import styles from './automation-v6.module.css';
 
@@ -41,6 +42,8 @@ export interface AutomationEditorContext {
   readonly onManageExtensions?: (() => void) | undefined;
   readonly onManageSkills: () => void;
   readonly onChatCreate?: (() => void) | undefined;
+  /** 编辑页读写 Webhook 地址、密钥与端口所用的控制通道；缺席时该区只显示保存提示。 */
+  readonly bridge?: AutomationControlBridge | undefined;
 }
 export interface AutomationKeepAwake {
   readonly enabled: boolean;
@@ -256,7 +259,11 @@ export function AutomationPane(props: PaneProps) {
       </div>
       <AutomationEditorRoute
         port={port}
-        context={props.editor}
+        context={
+          props.editor === undefined
+            ? undefined
+            : { ...props.editor, bridge: props.executionBridge }
+        }
         unavailable={creating}
         hidden={Boolean(templates.page)}
         onUnavailableClose={() => setCreating(false)}
@@ -439,6 +446,9 @@ function RunHistory({
               <p>{new Date(run.at).toLocaleString('zh-CN', { hour12: false })}</p>
             </div>
             <span>{runStatusLabelOf(run.status)}</span>
+            {isWebhookRunKey(run.windowKey) ? (
+              <small data-automation-run-source="webhook">由 Webhook 触发</small>
+            ) : null}
             {run.target && onOpen ? (
               <ActionButton
                 emphasis="tool"
@@ -464,7 +474,7 @@ function RunHistory({
                 windowKey={run.windowKey}
               />
             )}
-            {run.detail === undefined ? null : <p>{run.detail}</p>}
+            {run.detail ? <p>{run.detail}</p> : null}
           </div>
         ))}
     </div>

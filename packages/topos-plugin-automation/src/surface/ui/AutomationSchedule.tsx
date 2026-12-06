@@ -48,14 +48,16 @@ export function AutomationSchedule(props: {
   value: AutomationDraft;
   issueOf: IssueOf;
   onPatch: Patch;
+  /** 选中 Webhook 时摆在选择条下方的那一区；由编辑页给（它才有任务标识与控制通道）。 */
+  webhook?: ReactNode;
 }) {
   const { value, issueOf, onPatch } = props;
   const current = value.triggerKind === 'calendar' ? value.calendarUnit : value.triggerKind;
   return (
     <div className={cx(styles.section)} data-automation-schedule={value.triggerKind}>
-      <AutomationField label="执行频率">
+      <AutomationField label="触发方式">
         <ChoiceStrip
-          label="执行频率"
+          label="触发方式"
           value={current}
           items={[
             { id: 'daily', label: <span data-automation-cadence="daily">每天</span> },
@@ -66,20 +68,25 @@ export function AutomationSchedule(props: {
               label: <span data-automation-trigger-tab="interval">按间隔</span>,
             },
             { id: 'once', label: <span data-automation-trigger-tab="once">单次</span> },
+            { id: 'webhook', label: <span data-automation-trigger-tab="webhook">Webhook</span> },
           ]}
           onChange={(next) => {
             onPatch(frequencyPatch(String(next)));
           }}
         />
       </AutomationField>
-      <TriggerBody value={value} issueOf={issueOf} onPatch={onPatch} />
+      {value.triggerKind === 'webhook' ? (
+        props.webhook
+      ) : (
+        <TriggerBody value={value} issueOf={issueOf} onPatch={onPatch} />
+      )}
     </div>
   );
 }
 
-/** 一排五档 → 那两个字段。摊平只在控件这一层，任务文档的形状没变。 */
+/** 一排六档 → 那两个字段。摊平只在控件这一层，任务文档的形状没变。 */
 function frequencyPatch(picked: string): Partial<AutomationDraft> {
-  if (picked === 'interval' || picked === 'once') {
+  if (picked === 'interval' || picked === 'once' || picked === 'webhook') {
     return { triggerKind: picked };
   }
   return { triggerKind: 'calendar', calendarUnit: picked as AutomationCalendarUnit };

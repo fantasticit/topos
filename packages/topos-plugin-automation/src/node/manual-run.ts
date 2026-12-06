@@ -88,7 +88,8 @@ export function createManualRun(options: ManualRunOptions): (taskId: string) => 
         task,
         windowKey: window.idempotencyKey,
         status: 'claimed',
-        detail: source === 'webhook' ? '由 Webhook 触发' : '已手动触发，本次执行已提交。',
+        // Webhook 来源由运行记录按键前缀标出（T221），明细不再重复同一句。
+        detail: source === 'webhook' ? '' : '已手动触发，本次执行已提交。',
       });
       if (claimed === null) {
         throw new ControlError(

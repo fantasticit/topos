@@ -14,6 +14,17 @@ import { Tooltip } from 'antd';
 import { Info } from '@topos/ui/icons.js';
 import { AUTOMATION_LIFECYCLE_SCOPE } from '@topos/plugin-automation';
 import styles from './automation-editor-page.module.css';
+import { AutomationWebhook, type AutomationWebhookHandle } from './AutomationWebhook.js';
+
+/** 端口与局域网开关随任务一起保存；写失败时整次保存算失败，页面留着让用户重试。 */
+async function commitWebhook(handle: AutomationWebhookHandle | null): Promise<boolean> {
+  try {
+    await handle?.commit();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** 页头保持可操作；创建失败保留原草稿，返回前明确处理未保存修改。 */
 export function AutomationEditorPage({
@@ -31,6 +42,9 @@ export function AutomationEditorPage({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const baseline = useRef(JSON.stringify(editing.draft));
+  const webhook = useRef<AutomationWebhookHandle>(null);
+  // 已落盘的就是 Webhook 触发，才有地址与密钥可看；刚切过来还没保存的只提示「保存后生成」。
+  const savedWebhook = useRef(editing.existing && editing.draft.triggerKind === 'webhook').current;
   const busy = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState('');
@@ -71,6 +85,10 @@ export function AutomationEditorPage({
     setFailure('');
     try {
       if ((await editing.onSubmit(task)) === null) {
+        setFailure('保存失败，输入已保留。请检查后重试。');
+        return;
+      }
+      if (!(await commitWebhook(webhook.current))) {
         setFailure('保存失败，输入已保留。请检查后重试。');
         return;
       }
@@ -228,6 +246,13 @@ export function AutomationEditorPage({
               value={draft}
               issueOf={(field) => issues.find((one) => one.field === field)}
               patch={patch}
+              webhook={
+                <AutomationWebhook
+                  ref={webhook}
+                  bridge={context.bridge}
+                  taskId={savedWebhook ? editing.taskId : undefined}
+                />
+              }
             />
             <AutomationSettings
               timing="omit"
