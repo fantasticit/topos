@@ -70,6 +70,15 @@ const ALLOW = [
   'monaco-editor',
   'shiki',
 
+  /*
+   * `xlsx` / `mammoth`：文件预览的表格档与 Word 档（U32）。都只在打开对应文件时动态
+   * 加载，各自独立成块、不进首屏。`xlsx` 是 SheetJS 社区版（Apache-2.0），npm 上停在
+   * 旧版，官方 tarball 随仓归档于 `vendor/sheetjs`；`mammoth`（BSD-2）转出的 HTML
+   * 在 `docx-preview.ts` 按白名单重建后才上屏。
+   */
+  'mammoth',
+  'xlsx',
+
   'react',
   'react-dom',
   'streamdown',
